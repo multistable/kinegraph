@@ -134,3 +134,30 @@ fn a_lock_file_that_is_not_text_is_refused_with_its_path() {
     let unreadable = FileUnreadable::NotUtf8 { path: at(&lock) };
     assert_eq!(ran, Err(ProgramRefusal::FileUnreadable(unreadable)));
 }
+
+/// A folder's lock file is read once, by the folder that the system resolves its documents' paths to, so its findings stand once where two paths reach that folder; they stand at the path by which the folder was first reached.
+///
+/// Scenario: a folder `l` holds two documents, a folder `x` and a lock file that holds `{"lock":1}`, which lacks `kinds`; `check` is given `l/a.workflow.json` and `l/x/../b.workflow.json`.
+///
+/// Expected behavior:
+/// - it is refused as `document_refused`, whose findings are each at `l/kinds.lock.json`, and as many as the check finds in that lock file alone.
+#[test]
+fn a_folder_reached_two_ways_gives_its_lock_file_s_findings_once() {
+    let folder = folder("afrtwgilfsfo");
+    let first = written(&folder, "l/a.workflow.json", plain("a"));
+    written(&folder, "l/b.workflow.json", plain("b"));
+    std::fs::create_dir(folder.join("l/x")).unwrap();
+    let lock = written(&folder, "l/kinds.lock.json", r#"{"lock":1}"#);
+    let around = folder.join("l/x/../b.workflow.json");
+    let alone =
+        check::parse(r#"{"lock":1}"#, None).and_then(|parsed| check::check_lock_file(&parsed));
+
+    let (count, findings) = found(&checked(&[&first, &around], &folder).unwrap_err());
+
+    let in_lock = alone.unwrap_err().len();
+    assert_eq!(usize::try_from(count).unwrap(), in_lock);
+    assert!(
+        findings.iter().all(|(file, _)| *file == at(&lock)),
+        "{findings:?}"
+    );
+}

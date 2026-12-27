@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The files that a leaf takes of the paths that it is given (command line §8): a path names a file or a folder. A file is taken whatever its name. Of a folder, the files that stand in it whose names end in the leaf's own ending, `.workflow.json` for documents and `.scenario.json` for scenarios, and none of a folder beneath it, each in the order of their names, byte by byte; a folder that stands in it is no file, whatever its name. Given no path, the leaf works on the folder in which the program was started. A file that two paths give is taken once, by its path as the system resolves it, where it first comes.
+//! The files that a leaf takes of the paths that it is given (command line §8): a path names a file or a folder. A file is taken whatever its name. Of a folder, the files that stand in it whose names end in the leaf's own ending, `.workflow.json` for documents and `.scenario.json` for scenarios, and none of a folder beneath it, each in the order of their names, byte by byte; a folder that stands in it is no file, whatever its name. Given no path, the leaf works on the folder in which the program was started. A file that two paths give is taken once, where it first comes: two paths give one file where the system resolves them to the same file, through a link or `..` too.
 //!
 //! Every path is read before anything is judged, in the order given: each file that a path gives is handed to the leaf to read before the next path is taken, so the first that is refused, in that order, refuses them all. A path is refused as `no_file` where nothing stands there, or where a path goes through a file as though it were a folder, with the path as the system resolves it, and where a folder holds none of the files that the leaf takes of it, with the folder's path; as `read_refused` where the system refuses to read it, with what it said. A relative path, or none, where the folder that the program was started in cannot be read is `no_file` of the path as it was given, `.` for none. Each path is held as a line carries a text that the caller gave, by [`cut_path`].
 
@@ -43,7 +43,13 @@ pub fn read_taken(
     Ok(())
 }
 
-/// Hands `read` each of `files`, in their order, that is none of `seen`, the files handed before, and keeps it among them.
+/// Returns the path that the system resolves `path` to, through each link and `..`, by which two paths are known to give one file or one folder; or `path` itself where the system resolves it to none.
+#[must_use]
+pub fn same_file(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| path.to_owned())
+}
+
+/// Hands `read` each of `files`, in their order, whose file is none of `seen`, the files that the system resolved those handed before to, and keeps its file among them.
 ///
 /// # Errors
 ///
@@ -54,9 +60,10 @@ fn read_once(
     read: &mut dyn FnMut(&Path) -> Result<(), NotText>,
 ) -> Result<(), NotText> {
     for file in files {
-        if !seen.contains(&file) {
+        let same = same_file(&file);
+        if !seen.contains(&same) {
             read(&file)?;
-            seen.push(file);
+            seen.push(same);
         }
     }
     Ok(())

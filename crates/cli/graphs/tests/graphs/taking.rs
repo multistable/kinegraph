@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, and each path read in its turn, in the order given, before anything is judged.
+//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, where the system resolves them to the same file, through a link or `..` too, and each path read in its turn, in the order given, before anything is judged.
 
 use output::{Checked, FileUnreadable, NoFile, ProgramRefusal};
 
@@ -180,4 +180,25 @@ fn an_earlier_path_that_is_not_read_refuses_before_a_later_one_where_nothing_sta
     let unreadable = |path| ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path });
     assert_eq!(file_first, Err(unreadable(at(&bytes))));
     assert_eq!(lock_first, Err(unreadable(at(&lock))));
+}
+
+/// A document that two paths give is taken once where the system resolves them to the same file, through `..` or through a link to its folder, whatever the paths' texts.
+///
+/// Scenario: a folder `d` holds one document, and `link` is a symbolic link to `d`; `check` is given `d/a.workflow.json` and `d/../d/a.workflow.json`, then `d/a.workflow.json` and `link/a.workflow.json`.
+///
+/// Expected behavior:
+/// - each time, it checked one document.
+#[test]
+fn a_document_that_two_paths_give_through_a_link_or_dot_dot_is_taken_once() {
+    let folder = folder("adttpgtalodditao");
+    let document = written(&folder, "d/a.workflow.json", plain("a"));
+    std::os::unix::fs::symlink(folder.join("d"), folder.join("link")).unwrap();
+    let up = folder.join("d/../d/a.workflow.json");
+    let linked = folder.join("link/a.workflow.json");
+
+    let through_up = checked(&[&document, &up], &folder);
+    let through_link = checked(&[&document, &linked], &folder);
+
+    assert_eq!(through_up, Ok(Checked { documents: 1 }));
+    assert_eq!(through_link, Ok(Checked { documents: 1 }));
 }
