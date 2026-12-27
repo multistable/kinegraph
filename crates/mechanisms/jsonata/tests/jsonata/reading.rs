@@ -102,18 +102,20 @@ fn an_index_into_a_value_that_is_no_list_reads_it_as_a_list_of_one() {
     assert_eq!(read("note[1]", &data), None);
 }
 
-/// `jsonata-core` gives nothing for a filter of indexes on a path that reaches nothing, where `JSONata` gives one missing value for each index that is 0, which JSON writes as a list of nulls. This holds the crate's values of today; a release that gives `JSONata`'s values makes this check fail.
+/// `jsonata-core` gives nothing for a filter of indexes on a path that reaches nothing, where `JSONata` gives a missing value for each index that comes to 0, which `0`, a fraction below 1 and `-1` do, and JSON writes them as a list of nulls. This holds the crate's values of today; a release that gives `JSONata`'s values makes this check fail.
 ///
-/// Scenario: `a.b[[0, 0]]`, parsed as an expression and evaluated over an object whose `a` is an empty object.
+/// Scenario: `a.b[[0, 0]]` and `a.b[[-1, 0.5]]`, each parsed as an expression and evaluated over an object whose `a` is an empty object.
 ///
 /// Expected behavior:
-/// - it gives nothing.
+/// - each gives nothing.
 #[test]
 fn indexes_on_a_path_to_nothing_give_nothing() {
-    let expression = Expression::parse("a.b[[0, 0]]", BOUNDS).unwrap();
+    for text in ["a.b[[0, 0]]", "a.b[[-1, 0.5]]"] {
+        let expression = Expression::parse(text, BOUNDS).unwrap();
 
-    // `JSONata`: two missing values, which JSON writes as `[null, null]`.
-    assert_eq!(expression.evaluate(&json!({"a": {}})), Ok(None));
+        // `JSONata`: two missing values, which JSON writes as `[null, null]`.
+        assert_eq!(expression.evaluate(&json!({"a": {}})), Ok(None), "{text}");
+    }
 }
 
 /// A key that reaches into a list is read in each of its items, and where one item alone has it, its value is given alone.
