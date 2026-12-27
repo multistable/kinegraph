@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The calls in a space of a server that the built program runs: runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, each answered by its route once the judge admitted it, and judged before it is answered; and `deploy`'s body, read to its own bound through the program, and read whole where it is refused.
+//! The calls in a space of a server that the built program runs: runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, each answered by its route once the judge admitted it, and judged before it is answered; a deployment stamped with the server's clock; and `deploy`'s body, read to its own bound through the program, and read whole where it is refused.
 //!
 //! Each server is in a folder of the test's own, so its store is its own. A deployment is the thin workflow of the runner port's cases, with the manifest of its refund, which states a `timeout_seconds` of a day.
 
 use std::fs;
 use std::path::Path;
 
+use graphs::Instant;
+use runner::Clock as _;
+use runs_clock::SystemClock;
 use serde_json::{Value, json};
 
 use crate::running::{Answer, DEVELOPMENT, Running, declared, posted, take, thin, thin_big};
@@ -124,6 +127,41 @@ fn each_call_in_a_space_is_answered_by_its_route() {
             (200, json!({"verdict": "unknown"}))
         );
     }
+}
+
+/// The server stamps a deployment with its clock, read as it takes the request: the instant that the deployment is read back with lies between a reading of the clock before the request and one after its answer.
+///
+/// Scenario: in a server in development, the clock is read; `deploy` of the thin workflow is asked in `shop`; the clock is read again; and the deployment is read back by the number that `deploy` answered.
+///
+/// Expected behavior:
+/// - `deploy` is 200 with the number 1, and `deployment` of it is 200;
+/// - its `made_at` is no earlier than the first reading and no later than the second.
+#[test]
+fn a_deployment_is_stamped_with_the_server_s_clock_as_it_is_taken() {
+    let (_running, address) = Running::ready_in(&folder("in-space-clock"), &DEVELOPMENT);
+
+    let before = SystemClock.now();
+    let deploy = posted(
+        address,
+        "releases/deploy",
+        "",
+        thin_deployment().to_string().as_bytes(),
+    );
+    let after = SystemClock.now();
+    let number = &deploy.json()["number"];
+    let body = json!({"number": number}).to_string();
+    let deployment = posted(address, "releases/deployment", "", body.as_bytes());
+    let read_back = deployment.json();
+    let made_at: Instant = read_back["made_at"].as_str().unwrap().parse().unwrap();
+
+    assert_eq!(
+        (deploy.status, number, deployment.status),
+        (200, &json!(1), 200)
+    );
+    assert!(
+        before <= made_at && made_at <= after,
+        "{before} {made_at} {after}"
+    );
 }
 
 /// Each call in a space is judged before it is answered (API §3): a caller with no credential is `unauthenticated`, a credential for another space finds no space, and each call needs its permission.
