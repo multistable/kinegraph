@@ -2,6 +2,7 @@
 //! `kinds list` and `kinds show`: the manifests of a folder's lock file, a page at a time in the order of kind and then of version, or one whole; and what each refuses.
 
 use std::fs;
+use std::path::Path;
 
 use kinegraph_cli_graphs::Leaf;
 use output::{KindFrom, NoKind, ProgramRefusal};
@@ -78,33 +79,38 @@ fn the_list_is_in_the_order_of_kind_and_version_as_text() {
     );
 }
 
-/// A page holds at most `--limit` items, and where more are left, or fewer fit, gives `next`, the last item's kind and version, and a next action that asks for the page after it; `--after` takes any kind with its version, held or not.
+/// A page holds at most `--limit` items, and where more are left, or fewer fit, gives `next`, the last item's kind and version, and a next action that asks for the page after it, of the folder that the leaf read as the system resolves it, as one shell word, whether the caller named it relative to where the program was started or named none; `--after` takes any kind with its version, held or not.
 ///
-/// Scenario: `kinds list` of a folder of three manifests runs with `--limit 2`; then with `--after shop.a@2`; then with `--after shop.a@3`, which the list does not hold; then without a limit, of which a page of one item is taken, as where only one fits the line.
+/// Scenario: in a folder whose name holds a space and an apostrophe, and which holds three manifests, `kinds list` runs with `--limit 2`, given the folder by its name relative to the folder above it, in which the program was started; then started in the folder itself and given none, with `--limit 2`; then with `--after shop.a@2`; then with `--after shop.a@3`, which the list does not hold; then without a limit, of which a page of one item is taken, as where only one fits the line.
 ///
 /// Expected behavior:
-/// - the first page is `shop.a@10` and `shop.a@2`, with `next` `shop.a@2` and the next action `kinegraph kinds list <folder> --limit 2 --after shop.a@2`;
-/// - the second and the third are `shop.b@1` alone, with no `next`;
+/// - the first page is `shop.a@10` and `shop.a@2`, with `next` `shop.a@2` and the next action `kinegraph kinds list <folder> --limit 2 --after shop.a@2`, the folder as the system resolves it, in single quotes, its apostrophe written `'\''`;
+/// - the page of the folder given none has the same next action;
+/// - the third and the fourth are `shop.b@1` alone, with no `next`;
 /// - the page of one is `shop.a@10`, with `next` `shop.a@10`.
 #[test]
 fn a_page_gives_next_where_more_are_left_and_after_goes_on_from_any_place() {
-    let folder = three("paged");
-    let word = folder.to_string_lossy().into_owned();
+    let folder = three("paged it's");
+    let (started, name) = (folder.parent().unwrap(), Path::new("paged it's"));
 
-    let first = listed(Some(&folder), &json!({"limit": 2}), &folder).unwrap();
+    let first = listed(Some(name), &json!({"limit": 2}), started).unwrap();
+    let unnamed = listed(None, &json!({"limit": 2}), &folder).unwrap();
     let after = listed(Some(&folder), &json!({"after": "shop.a@2"}), &folder).unwrap();
     let between = listed(Some(&folder), &json!({"after": "shop.a@3"}), &folder).unwrap();
     let all = listed(Some(&folder), &json!({}), &folder).unwrap();
 
-    let action = format!("kinegraph kinds list {word} --limit 2 --after shop.a@2");
-    assert_eq!(
-        named(&first, first.count()),
-        (
-            vec!["shop.a@10".to_owned(), "shop.a@2".to_owned()],
-            Some("shop.a@2".to_owned()),
-            vec![action]
-        )
+    let word = fs::canonicalize(&folder)
+        .unwrap()
+        .to_string_lossy()
+        .replace('\'', "'\\''");
+    let action = format!("kinegraph kinds list '{word}' --limit 2 --after shop.a@2");
+    let paged = (
+        vec!["shop.a@10".to_owned(), "shop.a@2".to_owned()],
+        Some("shop.a@2".to_owned()),
+        vec![action],
     );
+    assert_eq!(named(&first, first.count()), paged);
+    assert_eq!(named(&unnamed, unnamed.count()), paged);
     for page in [&after, &between] {
         assert_eq!(
             named(page, page.count()),

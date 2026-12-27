@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinds list [<folder>] [--limit <limit>] [--after <after>]`: the manifests that the check holds a document of the folder to, a page at a time (project §4, command line §10).
 //!
-//! The list is in the order of kind and then of version, each compared as text, and begins after `--after`, any kind with its version, whether the list holds it or not; a page holds at most `--limit` items, 50 where none is given. Each item holds its manifest's `kind`, `version` and `shape`, its `description` carried as a line carries a text that the caller gave, left out where the manifest holds none that is text, its `digest` and where it comes from. Where more are left, or the items asked for do not fit the line, the page gives `next`, the kind and version of its last item, and a next action that asks for the page after it; a page of no item, where not even one fits, gives neither. The twelve kinds of the kinds page and `on_webhook` have no manifest, so the list holds none of them; the page that states them is printed by no leaf of this build, so no next action names it.
+//! The list is in the order of kind and then of version, each compared as text, and begins after `--after`, any kind with its version, whether the list holds it or not; a page holds at most `--limit` items, 50 where none is given. Each item holds its manifest's `kind`, `version` and `shape`, its `description` carried as a line carries a text that the caller gave, left out where the manifest holds none that is text, its `digest` and where it comes from. Where more are left, or the items asked for do not fit the line, the page gives `next`, the kind and version of its last item, and a next action that asks for the page after it, of the folder that the leaf read, as the system resolves it; a page of no item, where not even one fits, gives neither. The twelve kinds of the kinds page and `on_webhook` have no manifest, so the list holds none of them; the page that states them is printed by no leaf of this build, so no next action names it.
 
 use std::cmp::Ordering;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use check::Manifest;
 use cli_runtime::{Expected, cut, path_judged, shell_word};
@@ -100,7 +100,7 @@ pub struct Listed {
     items: Vec<ListedKind>,
     /// Whether the list holds more after them.
     more: bool,
-    /// The words of the invocation that asks for the page after one, before its `--after`: the program's, the leaf's, the folder and the limit, as the caller gave them.
+    /// The words of the invocation that asks for the page after one, before its `--after`: the program's, the leaf's, the folder that the leaf read, as the system resolves it, and the limit where the caller gave one.
     asked: String,
 }
 
@@ -154,7 +154,7 @@ pub(crate) fn ran(
     Ok(Listed {
         items: page,
         more,
-        asked: asked(args),
+        asked: asked(&read, args),
     })
 }
 
@@ -178,12 +178,10 @@ fn item(manifest: &Manifest) -> ListedKind {
     }
 }
 
-/// Returns the words of the invocation that asks for a page after one, before its `--after`: the program's, the leaf's, then the folder and the limit where the caller gave them, each as one shell word.
-fn asked(args: &Map<String, Value>) -> String {
-    let mut words = format!("{PROGRAM} {PATH}");
-    if let Some(folder) = args.get("folder").and_then(Value::as_str) {
-        words = format!("{words} {}", shell_word(folder));
-    }
+/// Returns the words of the invocation that asks for a page after one, before its `--after`: the program's, the leaf's, then `read`, the folder that the leaf read, as the system resolves it, whether or not the caller named one, and the limit where the caller gave one, each as one shell word (command line §10 item 6).
+fn asked(read: &Path, args: &Map<String, Value>) -> String {
+    let folder = shell_word(&read.to_string_lossy());
+    let mut words = format!("{PROGRAM} {PATH} {folder}");
     if let Some(limit) = args.get("limit").and_then(Value::as_u64) {
         words = format!("{words} --limit {limit}");
     }
