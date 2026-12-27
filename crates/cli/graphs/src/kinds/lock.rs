@@ -92,36 +92,37 @@ pub(crate) fn form(member: &str, value: &str) -> Result<Value, Expected> {
     Ok(Value::String(value.to_owned()))
 }
 
-/// Returns what the leaf gives when it runs with `args`, a relative folder read from the folder that `folder` gives: the lock file, how many manifests it holds, and whether this invocation wrote it.
+/// Returns what the leaf gives when it runs with `args`, a relative folder read from the folder that `folder` gives, within its time of 600 seconds: the lock file, how many manifests it holds, and whether this invocation wrote it.
 ///
 /// # Errors
 ///
-/// The leaf's refusal, in project §4's order: of its folder, of the project file, `manifests_not_given`, `leaf_timed_out`, `lock_stale` with `--check`, and `write_refused`.
+/// The leaf's refusal, as [`locked`] gives it.
 pub(crate) fn ran(
     args: &Map<String, Value>,
     folder: &dyn Fn() -> Option<PathBuf>,
 ) -> Result<LockedKinds, ProgramRefusal> {
+    locked(args, folder, Duration::from_secs(u64::from(TIMEOUT.get())))
+}
+
+/// Returns what `kinds lock` gives when it runs with `args`, a relative folder read from the folder that `folder` gives, its programs sharing `time`: the lock file, how many manifests it holds, and whether this invocation wrote it. The leaf gives its own time, 600 seconds.
+///
+/// # Errors
+///
+/// The leaf's refusal, in project §4's order: of its folder, of the project file, `manifests_not_given`, `leaf_timed_out` with `time` in whole seconds, `lock_stale` with `--check`, and `write_refused`.
+pub fn locked(
+    args: &Map<String, Value>,
+    folder: &dyn Fn() -> Option<PathBuf>,
+    time: Duration,
+) -> Result<LockedKinds, ProgramRefusal> {
     let folder = folder_of(args, folder)?;
     let checking = args.get("check").and_then(Value::as_bool) == Some(true);
-    let given = given(&project(&folder)?)?;
+    let given = given(&project(&folder)?, time)?;
     let path = folder.join(LOCK_FILE);
     let stale = stale(&given, &folder);
     match stale {
         Some(stale) if checking => Err(ProgramRefusal::LockStale(Box::new(stale.refusal(&path)))),
         stale => written(&path, &given, stale.as_ref()),
     }
-}
-
-/// Returns what `kinds lock` of the project's folder `folder` gives without `--check`: the lock file, written where it is not what the workers' programs give, and how many manifests it holds.
-///
-/// # Errors
-///
-/// The refusals of `kinds lock` but `lock_stale`, in its order: of the folder, of the project file, `manifests_not_given`, `leaf_timed_out` and `write_refused`.
-pub fn locked(folder: &Path) -> Result<LockedKinds, ProgramRefusal> {
-    let folder = folder_of(&Map::new(), &|| Some(folder.to_owned()))?;
-    let given = given(&project(&folder)?)?;
-    let stale = stale(&given, &folder);
-    written(&folder.join(LOCK_FILE), &given, stale.as_ref())
 }
 
 /// Returns the result of the lock file at `path`, which holds `given`, written where it is `stale`, how it differs from them.
@@ -158,13 +159,13 @@ fn text(given: &LockFile) -> String {
     text
 }
 
-/// Returns the lock file that the workers' programs of `project` give together, each started in its order within the leaf's time.
+/// Returns the lock file that the workers' programs of `project` give together, each started in its order within `time`, which they share.
 ///
 /// # Errors
 ///
-/// `manifests_not_given` of the first program that gives none, and `leaf_timed_out` where the time is up before every program has ended.
-fn given(project: &Project) -> Result<LockFile, ProgramRefusal> {
-    let patience = Patience::new(Duration::from_secs(u64::from(TIMEOUT.get())));
+/// `manifests_not_given` of the first program that gives none, and `leaf_timed_out`, with `time` in whole seconds, where the time is up before every program has ended.
+fn given(project: &Project, time: Duration) -> Result<LockFile, ProgramRefusal> {
+    let patience = Patience::new(time);
     let mut manifests: Vec<Manifest> = Vec::new();
     for worker in &project.workers {
         let command = worker.command();
@@ -180,7 +181,7 @@ fn given(project: &Project) -> Result<LockFile, ProgramRefusal> {
             Heard::NotStarted => return Err(refused(NotGivenWhy::NotStarted, Said::default())),
             Heard::TimeUp { said: _ } => {
                 return Err(ProgramRefusal::LeafTimedOut(LeafTimedOut {
-                    timeout_seconds: TIMEOUT.get(),
+                    timeout_seconds: u32::try_from(time.as_secs()).unwrap_or(u32::MAX),
                 }));
             }
         };

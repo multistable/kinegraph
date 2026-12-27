@@ -2,11 +2,12 @@
 //! `kinds lock`: the lock file written from what the workers' programs give, once; with `--check`, judged and never written; and its refusals, in project §4's order.
 
 use std::fs;
+use std::time::Duration;
 
 use kinegraph_cli_graphs::Leaf;
 use output::{
-    FileRefused, InvalidArgument, LockStale, LockedKinds, ManifestsNotGiven, NoFile, NotGivenWhy,
-    ProgramRefusal,
+    FileRefused, InvalidArgument, LeafTimedOut, LockStale, LockedKinds, ManifestsNotGiven, NoFile,
+    NotGivenWhy, ProgramRefusal,
 };
 use serde_json::{Map, Value};
 
@@ -386,4 +387,32 @@ fn a_long_key_of_the_project_file_is_refused_on_one_line() {
         "{}",
         text.len()
     );
+}
+
+/// A program that has not ended when the leaf's time is up refuses the leaf as `leaf_timed_out`, with the time that the leaf was given.
+///
+/// Scenario: a project's one program is `/bin/sh` waiting 30 seconds; `kinds lock` runs within a time of one second.
+///
+/// Expected behavior:
+/// - it is refused as `leaf_timed_out`, with `timeout_seconds` 1;
+/// - no lock file is written.
+#[test]
+fn a_program_past_the_time_refuses_the_leaf_as_timed_out() {
+    let folder = folder("timedout");
+    let waiting = ["/bin/sh", "-c", "exec sleep 30"].map(str::to_owned);
+    project(&folder, &[waiting.to_vec()]);
+    let args = Map::from_iter([(
+        "folder".to_owned(),
+        Value::from(folder.to_string_lossy().into_owned()),
+    )]);
+
+    let refused = kinegraph_cli_graphs::locked(&args, &|| None, Duration::from_secs(1));
+
+    assert_eq!(
+        refused,
+        Err(ProgramRefusal::LeafTimedOut(LeafTimedOut {
+            timeout_seconds: 1
+        }))
+    );
+    assert!(!folder.join("kinds.lock.json").exists());
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds.
+//! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line.
 
 use std::path::Path;
 use std::process::Command;
@@ -162,5 +162,76 @@ fn an_author_s_first_session() {
     assert_eq!(
         (&shown["manifest"], &shown["digest"]),
         (&written["kinds"][0], &item["digest"])
+    );
+}
+
+/// Returns the manifest of the effect `kind` at version 1, which says `description`, as a lock file lists it.
+fn effect(kind: &str, description: &str) -> String {
+    format!(
+        r#"{{"manifest":1,"kind":"{kind}","version":"1","shape":"effect","description":"{description}","config":{{"type":"object","additionalProperties":false}},"ports":{{"main":{{"schema":{{"type":"object"}}}}}}}}"#
+    )
+}
+
+/// `kinds show`, through the program, writes its result whole to the file of `--out`, as one JSON value, and its line holds the file in place of the result; a manifest that does not fit the line gives its digest and where it comes from alone, with `result_cut`.
+///
+/// Scenario: a folder `shown` holds a lock file of `shop.short@1` and of `shop.long@1`, whose description is 20,000 characters; from the folder above it, `kinds show shop.short@1 shown --out shown.json` is given, then `kinds show shop.long@1 shown`.
+///
+/// Expected behavior:
+/// - the first exits 0, and its result holds `out`, the file as the system resolves it, `bytes`, the file's size, and `sha256`, a digest, and nothing else; the file holds one JSON value, the manifest whole, its `digest` and `from` `lock`;
+/// - the second exits 0, with `result_cut` `true`, and its result holds `digest` and `from` `lock` alone.
+#[test]
+fn kinds_show_writes_its_out_file_and_cuts_a_manifest_that_does_not_fit() {
+    let session = folder("kinds_show_out_and_cut");
+    let shown = session.join("shown");
+    std::fs::create_dir(&shown).unwrap();
+    let short = effect("shop.short", "Short.");
+    let long = effect("shop.long", &"d".repeat(20_000));
+    std::fs::write(
+        shown.join("kinds.lock.json"),
+        format!("{{\"lock\":1,\"kinds\":[{long},{short}]}}\n"),
+    )
+    .unwrap();
+
+    let (out, out_exit) = ran(
+        &[
+            "kinds",
+            "show",
+            "shop.short@1",
+            "shown",
+            "--out",
+            "shown.json",
+        ],
+        &session,
+    );
+    let (cut, cut_exit) = ran(&["kinds", "show", "shop.long@1", "shown"], &session);
+
+    let file = std::fs::canonicalize(&session).unwrap().join("shown.json");
+    let bytes = std::fs::read(&file).unwrap();
+    let result = out["result"].as_object().unwrap();
+    assert_eq!(out_exit, Some(0));
+    assert_eq!(
+        (&result["out"], &result["bytes"], result.len()),
+        (&json!(file.to_string_lossy()), &json!(bytes.len()), 3)
+    );
+    let sha256 = result["sha256"].as_str().unwrap();
+    assert!(
+        sha256.starts_with("sha256:") && sha256.len() == 71,
+        "{sha256}"
+    );
+    let whole: Value = serde_json::from_slice(&bytes).unwrap();
+    let manifest: Value = serde_json::from_str(&short).unwrap();
+    assert_eq!(
+        (
+            &whole["manifest"],
+            &whole["from"],
+            whole["digest"].is_string()
+        ),
+        (&manifest, &json!("lock"), true)
+    );
+    assert_eq!((cut_exit, &cut["result_cut"]), (Some(0), &json!(true)));
+    let result = cut["result"].as_object().unwrap();
+    assert_eq!(
+        (result.len(), &result["from"], result["digest"].is_string()),
+        (2, &json!("lock"), true)
     );
 }
