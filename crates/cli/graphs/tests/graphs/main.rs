@@ -6,4 +6,11 @@ mod aids;
 #[cfg(test)]
 mod judging;
 #[cfg(test)]
+#[path = "../../../../utils/sqlite/tests/sqlite/files.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the tests of `check` give no busy time, and take its folders alone"
+)]
+mod shared;
+#[cfg(test)]
 mod taking;

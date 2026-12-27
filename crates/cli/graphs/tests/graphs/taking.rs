@@ -3,7 +3,8 @@
 
 use output::{Checked, FileUnreadable, NoFile, ProgramRefusal};
 
-use crate::aids::{at, checked, coloured, folder, plain, written};
+use crate::aids::{at, checked, coloured, plain, written};
+use crate::shared::folder;
 
 /// A file that `check` is given is a document, whatever its name.
 ///

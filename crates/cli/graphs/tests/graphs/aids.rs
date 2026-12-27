@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of `check` share: a folder of each test's own, the files written into it, the texts of a document and of a lock file, and the leaf run over paths as the program runs it.
+//! What the tests of `check` share: the files written into a folder of each test's own, whose name is the initials of the test's name so that the paths that the leaf gives stay short enough to be carried whole, the texts of a document and of a lock file, and the leaf run over paths as the program runs it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,18 +10,6 @@ use serde_json::{Map, Value};
 
 /// A lock file that holds the manifest of `shop.refund@1`, an effect.
 pub(crate) const LOCK: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string"}},"required":["order_id"],"additionalProperties":false},"ports":{"main":{"schema":{"type":"object","properties":{"refund_id":{"type":"string"}},"required":["refund_id"]}}},"failures":{"shop.busy":{"description":"The desk is closed."}}}]}"#;
-
-/// Returns a folder of a test's own, `name`, the initials of the test's name, so that the paths that the leaf gives stay short enough to be carried whole; under cargo's own temporary folder, empty.
-pub(crate) fn folder(name: &str) -> PathBuf {
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(env!("CARGO_PKG_NAME"))
-        .join(name);
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    folder
-}
 
 /// Writes `bytes` at `name` under `folder`, making the folders on the way, and returns its path.
 pub(crate) fn written(folder: &Path, name: &str, bytes: impl AsRef<[u8]>) -> PathBuf {

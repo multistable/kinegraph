@@ -3,7 +3,8 @@
 
 use output::{Checked, FileUnreadable, ProgramRefusal};
 
-use crate::aids::{LOCK, at, checked, coloured, folder, found, plain, refunding, written};
+use crate::aids::{LOCK, at, checked, coloured, found, plain, refunding, written};
+use crate::shared::folder;
 
 /// A document with findings is refused as `document_refused`, with how many there are and every one, each holding as `file` its file's path as the system resolves it, with its line and its column.
 ///
