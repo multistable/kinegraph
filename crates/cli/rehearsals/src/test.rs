@@ -136,6 +136,7 @@ pub(crate) fn described() -> Fields {
     });
     let errors = [
         ProgramReason::UnknownOption,
+        ProgramReason::InvalidVariable,
         ProgramReason::InvalidArgument,
         ProgramReason::NoFile,
         ProgramReason::ReadRefused,

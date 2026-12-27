@@ -223,6 +223,7 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: &[ProgramReaso
     };
     let errors = [
         ProgramReason::UnknownOption,
+        ProgramReason::InvalidVariable,
         ProgramReason::InvalidArgument,
         ProgramReason::SettingsRefused,
         ProgramReason::NoFile,
@@ -258,6 +259,7 @@ fn describing() -> Fields {
     });
     let errors = [
         ProgramReason::UnknownOption,
+        ProgramReason::InvalidVariable,
         ProgramReason::InvalidArgument,
         ProgramReason::UnknownLeaf,
     ];
