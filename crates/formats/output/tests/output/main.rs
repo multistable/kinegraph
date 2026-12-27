@@ -43,6 +43,7 @@ mod line {
     mod events;
     mod later;
     mod lines;
+    mod project;
     pub(crate) mod readers;
     mod reasons;
     mod refusals;

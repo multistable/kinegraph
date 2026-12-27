@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The refusals of the reasons of project §7, as the walk of every refusal lists them after `write_refused`.
+
+use graphs::KindAndVersion;
+use kinegraph_output::{
+    LockStale, ManifestsNotGiven, NoKind, NotGivenWhy, PathTaken, ProgramRefusal, ProjectRefused,
+};
+use runs::{Found, Violation};
+
+/// Returns the refusal that the test lists after `refusal`, from `write_refused` on, as the walk of every refusal does: those of the leaves that work on a project (project §7), `manifests_not_given` twice, since its `status` and its `kind` are of two cases of its `why`.
+pub(crate) fn after_a_write(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
+    let path = "/srv/refunds/kinegraph.toml".to_owned();
+    let command = vec!["./worker".to_owned(), "--manifests".to_owned()];
+    let next = match refusal {
+        ProgramRefusal::WriteRefused(_) => ProgramRefusal::PathTaken(PathTaken { path }),
+        ProgramRefusal::PathTaken(_) => ProgramRefusal::ProjectRefused(Box::new(ProjectRefused {
+            path,
+            violation: Violation {
+                at: "/workers/0/cmd".parse().unwrap(),
+                expected: "no key of this name".to_owned(),
+                found: Found::Array,
+            },
+        })),
+        ProgramRefusal::ProjectRefused(_) => {
+            ProgramRefusal::ManifestsNotGiven(Box::new(ManifestsNotGiven {
+                command,
+                why: NotGivenWhy::Ended { status: Some(2) },
+                said: Some(vec!["no such kind".to_owned()]),
+                said_count: Some(1),
+            }))
+        }
+        ProgramRefusal::ManifestsNotGiven(given)
+            if matches!(given.why, NotGivenWhy::Ended { status: _ }) =>
+        {
+            ProgramRefusal::ManifestsNotGiven(Box::new(ManifestsNotGiven {
+                command,
+                why: NotGivenWhy::Differs {
+                    kind: KindAndVersion::written("shop.refund@1").unwrap(),
+                },
+                said: None,
+                said_count: None,
+            }))
+        }
+        ProgramRefusal::ManifestsNotGiven(_) => ProgramRefusal::LockStale(Box::new(LockStale {
+            path: "/srv/refunds/kinds.lock.json".to_owned(),
+            added: vec!["shop.refund@2".to_owned()],
+            changed: Vec::new(),
+            removed: vec!["shop.refund@1".to_owned()],
+            added_count: 1,
+            changed_count: 0,
+            removed_count: 1,
+        })),
+        ProgramRefusal::LockStale(_) => ProgramRefusal::NoKind(NoKind {
+            kind: "shop.refnud@1".to_owned(),
+        }),
+        ProgramRefusal::NoKind(_)
+        | ProgramRefusal::InvalidWord(_)
+        | ProgramRefusal::UnknownLeaf(_)
+        | ProgramRefusal::UnknownOption(_)
+        | ProgramRefusal::InvalidVariable(_)
+        | ProgramRefusal::InvalidArgument(_)
+        | ProgramRefusal::Unconfirmed(_)
+        | ProgramRefusal::NoSpace
+        | ProgramRefusal::CredentialUnusable(_)
+        | ProgramRefusal::NoFile(_)
+        | ProgramRefusal::ReadRefused(_)
+        | ProgramRefusal::FileUnreadable(_)
+        | ProgramRefusal::SettingsRefused(_)
+        | ProgramRefusal::StoreRefused(_)
+        | ProgramRefusal::StoreUnreachable(_)
+        | ProgramRefusal::ListenRefused(_)
+        | ProgramRefusal::ServerUnreachable(_)
+        | ProgramRefusal::ServerUnverified(_)
+        | ProgramRefusal::LeafTimedOut(_)
+        | ProgramRefusal::NotReady(_)
+        | ProgramRefusal::UnchangedRetry(_)
+        | ProgramRefusal::ReplyUnread(_)
+        | ProgramRefusal::DocumentRefused(_)
+        | ProgramRefusal::ScenarioRefused(_)
+        | ProgramRefusal::NotPassed(_) => return None,
+    };
+    Some(next)
+}

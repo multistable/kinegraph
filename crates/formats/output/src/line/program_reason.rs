@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program's own reasons: every fixed name of why the program refuses an invocation where no server gave a problem, in one closed sum of the reasons that this build knows (command line §5).
 //!
-//! Each reason has one [`Code`], one [`Answers`], a message, a fix, and the keys of its details. The message and the fix are the same each time, and stand in `program_reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`ProgramReason`], its place in [`ProgramReason::ALL`], and an arm in each `match` here and in `program_reason/texts.rs`, which the compiler asks for. The test `the_programs_reasons_are_section_5s_table` holds the list to the table of `docs/spec/cli.md` §5, and `no_name_is_both_the_programs_and_the_apis` holds the two lists apart, so that a reason's name says whose it is.
+//! Each reason has one [`Code`], one [`Answers`], a message, a fix, and the keys of its details. The message and the fix are the same each time, and stand in `program_reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`ProgramReason`], its place in [`ProgramReason::ALL`], and an arm in each `match` here and in `program_reason/texts.rs`, which the compiler asks for. The test `the_programs_reasons_are_section_5s_table` holds the list to the table of `docs/spec/cli.md` §5 and then to that of `docs/spec/project.md` §7, and `no_name_is_both_the_programs_and_the_apis` holds the two lists apart, so that a reason's name says whose it is.
 
 mod texts;
 
@@ -73,11 +73,21 @@ pub enum ProgramReason {
     NotPassed,
     /// The system refuses a write that the leaf was asked to make.
     WriteRefused,
+    /// `init` would make a folder where a file or a folder stands (project §7).
+    PathTaken,
+    /// A project file is TOML and is not what project §2 states.
+    ProjectRefused,
+    /// A worker's program, started with `--manifests`, did not give a lock file as manifest §5 says.
+    ManifestsNotGiven,
+    /// `kinds lock --check` finds that the lock file is not what `kinds lock` would write.
+    LockStale,
+    /// `kinds show` is asked for a kind of which neither the build nor the folder's lock file holds a manifest.
+    NoKind,
 }
 
 impl ProgramReason {
-    /// Every reason, in the order of the page's table.
-    pub const ALL: [Self; 25] = [
+    /// Every reason, in the order of the command line's table and then of project §7's.
+    pub const ALL: [Self; 30] = [
         Self::InvalidWord,
         Self::UnknownLeaf,
         Self::UnknownOption,
@@ -103,6 +113,11 @@ impl ProgramReason {
         Self::ScenarioRefused,
         Self::NotPassed,
         Self::WriteRefused,
+        Self::PathTaken,
+        Self::ProjectRefused,
+        Self::ManifestsNotGiven,
+        Self::LockStale,
+        Self::NoKind,
     ];
 
     /// Returns the reason's name, as the line's `error` writes it.
@@ -134,6 +149,11 @@ impl ProgramReason {
             Self::ScenarioRefused => "scenario_refused",
             Self::NotPassed => "not_passed",
             Self::WriteRefused => "write_refused",
+            Self::PathTaken => "path_taken",
+            Self::ProjectRefused => "project_refused",
+            Self::ManifestsNotGiven => "manifests_not_given",
+            Self::LockStale => "lock_stale",
+            Self::NoKind => "no_kind",
         }
     }
 
@@ -155,21 +175,24 @@ impl ProgramReason {
             | Self::Unconfirmed
             | Self::NoSpace
             | Self::CredentialUnusable => Code::Usage,
-            Self::NoFile => Code::NotFound,
+            Self::NoFile | Self::NoKind => Code::NotFound,
             Self::ReadRefused
             | Self::StoreRefused
             | Self::ListenRefused
             | Self::ServerUnverified
             | Self::UnchangedRetry
-            | Self::WriteRefused => Code::Refused,
+            | Self::WriteRefused
+            | Self::PathTaken => Code::Refused,
             Self::FileUnreadable
             | Self::SettingsRefused
             | Self::DocumentRefused
-            | Self::ScenarioRefused => Code::InvalidInput,
+            | Self::ScenarioRefused
+            | Self::ProjectRefused
+            | Self::ManifestsNotGiven => Code::InvalidInput,
             Self::StoreUnreachable | Self::ServerUnreachable | Self::LeafTimedOut => {
                 Code::Transient
             }
-            Self::NotReady | Self::ReplyUnread | Self::NotPassed => Code::Generic,
+            Self::NotReady | Self::ReplyUnread | Self::NotPassed | Self::LockStale => Code::Generic,
         }
     }
 
@@ -200,7 +223,12 @@ impl ProgramReason {
             | Self::DocumentRefused
             | Self::ScenarioRefused
             | Self::NotPassed
-            | Self::WriteRefused => Answers::Caller,
+            | Self::WriteRefused
+            | Self::PathTaken
+            | Self::ProjectRefused
+            | Self::ManifestsNotGiven
+            | Self::LockStale
+            | Self::NoKind => Answers::Caller,
         }
     }
 
@@ -216,7 +244,7 @@ impl ProgramReason {
             Self::Unconfirmed => &["would"],
             Self::NoSpace => &[],
             Self::CredentialUnusable => &["source", "why"],
-            Self::NoFile => &["path"],
+            Self::NoFile | Self::PathTaken => &["path"],
             Self::ReadRefused | Self::WriteRefused => &["path", "why"],
             Self::FileUnreadable => &["path", "why", "line", "column"],
             Self::SettingsRefused => &["count", "settings"],
@@ -232,6 +260,18 @@ impl ProgramReason {
             Self::DocumentRefused => &["count", "findings"],
             Self::ScenarioRefused => &["count", "scenarios"],
             Self::NotPassed => &["passed", "not_passed", "scenarios"],
+            Self::ProjectRefused => &["path", "violation"],
+            Self::ManifestsNotGiven => &["command", "why", "status", "kind", "said", "said_count"],
+            Self::LockStale => &[
+                "path",
+                "added",
+                "changed",
+                "removed",
+                "added_count",
+                "changed_count",
+                "removed_count",
+            ],
+            Self::NoKind => &["kind"],
         }
     }
 }

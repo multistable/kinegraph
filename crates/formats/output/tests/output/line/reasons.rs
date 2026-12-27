@@ -1,18 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's own reasons against the command line's table, and beside the API's.
+//! The program's own reasons against the command line's table and the project page's, and beside the API's.
 
-use kinegraph_output::{Answers, CredentialSource, ListenWhy, ProgramReason, Reason};
+use kinegraph_output::{Answers, CredentialSource, ListenWhy, NotGivenWhy, ProgramReason, Reason};
 
 use crate::tables::{quoted, table};
 
 /// The page that states the program's reasons, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 
-/// Returns the texts that a reason's cell of keys quotes as values, and not as keys, each beside its reason, as the types name them: where `credential_unusable`'s `source` is, and the cases of `listen_refused`'s `why`. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
+/// The page that states the reasons of the leaves that work on a project, as the repository holds it.
+const PROJECT: &str = include_str!("../../../../../../docs/spec/project.md");
+
+/// Returns the texts that a reason's cell of keys quotes as values, or as other words, and not as keys, each beside its reason, as the types name them: where `credential_unusable`'s `source` is, the cases of `listen_refused`'s `why` and of `manifests_not_given`'s, and the leaf `dev` and the field `details`, which that cell names. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
 fn values() -> Vec<(&'static str, &'static str)> {
     let sources = CredentialSource::ALL.map(|source| ("credential_unusable", source.name()));
     let whys = ListenWhy::ALL.map(|why| ("listen_refused", why.name()));
-    [sources.as_slice(), whys.as_slice()].concat()
+    let not_given = NotGivenWhy::WHYS.map(|why| ("manifests_not_given", why));
+    let named = [
+        ("manifests_not_given", "dev"),
+        ("manifests_not_given", "details"),
+    ];
+    [
+        sources.as_slice(),
+        whys.as_slice(),
+        not_given.as_slice(),
+        named.as_slice(),
+    ]
+    .concat()
 }
 
 /// A reason as one side states it: its name, code, who answers it and the keys of its details.
@@ -65,24 +79,29 @@ fn typed() -> Vec<Stated> {
         .collect()
 }
 
-/// The program's reasons are those of the command line's table, in its order, each with its code, who answers it and the keys of its details.
+/// Returns the rows of the two tables of the program's reasons, the command line's and then the project page's, each as the reason it states, or none where a row has another form.
+fn both(cli: &str, project: &str) -> Option<Vec<Stated>> {
+    Some([tabled(cli)?, tabled(project)?].concat())
+}
+
+/// The program's reasons are those of the command line's table and then of the project page's, in their order, each with its code, who answers it and the keys of its details.
 ///
-/// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5 is read, and compared with every reason that the type lists.
+/// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5 and that of the reasons of `docs/spec/project.md` §7 are read, and compared with every reason that the type lists.
 ///
 /// Expected behavior:
-/// - there are twenty-five;
+/// - there are twenty-five in the first and five in the second;
 /// - each has the name, the code, who answers it and the keys of details that its row gives, in the row's order.
 #[test]
 fn the_programs_reasons_are_section_5s_table() {
-    let tabled = tabled(CLI).unwrap();
+    let (cli, project) = (tabled(CLI).unwrap(), tabled(PROJECT).unwrap());
 
-    assert_eq!(tabled.len(), 25);
-    assert_eq!(typed(), tabled);
+    assert_eq!((cli.len(), project.len()), (25, 5));
+    assert_eq!(Some(typed()), both(CLI, PROJECT));
 }
 
-/// A row that the type does not state is found: another code, a key more, `server` for a reason that answers `caller` and the reverse, and a reason more, named as one of the API's.
+/// A row that the type does not state is found: another code, a key more, `server` for a reason that answers `caller` and the reverse, and a reason more, named as one of the API's; and of the project page's table, another code and a key more.
 ///
-/// Scenario: the page's table is planted with one change at a time, and compared with the type.
+/// Scenario: each page's table is planted with one change at a time, and the two are compared with the type.
 ///
 /// Expected behavior:
 /// - each planted table differs from the type.
@@ -114,7 +133,22 @@ fn a_planted_table_of_the_programs_reasons_differs() {
     for (row, with) in plants {
         let planted = CLI.replacen(row, with, 1);
         assert_ne!(planted, CLI, "{row} is no longer on the page");
-        assert_ne!(tabled(&planted), Some(typed()), "{with}");
+        assert_ne!(both(&planted, PROJECT), Some(typed()), "{with}");
+    }
+    let plants = [
+        (
+            "| `lock_stale` | `generic` |",
+            "| `lock_stale` | `invalid_input` |",
+        ),
+        (
+            "and then `kind`, that kind with its version;",
+            "and then `kind` and `digest`, that kind with its version;",
+        ),
+    ];
+    for (row, with) in plants {
+        let planted = PROJECT.replacen(row, with, 1);
+        assert_ne!(planted, PROJECT, "{row} is no longer on the page");
+        assert_ne!(both(CLI, &planted), Some(typed()), "{with}");
     }
 }
 

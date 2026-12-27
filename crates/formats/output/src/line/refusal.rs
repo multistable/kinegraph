@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A refusal of the program's own: one of its reasons, with the details that its row gives (command line §5).
+//! A refusal of the program's own: one of its reasons, with the details that its row gives (command line §5, project §7).
 //!
 //! A [`ProgramRefusal`] is made from its details alone, so its reason is the one that its details are of, and its details are under its reason's keys alone. Its code, its message, its fix and who answers it are its reason's.
 
@@ -12,6 +12,7 @@ use crate::line::details::{
     ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption,
 };
+use crate::line::project::{LockStale, ManifestsNotGiven, NoKind, PathTaken, ProjectRefused};
 use crate::{NotReady, ProgramReason, StoreRefused, StoreUnreachable};
 
 /// Why the program refused an invocation where no server gave a problem, with what this refusal says beyond its reason.
@@ -84,6 +85,16 @@ pub enum ProgramRefusal {
     NotReady(NotReady),
     /// `write_refused`.
     WriteRefused(FileRefused),
+    /// `path_taken`.
+    PathTaken(PathTaken),
+    /// `project_refused`, boxed, as the other two of project §7 with lists, so that a refusal stays small.
+    ProjectRefused(Box<ProjectRefused>),
+    /// `manifests_not_given`, boxed.
+    ManifestsNotGiven(Box<ManifestsNotGiven>),
+    /// `lock_stale`, boxed.
+    LockStale(Box<LockStale>),
+    /// `no_kind`.
+    NoKind(NoKind),
 }
 
 impl ProgramRefusal {
@@ -116,6 +127,11 @@ impl ProgramRefusal {
             Self::NotPassed(_) => ProgramReason::NotPassed,
             Self::NotReady(_) => ProgramReason::NotReady,
             Self::WriteRefused(_) => ProgramReason::WriteRefused,
+            Self::PathTaken(_) => ProgramReason::PathTaken,
+            Self::ProjectRefused(_) => ProgramReason::ProjectRefused,
+            Self::ManifestsNotGiven(_) => ProgramReason::ManifestsNotGiven,
+            Self::LockStale(_) => ProgramReason::LockStale,
+            Self::NoKind(_) => ProgramReason::NoKind,
         }
     }
 

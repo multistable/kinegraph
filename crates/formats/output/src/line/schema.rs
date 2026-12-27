@@ -15,6 +15,7 @@ use crate::line::details::{
     ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption,
 };
+use crate::line::project::{LockStale, ManifestsNotGiven, NoKind, PathTaken, ProjectRefused};
 use crate::problem::{REASON_PATTERN, details as problem_details};
 use crate::{Answers, Code, Event, Line, NotReady, ProgramReason, Reason, StoreUnreachable};
 
@@ -154,6 +155,11 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
         ProgramReason::ScenarioRefused => generator.subschema_for::<ScenarioRefused>(),
         ProgramReason::NotPassed => generator.subschema_for::<NotPassed>(),
         ProgramReason::NotReady => generator.subschema_for::<NotReady>(),
+        ProgramReason::PathTaken => generator.subschema_for::<PathTaken>(),
+        ProgramReason::ProjectRefused => generator.subschema_for::<ProjectRefused>(),
+        ProgramReason::ManifestsNotGiven => generator.subschema_for::<ManifestsNotGiven>(),
+        ProgramReason::LockStale => generator.subschema_for::<LockStale>(),
+        ProgramReason::NoKind => generator.subschema_for::<NoKind>(),
     }
 }
 

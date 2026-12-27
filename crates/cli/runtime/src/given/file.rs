@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A file that the caller names, read as text, in two steps: [`resolved`] reads its path from the folder that the program was started in where it is relative, and [`file_text`] or [`file_text_within`] reads its text, or says why it gives none, [`NotText`], by the details of command line §5's reasons. [`read_within`] reads a stream within a bound, for [`file_text_within`] and for a caller's own stream, such as standard input.
+//! A file that the caller names, read as text, in two steps: [`resolved`] reads its path from the folder that the program was started in where it is relative, and [`file_text`] or [`file_text_within`] reads its text, or says why it gives none, [`NotText`], by the details of command line §5's reasons; [`file_toml`] reads it so, and then as TOML, for the file that `--config` names and a project file. [`read_within`] reads a stream within a bound, for [`file_text_within`] and for a caller's own stream, such as standard input.
 //!
-//! A folder is `file_unreadable` of `folder`; a file that is not there, or a path through something that is no folder, `no_file`; any other refusal of the system's `read_refused`, with its words; and bytes that are not UTF-8 `file_unreadable` of `not_utf8`. Each refusal holds the path as a line carries a text that the caller gave, by [`cut_path`]. The two steps are apart so that a caller may read the text on a thread of its own, and each caller says its own refusal of a relative path where the folder is gone.
+//! A folder is `file_unreadable` of `folder`; a file that is not there, or a path through something that is no folder, `no_file`; any other refusal of the system's `read_refused`, with its words; and bytes that are not UTF-8 `file_unreadable` of `not_utf8`. A text that is no TOML is `file_unreadable` of `not_toml`, with where it stops being TOML: its line and its column, each counted from 1, the column in code points (types §3), a line ending, as the check's parser ends one, at a line feed, at a carriage return and the line feed after it, or at a carriage return alone; what the reader of TOML says there is not kept, since the place is the caller's to read. Each refusal holds the path as a line carries a text that the caller gave, by [`cut_path`]. The two steps are apart so that a caller may read the text on a thread of its own, and each caller says its own refusal of a relative path where the folder is gone.
 
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
+use number::counted;
 use output::{FileRefused, FileUnreadable, NoFile};
 
 use super::cut_path;
@@ -18,7 +19,7 @@ pub enum NotText {
     NoFile(NoFile),
     /// The system refuses to read it: `read_refused`.
     ReadRefused(FileRefused),
-    /// It is no text, since it is a folder or is not UTF-8: `file_unreadable`.
+    /// It is no text, since it is a folder or is not UTF-8, or, read as TOML, it is no TOML: `file_unreadable`.
     Unreadable(FileUnreadable),
 }
 
@@ -42,6 +43,39 @@ pub fn file_text(path: &Path) -> Result<String, NotText> {
         .read_to_end(&mut bytes)
         .map_err(|error| refused(path, &error))?;
     utf8(path, bytes)
+}
+
+/// Returns the table that the file at `path` writes as TOML, its keys in the order in which they are written.
+///
+/// # Errors
+///
+/// [`NotText`] as [`file_text`] gives it, and of `file_unreadable` of `not_toml`, with the line and the column where the text stops being TOML.
+pub fn file_toml(path: &Path) -> Result<toml::Table, NotText> {
+    let text = file_text(path)?;
+    toml::from_str::<toml::Table>(&text).map_err(|error| not_toml(path, &text, &error))
+}
+
+/// Returns why the file at `path`, whose text is `text`, is no TOML: where it stops being TOML, as `error` says, its line and its column each counted from 1, the column in code points.
+fn not_toml(path: &Path, text: &str, error: &toml::de::Error) -> NotText {
+    let offset = error.span().map_or(0, |span| span.start);
+    let before = text.get(..offset).unwrap_or_default();
+    let (mut line, mut column) = (1, 1);
+    for (index, character) in before.char_indices() {
+        match character {
+            // The line feed after it ends the line.
+            '\r' if text.as_bytes().get(index + 1) == Some(&b'\n') => {}
+            '\n' | '\r' => {
+                line += 1;
+                column = 1;
+            }
+            _ => column += 1,
+        }
+    }
+    NotText::Unreadable(FileUnreadable::NotToml {
+        path: cut_path(path),
+        line: counted(line),
+        column: counted(column),
+    })
 }
 
 /// Returns the text that the file at `path` holds, read as far as `most` bytes and one byte more, or none where it holds more than `most`.

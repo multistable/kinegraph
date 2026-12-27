@@ -7,6 +7,7 @@ mod details;
 mod event;
 mod printed;
 mod program_reason;
+mod project;
 mod read;
 mod refusal;
 mod result;
@@ -28,11 +29,12 @@ pub use details::{
 pub use event::{End, Ended, Event, EventName, Heartbeat, Readied, Ready, ServeReady};
 pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;
+pub use project::{LockStale, ManifestsNotGiven, NoKind, NotGivenWhy, PathTaken, ProjectRefused};
 pub use read::NotALine;
 pub use refusal::ProgramRefusal;
 pub use result::{
-    Checked, CutRecord, CutRun, FirstWord, Group, LeafItem, LeafResult, Listing, Migrated,
-    ReadResult, Tested, Version,
+    Checked, CutRecord, CutRun, FirstWord, Group, KindFrom, LeafItem, LeafResult, ListedKind,
+    ListedKinds, Listing, LockedKinds, Migrated, ReadResult, ShownKind, Tested, Version,
 };
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use scenarios::{NotPassedScenario, RefusedScenario};

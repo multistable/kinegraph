@@ -1,9 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two sentences of each of the program's own reasons: its message, which says what happened, and its fix, which says what to do next, as an instruction.
 //!
-//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message.
+//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons stand apart, as constants, which keeps the match of every fix within a function's length.
 
 use crate::ProgramReason;
+
+/// The fix of `path_taken` (project §7).
+const PATH_TAKEN: &str = "Give a name at which nothing stands, or move what stands at `path` away.";
+
+/// The fix of `project_refused` (project §7).
+const PROJECT_REFUSED: &str = "Mend the project file at `path` where `violation` points, to what `violation` says was expected there.";
+
+/// The fix of `manifests_not_given` (project §7).
+const MANIFESTS_NOT_GIVEN: &str = "Make the program that `command` names write its lock file on one line, and end with status 0, when it is started with `--manifests`: `why` says what it did, and `said` holds the last lines that it wrote on standard error.";
+
+/// The fix of `lock_stale` (project §7).
+const LOCK_STALE: &str = "Write the lock file by giving the same invocation without `--check`: `added`, `changed` and `removed` say how it differs.";
+
+/// The fix of `no_kind` (project §7).
+const NO_KIND: &str = "Ask for a kind and version that `kinds list` of the folder names, or give its program's manifest to the lock file with `kinds lock`.";
 
 impl ProgramReason {
     /// Returns the reason's message: one sentence that says what happened.
@@ -53,6 +68,17 @@ impl ProgramReason {
             Self::ScenarioRefused => "A scenario does not fit its document, so none is rehearsed.",
             Self::NotPassed => "A scenario that was rehearsed does not pass.",
             Self::WriteRefused => "The system refuses a write that the leaf was asked to make.",
+            Self::PathTaken => "Something stands where the leaf would make a new folder.",
+            Self::ProjectRefused => {
+                "The project file is TOML, and is not what the project page states of it."
+            }
+            Self::ManifestsNotGiven => {
+                "A worker's program, asked for its manifests, did not give a lock file."
+            }
+            Self::LockStale => "The lock file is not what the workers' programs give.",
+            Self::NoKind => {
+                "Neither the build nor the folder's lock file holds a manifest of the kind."
+            }
         }
     }
 
@@ -89,7 +115,7 @@ impl ProgramReason {
                 "Let the program read the file at `path`, or name another: `why` is what the system said."
             }
             Self::FileUnreadable => {
-                "Name a file of UTF-8 text, and for `--config` one of TOML, mending it where `line` and `column` point."
+                "Name a file of UTF-8 text, and for `--config` or a project file one of TOML, mending it where `line` and `column` point."
             }
             Self::SettingsRefused => {
                 "Make each change that `settings` lists, in the layer that it names, and give the same invocation again."
@@ -133,6 +159,11 @@ impl ProgramReason {
             Self::WriteRefused => {
                 "Let the program write at `path`, or name another path: `why` is what the system said."
             }
+            Self::PathTaken => PATH_TAKEN,
+            Self::ProjectRefused => PROJECT_REFUSED,
+            Self::ManifestsNotGiven => MANIFESTS_NOT_GIVEN,
+            Self::LockStale => LOCK_STALE,
+            Self::NoKind => NO_KIND,
         }
     }
 }
