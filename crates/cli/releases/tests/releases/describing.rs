@@ -4,6 +4,23 @@
 use kinegraph_cli_releases::Leaf;
 use serde_json::{Value, json};
 
+/// The program's own reasons of a folder, its check and its rehearsals, in the order in which `releases plan` and `releases deploy` meet them.
+const FOLDER: [&str; 6] = [
+    "no_file",
+    "read_refused",
+    "file_unreadable",
+    "document_refused",
+    "scenario_refused",
+    "not_passed",
+];
+
+/// Returns the names of the reasons that `leaf`, a description as `describe` writes it, may be refused for, in their order.
+fn reasons(leaf: &Value) -> Vec<String> {
+    (leaf["errors"].as_array().unwrap().iter())
+        .map(|error| error["reason"].as_str().unwrap().to_owned())
+        .collect()
+}
+
 /// Each leaf of releases states its effect, its permission, its trust, its time, its result and its reasons, and each of its examples asks the server in development about the space `shop`.
 ///
 /// Scenario: the description of each of `releases plan`, `releases deploy` and `releases deployment` is written as `describe` writes it.
@@ -53,19 +70,7 @@ fn each_leaf_states_what_it_does_and_needs() {
             ]),
         ]
     );
-    let reasons = |leaf: &Value| -> Vec<String> {
-        (leaf["errors"].as_array().unwrap().iter())
-            .map(|error| error["reason"].as_str().unwrap().to_owned())
-            .collect()
-    };
-    let folder = [
-        "no_file",
-        "read_refused",
-        "file_unreadable",
-        "document_refused",
-        "scenario_refused",
-        "not_passed",
-    ];
+    let folder = FOLDER;
     for composing in [plan, deploy] {
         let reasons = reasons(composing);
         let at = reasons

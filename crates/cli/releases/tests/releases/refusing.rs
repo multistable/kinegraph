@@ -174,7 +174,7 @@ fn what_no_reason_names_is_said_with_no_line() {
         );
     };
     assert!(said.to_string().contains("`/arrivals/0`"), "{said}");
-    assert!(answering.asked_each().is_empty());
+    assert_eq!(answering.asked_each(), Vec::<Value>::new());
 }
 
 /// A plan that holds a refusal is the refusal that `deploy` of the same answers, `deployment_refused` with the refusal as its details.
