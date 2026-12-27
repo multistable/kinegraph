@@ -10,7 +10,7 @@ use kinegraph_runs_sqlite::{MAKE_TABLES, Tables, Whose, runner_read};
 use runs::ServerRunner;
 use sqlite::{Fault, forward, make};
 
-use crate::files::{MOVES, connection, database};
+use crate::files::{MOVES, connection};
 use crate::made::{shop, start};
 use crate::shared::{PATIENT, folder};
 
@@ -35,14 +35,14 @@ fn kept(name: &str, moves: &[&str], runs: &[&str]) -> PathBuf {
     path
 }
 
-/// A store names the runner written in it, and, where none is, it is the local runner's where it keeps a run, at any version, and nobody's where it keeps none; the reading writes no runner.
+/// A store names the runner written in it, ahead of a run that it keeps, and, where none is, it is the local runner's where it keeps a run, at any version, and nobody's where it keeps none; the reading writes no runner.
 ///
-/// Scenario: a server of each runner reads the store's runner of: a database that no move has reached; one that runs' first move alone has reached, without a run and with one; one that both moves have reached, without a run and with one written after the moves, as a build before the second move writes one; and one in which `local`, `temporal` and `nomad` are each written.
+/// Scenario: a server of each runner reads the store's runner of: a database that no move has reached; one that runs' first move alone has reached, without a run and with one; one that both moves have reached, without a run and with one written after the moves, as a build before the second move writes one; and one in which `local`, `temporal` and `nomad` are each written, each keeping a run.
 ///
 /// Expected behavior:
 /// - the database that no move reached, and the two with no run and no runner, are nobody's for both;
 /// - the two that keep a run and name no runner are the local runner's: the local server finds them its own, and the Temporal server another's;
-/// - a store that names `local` is the local server's and another's for the Temporal server, one that names `temporal` the reverse, and one that names `nomad` another's for both;
+/// - a store that names `local` is the local server's and another's for the Temporal server, one that names `temporal` the reverse, and one that names `nomad` another's for both, though each keeps a run;
 /// - no store that named no runner names one after it is read.
 #[test]
 fn a_store_names_its_runner_and_one_that_keeps_a_run_and_names_none_is_the_local_runner_s() {
@@ -52,7 +52,7 @@ fn a_store_names_its_runner_and_one_that_keeps_a_run_and_names_none_is_the_local
     let both_empty = kept("runner-read-both-empty", &MOVES, &[]);
     let both_with_a_run = kept("runner-read-both-run", &MOVES, &["a"]);
     let named = ["local", "temporal", "nomad"].map(|word| {
-        let path = database(&format!("runner-read-{word}"));
+        let path = kept(&format!("runner-read-{word}"), &MOVES, &["a"]);
         connection(&path, PATIENT)
             .execute_batch(&format!(
                 "INSERT INTO runs_runner (store, runner) VALUES (1, '{word}')"
