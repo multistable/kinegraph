@@ -329,7 +329,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `check`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `check`, `test`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -343,6 +343,7 @@ mod tests {
             paths,
             [
                 "check",
+                "test",
                 "runs start",
                 "runs read",
                 "runs wait",
