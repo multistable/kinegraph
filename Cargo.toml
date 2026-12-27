@@ -7,6 +7,7 @@ resolver = "3"
 members = [
     "crates/cli/client",
     "crates/cli/graphs",
+    "crates/cli/rehearsals",
     "crates/cli/runs",
     "crates/cli/runtime",
     "crates/cli/settings",
@@ -93,6 +94,7 @@ canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonic
 check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/check" }
 cli-client = { package = "kinegraph-cli-client", path = "crates/cli/client" }
 cli-graphs = { package = "kinegraph-cli-graphs", path = "crates/cli/graphs" }
+cli-rehearsals = { package = "kinegraph-cli-rehearsals", path = "crates/cli/rehearsals" }
 cli-runs = { package = "kinegraph-cli-runs", path = "crates/cli/runs" }
 cli-runtime = { package = "kinegraph-cli-runtime", path = "crates/cli/runtime" }
 deploying = { package = "kinegraph-deploying", path = "crates/contexts/releases/application/deploying" }
@@ -116,6 +118,7 @@ own-members = { package = "kinegraph-own-members", path = "crates/utils/own-memb
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
+rehearsal = { package = "kinegraph-rehearsal", path = "crates/contexts/rehearsals/domain/rehearsal" }
 rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
 release-calls = { package = "kinegraph-release-calls", path = "crates/contexts/releases/api/release-calls" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }

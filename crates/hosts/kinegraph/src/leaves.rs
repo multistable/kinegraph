@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's tree: `check`, of an author in a folder, which `cli_graphs` describes and runs; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
+//! The program's tree: `check` and `test`, of an author in a folder, which `cli_graphs` and `cli_rehearsals` describe and run; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
 //! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name, of the six kinds of command line §7.
 
@@ -28,7 +28,7 @@ const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
     None => NonZeroU32::MIN,
 };
 
-/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for a leaf of graphs; and as it is written for any other, whose leaf judges it.
+/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for a leaf of graphs or of rehearsals; and as it is written for any other, whose leaf judges it.
 ///
 /// # Errors
 ///
@@ -42,6 +42,7 @@ pub(crate) fn form(
     match Leaf::of(&leaf.leaf().path) {
         Some(Leaf::Runs(leaf)) => runs.judged(leaf, member, value),
         Some(Leaf::Graphs(leaf)) => leaf.judged(member, value),
+        Some(Leaf::Rehearsals(leaf)) => leaf.judged(member, value),
         Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
             Ok(Value::String(value.to_owned()))
         }
@@ -53,6 +54,8 @@ pub(crate) fn form(
 pub(crate) enum Leaf {
     /// A leaf of graphs, which works on files where they are.
     Graphs(cli_graphs::Leaf),
+    /// A leaf of rehearsals, which works on files where they are.
+    Rehearsals(cli_rehearsals::Leaf),
     /// A leaf of runs, which asks a server.
     Runs(cli_runs::Leaf),
     /// `serve`, which starts a server.
@@ -65,8 +68,9 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Graphs(cli_graphs::Leaf::Check),
+        Self::Rehearsals(cli_rehearsals::Leaf::Test),
         Self::Runs(cli_runs::Leaf::Start),
         Self::Runs(cli_runs::Leaf::Read),
         Self::Runs(cli_runs::Leaf::Wait),
@@ -79,6 +83,7 @@ impl Leaf {
     pub(crate) const fn path(self) -> &'static str {
         match self {
             Self::Graphs(leaf) => leaf.path(),
+            Self::Rehearsals(leaf) => leaf.path(),
             Self::Runs(leaf) => leaf.path(),
             Self::Serve => "serve",
             Self::Migrate => "migrate",
@@ -151,13 +156,15 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
         None,
     ))?;
     let describe = LeafDescription::new(describing())?;
-    let graphs = (cli_graphs::Leaf::ALL.into_iter())
+    let rehearsals = cli_rehearsals::Leaf::ALL.map(cli_rehearsals::Leaf::description);
+    let author = (cli_graphs::Leaf::ALL.into_iter())
         .map(cli_graphs::Leaf::description)
+        .chain(rehearsals)
         .collect::<Result<Vec<_>, _>>()?;
     let runs = (cli_runs::Leaf::ALL.into_iter())
         .map(cli_runs::Leaf::description)
         .collect::<Result<Vec<_>, _>>()?;
-    let groups = vec![graphs, runs, vec![serve, migrate], vec![describe]];
+    let groups = vec![author, runs, vec![serve, migrate], vec![describe]];
     Ok(Tree::new(groups, &[cli_runs::FIRST_WORD])?)
 }
 
@@ -182,7 +189,7 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: Option<Program
         json!({"type": "object", "properties": properties, "additionalProperties": false});
     let example = match leaf {
         Leaf::Migrate => format!("{PROGRAM} {path} {CONFIG} settings.toml"),
-        Leaf::Graphs(_) | Leaf::Runs(_) | Leaf::Serve | Leaf::Describe => {
+        Leaf::Graphs(_) | Leaf::Rehearsals(_) | Leaf::Runs(_) | Leaf::Serve | Leaf::Describe => {
             format!("{PROGRAM} {path}")
         }
     };

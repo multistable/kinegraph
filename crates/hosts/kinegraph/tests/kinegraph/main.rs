@@ -29,6 +29,9 @@ mod lines;
 #[cfg(test)]
 mod migrating;
 #[cfg(test)]
+#[path = "authoring/rehearsing.rs"]
+mod rehearsing;
+#[cfg(test)]
 mod routes;
 #[cfg(test)]
 mod running;
