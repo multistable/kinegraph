@@ -1,16 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The files that a leaf takes of the paths that it is given (command line §8): a path names a file or a folder. A file is taken whatever its name. Of a folder, the files that stand in it whose names end in the leaf's own ending, `.workflow.json` for documents and `.scenario.json` for scenarios, and none of a folder beneath it, each in the order of their names, byte by byte; a folder that stands in it is no file, whatever its name. Given no path, the leaf works on the folder in which the program was started. A file that two paths give is taken once, where it first comes: two paths give one file where the system resolves them to the same file, through a link or `..` too.
 //!
-//! Every path is read before anything is judged, in the order given: each file that a path gives is handed to the leaf to read before the next path is taken, so the first that is refused, in that order, refuses them all. A path is refused as `no_file` where nothing stands there, or where a path goes through a file as though it were a folder, with the path as the system resolves it, and where a folder holds none of the files that the leaf takes of it, with the folder's path; as `read_refused` where the system refuses to read it, with what it said. A relative path, or none, where the folder that the program was started in cannot be read is `no_file` of the path as it was given, `.` for none. Each path is held as a line carries a text that the caller gave, by [`cut_path`].
+//! An empty path is refused as `invalid_argument` as its word is read, by [`path_judged`].
+//!
+//! Every path is read before anything is judged, in the order given: each file that a path gives is handed to the leaf to read before the next path is taken, so the first that is refused, in that order, refuses them all. A path is refused as `no_file` where nothing stands there, or where a path goes through a file as though it were a folder, with the path as the system resolves it, and where a folder holds none of the files that the leaf takes of it, with the folder's path; as `read_refused` where the system refuses to read it, with what it said. A relative path, or none, where the folder that the program was started in cannot be read is `no_file` of the path as it was given, `.` for none. Each path is held as a line carries a text that the caller gave, by [`cut_path`]. [`NotText::refusal`] makes the leaf's refusal of what was not read.
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use output::{FileRefused, NoFile};
+use output::{FileRefused, NoFile, ProgramRefusal};
+use serde_json::Value;
 
 use super::cut_path;
 use super::file::{NotText, resolved};
+use crate::Expected;
+
+/// What a path that a leaf takes is to be: an empty path is refused (command line §8).
+const PATH_FORM: &str = "a path that is not empty";
+
+/// Returns the value of a path that a leaf takes, as its word `value` is written, where it is not empty (command line §8).
+///
+/// # Errors
+///
+/// What a path is to be, where `value` is empty, which the reader refuses as `invalid_argument` in the word's place.
+pub fn path_judged(value: &str) -> Result<Value, Expected> {
+    if value.is_empty() {
+        return Err(Expected(PATH_FORM.to_owned()));
+    }
+    Ok(Value::String(value.to_owned()))
+}
+
+impl NotText {
+    /// Returns the leaf's refusal of a file that gives no text, by the line's reason (command line §5): `no_file`, `read_refused` or `file_unreadable`.
+    #[must_use]
+    pub fn refusal(self) -> ProgramRefusal {
+        match self {
+            Self::NoFile(no_file) => ProgramRefusal::NoFile(no_file),
+            Self::ReadRefused(refused) => ProgramRefusal::ReadRefused(refused),
+            Self::Unreadable(details) => ProgramRefusal::FileUnreadable(details),
+        }
+    }
+}
 
 /// Hands `read` each file that a leaf takes of `paths`, in their order, each once: a file as it is, and of a folder the files in it whose names end in `ending`, in the order of their names, byte by byte; of no path, the folder that `folder` gives, the one in which the program was started, which is asked for only where a path is relative or none is given. Each file of a path is handed to `read` before the next path is taken.
 ///
