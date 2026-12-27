@@ -15,31 +15,11 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::libraries::{Wheel, checkout, patched, succeeded, variables, wheel};
+use crate::ran::ran;
 use crate::shared::folder;
 
 /// How long a case gives the project's worker's program to build and give its manifests.
 const BUILDING: Duration = Duration::from_secs(600);
-
-/// Returns the line that the program prints for `words`, run from `at` with `variables` alone, and its exit, where it wrote one line and nothing on standard error.
-fn ran(words: &[&str], at: &Path, variables: &[(OsString, OsString)]) -> (Value, Option<i32>) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
-        .args(words)
-        .current_dir(at)
-        .env_clear()
-        .envs(variables.iter().cloned())
-        .output()
-        .unwrap();
-    let (out, err) = (
-        String::from_utf8_lossy(&ran.stdout),
-        String::from_utf8_lossy(&ran.stderr),
-    );
-    assert_eq!(
-        (out.lines().count(), err.as_ref()),
-        (1, ""),
-        "{words:?}: {out}"
-    );
-    (serde_json::from_str(&out).unwrap(), ran.status.code())
-}
 
 /// `init`'s line names the new folder as the system resolves it and the files that it wrote, and its next action runs as it is written.
 ///

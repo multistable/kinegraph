@@ -3,12 +3,10 @@
 //!
 //! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
 
-use std::path::Path;
-use std::process::Command;
-
 use serde_json::{Value, json};
 
 use crate::built::example;
+use crate::ran::ran;
 use crate::running::{DEVELOPMENT, Running};
 use crate::shared::folder;
 
@@ -54,26 +52,6 @@ struct Step {
     holds: Value,
     /// The exit.
     exit: i32,
-}
-
-/// Returns the line that the program prints for `words`, run from `at` with no variable, and its exit, where it wrote one line and nothing on standard error.
-fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
-        .args(words)
-        .current_dir(at)
-        .env_clear()
-        .output()
-        .unwrap();
-    let (out, err) = (
-        String::from_utf8_lossy(&ran.stdout),
-        String::from_utf8_lossy(&ran.stderr),
-    );
-    assert_eq!(
-        (out.lines().count(), err.as_ref()),
-        (1, ""),
-        "{words:?}: {out}"
-    );
-    (serde_json::from_str(&out).unwrap(), ran.status.code())
 }
 
 /// Returns the session's steps, in their order, with `lock_path` the lock file's path as a line carries it.
@@ -167,7 +145,7 @@ fn an_author_s_first_session() {
     for step in steps {
         let asked = ["--server", server.as_str(), "--space", "dev"];
         let asked = if step.asks { &asked[..] } else { &[] };
-        let (line, exit) = ran(&[step.words, asked].concat(), &session);
+        let (line, exit) = ran(&[step.words, asked].concat(), &session, &[]);
 
         let holds = (step.holds.as_object().unwrap().keys())
             .map(|key| {
@@ -242,8 +220,9 @@ fn kinds_show_writes_its_out_file_and_cuts_a_manifest_that_does_not_fit() {
             "shown.json",
         ],
         &session,
+        &[],
     );
-    let (cut, cut_exit) = ran(&["kinds", "show", "shop.long@1", "shown"], &session);
+    let (cut, cut_exit) = ran(&["kinds", "show", "shop.long@1", "shown"], &session, &[]);
 
     let file = std::fs::canonicalize(&session).unwrap().join("shown.json");
     let bytes = std::fs::read(&file).unwrap();
