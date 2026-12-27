@@ -86,7 +86,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `init`, `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -111,6 +111,7 @@ fn describe_prints_its_line_with_the_programs_description() {
     assert_eq!(
         commands(&line),
         [
+            "kinegraph describe init",
             "kinegraph describe check",
             "kinegraph describe test",
             "kinegraph describe kinds lock",
@@ -131,13 +132,13 @@ fn describe_prints_its_line_with_the_programs_description() {
 
 /// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
 ///
-/// Scenario: the program is run with `describe check`, `check --help`, `describe test`, `test --help`, `describe` and `--help` of each leaf of `kinds`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
+/// Scenario: the program is run with `describe init`, `init --help`, `describe check`, `check --help`, `describe test`, `test --help`, `describe` and `--help` of each leaf of `kinds`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
-/// - `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `kinds lock` writes, finishes within 600 seconds, and states `LockedKinds`; `kinds list` and `kinds show` read within 60, stating `ListedKinds` and `ShownKind`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
-/// - `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
-/// - `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
+/// - `init` writes, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/WrittenProject` as its result; `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `kinds lock` writes, finishes within 600 seconds, and states `LockedKinds`; `kinds list` and `kinds show` read within 60, stating `ListedKinds` and `ShownKind`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
+/// - `init`'s examples are `kinegraph init order-refunds`, and the same with `--rust`; `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
+/// - `init`'s reasons are those of its words, `path_taken` and `write_refused`; `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
@@ -265,8 +266,8 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph`, its `args` `{}`, and it exits 0;
-/// - its result holds four groups: `check`, `test` and `kinds`, of an author in a folder, `kinds` with the description of its first word; `runs` and `releases`, of whoever asks a server, each with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
-/// - its next actions describe `check`, the first item, then the program;
+/// - its result holds four groups: `init`, `check`, `test` and `kinds`, of an author in a folder, `kinds` with the description of its first word; `runs` and `releases`, of whoever asks a server, each with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
+/// - its next actions describe `init`, the first item, then the program;
 /// - the two lines are the same.
 #[test]
 fn the_bare_program_lists_its_first_words_in_their_groups() {
@@ -285,6 +286,7 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
         listed["result"],
         json!({"groups": [
             {"first_words": [
+                word("init"),
                 word("check"),
                 word("test"),
                 {"word": "kinds", "description": "Write a project's lock file, and read the manifests that a folder's documents are checked against."}
@@ -299,7 +301,7 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
     );
     assert_eq!(
         commands(&listed),
-        ["kinegraph describe check", "kinegraph describe"]
+        ["kinegraph describe init", "kinegraph describe"]
     );
     assert_eq!(line(&["--verbose"]), (listed, exit));
 }
@@ -328,14 +330,14 @@ fn the_version_is_printed_as_its_line() {
 
 /// Words that name no leaf, an option that a leaf lacks, a value that is missing or given twice, and a word that is not text are each refused in a line, and exit 2.
 ///
-/// Scenario: the program is run with `explain`; with `describe workflow.json`; with `serve --port 80`; with `describe --foo`; with `serve --listen` and no value; with `--listen` given twice; with `serve --config` followed by a word that opens with `--`; and with a word whose one byte is not UTF-8.
+/// Scenario: the program is run with `explain`; with `describe workflow.json`; with `serve --port 80`; with `describe --foo`; with `serve --listen` and no value; with `--listen` given twice; with `serve --config` followed by a word that opens with `--`; with `init` given both of its switches; and with a word whose one byte is not UTF-8.
 ///
 /// Expected behavior:
 /// - each prints one line that passes the line's schema, with nothing on standard error, and exits 2, `usage`;
 /// - `explain` is `unknown_leaf` of the word, led by the nearest path; `describe workflow.json` is `describe`'s `unknown_leaf` of the name, which its `args` hold;
 /// - `--port` is `unknown_option`, with the three options of `serve` nearest to it, and opens with `serve`'s first example;
 /// - `--foo` is `describe`'s `unknown_option`, whose next actions give `kinegraph describe`, its first example and the description of the program, once and first, then `kinegraph describe describe`;
-/// - the missing value and the second `--listen` are `invalid_argument` of `--listen`, and `--config` before a word that opens with `--` is `invalid_argument` of `--config`, since such a word is no option's value;
+/// - the missing value and the second `--listen` are `invalid_argument` of `--listen`, and `--config` before a word that opens with `--` is `invalid_argument` of `--config`, since such a word is no option's value; `init`'s second switch is `invalid_argument` of `--rust`, which `--python` excludes;
 /// - the word that is not text is `invalid_word` of the first word.
 #[test]
 fn words_that_the_tree_does_not_take_are_refused_in_a_line() {
@@ -383,6 +385,7 @@ fn words_that_the_tree_does_not_take_are_refused_in_a_line() {
             "--listen",
         ),
         (&["serve", "--config", "--listen=[::1]:1"], "--config"),
+        (&["init", "refunds", "--python", "--rust"], "--rust"),
     ] {
         let refusal = refused(words);
         assert_eq!(refusal["error"]["reason"], "invalid_argument", "{words:?}");

@@ -28,7 +28,7 @@ const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
     None => NonZeroU32::MIN,
 };
 
-/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for a leaf of graphs or of rehearsals; and as it is written for any other, whose leaf judges it.
+/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for `init` and for a leaf of graphs or of rehearsals; and as it is written for any other, whose leaf judges it.
 ///
 /// # Errors
 ///
@@ -44,6 +44,7 @@ pub(crate) fn form(
         Some(Leaf::Graphs(leaf)) => leaf.judged(member, value),
         Some(Leaf::Rehearsals(leaf)) => leaf.judged(member, value),
         Some(Leaf::Releases(leaf)) => leaf.judged(member, value),
+        Some(Leaf::Init) => cli_init::judged(member, value),
         Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
             Ok(Value::String(value.to_owned()))
         }
@@ -53,6 +54,8 @@ pub(crate) fn form(
 /// A leaf of the program's tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {
+    /// `init`, which writes a new project.
+    Init,
     /// A leaf of graphs, which works on files where they are.
     Graphs(cli_graphs::Leaf),
     /// A leaf of rehearsals, which works on files where they are.
@@ -71,7 +74,8 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
+        Self::Init,
         Self::Graphs(cli_graphs::Leaf::Check),
         Self::Rehearsals(cli_rehearsals::Leaf::Test),
         Self::Graphs(cli_graphs::Leaf::KindsLock),
@@ -91,6 +95,7 @@ impl Leaf {
     /// Returns the leaf's path.
     pub(crate) const fn path(self) -> &'static str {
         match self {
+            Self::Init => cli_init::PATH,
             Self::Graphs(leaf) => leaf.path(),
             Self::Rehearsals(leaf) => leaf.path(),
             Self::Runs(leaf) => leaf.path(),
@@ -168,6 +173,7 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
     let describe = LeafDescription::new(describing())?;
     let author = (Leaf::ALL.into_iter())
         .filter_map(|leaf| match leaf {
+            Leaf::Init => Some(cli_init::description()),
             Leaf::Graphs(leaf) => Some(leaf.description()),
             Leaf::Rehearsals(leaf) => Some(leaf.description()),
             Leaf::Runs(_) | Leaf::Releases(_) | Leaf::Serve | Leaf::Migrate | Leaf::Describe => {
@@ -212,7 +218,8 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: &[ProgramReaso
         json!({"type": "object", "properties": properties, "additionalProperties": false});
     let example = match leaf {
         Leaf::Migrate => format!("{PROGRAM} {path} {CONFIG} settings.toml"),
-        Leaf::Graphs(_)
+        Leaf::Init
+        | Leaf::Graphs(_)
         | Leaf::Rehearsals(_)
         | Leaf::Runs(_)
         | Leaf::Releases(_)
@@ -357,7 +364,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `init`, `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -370,6 +377,7 @@ mod tests {
         assert_eq!(
             paths,
             [
+                "init",
                 "check",
                 "test",
                 "kinds lock",

@@ -1226,6 +1226,7 @@ dependencies = [
  "kinegraph-check",
  "kinegraph-cli-client",
  "kinegraph-cli-graphs",
+ "kinegraph-cli-init",
  "kinegraph-cli-rehearsals",
  "kinegraph-cli-releases",
  "kinegraph-cli-runs",
@@ -1329,6 +1330,16 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-check",
  "kinegraph-cli-project",
+ "kinegraph-cli-runtime",
+ "kinegraph-graphs",
+ "kinegraph-output",
+ "serde_json",
+]
+
+[[package]]
+name = "kinegraph-cli-init"
+version = "0.1.0-alpha.0"
+dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-graphs",
  "kinegraph-output",

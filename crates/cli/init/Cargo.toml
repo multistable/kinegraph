@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-init"
+description = "The leaf `init`, which asks no server: it writes a new project in a folder of its own, a document, a worker's program in Python or in Rust that carries the document's one kind, its lock file, a scenario and an event file, with its description."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `cli-runtime` judges the leaf's words and carries the paths that a line holds. `graphs` judges
+# a workflow's name and a kind's namespace. `output` states the leaf's description, its result
+# and the program's reasons. `serde_json` holds the leaf's arguments.
+[dependencies]
+cli-runtime.workspace = true
+graphs.workspace = true
+output.workspace = true
+serde_json.workspace = true
