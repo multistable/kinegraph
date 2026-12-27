@@ -167,15 +167,18 @@ fn a_value_outside_the_four_is_refused_in_the_command_line_s_order() {
 
 /// A file that the settings name and that the system cannot read is said in the log by whose file it is alone: neither its path nor the system's words for it stand in the line.
 ///
-/// Scenario: a server of the Temporal runner, which speaks TLS to Temporal, is started with `runner.temporal.ca` naming `ca.pem` in a folder that is not there, so that the system's words for its reading are "No such file or directory"; the test reads the first line of its standard error, then stops it.
+/// Scenario: a server of the Temporal runner, which speaks TLS to Temporal, where nothing listens, is started with `runner.temporal.ca` naming `ca.pem` in a folder of the test's; once it says that it is ready, the folder is taken away, so that the system's words for the file's next reading are "No such file or directory"; the test reads the lines of its standard error until one says that the CA's file cannot be read, then stops it.
 ///
 /// Expected behavior:
-/// - the line is at `warn`, and says that Temporal is not reached, since the CA's file cannot be read, and that it is tried again in 1 s;
-/// - it holds neither the folder's name nor the system's words.
+/// - each line is at `warn`, and says that Temporal is not reached, and when it is tried again;
+/// - one says that the CA's file cannot be read, and holds neither the folder's name nor the system's words.
 #[test]
 fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
     let at = folder("logging-unread-ca");
-    let ca = at.join("kinegraph-absent-folder").join("ca.pem");
+    let held = at.join("kinegraph-taken-folder");
+    std::fs::create_dir(&held).unwrap();
+    let ca = held.join("ca.pem");
+    std::fs::write(&ca, "no certificate").unwrap();
     let settings = at.join("temporal.toml");
     std::fs::write(
         &settings,
@@ -190,25 +193,51 @@ fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
         .args(["--listen", "127.0.0.1:0"])
         .env_clear()
         .current_dir(&at)
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
+    let mut ready = String::new();
+    let _read = BufReader::new(server.stdout.take().unwrap()).read_line(&mut ready);
+    std::fs::remove_dir_all(&held).unwrap();
     let (tell, told) = channel();
     let stream = server.stderr.take().unwrap();
     std::thread::spawn(move || {
-        let mut line = String::new();
-        let _read = BufReader::new(stream).read_line(&mut line);
-        let _told = tell.send(line);
+        for line in BufReader::new(stream).lines().map_while(Result::ok) {
+            let unread = line.contains("cannot be read");
+            let _told = tell.send(line);
+            if unread {
+                break;
+            }
+        }
     });
 
-    let line = told.recv_timeout(PATIENCE);
+    let mut lines = Vec::new();
+    while let Ok(line) = told.recv_timeout(PATIENCE) {
+        let unread = line.contains("cannot be read");
+        lines.push(line);
+        if unread {
+            break;
+        }
+    }
     let _killed = server.kill();
     let _waited = server.wait();
 
-    let line = line.unwrap();
-    let text = "Temporal is not reached: the CA's file cannot be read; it is tried again in 1 s";
-    assert_eq!(logged(line.as_bytes()), [("warn".into(), text.into())]);
-    assert!(!line.contains("kinegraph-absent-folder"), "{line}");
-    assert!(!line.contains("No such file"), "{line}");
+    let log = lines.join("\n");
+    let logged = logged(log.as_bytes());
+    let not_reached = "Temporal is not reached: ";
+    assert!(ready.contains(r#""event":"ready""#), "{ready}");
+    assert!(
+        (logged.iter()).all(|(level, text)| level == "warn" && text.starts_with(not_reached)),
+        "{log}"
+    );
+    let unread = format!("{not_reached}the CA's file cannot be read; it is tried again in ");
+    assert!(
+        logged
+            .last()
+            .is_some_and(|(_, text)| text.starts_with(&unread)),
+        "{log}"
+    );
+    assert!(!log.contains("kinegraph-taken-folder"), "{log}");
+    assert!(!log.contains("No such file"), "{log}");
 }
