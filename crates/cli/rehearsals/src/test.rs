@@ -3,7 +3,7 @@
 //!
 //! It reads first, and judges after (command line §8): each path in the order given, and of each the scenarios that it gives, by the rule of the runtime that `check` shares; the first that is refused, in that order, refuses the invocation, as `no_file`, `read_refused` or `file_unreadable` (command line §5). Then, scenario by scenario in the order taken, each is read (scenario §6 item 1); its document, its `document` joined to the scenario's own folder, the folder of its path as the system resolves it, is read, and where it gives no text the scenario's refusal says `document_unreadable`; the lock file of the document's own folder, the folder of the document's path as the system resolves it, is read once for each such folder, a folder that holds none having none; and the scenario is held to its document beside that lock file (items 2 to 5). A lock file that stands there and gives no text refuses the invocation where it is met, before any scenario is said not to fit. Every scenario that does not fit stands in `scenario_refused`, by its file, with its name where one was read; then each that fits is rehearsed, and every one that does not pass stands in `not_passed`, by its file, without its record. Each file is its path as the system resolves it, carried as a line carries a path.
 //!
-//! What this build does not carry out, and a fault of the program's own, are final where they are met, in the order of the scenarios: each is a [`NotTested`] that names the scenario's file.
+//! What this build does not carry out, and a fault of the program's own, are final where they are met, in the order of the scenarios: each is a [`NotTested`] that names the scenario's file, and says it on one line: each control character of the file's path, and of a place in the document that it names, is written as its escape, and a fault is written as Rust's `Debug` writes it, which escapes them in a text.
 
 use std::fmt;
 use std::num::NonZeroU32;
@@ -66,14 +66,16 @@ impl fmt::Display for NotTested {
                 write!(
                     formatter,
                     "the scenario `{}` is not rehearsed, since it holds what this build does not carry out: ",
-                    file.display()
+                    escaped(&file.to_string_lossy())
                 )?;
                 for (index, thing) in things.iter().enumerate() {
                     if index > 0 {
                         formatter.write_str("; ")?;
                     }
                     match thing {
-                        Uncarried::Graph(thing) => write!(formatter, "{thing}")?,
+                        Uncarried::Graph(thing) => {
+                            formatter.write_str(&escaped(&thing.to_string()))?;
+                        }
                         Uncarried::Arrival { at } => write!(formatter, "the arrival at `{at}`")?,
                     }
                 }
@@ -82,13 +84,26 @@ impl fmt::Display for NotTested {
             Self::Fault { file, fault } => write!(
                 formatter,
                 "the program met a fault of its own as it read or rehearsed the scenario `{}`: {fault:?}",
-                file.display()
+                escaped(&file.to_string_lossy())
             ),
         }
     }
 }
 
 impl std::error::Error for NotTested {}
+
+/// Returns `text` with each control character written as its escape, as `\n` for a line feed, so that what [`NotTested`] says stays one line whatever a scenario's file is named, and whatever a key of a document that a place in it names holds. The tree writes no other path on standard error, so it has no other way to write one.
+fn escaped(text: &str) -> String {
+    let mut said = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_control() {
+            said.extend(character.escape_default());
+        } else {
+            said.push(character);
+        }
+    }
+    said
+}
 
 /// Returns what the leaf's description is made from.
 pub(crate) fn described() -> Fields {

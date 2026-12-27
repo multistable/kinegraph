@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Opening a database: on a file that is there, on a file that is made where it is missing, or in memory, each connection with its settings given and read back; and reading the version of a file that is there, through a connection that is given its busy time alone.
+//! Opening a database: on a file that is there, on a file that is made where it is missing, or in memory, each connection with its settings given and read back; and opening a file that is there through a connection that is given its busy time alone, and reading its version through one.
 
 use std::fs;
 use std::path::Path;
@@ -30,10 +30,19 @@ pub fn open(path: &Path, busy: Duration) -> Result<Connection, Fault> {
 ///
 /// [`Fault::Missing`] where no file is at `path`, and none is made. [`Fault::NotADatabase`] where the file is no SQLite database, or what is read of it is damaged; [`Fault::Refused`] where the system refuses its reading or its writing, or the removing of a journal that a stopped writer left beside it, which is then rolled back into the file and stays; [`Fault::Busy`] where another connection holds it locked for longer than `busy`; [`Fault::Unsettled`] where the busy time reads back as another value; otherwise as [`version`] fails.
 pub fn version_in(path: &Path, busy: Duration) -> Result<u32, Fault> {
+    version(&open_unsettled(path, busy)?)
+}
+
+/// Opens the SQLite database in the file at `path`, which is there, as [`open`] opens one, and gives the connection its busy time alone, as [`open`] gives it: no other setting is written, so a database read through it stays in the journal that it was in, and it may be refused before anything of it changes. Nothing of it changes but what SQLite does of itself as it opens and closes any database, as [`version_in`] says.
+///
+/// # Errors
+///
+/// As [`version_in`] fails, but for what reading the version meets.
+pub fn open_unsettled(path: &Path, busy: Duration) -> Result<Connection, Fault> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let connection = opened(path, flags, Fault::Missing)?;
     busy_time(&connection, busy)?;
-    version(&connection)
+    Ok(connection)
 }
 
 /// Opens the SQLite database in the file at `path`, with its settings, and makes the file where it is missing, with the folders above it; a connection waits `busy` for a lock that another holds, as [`open`] says.

@@ -140,13 +140,16 @@ where
     ///
     /// # Errors
     ///
-    /// [`Stopped`] where the server's worker is not made, as where the serving is polled outside a runtime of tokio's or Temporal's library refuses the worker's options or its connection, or where the library ends the worker with an error: each is said at `error`, with the Temporal namespace, and the serving does not connect again, since what the server was given is at fault, and no later try mends it.
+    /// [`Stopped`] where the server's worker is not made, as where the serving is polled outside a runtime of tokio's or Temporal's library refuses the worker's options or its connection, or where the library ends the worker with an error: each holds the cause in the words that the library gave, is said at `error`, with the Temporal namespace, and the serving does not connect again, since what the server was given is at fault, and no later try mends it.
     pub async fn serve(self) -> Result<(), Stopped> {
         let runtime = Runtime::from_current_tokio(RuntimeOptions::default()).map_err(|error| {
             if matches!(error, RuntimeError::NoCurrentTokioRuntime) {
-                self.refused("it is polled outside a runtime of tokio's")
+                self.refused(
+                    "it is polled outside a runtime of tokio's",
+                    error.to_string(),
+                )
             } else {
-                self.refused(&format!("Temporal's library makes no runtime: {error}"))
+                self.refused("Temporal's library makes no runtime", error.to_string())
             }
         })?;
         let connecting = pin!(connect::connected(
@@ -178,13 +181,13 @@ where
         }
     }
 
-    /// Says at `error` that the server's worker is not made, for `what`, and returns that the serving ended.
-    fn refused(&self, what: &str) -> Stopped {
+    /// Says at `error` that the server's worker is not made, since `what`, for `cause`, which Temporal's library gave in its words, and returns that the serving ended for that cause.
+    fn refused(&self, what: &str, cause: String) -> Stopped {
         log::error!(
-            "the serving in the Temporal namespace {} ends: the server's worker of Temporal's is not made, since {what}",
+            "the serving in the Temporal namespace {} ends: the server's worker of Temporal's is not made, since {what}: {cause}",
             self.temporal.namespace
         );
-        Stopped::NOT_MADE
+        Stopped::not_made(cause)
     }
 
     /// Returns the server's worker of `runtime` over `client`.
@@ -202,6 +205,11 @@ where
             Arc::clone(&self.graphs),
             Arc::clone(&self.waiters),
         )
-        .map_err(|_| self.refused("Temporal's library refuses its options or its connection"))
+        .map_err(|refused| {
+            self.refused(
+                "Temporal's library refuses its options or its connection",
+                refused.to_string(),
+            )
+        })
     }
 }

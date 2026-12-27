@@ -8,9 +8,9 @@ use kinegraph_output::{
     Code, CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, FileRefused,
     FileUnreadable, InvalidArgument, InvalidVariable, InvalidWord, Layer, LeafTimedOut,
     ListenRefused, ListenWhy, NoFile, NotPassed, ProgramReason, ProgramRefusal, ReplyUnread,
-    ScenarioRefused, ServerUnreachable, ServerUnverified, SettingRefusal, SettingsRefused,
-    StoreRefused, StoreUnreachable, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
-    UnreachableWhy,
+    RunnerRefused, ScenarioRefused, ServerUnreachable, ServerUnverified, SettingRefusal,
+    SettingsRefused, StoreRefused, StoreUnreachable, UnchangedRetry, Unconfirmed, UnknownLeaf,
+    UnknownOption, UnreachableWhy,
 };
 use serde_json::{Value, json};
 
@@ -98,6 +98,7 @@ fn after(refusal: Option<&ProgramRefusal>) -> Option<ProgramRefusal> {
             later @ (ProgramRefusal::StoreRefused(_)
             | ProgramRefusal::StoreUnreachable(_)
             | ProgramRefusal::ListenRefused(_)
+            | ProgramRefusal::RunnerRefused(_)
             | ProgramRefusal::ServerUnreachable(_)
             | ProgramRefusal::ServerUnverified(_)
             | ProgramRefusal::LeafTimedOut(_)
@@ -148,7 +149,10 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
             listen: "127.0.0.1:5463".to_owned(),
             why: ListenWhy::InUse,
         }),
-        ProgramRefusal::ListenRefused(_) => ProgramRefusal::ServerUnreachable(ServerUnreachable {
+        ProgramRefusal::ListenRefused(_) => ProgramRefusal::RunnerRefused(RunnerRefused {
+            said: "the server's worker of Temporal's was not made".to_owned(),
+        }),
+        ProgramRefusal::RunnerRefused(_) => ProgramRefusal::ServerUnreachable(ServerUnreachable {
             server: server.clone(),
             why: UnreachableWhy::NoReply,
         }),

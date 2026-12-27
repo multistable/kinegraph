@@ -199,6 +199,13 @@ pub struct ListenRefused {
     pub why: ListenWhy,
 }
 
+/// The details of `runner_refused`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct RunnerRefused {
+    /// What the runner said as it stopped, in its words.
+    pub said: String,
+}
+
 /// Why a server cannot listen where its `listen` setting says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

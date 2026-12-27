@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the module reads: the run that a key names, a record whole or after a number, a record's number and ended mark, what a start was kept with, and the starts of pending runs, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept.
+//! What the module reads: whether a run is kept at all, the run that a key names, a record whole or after a number, a record's number and ended mark, what a start was kept with, and the starts of pending runs, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept.
 
 use std::num::NonZeroU64;
 
@@ -9,7 +9,7 @@ use kept_runs::{KeptParts, NotRead};
 use kept_starts::{Pending, Written};
 use runs::record::{PartKind, PartText};
 use runs::{Occurrence, RunId, StartKey};
-use sqlite::{Connection, Error, OptionalExtension, params, read};
+use sqlite::{Connection, Error, OptionalExtension, Transaction, params, read};
 
 use super::{failed, first_occurrence, run_of};
 
@@ -188,4 +188,19 @@ pub(crate) fn counted(number: i64) -> Result<NonZeroU64, NotRead> {
     (u64::try_from(number).ok())
         .and_then(NonZeroU64::new)
         .ok_or(NotRead::Unreadable)
+}
+
+/// Returns whether `runs_records` is there and holds a row, a run ended or not: two statements, one where the table is not there, as in a store that runs' move has not reached.
+pub(crate) fn keeps_a_run(reading: &Transaction<'_>) -> Result<bool, Error> {
+    let there: bool = reading.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'runs_records')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !there {
+        return Ok(false);
+    }
+    reading.query_row("SELECT EXISTS (SELECT 1 FROM runs_records)", [], |row| {
+        row.get(0)
+    })
 }

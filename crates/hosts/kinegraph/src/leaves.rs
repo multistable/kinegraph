@@ -147,7 +147,7 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
         Lasting::Stays {
             events: BTreeSet::from([EventName::Ready, EventName::Heartbeat, EventName::End]),
         },
-        Some(ProgramReason::ListenRefused),
+        &[ProgramReason::ListenRefused, ProgramReason::RunnerRefused],
     ))?;
     let migrate = LeafDescription::new(serving(
         Leaf::Migrate,
@@ -156,7 +156,7 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
             result: ResultSchema::of::<Migrated>(),
             timeout_seconds: MIGRATING,
         },
-        None,
+        &[],
     ))?;
     let describe = LeafDescription::new(describing())?;
     let author = (Leaf::ALL.into_iter())
@@ -176,8 +176,8 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
     )?)
 }
 
-/// Returns what the description of `leaf`, `serve` or `migrate`, is made from: what it does, how it lasts, and the reason that it meets beside those of the settings and the store, where it meets one.
-fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: Option<ProgramReason>) -> Fields {
+/// Returns what the description of `leaf`, `serve` or `migrate`, is made from: what it does, how it lasts, and the reasons that it meets beside those of the settings and the store.
+fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: &[ProgramReason]) -> Fields {
     let path = leaf.path();
     let written = options()
         .map(|option| {
@@ -223,7 +223,7 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: Option<Program
         lasting,
         errors: errors
             .into_iter()
-            .chain(more)
+            .chain(more.iter().copied())
             .map(LeafError::Program)
             .collect(),
     }

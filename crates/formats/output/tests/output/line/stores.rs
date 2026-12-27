@@ -289,7 +289,7 @@ fn each_refusal_writes_its_details() {
 /// Expected behavior:
 /// - each opens with a capital and ends with a full stop, and holds no line feed and no full stop followed by a space;
 /// - the two messages differ, and so do the two fixes, and no fix is its message;
-/// - `store_refused`'s fix names each `why` in backticks.
+/// - `store_refused`'s fix names each `why` in backticks, and `runner.kind`, which a store that the other runner has served asks to be set.
 #[test]
 fn each_reason_of_a_store_has_two_sentences_of_its_own() {
     let [refused, unreachable] = both().map(|refusal| refusal.reason());
@@ -313,4 +313,5 @@ fn each_reason_of_a_store_has_two_sentences_of_its_own() {
         let why = why(&refused);
         assert!(named.contains(&why), "{why}");
     }
+    assert!(named.contains(&"runner.kind".to_owned()), "{named:?}");
 }

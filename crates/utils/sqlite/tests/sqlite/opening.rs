@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A database is opened on a file that is there, on a file made where it is missing, in memory, or in memory shared by its name, with its settings; a file's version is read with its busy time alone; and what is no database, is missing or is refused is said by its fault.
+//! A database is opened on a file that is there, on a file made where it is missing, in memory, or in memory shared by its name, with its settings; a file that is there is opened with its busy time alone, and its version read so; and what is no database, is missing or is refused is said by its fault.
 
 use std::fs;
 use std::path::Path;
@@ -7,7 +7,9 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
 
-use kinegraph_sqlite::{Connection, Fault, SharedMemory, make, memory, open, version, version_in};
+use kinegraph_sqlite::{
+    Connection, Fault, SharedMemory, make, memory, open, open_unsettled, version, version_in,
+};
 
 use crate::files::{PATIENT, folder};
 use crate::journals::{hot, journaled, listing, tables};
@@ -389,4 +391,35 @@ fn a_file_that_another_makes_meanwhile_is_opened_whole() {
         assert_eq!(made, Ok(()), "round {round}");
         assert_eq!(opened, Ok(()), "round {round}");
     }
+}
+
+/// `open_unsettled` opens a file that is there with its busy time alone: the connection reads the file in the journal that it was in; it makes no file where none is.
+///
+/// Scenario: a file in the rollback journal at version 2 is opened with a busy time of 1,234 ms, its journal and its settings read through the connection, and the connection dropped; a path where no file is is opened.
+///
+/// Expected behavior:
+/// - the connection reads the journal `delete`, `busy_timeout` `1234` and the version 2;
+/// - the file's header says the rollback journal once the connection is dropped;
+/// - the path where no file is is `Missing`, and no file is made there.
+#[test]
+fn a_file_is_opened_with_its_busy_time_alone() {
+    let at = folder("open-unsettled");
+    let journaled_at_2 = at.join("journaled.db");
+    journaled(&journaled_at_2, 2);
+    let missing = at.join("missing.db");
+
+    let connection = open_unsettled(&journaled_at_2, Duration::from_millis(1_234)).unwrap();
+    let read = (
+        journal(&connection),
+        number(&connection, "busy_timeout"),
+        version(&connection),
+    );
+    drop(connection);
+    let header = fs::read(&journaled_at_2).unwrap();
+    let none = open_unsettled(&missing, PATIENT).map(|_| ());
+
+    assert_eq!(read, ("delete".to_owned(), 1_234, Ok(2)));
+    assert_eq!((header[18], header[19]), (1, 1));
+    assert_eq!(none, Err(Fault::Missing));
+    assert!(!missing.exists());
 }

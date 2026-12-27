@@ -69,6 +69,7 @@ pub(crate) fn after_a_write(refusal: &ProgramRefusal) -> Option<ProgramRefusal> 
         | ProgramRefusal::StoreRefused(_)
         | ProgramRefusal::StoreUnreachable(_)
         | ProgramRefusal::ListenRefused(_)
+        | ProgramRefusal::RunnerRefused(_)
         | ProgramRefusal::ServerUnreachable(_)
         | ProgramRefusal::ServerUnverified(_)
         | ProgramRefusal::LeafTimedOut(_)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, each rehearsed against its own document, and those that do not pass by their files, with how they stopped and their differences.
+//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, and of two the first taken, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
 
 use output::{FileUnreadable, ProgramRefusal, Tested};
 use serde_json::{Value, json};
@@ -129,6 +129,27 @@ fn a_document_is_checked_beside_the_lock_file_of_its_own_folder() {
     );
 }
 
+/// A document's own folder is the folder of its path as the system resolves it, so a document that a symbolic link reaches is checked beside the lock file of the folder that holds the file, not the link's.
+///
+/// Scenario: the folder `docs` holds a document that names `shop.refund@1`, beside the lock file that states it; the folder `s` holds `r.workflow.json`, a symbolic link to that document, and a scenario of `r.workflow.json`, and no lock file; `test` is given `s`.
+///
+/// Expected behavior:
+/// - it rehearsed one scenario, which passed.
+#[test]
+fn a_document_that_a_link_reaches_is_checked_beside_the_lock_file_of_the_file_s_folder() {
+    let folder = folder("adtalricbtlfotfsf");
+    let docs = folder.join("docs");
+    let document = written(&docs, "r.workflow.json", refunding("r"));
+    written(&docs, "kinds.lock.json", LOCK);
+    let linked = folder.join("s");
+    written(&linked, "r.scenario.json", refunded("r", "r.workflow.json"));
+    std::os::unix::fs::symlink(&document, linked.join("r.workflow.json")).unwrap();
+
+    let ran = tested(&[&linked], &folder);
+
+    assert_eq!(ran, Ok(Tested { passed: 1 }));
+}
+
 /// A lock file beside a scenario's document that cannot be read refuses the invocation, with its path, before any scenario is said not to fit.
 ///
 /// Scenario: a folder holds `a.scenario.json`, which holds no name and so does not fit, then `b.scenario.json`, of a document in the folder `locked`, whose lock file's bytes are not UTF-8; `test` is given the folder.
@@ -158,6 +179,33 @@ fn a_lock_file_that_cannot_be_read_refuses_before_any_scenario_is_said_not_to_fi
         refused,
         ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path })
     );
+}
+
+/// Of two lock files beside scenarios' documents that cannot be read, the first, in the order in which the scenarios were taken, refuses the invocation.
+///
+/// Scenario: the folders `one` and `two` each hold a document, a scenario of it, and a lock file whose bytes are not UTF-8; `test` is given `one` then `two`, and `two` then `one`.
+///
+/// Expected behavior:
+/// - given `one` first, it is refused as `file_unreadable`, `not_utf8`, of `one`'s lock file;
+/// - given `two` first, of `two`'s.
+#[test]
+fn of_two_lock_files_that_cannot_be_read_the_first_taken_refuses() {
+    let folder = folder("otlftcbrtftr");
+    let (one, two) = (folder.join("one"), folder.join("two"));
+    let mut locks = Vec::new();
+    for each in [&one, &two] {
+        written(each, "d.workflow.json", plain("d"));
+        written(each, "a.scenario.json", completing("a", "d.workflow.json"));
+        locks.push(written(each, "kinds.lock.json", [0xff]));
+    }
+
+    let one_first = refusal(tested(&[&one, &two], &folder));
+    let two_first = refusal(tested(&[&two, &one], &folder));
+
+    let unreadable =
+        |lock| ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path: file(lock) });
+    assert_eq!(one_first, unreadable(&locks[0]));
+    assert_eq!(two_first, unreadable(&locks[1]));
 }
 
 /// Where a scenario that was rehearsed does not pass, `test` is refused as `not_passed`, with how many passed and how many did not, and each that did not by its file, its name, how its rehearsal stopped and its differences, with no record.
@@ -222,6 +270,54 @@ fn a_scenario_whose_rehearsal_stops_unanswered_does_not_pass() {
             "node": "refund",
             "differences": [],
         }]})
+    );
+}
+
+/// A scenario whose start is refused does not pass, and stands in `not_passed` with the step at which its start was refused and no difference.
+///
+/// Scenario: a folder holds a document whose `input_schema` requires `cents`, and a scenario of it that gives no event and expects the run to complete; `test` is given the folder.
+///
+/// Expected behavior:
+/// - it is refused as `not_passed`, of none passed and 1 not, whose one scenario is the scenario's, by its file, stopped as `refused`, with a refusal at the step `input`, and with no difference.
+#[test]
+fn a_scenario_whose_start_is_refused_does_not_pass() {
+    let folder = folder("aswsirdnp");
+    let document = plain("d").replacen(
+        r#""nodes""#,
+        r#""input_schema":{"type":"object","required":["cents"]},"nodes""#,
+        1,
+    );
+    written(&folder, "d.workflow.json", document);
+    let scenario = written(
+        &folder,
+        "a.scenario.json",
+        completing("a", "d.workflow.json"),
+    );
+
+    let refused = refusal(tested(&[&folder], &folder));
+
+    let held = details(&refused);
+    let entry = &held["scenarios"][0];
+    assert_eq!(
+        (&held["passed"], &held["not_passed"]),
+        (&json!(0), &json!(1))
+    );
+    assert_eq!(held["scenarios"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        (
+            &entry["stopped"],
+            &entry["file"],
+            &entry["scenario"],
+            &entry["refusal"]["step"],
+            &entry["differences"],
+        ),
+        (
+            &json!("refused"),
+            &json!(file(&scenario)),
+            &json!("a"),
+            &json!("input"),
+            &json!([]),
+        )
     );
 }
 

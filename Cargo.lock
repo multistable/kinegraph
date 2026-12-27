@@ -1217,6 +1217,7 @@ dependencies = [
 name = "kinegraph"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "futures-util",
  "http-body-util",
  "hyper",
  "jsonschema",
@@ -1242,6 +1243,7 @@ dependencies = [
  "kinegraph-run-calls",
  "kinegraph-runner",
  "kinegraph-runner-local",
+ "kinegraph-runner-temporal",
  "kinegraph-runs",
  "kinegraph-runs-clock",
  "kinegraph-runs-sqlite",

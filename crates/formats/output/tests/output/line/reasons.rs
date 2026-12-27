@@ -89,13 +89,13 @@ fn both(cli: &str, project: &str) -> Option<Vec<Stated>> {
 /// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5 and that of the reasons of `docs/spec/project.md` §7 are read, and compared with every reason that the type lists.
 ///
 /// Expected behavior:
-/// - there are twenty-five in the first and five in the second;
+/// - there are twenty-six in the first and five in the second;
 /// - each has the name, the code, who answers it and the keys of details that its row gives, in the row's order.
 #[test]
 fn the_programs_reasons_are_section_5s_table() {
     let (cli, project) = (tabled(CLI).unwrap(), tabled(PROJECT).unwrap());
 
-    assert_eq!((cli.len(), project.len()), (25, 5));
+    assert_eq!((cli.len(), project.len()), (26, 5));
     assert_eq!(Some(typed()), both(CLI, PROJECT));
 }
 

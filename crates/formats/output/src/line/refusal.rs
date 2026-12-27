@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 use crate::line::details::{
     CredentialUnusable, DocumentRefused, FileRefused, FileUnreadable, InvalidArgument,
     InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused, NoFile, NotPassed, ReplyUnread,
-    ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
-    Unconfirmed, UnknownLeaf, UnknownOption,
+    RunnerRefused, ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused,
+    UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
 };
 use crate::line::project::{LockStale, ManifestsNotGiven, NoKind, PathTaken, ProjectRefused};
 use crate::{NotReady, ProgramReason, StoreRefused, StoreUnreachable};
@@ -65,6 +65,8 @@ pub enum ProgramRefusal {
     StoreUnreachable(StoreUnreachable),
     /// `listen_refused`.
     ListenRefused(ListenRefused),
+    /// `runner_refused`.
+    RunnerRefused(RunnerRefused),
     /// `server_unreachable`.
     ServerUnreachable(ServerUnreachable),
     /// `server_unverified`.
@@ -117,6 +119,7 @@ impl ProgramRefusal {
             Self::StoreRefused(_) => ProgramReason::StoreRefused,
             Self::StoreUnreachable(_) => ProgramReason::StoreUnreachable,
             Self::ListenRefused(_) => ProgramReason::ListenRefused,
+            Self::RunnerRefused(_) => ProgramReason::RunnerRefused,
             Self::ServerUnreachable(_) => ProgramReason::ServerUnreachable,
             Self::ServerUnverified(_) => ProgramReason::ServerUnverified,
             Self::LeafTimedOut(_) => ProgramReason::LeafTimedOut,

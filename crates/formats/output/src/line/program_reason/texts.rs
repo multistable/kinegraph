@@ -52,6 +52,9 @@ impl ProgramReason {
             }
             Self::StoreUnreachable => "The store that the settings name does not answer.",
             Self::ListenRefused => "The server cannot listen where its `listen` setting says.",
+            Self::RunnerRefused => {
+                "The server ended, since its runner can carry out no command of its runs any longer."
+            }
             Self::ServerUnreachable => "The server did not answer the leaf.",
             Self::ServerUnverified => "The server's certificate is not verified.",
             Self::LeafTimedOut => {
@@ -121,13 +124,16 @@ impl ProgramReason {
                 "Make each change that `settings` lists, in the layer that it names, and give the same invocation again."
             }
             Self::StoreRefused => {
-                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `other_runner`, give `store.data` another file, since the store names another runner and this build serves runs with the local runner alone; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does."
+                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does."
             }
             Self::StoreUnreachable => {
                 "Give the same invocation again once the store that the settings name answers."
             }
             Self::ListenRefused => {
                 "Stop what listens there, or give `listen` an address that this machine has and the system permits, as `why` says."
+            }
+            Self::RunnerRefused => {
+                "Mend what `said` names, in the runner's settings or in what the runner reaches, then start the server again."
             }
             Self::ServerUnreachable => {
                 "Give the same invocation again once the server that `server` names answers, or name another server."

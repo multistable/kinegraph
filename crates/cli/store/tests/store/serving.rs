@@ -69,8 +69,10 @@ fn a_store_at_the_build_s_version_or_the_next_is_served_as_it_stands() {
         moved(&own, 1);
         moved(&next, 2);
 
-        let at_own = versions(served(&own_store, &MOVES[..1], mode, PATIENT));
-        let at_next = versions(served(&next_store, &MOVES[..1], mode, PATIENT));
+        let at_own = versions(served(&own_store, &MOVES[..1], mode, PATIENT, |_| Ok(None)));
+        let at_next = versions(served(&next_store, &MOVES[..1], mode, PATIENT, |_| {
+            Ok(None)
+        }));
 
         assert_eq!(at_own, Ok((Some(1), 1)), "{mode:?}");
         assert_eq!(at_next, Ok((Some(2), 2)), "{mode:?}");
@@ -92,8 +94,17 @@ fn a_server_in_development_makes_and_moves_a_store_that_is_older_or_not_there() 
     let (older, older_store) = store("development-older");
     moved(&older, 1);
 
-    let made = served(&missing_store, &MOVES, Mode::Development, PATIENT).unwrap();
-    let moved_on = versions(served(&older_store, &MOVES, Mode::Development, PATIENT));
+    let made = served(&missing_store, &MOVES, Mode::Development, PATIENT, |_| {
+        Ok(None)
+    })
+    .unwrap();
+    let moved_on = versions(served(
+        &older_store,
+        &MOVES,
+        Mode::Development,
+        PATIENT,
+        |_| Ok(None),
+    ));
 
     assert_eq!((made.found, made.left), (None, 2));
     assert_eq!(tables(&made.connection).len(), 2);
@@ -114,8 +125,20 @@ fn a_server_in_production_refuses_a_store_that_is_older_or_not_there() {
     let (older, older_store) = store("production-older");
     moved(&older, 1);
 
-    let not_there = versions(served(&missing_store, &MOVES, Mode::Production, PATIENT));
-    let behind = versions(served(&older_store, &MOVES, Mode::Production, PATIENT));
+    let not_there = versions(served(
+        &missing_store,
+        &MOVES,
+        Mode::Production,
+        PATIENT,
+        |_| Ok(None),
+    ));
+    let behind = versions(served(
+        &older_store,
+        &MOVES,
+        Mode::Production,
+        PATIENT,
+        |_| Ok(None),
+    ));
 
     assert_eq!(not_there, Err(unserved(2, None)));
     assert!(!missing.parent().unwrap().exists());
@@ -136,7 +159,7 @@ fn a_store_newer_than_the_next_is_refused_in_either_mode() {
         let (path, store) = store(&format!("newer-{mode:?}"));
         moved(&path, 2);
 
-        let refused = versions(served(&store, &[], mode, PATIENT));
+        let refused = versions(served(&store, &[], mode, PATIENT, |_| Ok(None)));
 
         assert_eq!(refused, Err(unserved(0, Some(2))), "{mode:?}");
         assert_eq!(at(&path), 2, "{mode:?}");
@@ -151,7 +174,10 @@ fn a_store_newer_than_the_next_is_refused_in_either_mode() {
 /// - it is found at no version and left at 2, and reaches the two tables.
 #[test]
 fn a_store_in_memory_is_made_anew_and_moved_by_every_move() {
-    let opened = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    let opened = served(&Store::Memory, &MOVES, Mode::Development, PATIENT, |_| {
+        Ok(None)
+    })
+    .unwrap();
 
     assert_eq!((opened.found, opened.left), (None, 2));
     assert_eq!(tables(&opened.connection).len(), 2);
@@ -194,7 +220,10 @@ fn settings_of(connection: &Connection) -> (i64, String, i64, i64) {
 /// - each reads 1 and 2 in `first`.
 #[test]
 fn a_further_connection_to_a_store_in_memory_reaches_the_same_database() {
-    let opened = served(&Store::Memory, &MOVES, Mode::Development, BUSY).unwrap();
+    let opened = served(&Store::Memory, &MOVES, Mode::Development, BUSY, |_| {
+        Ok(None)
+    })
+    .unwrap();
     let further = opened.further().unwrap();
     opened
         .connection
@@ -216,8 +245,14 @@ fn a_further_connection_to_a_store_in_memory_reaches_the_same_database() {
 /// - the second's `first`, and a further connection's to it, hold nothing.
 #[test]
 fn two_stores_in_memory_are_two_databases() {
-    let one = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
-    let other = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    let one = served(&Store::Memory, &MOVES, Mode::Development, PATIENT, |_| {
+        Ok(None)
+    })
+    .unwrap();
+    let other = served(&Store::Memory, &MOVES, Mode::Development, PATIENT, |_| {
+        Ok(None)
+    })
+    .unwrap();
     one.connection
         .execute("INSERT INTO first VALUES (1)", [])
         .unwrap();
@@ -238,7 +273,7 @@ fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
     for mode in MODES {
         let (path, store) = store(&format!("further-{mode:?}"));
         moved(&path, 2);
-        let opened = served(&store, &MOVES, mode, BUSY).unwrap();
+        let opened = served(&store, &MOVES, mode, BUSY, |_| Ok(None)).unwrap();
         let further = opened.further().unwrap();
         opened
             .connection
@@ -266,8 +301,11 @@ fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
 #[test]
 fn what_a_host_meets_on_a_store_that_it_took_is_refused_with_its_own_path() {
     let (path, store) = store("refused-own");
-    let file = served(&store, &MOVES, Mode::Development, PATIENT).unwrap();
-    let memory = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    let file = served(&store, &MOVES, Mode::Development, PATIENT, |_| Ok(None)).unwrap();
+    let memory = served(&Store::Memory, &MOVES, Mode::Development, PATIENT, |_| {
+        Ok(None)
+    })
+    .unwrap();
 
     let faults = || {
         [
@@ -306,7 +344,9 @@ fn a_store_that_does_not_keep_its_journal_is_not_admitted_with_the_setting() {
         data: PathBuf::new(),
     };
 
-    let refused = versions(served(&store, &MOVES, Mode::Development, PATIENT));
+    let refused = versions(served(&store, &MOVES, Mode::Development, PATIENT, |_| {
+        Ok(None)
+    }));
 
     assert_eq!(
         refused,
@@ -351,7 +391,7 @@ fn a_store_that_a_server_refuses_is_left_as_it_was() {
         (&closed_store, Mode::Production),
         (&newer_store, Mode::Development),
     ]
-    .map(|(store, mode)| versions(served(store, &MOVES, mode, PATIENT)));
+    .map(|(store, mode)| versions(served(store, &MOVES, mode, PATIENT, |_| Ok(None))));
 
     let after = files.map(|path| listing(path.parent().unwrap()));
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o644)).unwrap();
@@ -396,12 +436,19 @@ fn a_store_whose_writer_stopped_inside_a_transaction_is_judged_by_its_version() 
     hot(&migrated, 0);
 
     let started = [
-        versions(served(&production_store, &MOVES, Mode::Production, PATIENT)),
+        versions(served(
+            &production_store,
+            &MOVES,
+            Mode::Production,
+            PATIENT,
+            |_| Ok(None),
+        )),
         versions(served(
             &development_store,
             &MOVES,
             Mode::Development,
             PATIENT,
+            |_| Ok(None),
         )),
         versions(migrate(&migrated_store, &MOVES, PATIENT)),
     ];
