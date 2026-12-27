@@ -1334,6 +1334,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-cli-log"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-output",
+ "log",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-cli-project"
 version = "0.1.0-alpha.0"
 dependencies = [
