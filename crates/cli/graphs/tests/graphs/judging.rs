@@ -198,7 +198,7 @@ fn a_document_that_a_link_reaches_is_checked_beside_the_lock_file_of_the_file_s_
 /// - given `b` then `a`, it is refused the same.
 #[test]
 fn a_document_that_a_link_reaches_and_that_is_not_text_is_refused_at_its_resolved_path() {
-    let folder = folder("adtalraatintiraitrp");
+    let folder = folder("adtlrintr");
     let a = folder.join("a");
     std::fs::create_dir(&a).unwrap();
     let document = written(&folder, "b/refunds.workflow.json", [0xff]);
