@@ -31,8 +31,6 @@ schemars = { version = "1.2.3", default-features = false, features = ["derive", 
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2.workspace = true
-# jiff reads an instant's date and time, so that a day that does not exist is refused.
-jiff.workspace = true
 
 # proptest generates the occurrences, the commands and the states that are read back as written.
 [dev-dependencies]

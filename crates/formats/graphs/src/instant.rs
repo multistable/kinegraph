@@ -47,7 +47,7 @@ impl Instant {
     /// ```
     /// use std::time::{Duration, UNIX_EPOCH};
     ///
-    /// use kinegraph_runs::Instant;
+    /// use kinegraph_graphs::Instant;
     ///
     /// let time = UNIX_EPOCH + Duration::from_millis(1_797_931_800_250);
     /// assert_eq!(Instant::of(time).to_string(), "2026-12-22T09:30:00.25Z");
@@ -72,7 +72,7 @@ impl Instant {
     /// ```
     /// use std::time::Duration;
     ///
-    /// use kinegraph_runs::{Instant, NotAnInstant};
+    /// use kinegraph_graphs::{Instant, NotAnInstant};
     ///
     /// let at: Instant = "2026-12-21T09:30:00.25Z".parse()?;
     /// let day = Duration::from_hours(24);
@@ -91,7 +91,7 @@ impl Instant {
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_runs::{Instant, NotAnInstant};
+    /// use kinegraph_graphs::{Instant, NotAnInstant};
     ///
     /// let set_at: Instant = "2026-12-21T09:30:00Z".parse()?;
     /// let at: Instant = "2026-12-22T09:30:00.5Z".parse()?;
@@ -123,7 +123,7 @@ impl Instant {
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_runs::{Instant, NotAnInstant};
+    /// use kinegraph_graphs::{Instant, NotAnInstant};
     ///
     /// let at: Instant = "2026-12-22T09:30:00.2509Z".parse()?;
     /// assert_eq!(at.unix_milliseconds(), 1_797_931_800_250);
@@ -149,7 +149,7 @@ impl Instant {
 /// ```
 /// use std::time::Duration;
 ///
-/// use kinegraph_runs::duration_of;
+/// use kinegraph_graphs::duration_of;
 ///
 /// assert_eq!(duration_of(1.5), Some(Duration::from_millis(1_500)));
 /// assert_eq!(duration_of(1e30), Some(Duration::MAX));
@@ -171,7 +171,7 @@ impl FromStr for Instant {
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_runs::{Instant, NotAnInstant};
+    /// use kinegraph_graphs::{Instant, NotAnInstant};
     ///
     /// let at: Instant = "2026-12-21T09:30:00.25Z".parse()?;
     /// assert_eq!(at.to_string(), "2026-12-21T09:30:00.25Z");
@@ -204,7 +204,7 @@ impl FromStr for GivenInstant {
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_runs::{GivenInstant, NotAnInstant};
+    /// use kinegraph_graphs::{GivenInstant, NotAnInstant};
     ///
     /// let at: GivenInstant = "2026-12-21T09:30:00.500+00:00".parse()?;
     /// assert_eq!(at.to_string(), "2026-12-21T09:30:00.5Z");

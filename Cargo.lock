@@ -1403,6 +1403,7 @@ dependencies = [
 name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "jiff",
  "kinegraph-access",
  "kinegraph-number",
  "kinegraph-pointer",
@@ -1815,7 +1816,6 @@ dependencies = [
 name = "kinegraph-runs"
 version = "0.1.0-alpha.0"
 dependencies = [
- "jiff",
  "kinegraph-access",
  "kinegraph-found",
  "kinegraph-graphs",

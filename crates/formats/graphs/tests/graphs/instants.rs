@@ -3,7 +3,7 @@
 
 use std::time::{Duration, UNIX_EPOCH};
 
-use kinegraph_runs::{GivenInstant, Instant, NotAnInstant, duration_of};
+use kinegraph_graphs::{GivenInstant, Instant, NotAnInstant, duration_of};
 use serde_json::json;
 
 use crate::instant_texts::{
