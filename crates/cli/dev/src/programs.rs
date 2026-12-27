@@ -122,7 +122,7 @@ impl Programs {
                 }),
                 Err(said) => not_started.push(NotStarted {
                     worker: worker_place,
-                    said,
+                    said: said.to_string(),
                 }),
             }
         }
@@ -260,8 +260,9 @@ impl<R: tokio::io::AsyncRead + Unpin> PollLine for Option<Lines<R>> {
 }
 
 /// Returns the program of `command`, started in `folder` in a group of its own and told `url`, with its streams read, at its place 1 until its caller gives its own; or what the system said where it could not start it.
-fn started(folder: &std::path::Path, command: &[String], url: &str) -> Result<Running, String> {
-    let mut std = program(folder, command, &[]).ok_or("the worker's command holds no word")?;
+fn started(folder: &std::path::Path, command: &[String], url: &str) -> io::Result<Running> {
+    let no_word = || io::Error::new(io::ErrorKind::InvalidInput, "the command holds no word");
+    let mut std = program(folder, command, &[]).ok_or_else(no_word)?;
     std.process_group(0)
         .env(SERVER_VARIABLE, url)
         .env(SPACE_VARIABLE, SPACE)
@@ -269,14 +270,11 @@ fn started(folder: &std::path::Path, command: &[String], url: &str) -> Result<Ru
         .env_remove(CREDENTIAL_FILE_VARIABLE)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = Command::from(std)
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| error.to_string())?;
+    let mut child = Command::from(std).kill_on_drop(true).spawn()?;
     let group = (child.id())
         .and_then(|id| i32::try_from(id).ok())
         .map(Pid::from_raw)
-        .ok_or("the system gave the program no id")?;
+        .ok_or_else(|| io::Error::other("the system gave the program no id"))?;
     let out = child.stdout.take().map(Lines::new);
     let err = child.stderr.take().map(Lines::new);
     Ok(Running {
@@ -432,7 +430,12 @@ mod tests {
         let (waiting, count) = runtime().block_on(async {
             let mut programs = Programs::default();
             assert!(programs.start(&project, "http://127.0.0.1:1").is_empty());
-            let Heard::Said { line, .. } = next(&mut programs).await else {
+            let Heard::Said {
+                line,
+                worker: _,
+                stream: _,
+            } = next(&mut programs).await
+            else {
                 panic!("the program wrote no number");
             };
             let waiting = Pid::from_raw(String::from_utf8(line.bytes).unwrap().parse().unwrap());

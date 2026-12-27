@@ -88,7 +88,7 @@ pub(crate) async fn ran(
 ///
 /// # Errors
 ///
-/// `deployment_refused`, as [`refused`] makes it, of a plan that holds `refusal`; and `reply_unread` of a reply that holds neither.
+/// `deployment_refused`, read as a deployment's refusal is, of a plan that holds `refusal`; and `reply_unread` of a reply that holds neither.
 pub fn planned(reply: Map<String, Value>) -> Result<Map<String, Value>, Box<Met>> {
     if let Some(refusal) = reply.get("refusal") {
         return Err(refused(refusal));

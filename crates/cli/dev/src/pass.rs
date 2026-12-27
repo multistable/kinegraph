@@ -49,7 +49,11 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
                 self.woken = false;
                 self.judge();
             }
-            Step::Making { work, again, .. } => {
+            Step::Making {
+                work,
+                again,
+                patience: _,
+            } => {
                 let again = *again;
                 let Poll::Ready(given) = Pin::new(work).poll(context) else {
                     return false;

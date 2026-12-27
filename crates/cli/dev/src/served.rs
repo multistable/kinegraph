@@ -409,15 +409,19 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
             return;
         }
         let making = match std::mem::replace(&mut self.step, Step::Idle) {
-            Step::Making { work, patience, .. } => {
+            Step::Making {
+                work,
+                patience,
+                again: _,
+            } => {
                 patience.give_up();
                 Some(work)
             }
             Step::Idle
-            | Step::Checking { .. }
-            | Step::Planning { .. }
+            | Step::Checking { work: _ }
+            | Step::Planning { call: _ }
             | Step::Ending
-            | Step::Deploying { .. } => None,
+            | Step::Deploying { call: _ } => None,
         };
         self.watched.stop();
         self.programs.end(GRACE);
