@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, where the system resolves them to the same file, through a link or `..` too, and each path read in its turn, in the order given, before anything is judged.
 
-use output::{Checked, FileUnreadable, NoFile, ProgramRefusal};
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
+
+use output::{Checked, FileRefused, FileUnreadable, NoFile, ProgramRefusal};
 
 use crate::aids::{at, checked, coloured, plain, written};
 use crate::shared::folder;
@@ -219,4 +222,59 @@ fn a_path_through_a_file_is_no_file_with_that_path() {
 
     let no_file = NoFile { path: at(&through) };
     assert_eq!(ran, Err(ProgramRefusal::NoFile(no_file)));
+}
+
+/// A file of a folder that the system refuses to say anything of is refused as `read_refused`, as its path given by itself is, with what the system said: a folder that can be listed and not searched does not hide its documents.
+///
+/// Scenario: a folder `shut` holds one document, and may be listed by anyone but searched by no one; `check` is given `shut`, then the document's own path.
+///
+/// Expected behavior:
+/// - given `shut`, it is refused as `read_refused` of the document's path, with what the system said;
+/// - given the document's own path, it is refused the same.
+#[test]
+fn a_document_of_a_folder_that_can_be_listed_and_not_searched_is_read_refused() {
+    let folder = folder("adoaftcblanasirr");
+    let shut = folder.join("shut");
+    let document = written(&shut, "refunds.workflow.json", plain("refunds"));
+    std::fs::set_permissions(&shut, Permissions::from_mode(0o400)).unwrap();
+
+    let of_folder = checked(&[&shut], &folder);
+    let by_itself = checked(&[&document], &folder);
+    std::fs::set_permissions(&shut, Permissions::from_mode(0o700)).unwrap();
+
+    assert!(
+        matches!(
+            &of_folder,
+            Err(ProgramRefusal::ReadRefused(FileRefused { path, why })) if *path == at(&document) && !why.is_empty()
+        ),
+        "{of_folder:?}"
+    );
+    assert_eq!(of_folder, by_itself);
+}
+
+/// A ring of symbolic links under a document's name in a folder is refused as `read_refused`, as its path given by itself is, with what the system said: it is not passed over.
+///
+/// Scenario: a folder holds `ring.workflow.json`, a symbolic link to `back`, which is a symbolic link to `ring.workflow.json`; `check` is given the folder, then `ring.workflow.json` by its own path.
+///
+/// Expected behavior:
+/// - given the folder, it is refused as `read_refused` of `ring.workflow.json`'s path, with what the system said;
+/// - given `ring.workflow.json` by its own path, it is refused the same.
+#[test]
+fn a_ring_of_links_under_a_document_s_name_in_a_folder_is_read_refused() {
+    let folder = folder("arolualdsniafirr");
+    let ring = folder.join("ring.workflow.json");
+    std::os::unix::fs::symlink("back", &ring).unwrap();
+    std::os::unix::fs::symlink("ring.workflow.json", folder.join("back")).unwrap();
+
+    let of_folder = checked(&[&folder], &folder);
+    let by_itself = checked(&[&ring], &folder);
+
+    assert!(
+        matches!(
+            &of_folder,
+            Err(ProgramRefusal::ReadRefused(FileRefused { path, why })) if *path == at(&ring) && !why.is_empty()
+        ),
+        "{of_folder:?}"
+    );
+    assert_eq!(of_folder, by_itself);
 }
