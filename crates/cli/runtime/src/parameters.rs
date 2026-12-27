@@ -138,6 +138,21 @@ pub(crate) fn options(leaf: &LeafDescription) -> Vec<(String, LeafOption)> {
         .collect()
 }
 
+/// Returns the member that excludes `member` among those that `args` holds, where `leaf`'s parameters say under `not`, whose `required` names the two, that one excludes the other (command line §7); none where no such member is given.
+pub(crate) fn excluding<'l>(
+    leaf: &'l LeafDescription,
+    member: &str,
+    args: &Map<String, Value>,
+) -> Option<&'l str> {
+    let named: Vec<&str> = (leaf.leaf().parameters.get("not"))
+        .and_then(|not| not.get("required"))
+        .and_then(Value::as_array)
+        .map_or_default(|named| named.iter().filter_map(Value::as_str).collect());
+    let others = || named.iter().copied().filter(|other| *other != member);
+    let given = named.contains(&member) && others().all(|other| args.contains_key(other));
+    given.then(|| others().next()).flatten()
+}
+
 /// Returns the members that `leaf`'s parameters require.
 pub(crate) fn required(leaf: &LeafDescription) -> Vec<&str> {
     (leaf

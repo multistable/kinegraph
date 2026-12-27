@@ -3,7 +3,8 @@
 
 use std::ffi::OsString;
 
-use kinegraph_cli_runtime::{Asked, Tree, read};
+use kinegraph_cli_runtime::{Asked, Expected, Tree, read, read_judged};
+use output::LeafDescription;
 use serde_json::{Value, json};
 
 use crate::planted::{held, leaf, words};
@@ -321,4 +322,84 @@ fn a_word_that_opens_with_two_hyphens_is_never_an_options_value() {
         run("serve --config=--listen").1,
         Ok(json!({"config": "--listen"}))
     );
+}
+
+/// Two options of which the leaf's description says, under `not`, that one excludes the other are refused at the second that is given, in the order of the words, as `invalid_argument` (command line §5, §7).
+///
+/// Scenario: in a tree of `make <name> [--python] [--rust]`, whose parameters name `python` and `rust` under `not`'s `required`, `make` is given each switch alone, then `--python --rust`, `--rust --python`, `--python --rust 1x`, whose name does not fit its form, and `1x --python --rust`; then `paths [--a] [--b]`, which names none under `not`, is given both.
+///
+/// Expected behavior:
+/// - each switch alone runs, with the name and the switch;
+/// - `--python --rust` names `--rust`, and `--rust --python` names `--python`, each "not given" since the other excludes it;
+/// - `--python --rust 1x` names `--rust`, and `1x --python --rust` names `name`, the first word that does not fit;
+/// - `paths --a --b` runs with both.
+#[test]
+fn an_option_that_one_given_before_it_excludes_is_refused_in_its_place() {
+    let make = leaf(
+        "make",
+        "kinegraph make <name> [--python] [--rust]",
+        &json!({
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "python": {"type": "boolean"}, "rust": {"type": "boolean"}},
+            "required": ["name"],
+            "not": {"required": ["python", "rust"]},
+        }),
+        &[],
+    );
+    let paths = leaf(
+        "paths",
+        "kinegraph paths [--a] [--b]",
+        &json!({"type": "object", "properties": {"a": {"type": "boolean"}, "b": {"type": "boolean"}}}),
+        &[],
+    );
+    let tree = Tree::new(vec![vec![make, paths]], &[]).unwrap();
+    let mut forms = |_: &LeafDescription, member: &str, value: &str| {
+        if member == "name" && value.starts_with('1') {
+            return Err(Expected("a name".to_owned()));
+        }
+        Ok(Value::String(value.to_owned()))
+    };
+    let mut asked = |line: &str| {
+        let words: Vec<OsString> = line.split_whitespace().map(OsString::from).collect();
+        let invocation = read_judged(&tree, &words, &mut forms).unwrap();
+        let Asked::Run { leaf: _, args } = invocation.asked() else {
+            panic!("{line} runs no leaf");
+        };
+        (args.clone().map(Value::Object)).map_err(|misread| {
+            let details = misread.refusal().details();
+            (details["argument"].clone(), details["expected"].clone())
+        })
+    };
+    let refused = |argument: &str, other: &str| {
+        Err((
+            json!(argument),
+            json!(format!("not given, since `{other}` excludes it")),
+        ))
+    };
+
+    assert_eq!(
+        asked("make a --python"),
+        Ok(json!({"name": "a", "python": true}))
+    );
+    assert_eq!(
+        asked("make a --rust"),
+        Ok(json!({"name": "a", "rust": true}))
+    );
+    assert_eq!(
+        asked("make a --python --rust"),
+        refused("--rust", "--python")
+    );
+    assert_eq!(
+        asked("make a --rust --python"),
+        refused("--python", "--rust")
+    );
+    assert_eq!(
+        asked("make --python --rust 1x"),
+        refused("--rust", "--python")
+    );
+    assert_eq!(
+        asked("make 1x --python --rust"),
+        Err((json!("name"), json!("a name")))
+    );
+    assert_eq!(asked("paths --a --b"), Ok(json!({"a": true, "b": true})));
 }

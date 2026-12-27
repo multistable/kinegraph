@@ -5,7 +5,7 @@
 //!
 //! A word that opens with `--` is an option, and every other word is positional. The longest path of the tree that the first positional words spell names the leaf, and no search is longer than the tree's longest path. Before the path, and where no leaf is named, only `--human`, `--help`, `--verbose` and `--version` may stand, each a switch. After it, the words are the leaf's own: its options, by [`parameters`](crate::parameters)' rule, and its positional arguments in the order of its template, with `--human`, `--help` and `--verbose`, which every leaf takes. An option that takes a value takes the next word only where that word does not open with `--`, so a value that does is given after `=`. Positional words that, all of them, spell the first words of paths and no leaf ask for the listing of the leaves under them, and none for the listing of the first words.
 //!
-//! The words are refused for the first of these that holds: `invalid_word`, `unknown_leaf`, `unknown_option`. Then `--help` is answered, and nothing more is judged; then a leaf's arguments are judged, as `invalid_argument`, in the order of the words: a switch given a value, wherever it stands, an option given no value, or a second where it takes one, and a positional word that the leaf takes no argument for; and where every word fits, the first argument that the leaf needs and was not given, in the order of `required` in its `parameters`. [`read_judged`] judges each value as its word is read, by the form that the caller gives for its leaf's member, so that a value that does not fit is refused in its place among the words, as `invalid_argument` with what the form says it is to be; what a word names and is read later, a file's content or standard input, is the leaf's to judge after the words. [`read`] judges no form, and passes each value on as it is written.
+//! The words are refused for the first of these that holds: `invalid_word`, `unknown_leaf`, `unknown_option`. Then `--help` is answered, and nothing more is judged; then a leaf's arguments are judged, as `invalid_argument`, in the order of the words: a switch given a value, wherever it stands, an option given no value, or a second where it takes one, an option that one given before it excludes, as the leaf's `parameters` say under `not`, and a positional word that the leaf takes no argument for; and where every word fits, the first argument that the leaf needs and was not given, in the order of `required` in its `parameters`. [`read_judged`] judges each value as its word is read, by the form that the caller gives for its leaf's member, so that a value that does not fit is refused in its place among the words, as `invalid_argument` with what the form says it is to be; what a word names and is read later, a file's content or standard input, is the leaf's to judge after the words. [`read`] judges no form, and passes each value on as it is written.
 
 use std::borrow::Cow;
 use std::ffi::OsString;
@@ -17,7 +17,9 @@ use crate::Tree;
 use crate::given::cut;
 use crate::listing::command_of;
 use crate::misread::{Misread, invalid_argument, invalid_word, unknown_leaf, unknown_option};
-use crate::parameters::{Gives, Positional, Takes, options, positionals, required, word_of};
+use crate::parameters::{
+    Gives, Positional, Takes, excluding, options, positionals, required, word_of,
+};
 
 /// The switch that asks for a rendering in place of the line (command line §9).
 pub(crate) const HUMAN: &str = "--human";
@@ -329,8 +331,9 @@ fn leaf_words(
             };
             let added =
                 value.map(|value| add(&mut gathered.args, &option.member, option.takes, value));
-            added
-                .and_then(|fits| fits.then_some(()).ok_or(ONCE.into()))
+            let excluded = || excluding(leaf, &option.member, &gathered.args);
+            (added.and_then(|fits| fits.then_some(()).ok_or(ONCE.into())))
+                .and_then(|()| excluded().map_or(Ok(()), |other| Err(without(other).into())))
                 .err()
         } else {
             return Err(unknown_option(Some(leaf), command.to_owned(), name));
@@ -464,6 +467,11 @@ const ONCE: &str = "given once, since it takes one value";
 const NO_WORD: &str = "no word, since the leaf takes no positional argument more";
 /// What an argument that the leaf needs is to be.
 const NEEDED: &str = "given, since the leaf needs it";
+
+/// Returns what an option that `other`, an option given before it, excludes is to be.
+fn without(other: &str) -> String {
+    format!("not given, since `{}` excludes it", word_of(other))
+}
 
 /// Adds `value` to `args` as `member`, and returns whether it fits: an option that takes one value fits once, and a switch given again stays `true`.
 fn add(args: &mut Map<String, Value>, member: &str, takes: Takes, value: Value) -> bool {
