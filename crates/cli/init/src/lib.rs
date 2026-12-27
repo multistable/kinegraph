@@ -65,6 +65,7 @@ pub fn description() -> Result<LeafDescription, NotALeaf> {
     });
     let errors = [
         ProgramReason::UnknownOption,
+        ProgramReason::InvalidVariable,
         ProgramReason::InvalidArgument,
         ProgramReason::PathTaken,
         ProgramReason::WriteRefused,

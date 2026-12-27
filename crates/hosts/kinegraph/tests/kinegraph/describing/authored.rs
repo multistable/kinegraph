@@ -15,6 +15,7 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 3
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "path_taken",
                 "write_refused",
