@@ -217,3 +217,40 @@ fn dev_writes_a_heartbeat_after_15_seconds_of_nothing() {
 
     assert_eq!(beat, json!({"event": "heartbeat", "untrusted": true}));
 }
+
+/// A deployment that would take `deployed` past an event's bound holds `counts` in place of `changes`, and `read`, the invocation that reads it whole, of `dev`'s server and the space `dev`.
+///
+/// Scenario: once `dev` is ready over `refunds`, 200 documents of workflows of their own are written into the folder.
+///
+/// Expected behavior:
+/// - a `deployed` comes that holds `counts` with `added`, no `changes`, and `read`, whose command is `releases deployment` of its number with `--server` of `ready`'s `url` and `--space dev`.
+#[test]
+fn a_deployment_past_an_event_s_bound_is_told_by_its_counts() {
+    let refunds = project("changing-counts", Workers::Refunds);
+
+    let (developing, ready) = Developing::ready(&refunds);
+    for at in 0..200 {
+        let name = format!("w{at:03}");
+        let document = DOCUMENT.replace("\"refunds\"", &format!("\"{name}\""));
+        std::fs::write(refunds.join(format!("{name}.workflow.json")), document).unwrap();
+    }
+    let mut cut = developing.until("deployed");
+    while cut.last().unwrap().get("counts").is_none() {
+        cut = developing.until("deployed");
+    }
+
+    let deployed = cut.last().unwrap();
+    let read = format!(
+        "kinegraph releases deployment {} --server {} --space dev",
+        deployed["number"],
+        ready["url"].as_str().unwrap()
+    );
+    assert!(
+        deployed["counts"]["added"].as_u64().unwrap() > 0,
+        "{deployed}"
+    );
+    assert_eq!(
+        (deployed.get("changes"), &deployed["read"]["command"]),
+        (None, &json!(read))
+    );
+}

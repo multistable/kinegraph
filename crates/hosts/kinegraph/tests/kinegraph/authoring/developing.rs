@@ -378,3 +378,36 @@ fn a_folder_that_is_no_longer_there_ends_dev_with_no_file() {
     );
     assert_eq!(exit, Some(3));
 }
+
+/// After a change that comes while `dev` makes the lock file, it makes the lock file once more, and that making alone counts: where the first was refused, `dev` begins.
+///
+/// Scenario: a project's second worker's program, asked for its manifests the first time, makes a mark outside the folder, waits for a word outside it, and ends with status 3; asked again, it gives none. Once the mark is there, `notes.txt` is written in the folder, and then the word.
+///
+/// Expected behavior:
+/// - `dev`'s first event is `ready`.
+#[test]
+fn a_change_while_the_lock_file_is_made_makes_it_once_more() {
+    let refunds = project("developing-once-more", Workers::Refunds);
+    let session = refunds.parent().unwrap().to_owned();
+    let (mark, word) = (session.join("first.mark"), session.join("go"));
+    let script = format!(
+        "if [ ! -e {mark} ]; then\n  /usr/bin/touch {mark}\n  while [ ! -e {word} ]; do /bin/sleep 0.05; done\n  exit 3\nfi\nprintf '{{\"lock\":1,\"kinds\":[]}}\\n'\n",
+        mark = mark.display(),
+        word = word.display()
+    );
+    let once = session.join("once.sh");
+    std::fs::write(&once, script).unwrap();
+    let file = refunds.join("kinegraph.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let command = json!(["/bin/sh", once]);
+    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+
+    let words = [&["refunds"][..], &DEVELOPMENT].concat();
+    let developing = Developing::start(&session, &words);
+    assert!(within(PATIENCE, || mark.exists()));
+    std::fs::write(refunds.join("notes.txt"), "x").unwrap();
+    std::fs::write(&word, "").unwrap();
+    let first = developing.event();
+
+    assert_eq!(first["event"], "ready", "{first}");
+}
