@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: Apache-2.0
+//! `init`, run as an author runs it: its line and its next action, run as it is written; the refusal of its words in their order; and law W1, a project that it writes passing as it stands, once for each language (project §3, §8).
+//!
+//! A case of W1 runs `init`, then starts the project's own worker's program with `--manifests`, in the project's folder and within a time of the case's own, and holds that what it prints is the lock file that `init` wrote: that proves the lock file that the build holds, and builds the program before any leaf starts it, so that no leaf spends its own time on a first build. Then `check`, `test` and `kinds lock --check` are each given the project's folder. The language's tools take the program's own build of the library at the program's version, as [`libraries`](crate::libraries) gives it: Python from a wheel built once in the run, in a folder that uv is told of, and a cache of the case's own, since uv caches a wheel of that folder by its name and every build of this tree gives one name; Rust patched in from this checkout by a cargo configuration above the project, offline. Neither case is skipped: where a tool is missing, it fails and says what to run.
+//!
+//! uv's own lock file, which the Python project gains as uv first runs, names the folder of wheels of this machine; that is so only of a build of the library that no release publishes, and so the case holds the installed library to the wheel by its files, and not by what that lock file says.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use crate::libraries::{Wheel, checkout, patched, succeeded, variables, wheel};
+use crate::shared::folder;
+
+/// How long a case gives the project's worker's program to build and give its manifests.
+const BUILDING: Duration = Duration::from_secs(600);
+
+/// Returns the line that the program prints for `words`, run from `at` with `variables` alone, and its exit, where it wrote one line and nothing on standard error.
+fn ran(words: &[&str], at: &Path, variables: &[(OsString, OsString)]) -> (Value, Option<i32>) {
+    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .args(words)
+        .current_dir(at)
+        .env_clear()
+        .envs(variables.iter().cloned())
+        .output()
+        .unwrap();
+    let (out, err) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_eq!(
+        (out.lines().count(), err.as_ref()),
+        (1, ""),
+        "{words:?}: {out}"
+    );
+    (serde_json::from_str(&out).unwrap(), ran.status.code())
+}
+
+/// `init`'s line names the new folder as the system resolves it and the files that it wrote, and its next action runs as it is written.
+///
+/// Scenario: a folder `the start`, whose name holds a space, holds nothing; `init refunds` is run there; then its next action is run by `sh`, from another folder, with the program's own folder on `PATH`.
+///
+/// Expected behavior:
+/// - `init` answers `ok`, its `command` `kinegraph init` and its `args` the name, with the folder `the start/refunds` as the system resolves it and the eight files of a project in Python, and exits 0;
+/// - its one next action is `kinegraph test` of the folder, in single quotes;
+/// - run as it is written, it answers `test`'s line, `ok`, with `passed` 1, and exits 0.
+#[test]
+fn the_next_action_of_init_runs_as_it_is_written() {
+    let started = folder("tnaoirawi");
+    let start = started.join("the start");
+    std::fs::create_dir(&start).unwrap();
+
+    let (line, exit) = ran(&["init", "refunds"], &start, &[]);
+
+    assert_eq!(exit, Some(0), "{line}");
+    let made = std::fs::canonicalize(start.join("refunds")).unwrap();
+    let made = made.to_str().unwrap();
+    assert_eq!(
+        (&line["ok"], &line["command"], &line["args"]),
+        (
+            &json!(true),
+            &json!("kinegraph init"),
+            &json!({"name": "refunds"})
+        )
+    );
+    assert_eq!(
+        line["result"],
+        json!({"folder": made, "files": ["kinegraph.toml", "refunds.workflow.json", "worker.py", "pyproject.toml", "kinds.lock.json", "refunds.scenario.json", "event.json", ".gitignore"]})
+    );
+    let commands: Vec<&str> = (line["next_actions"].as_array().unwrap().iter())
+        .map(|action| action["command"].as_str().unwrap())
+        .collect();
+    assert_eq!(commands, [format!("kinegraph test '{made}'")]);
+    let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
+    let mut path = program.as_os_str().to_owned();
+    path.push(":/usr/bin:/bin");
+    let next = Command::new("sh")
+        .args(["-c", commands[0]])
+        .current_dir(&started)
+        .env_clear()
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let tested: Value = serde_json::from_slice(&next.stdout).unwrap();
+    assert_eq!(next.status.code(), Some(0), "{tested}");
+    assert_eq!(
+        (&tested["ok"], &tested["command"], &tested["result"]),
+        (
+            &json!(true),
+            &json!("kinegraph test"),
+            &json!({"passed": 1})
+        )
+    );
+}
+
+/// The words of `init` are judged in their order: the second switch is refused where it comes before a name that does not fit, and the name where it comes first; and nothing is written.
+///
+/// Scenario: from an empty folder, `init --python --rust 1x` is run, then `init 1x --python --rust`.
+///
+/// Expected behavior:
+/// - the first is `invalid_argument` of `--rust`, which `--python` excludes; the second of `name`, a workflow's name that opens with a letter; each exits 2;
+/// - the folder holds nothing.
+#[test]
+fn the_words_of_init_are_judged_in_their_order() {
+    let started = folder("twoiajito");
+
+    let lines = [
+        ran(&["init", "--python", "--rust", "1x"], &started, &[]),
+        ran(&["init", "1x", "--python", "--rust"], &started, &[]),
+    ];
+
+    let refused: Vec<(&Value, &Value, Option<i32>)> = (lines.iter())
+        .map(|(line, exit)| {
+            (
+                &line["error"]["reason"],
+                &line["error"]["details"]["argument"],
+                *exit,
+            )
+        })
+        .collect();
+    assert_eq!(
+        refused,
+        [
+            (&json!("invalid_argument"), &json!("--rust"), Some(2)),
+            (&json!("invalid_argument"), &json!("name"), Some(2)),
+        ]
+    );
+    assert_eq!(std::fs::read_dir(&started).unwrap().count(), 0);
+}
+
+/// Returns what the worker's program of the project in `project` prints when its project file's command is started there with `--manifests` after it, with `variables` alone, within [`BUILDING`].
+///
+/// # Panics
+///
+/// Where it does not end within that time, or ends otherwise than with success, with what it said.
+fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
+    let file = std::fs::read_to_string(project.join("kinegraph.toml")).unwrap();
+    let words: Vec<String> = (file.split_once("command = [").unwrap().1)
+        .split_once(']')
+        .unwrap()
+        .0
+        .split(", ")
+        .map(|word| word.trim_matches('"').to_owned())
+        .collect();
+    let child = Command::new(&words[0])
+        .args(&words[1..])
+        .arg("--manifests")
+        .current_dir(project)
+        .env_clear()
+        .envs(variables.iter().cloned())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|error| panic!("{words:?} did not start: {error}"));
+    let id = child.id().to_string();
+    let (sent, received) = mpsc::channel();
+    thread::spawn(move || {
+        let _sent = sent.send(child.wait_with_output());
+    });
+    let Ok(ran) = received.recv_timeout(BUILDING) else {
+        let _killed = Command::new("kill").args(["-s", "KILL", &id]).status();
+        panic!("{words:?} gave no manifests within {BUILDING:?}, and was killed");
+    };
+    let ran = ran.unwrap();
+    let fix = "the worker's program is built and started with the language's own tools";
+    succeeded(&format!("{words:?} --manifests"), &ran, fix);
+    ran.stdout
+}
+
+/// Runs `check`, `test` and `kinds lock --check` of the project `name` in `case`, after it holds that its worker's program gives the lock file that `init` wrote, each with `variables` alone; and returns the project's folder.
+fn passes(case: &Path, name: &str, variables: &[(OsString, OsString)]) -> PathBuf {
+    let project = case.join(name);
+    let given = manifests(&project, variables);
+    let lock = std::fs::read(project.join("kinds.lock.json")).unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&given),
+        String::from_utf8_lossy(&lock),
+        "the program's manifests and the lock file that `init` wrote"
+    );
+    let resolved = project.canonicalize().unwrap();
+    let lock_path = resolved.join("kinds.lock.json");
+    for (words, result) in [
+        (vec!["check", name], json!({"documents": 1})),
+        (vec!["test", name], json!({"passed": 1})),
+        (
+            vec!["kinds", "lock", name, "--check"],
+            json!({"path": lock_path.to_str().unwrap(), "count": 1, "written": false}),
+        ),
+    ] {
+        let (line, exit) = ran(&words, case, variables);
+        assert_eq!(
+            (&line["ok"], &line["result"], exit),
+            (&json!(true), &result, Some(0)),
+            "{words:?}: {line}"
+        );
+    }
+    resolved
+}
+
+/// A project in Python that `init` writes passes as it stands, where uv takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, and `kinds lock --check` passes; and what its environment holds is that very build.
+///
+/// Scenario: the library's wheel is built with the release's commands; `init order-refunds` is run in a folder of the case's own, then the project's command with `--manifests`, then `check`, `test` and `kinds lock --check` of the project, each with uv told the wheel's folder and a cache of the case's own. The case needs `uv` in the checkout's `target/tools/bin`, `python3`, and the network for the build's packages and for pydantic; where they are not there, it fails and says what to run.
+///
+/// Expected behavior:
+/// - `init` answers `ok`;
+/// - the program prints the lock file that `init` wrote, byte for byte;
+/// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file, its one kind, and `written` false, each exiting 0;
+/// - the build file requires `kinegraph==` and the version that the release gives the wheel, from `package.py version`;
+/// - each file of the package `kinegraph` and the wheel's `METADATA`, in the project's environment, is the wheel's, byte for byte.
+#[test]
+fn a_project_in_python_that_init_writes_passes_as_it_stands() {
+    let Wheel {
+        file,
+        folder: wheels,
+        python,
+    } = wheel();
+    let case = folder("apipthiwpaas");
+    let mut variables = variables();
+    variables.push(("UV_FIND_LINKS".into(), wheels.into()));
+    variables.push(("UV_CACHE_DIR".into(), case.join("uv-cache").into()));
+
+    let (line, exit) = ran(&["init", "order-refunds"], &case, &variables);
+    assert_eq!((&line["ok"], exit), (&json!(true), Some(0)), "{line}");
+    let project = passes(&case, "order-refunds", &variables);
+
+    let version = Command::new("python3")
+        .args(["-I", "packaging/package.py", "version"])
+        .current_dir(checkout())
+        .env_clear()
+        .envs(variables.iter().cloned())
+        .output()
+        .unwrap();
+    let version: Value =
+        serde_json::from_str(&succeeded("package.py version", &version, "")).unwrap();
+    let wanted = format!(
+        "dependencies = [\"kinegraph=={}\"]",
+        version["python"].as_str().unwrap()
+    );
+    let build = std::fs::read_to_string(project.join("pyproject.toml")).unwrap();
+    assert!(build.contains(&wanted), "{build}");
+    let unpacked = case.join("unpacked");
+    let unpack = Command::new(python)
+        .args(["-I", "-m", "zipfile", "-e"])
+        .arg(file)
+        .arg(&unpacked)
+        .output()
+        .unwrap();
+    succeeded("zipfile -e", &unpack, "");
+    let site = std::fs::read_dir(project.join(".venv/lib"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path().join("site-packages"))
+        .next()
+        .unwrap();
+    let mut compared = 0;
+    for from in files(&unpacked) {
+        let text = from.to_string_lossy();
+        if !(text.starts_with("kinegraph/") || text.ends_with(".dist-info/METADATA")) {
+            continue;
+        }
+        let installed = std::fs::read(site.join(&from))
+            .unwrap_or_else(|error| panic!("{text} is not installed: {error}"));
+        assert!(
+            installed == std::fs::read(unpacked.join(&from)).unwrap(),
+            "{text} differs from the wheel's"
+        );
+        compared += 1;
+    }
+    assert!(compared > 1, "{compared} files compared");
+}
+
+/// Returns the paths of the files under `folder`, each from it, but those under a folder `__pycache__`.
+fn files(folder: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut left = vec![folder.to_path_buf()];
+    while let Some(next) = left.pop() {
+        for entry in std::fs::read_dir(&next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                if path.file_name().is_some_and(|name| name != "__pycache__") {
+                    left.push(path);
+                }
+            } else {
+                found.push(path.strip_prefix(folder).unwrap().to_path_buf());
+            }
+        }
+    }
+    found
+}
+
+/// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, and `kinds lock --check` passes.
+///
+/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check`, `test` and `kinds lock --check` of the project, each building into this checkout's `target/init`. The case needs the toolchain that this checkout names, and the packages that the checkout's own build fetched; it reaches no network.
+///
+/// Expected behavior:
+/// - `init` answers `ok`;
+/// - the program prints the lock file that `init` wrote, byte for byte;
+/// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file, its one kind, and `written` false, each exiting 0.
+#[test]
+fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
+    let case = folder("apirthiwpaas");
+    patched(&case);
+    let mut variables = variables();
+    variables.push((
+        "CARGO_TARGET_DIR".into(),
+        checkout().join("target/init").into(),
+    ));
+
+    let (line, exit) = ran(&["init", "order-refunds", "--rust"], &case, &variables);
+    assert_eq!((&line["ok"], exit), (&json!(true), Some(0)), "{line}");
+    passes(&case, "order-refunds", &variables);
+}

@@ -28,12 +28,18 @@ mod going_on;
 #[cfg(test)]
 mod in_space;
 #[cfg(test)]
+#[path = "authoring/initialized.rs"]
+mod initialized;
+#[cfg(test)]
 #[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
     dead_code,
     reason = "the file is shared; the program's tests keep one revision, by `kept` alone"
 )]
 mod kept_texts;
+#[cfg(test)]
+#[path = "authoring/libraries.rs"]
+mod libraries;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
