@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, where the system resolves them to the same file, through a link or `..` too, each path read in its turn, in the order given, before anything is judged, and a folder's entry that the system refuses to say anything of in its place among the folder's files.
+//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, where the system resolves both to one path, through a symbolic link or `..` too, each path read in its turn, in the order given, before anything is judged, and a folder's entry that the system refuses to say anything of in its place among the folder's files.
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
@@ -205,7 +205,7 @@ fn a_folder_s_lock_file_is_read_after_its_first_document() {
     assert_eq!(ran, Err(ProgramRefusal::FileUnreadable(unreadable)));
 }
 
-/// A document that two paths give is taken once where the system resolves them to the same file, through `..` or through a link to its folder, whatever the paths' texts.
+/// A document that two paths give is taken once where the system resolves both to one path, through `..` or through a symbolic link to its folder, whatever the paths' texts.
 ///
 /// Scenario: a folder `d` holds one document, and `link` is a symbolic link to `d`; `check` is given `d/a.workflow.json` and `d/../d/a.workflow.json`, then `d/a.workflow.json` and `link/a.workflow.json`.
 ///
