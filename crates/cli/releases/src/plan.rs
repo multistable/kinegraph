@@ -75,7 +75,9 @@ pub(crate) async fn ran(
     let next_actions = match &stated.folder {
         Some(folder) if !given("labels") && !given("revision") => {
             let pruned = if given("prune") { " --prune" } else { "" };
-            vec![deploy(folder, pruned, client)]
+            deploy(folder, pruned, &client.asking())
+                .into_iter()
+                .collect()
         }
         Some(_) | None => Vec::new(),
     };
@@ -105,15 +107,48 @@ fn refused(refusal: &Value) -> Box<Met> {
     )
 }
 
-/// Returns the next action that makes the deployment that the plan shows: `releases deploy` of `folder`, as the system resolves it, then `pruned`, ` --prune` where it was given and nothing otherwise, of the server and the space that the leaf asked.
-fn deploy(folder: &Path, pruned: &str, client: &Client) -> NextAction {
-    NextAction {
+/// Returns the next action that makes the deployment that the plan shows: `releases deploy` of `folder`, as the system resolves it, then `pruned`, ` --prune` where it was given and nothing otherwise, then `asking`, the words that ask the server and the space that the leaf asked; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2, §10 item 6).
+fn deploy(folder: &Path, pruned: &str, asking: &str) -> Option<NextAction> {
+    Some(NextAction {
         command: format!(
-            "{PROGRAM} {} {}{pruned}{}",
+            "{PROGRAM} {} {}{pruned}{asking}",
             crate::deploy::PATH,
-            shell_word(&folder.to_string_lossy()),
-            client.asking()
+            shell_word(folder.to_str()?),
         ),
         description: "Make the deployment that the plan shows.".to_owned(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt as _;
+    use std::path::Path;
+
+    use super::deploy;
+
+    /// The plan's next action is left out where the folder's path is no UTF-8 text, and is written where it is.
+    ///
+    /// Scenario: the next action is written of the folder `/work/refunds`, then of a folder whose path holds the byte 0xFF, each with `--prune` and the words that ask a server.
+    ///
+    /// Expected behavior:
+    /// - of `/work/refunds`, it is `kinegraph releases deploy /work/refunds --prune` and those words;
+    /// - of the other, there is none.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_whose_path_is_no_utf8_text_has_no_next_action() {
+        let asking = " --server http://127.0.0.1:5463 --space shop";
+        let bytes = OsString::from_vec(b"/work/\xffrefunds".to_vec());
+
+        let written = deploy(Path::new("/work/refunds"), " --prune", asking);
+        let unwritten = deploy(Path::new(&bytes), " --prune", asking);
+
+        assert_eq!(
+            written.map(|action| action.command),
+            Some(format!(
+                "kinegraph releases deploy /work/refunds --prune{asking}"
+            ))
+        );
+        assert_eq!(unwritten, None);
     }
 }
