@@ -37,6 +37,9 @@ impl ProgramReason {
             }
             Self::StoreUnreachable => "The store that the settings name does not answer.",
             Self::ListenRefused => "The server cannot listen where its `listen` setting says.",
+            Self::RunnerRefused => {
+                "The server ended, since its runner can carry out no command of its runs any longer."
+            }
             Self::ServerUnreachable => "The server did not answer the leaf.",
             Self::ServerUnverified => "The server's certificate is not verified.",
             Self::LeafTimedOut => {
@@ -102,6 +105,9 @@ impl ProgramReason {
             }
             Self::ListenRefused => {
                 "Stop what listens there, or give `listen` an address that this machine has and the system permits, as `why` says."
+            }
+            Self::RunnerRefused => {
+                "Mend what `said` names, in the runner's settings or in what the runner reaches, then start the server again."
             }
             Self::ServerUnreachable => {
                 "Give the same invocation again once the server that `server` names answers, or name another server."

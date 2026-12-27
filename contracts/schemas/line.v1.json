@@ -1086,6 +1086,34 @@
           "if": {
             "properties": {
               "reason": {
+                "const": "runner_refused"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "refused"
+              },
+              "answers": {
+                "const": "caller"
+              },
+              "details": {
+                "$ref": "#/$defs/RunnerRefused"
+              }
+            },
+            "required": [
+              "answers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
                 "const": "server_unreachable"
               }
             },
@@ -2378,6 +2406,19 @@
         }
       ],
       "description": "Why a server cannot listen where its `listen` setting says."
+    },
+    "RunnerRefused": {
+      "type": "object",
+      "properties": {
+        "said": {
+          "type": "string",
+          "description": "What the runner said as it stopped, in its words."
+        }
+      },
+      "required": [
+        "said"
+      ],
+      "description": "The details of `runner_refused`."
     },
     "ServerUnreachable": {
       "type": "object",
