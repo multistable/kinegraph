@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The events of a leaf that stays against command line §1 item 5, against the definition `Event` of the line's schema, and against the bound of §10.
 
+use std::collections::BTreeMap;
+use std::num::NonZeroU32;
+
 use kinegraph_output::{
-    Code, End, Ended, Event, EventName, Heartbeat, Line, Named, NextAction, ProgramRefusal,
-    Readied, Ready, Refused, ServeReady, ServerAsked, ServerUnreachable, Source, SpaceAsked,
-    Unmade, UnreachableWhy, Unwritten,
+    CheckedEvent, Code, Deployed, DeployedEvent, DevReady, DocumentRefused, End, Ended, Event,
+    EventName, Heartbeat, Line, Named, NextAction, ProgramRefusal, Readied, Ready, Refused,
+    RefusedEvent, ReloadedEvent, SaidEvent, SaidStream, ServeReady, ServerAsked,
+    ServerUnreachable, Source, SpaceAsked, Unmade, UnreachableWhy, Unwritten, WorkerEvent,
 };
 use serde_json::{Value, json};
 
@@ -68,6 +72,91 @@ fn every_event() -> Vec<Event> {
     ]
 }
 
+/// The page that states `dev`'s own events, as the repository holds it.
+const PROJECT: &str = include_str!("../../../../../../docs/spec/project.md");
+
+/// Returns `ready` of `dev`, with `start`, a server and a space asked by no one, and its events untrusted.
+fn dev_ready() -> Event {
+    let start = NextAction {
+        command: "kinegraph runs start refunds --server http://127.0.0.1:5463 --space dev"
+            .to_owned(),
+        description: "Start a run of `refunds` on the server that `dev` serves.".to_owned(),
+    };
+    Event::Ready(Ready {
+        command: "kinegraph dev".to_owned(),
+        server: None,
+        space: None,
+        untrusted: true,
+        readied: Readied::Dev(DevReady {
+            url: "http://127.0.0.1:5463".to_owned(),
+            start: Some(start),
+        }),
+    })
+}
+
+/// Returns one of each of `dev`'s own six events, in the order of project §5's table, `deployed` whole and then cut, `worker` with its status and then with none, and `said` whole and then cut.
+fn dev_events() -> Vec<Event> {
+    let refused = Refused::from(&ProgramRefusal::NoSpace);
+    let worker = NonZeroU32::MIN;
+    let read = NextAction {
+        command: "kinegraph releases deployment 2 --server http://127.0.0.1:5463 --space dev"
+            .to_owned(),
+        description: "Read the deployment that it made.".to_owned(),
+    };
+    let said = |text: &str, text_cut| {
+        Event::Said(SaidEvent {
+            untrusted: true,
+            worker,
+            stream: SaidStream::Err,
+            text: text.to_owned(),
+            text_cut,
+        })
+    };
+    vec![
+        Event::Checked(CheckedEvent {
+            untrusted: true,
+            found: DocumentRefused {
+                count: 0,
+                findings: Vec::new(),
+            },
+        }),
+        Event::Deployed(DeployedEvent {
+            untrusted: true,
+            number: NonZeroU32::MIN.saturating_add(1),
+            deployed: Deployed::Changes(vec![json!({"change": "added", "workflow": "refunds"})]),
+        }),
+        Event::Deployed(DeployedEvent {
+            untrusted: true,
+            number: NonZeroU32::MIN.saturating_add(1),
+            deployed: Deployed::Cut {
+                counts: BTreeMap::from([("added".to_owned(), 3)]),
+                read,
+            },
+        }),
+        Event::Reloaded(ReloadedEvent {
+            untrusted: true,
+            workers: 1,
+        }),
+        Event::Refused(RefusedEvent {
+            untrusted: true,
+            error: refused.error,
+            fix: refused.fix,
+        }),
+        Event::Worker(WorkerEvent {
+            untrusted: true,
+            worker,
+            status: Some(1),
+        }),
+        Event::Worker(WorkerEvent {
+            untrusted: true,
+            worker,
+            status: None,
+        }),
+        said("refunding o1", false),
+        said("refund", true),
+    ]
+}
+
 /// Returns the words in backticks of the sentence of §1 item 5 that opens with `opening`, up to its end.
 fn sentence(opening: &str) -> Vec<String> {
     let after = CLI.split(opening).nth(1).unwrap();
@@ -79,7 +168,7 @@ fn sentence(opening: &str) -> Vec<String> {
 /// Scenario: `ready` with a server and a space, `heartbeat`, and `end` well and badly are written, all of a leaf whose events are untrusted but the `end` that ended well; and the item's sentences on `ready` and `end` are read.
 ///
 /// Expected behavior:
-/// - the first event is `ready` and the last `end`, as the item says, and the names are those three, in that order;
+/// - the first event is `ready` and the last `end`, as the item says, and the names are `ready`, `heartbeat`, `dev`'s own six in the order of project §5's table, and `end`;
 /// - `ready` writes `event`, the members that the item gives it, `untrusted`, and then `serve`'s `url`;
 /// - `heartbeat` writes `event` and `untrusted`;
 /// - `end` writes `ok` and `next_actions`, with `error` and `fix` where it ended badly, as the item gives them.
@@ -94,7 +183,20 @@ fn each_event_writes_the_members_of_section_1() {
 
     assert_eq!(first[0], "ready");
     assert_eq!(last[..4], ["end", "ok", "error", "fix"]);
-    assert_eq!(names, ["ready", "heartbeat", "end"]);
+    assert_eq!(
+        names,
+        [
+            "ready",
+            "heartbeat",
+            "checked",
+            "deployed",
+            "reloaded",
+            "refused",
+            "worker",
+            "said",
+            "end"
+        ]
+    );
     let mut ready = vec!["event".to_owned()];
     ready.extend(of_ready);
     ready.extend(["untrusted".to_owned(), "url".to_owned()]);
@@ -235,5 +337,96 @@ fn the_description_of_event_names_each_event_once() {
     for name in EventName::ALL.map(EventName::name) {
         let twice = format!("`{name}`: `{name}`");
         assert!(said.iter().all(|one| !one.contains(&twice)), "{said:?}");
+    }
+}
+
+/// `dev`'s `ready` holds `url`, as `serve`'s does, and `start`, and each of `dev`'s own events writes `event`, `untrusted`, and then the members that project §5's table gives it, in its order: `checked` as `document_refused` holds its findings, `deployed` its `changes` or, past the bound, `counts` and `read`, `worker` its `status` only where it ended with one, and `said` its `text_cut` only where its text is cut.
+///
+/// Scenario: `dev`'s `ready` and one of each of its own events are written, `deployed`, `worker` and `said` twice each; and the table's rows are read for the names that they give.
+///
+/// Expected behavior:
+/// - `ready` writes `event`, `format_version`, `command`, `untrusted`, `url` and `start`;
+/// - each row of the table names its event, in the order of `EventName`;
+/// - `checked` writes `count` and `findings`; `deployed` `number` and `changes`, or `number`, `counts` and `read`; `reloaded` `workers`; `refused` `error` and `fix`; `worker` `worker` and `status`, or `worker` alone; `said` `worker`, `stream` and `text`, and `text_cut` where it is cut.
+#[test]
+fn dev_s_events_write_the_members_of_its_table() {
+    let rows: Vec<String> = (PROJECT.lines())
+        .filter(|line| line.starts_with("| `"))
+        .skip_while(|line| !line.starts_with("| `checked`"))
+        .take(6)
+        .map(|line| quoted(line)[0].clone())
+        .collect();
+
+    let ready = keys(&dev_ready());
+    let written: Vec<Vec<String>> = dev_events().iter().map(keys).collect();
+
+    assert_eq!(
+        ready,
+        ["event", "format_version", "command", "untrusted", "url", "start"]
+    );
+    assert_eq!(
+        rows,
+        EventName::ALL
+            .into_iter()
+            .skip(2)
+            .take(6)
+            .map(|name| name.name().to_owned())
+            .collect::<Vec<_>>()
+    );
+    let head = |name: &str, members: &[&str]| {
+        let mut all = vec!["event".to_owned(), "untrusted".to_owned()];
+        all.extend(members.iter().map(|member| (*member).to_owned()));
+        (name.to_owned(), all)
+    };
+    let expected = [
+        head("checked", &["count", "findings"]),
+        head("deployed", &["number", "changes"]),
+        head("deployed", &["number", "counts", "read"]),
+        head("reloaded", &["workers"]),
+        head("refused", &["error", "fix"]),
+        head("worker", &["worker", "status"]),
+        head("worker", &["worker"]),
+        head("said", &["worker", "stream", "text"]),
+        head("said", &["worker", "stream", "text", "text_cut"]),
+    ];
+    let named: Vec<(String, Vec<String>)> = (dev_events().iter())
+        .map(|event| serde_json::to_value(event).unwrap()["event"].as_str().unwrap().to_owned())
+        .zip(written)
+        .collect();
+    assert_eq!(named, expected);
+}
+
+/// `dev`'s `ready` and each of its own events pass the definition `Event` of the line's schema; one that lacks a member that its row gives, or holds a value of another form, is refused.
+///
+/// Scenario: `dev`'s `ready` and one of each of its own events are validated against `Event`; then `ready` with `start` that is no next action, `deployed` with neither `changes` nor `counts`, `said` with no `text`, and `worker` with a `worker` of 0 are validated.
+///
+/// Expected behavior:
+/// - each event passes;
+/// - each fault is refused.
+#[test]
+fn dev_s_events_pass_the_lines_schema() {
+    let ready = serde_json::to_value(dev_ready()).unwrap();
+    let written: Vec<Value> = (dev_events().iter())
+        .map(|event| serde_json::to_value(event).unwrap())
+        .collect();
+
+    for event in std::iter::once(&ready).chain(&written) {
+        assert_eq!(
+            complaints_of_at(SCHEMA, "Event", event),
+            Ok(Vec::new()),
+            "{event}"
+        );
+    }
+    for planted in [
+        with(&ready, "", "start", Some(json!("kinegraph runs start refunds"))),
+        with(&written[1], "", "changes", None),
+        with(&written[7], "", "text", None),
+        with(&written[5], "", "worker", Some(json!(0))),
+    ] {
+        assert_ne!(
+            complaints_of_at(SCHEMA, "Event", &planted),
+            Ok(Vec::new()),
+            "{planted}"
+        );
     }
 }

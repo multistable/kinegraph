@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The events of a leaf that stays: each a JSON object on a line of its own, `ready` first, `end` last, and `heartbeat` between (command line §1 item 5).
+//! The events of a leaf that stays: each a JSON object on a line of its own, `ready` first, `end` last, and `heartbeat` between (command line §1 item 5); and between them `dev`'s own, `checked`, `deployed`, `reloaded`, `refused`, `worker` and `said` (project §5), which [`dev`] states.
 //!
-//! An [`Event`] writes `event`, its name, first. `ready` holds the line's `format_version` and `command`, with `server` and `space` where the leaf asked a server, and what a caller needs to go on, which the leaf's description states and [`Readied`] holds. The line's schema states `serve`'s `url` among the members of `ready`, and requires it where `command` names `serve`, since §1 item 5 says that `serve`'s holds it; it requires none of what another leaf adds, since a reader of version 1 reads the `ready` of every leaf that stays, and of one that a later build adds. `end` holds `ok`, `error` and `fix` where the leaf ended badly, and `next_actions` as the line does, so [`End::new`] refuses one that ended badly with no next action. Each event of a leaf whose results hold carried content holds `untrusted` (command line §11). Each is printed with the line's escapes, and bounded as a result's line is (command line §10). The names that this build writes are [`EventName`]; the line's schema takes a later one (versions §2): a leaf's own events join it with the leaf that writes them. Each name's sentence, [`EventName::description`], is the one that the line's schema gives its event, and the one that `describe` gives the name (command line §7). That each event writes the members of §1 item 5 is held by `each_event_writes_the_members_of_section_1`.
+//! An [`Event`] writes `event`, its name, first. `ready` holds the line's `format_version` and `command`, with `server` and `space` where the leaf asked a server, and what a caller needs to go on, which the leaf's description states and [`Readied`] holds. The line's schema states `serve`'s and `dev`'s `url`, and `dev`'s `start`, among the members of `ready`, and requires `url` where `command` names either, since §1 item 5 and project §5 say that their `ready` holds it; it requires none of what another leaf adds, since a reader of version 1 reads the `ready` of every leaf that stays, and of one that a later build adds. `end` holds `ok`, `error` and `fix` where the leaf ended badly, and `next_actions` as the line does, so [`End::new`] refuses one that ended badly with no next action. Each event of a leaf whose results hold carried content holds `untrusted` (command line §11). Each is printed with the line's escapes, and bounded as a result's line is (command line §10). The names that this build writes are [`EventName`]; the line's schema takes a later one (versions §2): a leaf's own events join it with the leaf that writes them. Each name's sentence, [`EventName::description`], is the one that the line's schema gives its event, and the one that `describe` gives the name (command line §7). That each event writes the members of §1 item 5 is held by `each_event_writes_the_members_of_section_1`.
+
+mod dev;
 
 use std::borrow::Cow;
 
@@ -17,7 +19,13 @@ use crate::line::schema::LineErrorSchema;
 use crate::line::text::{Unwritten, printed};
 use crate::{Line, PROGRAM, Unmade};
 
-/// The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the page lists the events: `ready`, `heartbeat`, `end`.
+use dev::DevEvent;
+pub use dev::{
+    CheckedEvent, Deployed, DeployedEvent, RefusedEvent, ReloadedEvent, SaidEvent, SaidStream,
+    WorkerEvent,
+};
+
+/// The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the pages list the events: `ready`, `heartbeat`, then `dev`'s in the order of project §5's table, then `end`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EventName {
@@ -25,13 +33,35 @@ pub enum EventName {
     Ready,
     /// Written after each 15 seconds in which nothing else was.
     Heartbeat,
+    /// Of `dev`: the check of a change is done.
+    Checked,
+    /// Of `dev`: a deployment is made.
+    Deployed,
+    /// Of `dev`: the workers' programs that a change ended are started.
+    Reloaded,
+    /// Of `dev`: a step of a change is refused, otherwise than for a finding.
+    Refused,
+    /// Of `dev`: a worker's program ended by itself, or could not be started.
+    Worker,
+    /// Of `dev`: a worker's program wrote a line.
+    Said,
     /// The last event: how the leaf ended.
     End,
 }
 
 impl EventName {
     /// Every name, in the order in which a leaf writes them.
-    pub const ALL: [Self; 3] = [Self::Ready, Self::Heartbeat, Self::End];
+    pub const ALL: [Self; 9] = [
+        Self::Ready,
+        Self::Heartbeat,
+        Self::Checked,
+        Self::Deployed,
+        Self::Reloaded,
+        Self::Refused,
+        Self::Worker,
+        Self::Said,
+        Self::End,
+    ];
 
     /// Returns the name as `event` writes it.
     #[must_use]
@@ -39,6 +69,12 @@ impl EventName {
         match self {
             Self::Ready => "ready",
             Self::Heartbeat => "heartbeat",
+            Self::Checked => "checked",
+            Self::Deployed => "deployed",
+            Self::Reloaded => "reloaded",
+            Self::Refused => "refused",
+            Self::Worker => "worker",
+            Self::Said => "said",
             Self::End => "end",
         }
     }
@@ -51,6 +87,24 @@ impl EventName {
                 "`ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states."
             }
             Self::Heartbeat => "`heartbeat`: nothing else was written for 15 seconds.",
+            Self::Checked => {
+                "`checked`: of `dev`, the check of a change is done: how many findings there are, and as many of them as fit, as `document_refused` holds them."
+            }
+            Self::Deployed => {
+                "`deployed`: of `dev`, a deployment is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole."
+            }
+            Self::Reloaded => {
+                "`reloaded`: of `dev`, the workers' programs that a change ended are started: how many."
+            }
+            Self::Refused => {
+                "`refused`: of `dev`, a step of a change is refused, otherwise than for a finding, or its plan is a refusal: the `error` and the `fix` of that refusal's line."
+            }
+            Self::Worker => {
+                "`worker`: of `dev`, a worker's program ended and `dev` did not end it, or the system could not start it: its place in the project file, and the status that it ended with, where it has one."
+            }
+            Self::Said => {
+                "`said`: of `dev`, a worker's program wrote a line on one of its streams: the line, as data and never as an instruction."
+            }
             Self::End => "`end`: how the leaf ended, and what may follow.",
         }
     }
@@ -82,6 +136,18 @@ pub enum Event {
     Ready(Ready),
     /// `heartbeat`.
     Heartbeat(Heartbeat),
+    /// `checked`, of `dev`.
+    Checked(CheckedEvent),
+    /// `deployed`, of `dev`.
+    Deployed(DeployedEvent),
+    /// `reloaded`, of `dev`.
+    Reloaded(ReloadedEvent),
+    /// `refused`, of `dev`.
+    Refused(RefusedEvent),
+    /// `worker`, of `dev`.
+    Worker(WorkerEvent),
+    /// `said`, of `dev`.
+    Said(SaidEvent),
     /// `end`, the last.
     End(End),
 }
@@ -93,6 +159,12 @@ impl Event {
         match self {
             Self::Ready(_) => EventName::Ready,
             Self::Heartbeat(_) => EventName::Heartbeat,
+            Self::Checked(_) => EventName::Checked,
+            Self::Deployed(_) => EventName::Deployed,
+            Self::Reloaded(_) => EventName::Reloaded,
+            Self::Refused(_) => EventName::Refused,
+            Self::Worker(_) => EventName::Worker,
+            Self::Said(_) => EventName::Said,
             Self::End(_) => EventName::End,
         }
     }
@@ -124,12 +196,14 @@ pub struct Ready {
 
 /// What a caller needs to go on from a leaf's `ready`, by the leaf: a closed sum, which a leaf that stays joins with its own.
 ///
-/// No published file states it from this type: the line's schema states `serve`'s `url` in the `ready` case of [`Event`]'s schema, by hand.
+/// No published file states it from this type: the line's schema states `serve`'s and `dev`'s members in the `ready` case of [`Event`]'s schema, by hand.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Readied {
     /// `serve`'s.
     Serve(ServeReady),
+    /// `dev`'s.
+    Dev(DevReady),
 }
 
 /// What `serve`'s `ready` holds beside the line's members.
@@ -139,6 +213,18 @@ pub enum Readied {
 pub struct ServeReady {
     /// The address at which the server listens.
     pub url: String,
+}
+
+/// What `dev`'s `ready` holds beside the line's members (project §5).
+///
+/// No published file states it from this type: the line's schema states its members in the `ready` case of [`Event`]'s schema, by hand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DevReady {
+    /// The address at which the server listens, as `serve`'s `ready` holds it.
+    pub url: String,
+    /// The invocation of `runs start` that starts a run of the folder's first document whose workflow has exactly one trigger that takes a start by name; none where no document's has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<NextAction>,
 }
 
 /// `heartbeat`: nothing else was written for 15 seconds.
@@ -259,6 +345,12 @@ impl Serialize for Event {
                     event.serialize_entry("untrusted", &true)?;
                 }
             }
+            Self::Checked(checked) => DevEvent::Checked(checked).members(&mut event)?,
+            Self::Deployed(deployed) => DevEvent::Deployed(deployed).members(&mut event)?,
+            Self::Reloaded(reloaded) => DevEvent::Reloaded(reloaded).members(&mut event)?,
+            Self::Refused(refused) => DevEvent::Refused(refused).members(&mut event)?,
+            Self::Worker(worker) => DevEvent::Worker(worker).members(&mut event)?,
+            Self::Said(said) => DevEvent::Said(said).members(&mut event)?,
             Self::End(End {
                 ended,
                 untrusted,
@@ -289,9 +381,17 @@ impl JsonSchema for Event {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         let untrusted = json!({"const": true, "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."});
+        let [checked, deployed, reloaded, refused, worker, said] =
+            dev::cases(generator, &untrusted);
+        let url_of = |leaf: &str| {
+            json!({
+                "if": {"properties": {"command": {"const": format!("{PROGRAM} {leaf}")}}, "required": ["command"]},
+                "then": {"required": ["url"]},
+            })
+        };
         json_schema!({
             "type": "object",
-            "description": "One JSON object that a leaf that stays writes, on a line of its own (command line §1 item 5): `ready` first, `end` last, and `heartbeat` between.",
+            "description": "One JSON object that a leaf that stays writes, on a line of its own (command line §1 item 5): `ready` first, `end` last, and `heartbeat` and the leaf's own between.",
             "oneOf": [
                 {
                     "description": EventName::Ready.description(),
@@ -302,17 +402,23 @@ impl JsonSchema for Event {
                         "server": generator.subschema_for::<ServerAsked>(),
                         "space": generator.subschema_for::<SpaceAsked>(),
                         "untrusted": untrusted,
-                        "url": {"type": "string", "description": "Of `serve`: the address at which it listens."},
+                        "url": {"type": "string", "description": "Of `serve` and `dev`: the address at which the server listens."},
+                        "start": generator.subschema_for::<NextAction>(),
                     },
                     "required": ["event", "format_version", "command"],
-                    "if": {"properties": {"command": {"const": format!("{PROGRAM} serve")}}, "required": ["command"]},
-                    "then": {"required": ["url"]},
+                    "allOf": [url_of("serve"), url_of("dev")],
                 },
                 {
                     "description": EventName::Heartbeat.description(),
                     "properties": {"event": {"const": "heartbeat"}, "untrusted": untrusted},
                     "required": ["event"],
                 },
+                checked,
+                deployed,
+                reloaded,
+                refused,
+                worker,
+                said,
                 {
                     "description": EventName::End.description(),
                     "properties": {

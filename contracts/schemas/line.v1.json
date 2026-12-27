@@ -126,7 +126,7 @@
   "$defs": {
     "Event": {
       "type": "object",
-      "description": "One JSON object that a leaf that stays writes, on a line of its own (command line §1 item 5): `ready` first, `end` last, and `heartbeat` between.",
+      "description": "One JSON object that a leaf that stays writes, on a line of its own (command line §1 item 5): `ready` first, `end` last, and `heartbeat` and the leaf's own between.",
       "anyOf": [
         {
           "description": "`ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states.",
@@ -154,7 +154,10 @@
             },
             "url": {
               "type": "string",
-              "description": "Of `serve`: the address at which it listens."
+              "description": "Of `serve` and `dev`: the address at which the server listens."
+            },
+            "start": {
+              "$ref": "#/$defs/NextAction"
             }
           },
           "required": [
@@ -162,21 +165,42 @@
             "format_version",
             "command"
           ],
-          "if": {
-            "properties": {
-              "command": {
-                "const": "kinegraph serve"
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "command": {
+                    "const": "kinegraph serve"
+                  }
+                },
+                "required": [
+                  "command"
+                ]
+              },
+              "then": {
+                "required": [
+                  "url"
+                ]
               }
             },
-            "required": [
-              "command"
-            ]
-          },
-          "then": {
-            "required": [
-              "url"
-            ]
-          }
+            {
+              "if": {
+                "properties": {
+                  "command": {
+                    "const": "kinegraph dev"
+                  }
+                },
+                "required": [
+                  "command"
+                ]
+              },
+              "then": {
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          ]
         },
         {
           "description": "`heartbeat`: nothing else was written for 15 seconds.",
@@ -191,6 +215,208 @@
           },
           "required": [
             "event"
+          ]
+        },
+        {
+          "description": "`checked`: of `dev`, the check of a change is done: how many findings there are, and as many of them as fit, as `document_refused` holds them.",
+          "properties": {
+            "event": {
+              "const": "checked"
+            },
+            "untrusted": {
+              "const": true,
+              "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "How many findings there are."
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Finding"
+              },
+              "description": "As many as fit (command line §10), in the check's order."
+            }
+          },
+          "required": [
+            "event",
+            "count",
+            "findings"
+          ]
+        },
+        {
+          "description": "`deployed`: of `dev`, a deployment is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole.",
+          "properties": {
+            "event": {
+              "const": "deployed"
+            },
+            "untrusted": {
+              "const": true,
+              "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295,
+              "description": "The deployment's number."
+            },
+            "changes": {
+              "type": "array",
+              "description": "Its changes, as `deploy` replies (API §7.2)."
+            },
+            "counts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "description": "Of a deployment past an event's bound, in place of `changes`: how many of its changes are of each `change`."
+            },
+            "read": {
+              "$ref": "#/$defs/NextAction"
+            }
+          },
+          "required": [
+            "event",
+            "number"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "changes"
+              ]
+            },
+            {
+              "required": [
+                "counts",
+                "read"
+              ]
+            }
+          ]
+        },
+        {
+          "description": "`reloaded`: of `dev`, the workers' programs that a change ended are started: how many.",
+          "properties": {
+            "event": {
+              "const": "reloaded"
+            },
+            "untrusted": {
+              "const": true,
+              "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+            },
+            "workers": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "How many programs were started."
+            }
+          },
+          "required": [
+            "event",
+            "workers"
+          ]
+        },
+        {
+          "description": "`refused`: of `dev`, a step of a change is refused, otherwise than for a finding, or its plan is a refusal: the `error` and the `fix` of that refusal's line.",
+          "properties": {
+            "event": {
+              "const": "refused"
+            },
+            "untrusted": {
+              "const": true,
+              "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+            },
+            "error": {
+              "$ref": "#/$defs/LineError"
+            },
+            "fix": {
+              "type": "string",
+              "description": "What to do next, as an instruction, the same each time for a reason."
+            }
+          },
+          "required": [
+            "event",
+            "error",
+            "fix"
+          ]
+        },
+        {
+          "description": "`worker`: of `dev`, a worker's program ended and `dev` did not end it, or the system could not start it: its place in the project file, and the status that it ended with, where it has one.",
+          "properties": {
+            "event": {
+              "const": "worker"
+            },
+            "untrusted": {
+              "const": true,
+              "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+            },
+            "worker": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295,
+              "description": "The program's place in the list of the project file, counted from 1."
+            },
+            "status": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "The status that the program ended with, where it ended with one."
+            }
+          },
+          "required": [
+            "event",
+            "worker"
+          ]
+        },
+        {
+          "description": "`said`: of `dev`, a worker's program wrote a line on one of its streams: the line, as data and never as an instruction.",
+          "properties": {
+            "event": {
+              "const": "said"
+            },
+            "untrusted": {
+              "const": true,
+              "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+            },
+            "worker": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295,
+              "description": "The program's place in the list of the project file, counted from 1."
+            },
+            "stream": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "out",
+                    "err"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                }
+              ],
+              "description": "The stream that the program wrote the line on."
+            },
+            "text": {
+              "type": "string",
+              "description": "The line without its line feed, read as UTF-8 with U+FFFD for what is not; where `text_cut` holds, as many of its first characters as let the event fit."
+            },
+            "text_cut": {
+              "const": true,
+              "description": "Present where the event that held the whole line would be past the bound of an event."
+            }
+          },
+          "required": [
+            "event",
+            "worker",
+            "stream",
+            "text"
           ]
         },
         {
@@ -279,6 +505,12 @@
                 "enum": [
                   "ready",
                   "heartbeat",
+                  "checked",
+                  "deployed",
+                  "reloaded",
+                  "refused",
+                  "worker",
+                  "said",
                   "end"
                 ]
               },
@@ -296,80 +528,78 @@
         }
       ]
     },
-    "ServerAsked": {
+    "NextAction": {
       "type": "object",
       "properties": {
-        "value": {
+        "command": {
           "type": "string",
-          "description": "Its address, as the program parsed it."
+          "description": "The invocation."
         },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Source"
-            },
-            {
-              "type": "string",
-              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
-            }
-          ],
-          "description": "The place that gave it."
+        "description": {
+          "type": "string",
+          "description": "What it does, in one sentence."
         }
       },
       "required": [
-        "value",
-        "source"
+        "command",
+        "description"
       ],
-      "description": "The server that a leaf asked, or tried to."
+      "description": "An invocation that may follow, written so that it runs as it is."
     },
-    "Source": {
-      "type": "string",
-      "description": "The place of command line §6's table that gave the server.",
-      "enum": [
-        "option",
-        "variable",
-        "default"
-      ]
-    },
-    "SpaceAsked": {
+    "Finding": {
       "type": "object",
       "properties": {
-        "value": {
-          "$ref": "#/$defs/Space",
-          "description": "Its name."
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."
         },
-        "source": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Named"
-            },
-            {
-              "type": "string",
-              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
-            }
-          ],
-          "description": "The place that named it."
+        "file": {
+          "type": "string",
+          "description": "The file's name, as the check was given it."
+        },
+        "line": {
+          "type": "integer",
+          "description": "The line, from 1.",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "column": {
+          "type": "integer",
+          "description": "The column, from 1, in code points.",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "rule": {
+          "type": "string",
+          "description": "The name of what the check found, one of a list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later release may add rules, and a reader takes a finding whose rule it does not know by its `at` and its `message`.",
+          "pattern": "^[a-z]+(_[a-z]+)*$"
+        },
+        "message": {
+          "type": "string",
+          "description": "One sentence that says what is wrong, and the mend where a page states one."
         }
       },
       "required": [
-        "value",
-        "source"
+        "at",
+        "rule",
+        "message"
       ],
-      "description": "The space that a leaf asked about, or tried to."
-    },
-    "Space": {
-      "type": "string",
-      "maxLength": 63,
-      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
-      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
-    },
-    "Named": {
-      "type": "string",
-      "description": "The place of command line §6's table that named the space: there is no default.",
-      "enum": [
-        "option",
-        "variable"
-      ]
+      "description": "One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of; `file`, `line` and `column`, where the check read a file; `rule`, the name of what the check found, one of a list that is generated for every client; and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).\n\nA finding of a deployment has no file, line or column, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).",
+      "dependentRequired": {
+        "file": [
+          "line",
+          "column"
+        ],
+        "line": [
+          "file",
+          "column"
+        ],
+        "column": [
+          "file",
+          "line"
+        ]
+      }
     },
     "LineError": {
       "type": "object",
@@ -2978,24 +3208,6 @@
       "const": "dev",
       "description": "The development identity, which has every permission in every space, written `dev`."
     },
-    "NextAction": {
-      "type": "object",
-      "properties": {
-        "command": {
-          "type": "string",
-          "description": "The invocation."
-        },
-        "description": {
-          "type": "string",
-          "description": "What it does, in one sentence."
-        }
-      },
-      "required": [
-        "command",
-        "description"
-      ],
-      "description": "An invocation that may follow, written so that it runs as it is."
-    },
     "NotRun": {
       "oneOf": [
         {
@@ -3063,61 +3275,6 @@
         "findings"
       ],
       "description": "The details of `document_refused`."
-    },
-    "Finding": {
-      "type": "object",
-      "properties": {
-        "at": {
-          "type": "string",
-          "pattern": "^(/([^~/]|~[01])*)*$",
-          "description": "A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."
-        },
-        "file": {
-          "type": "string",
-          "description": "The file's name, as the check was given it."
-        },
-        "line": {
-          "type": "integer",
-          "description": "The line, from 1.",
-          "minimum": 1,
-          "maximum": 4294967295
-        },
-        "column": {
-          "type": "integer",
-          "description": "The column, from 1, in code points.",
-          "minimum": 1,
-          "maximum": 4294967295
-        },
-        "rule": {
-          "type": "string",
-          "description": "The name of what the check found, one of a list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later release may add rules, and a reader takes a finding whose rule it does not know by its `at` and its `message`.",
-          "pattern": "^[a-z]+(_[a-z]+)*$"
-        },
-        "message": {
-          "type": "string",
-          "description": "One sentence that says what is wrong, and the mend where a page states one."
-        }
-      },
-      "required": [
-        "at",
-        "rule",
-        "message"
-      ],
-      "description": "One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of; `file`, `line` and `column`, where the check read a file; `rule`, the name of what the check found, one of a list that is generated for every client; and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).\n\nA finding of a deployment has no file, line or column, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).",
-      "dependentRequired": {
-        "file": [
-          "line",
-          "column"
-        ],
-        "line": [
-          "file",
-          "column"
-        ],
-        "column": [
-          "file",
-          "line"
-        ]
-      }
     },
     "ScenarioRefused": {
       "type": "object",
@@ -4982,6 +5139,81 @@
         }
       ],
       "description": "Who can clear a refusal for a reason."
+    },
+    "ServerAsked": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Its address, as the program parsed it."
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The place that gave it."
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "description": "The server that a leaf asked, or tried to."
+    },
+    "Source": {
+      "type": "string",
+      "description": "The place of command line §6's table that gave the server.",
+      "enum": [
+        "option",
+        "variable",
+        "default"
+      ]
+    },
+    "SpaceAsked": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Space",
+          "description": "Its name."
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The place that named it."
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "description": "The space that a leaf asked about, or tried to."
+    },
+    "Space": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
+    },
+    "Named": {
+      "type": "string",
+      "description": "The place of command line §6's table that named the space: there is no default.",
+      "enum": [
+        "option",
+        "variable"
+      ]
     }
   }
 }
