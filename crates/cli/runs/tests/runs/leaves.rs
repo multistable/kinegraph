@@ -8,25 +8,10 @@ use std::time::Duration;
 use cli_client::{Files, Leaf as _, Met};
 use cli_runtime::Expected;
 use kinegraph_cli_runs::{Forms, Leaf};
-use output::{
-    Lasting, Leaf as Fields, LeafDescription, ProgramRefusal, ServerUnreachable, UnreachableWhy,
-};
+use output::{ProgramRefusal, ServerUnreachable, UnreachableWhy};
 use serde_json::json;
 
-use crate::aids::{Answering, client, line_of, members};
-
-/// Returns `leaf`'s description, with its time `seconds` in place of the time that it states.
-fn timed(leaf: Leaf, seconds: NonZeroU32) -> LeafDescription {
-    let mut fields: Fields = leaf.description().unwrap().leaf().clone();
-    if let Lasting::Finishes {
-        result: _,
-        timeout_seconds,
-    } = &mut fields.lasting
-    {
-        *timeout_seconds = seconds;
-    }
-    LeafDescription::new(fields).unwrap()
-}
+use crate::aids::{Answering, client, line_of, members, timed};
 
 /// `--wait-seconds` is judged by its form as its word is read: a whole number of seconds within the 60 of a held read.
 ///
