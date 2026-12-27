@@ -31,6 +31,39 @@ fn waited(server: &str) -> Value {
     line_of(leaf, &leaf.description().unwrap(), &args)
 }
 
+/// Returns the problem by which a server refuses a call for `reason`, of the class `code`, with `status`.
+fn problem(reason: &str, code: &str, status: u16) -> Value {
+    json!({
+        "type": format!("/v1/reasons/{reason}"),
+        "status": status,
+        "title": format!("The sentence of {reason}."),
+        "code": code,
+        "reason": reason,
+        "details": {},
+        "fix": format!("The fix of {reason}."),
+    })
+}
+
+/// Returns, of `line`, the refusal's code, reason, message and details and the line's fix, beside the same of `problem`, its title as the message.
+fn carried(line: &Value, problem: &Value) -> ([Value; 5], [Value; 5]) {
+    let error = &line["error"];
+    let of_line = [
+        &error["code"],
+        &error["reason"],
+        &error["message"],
+        &error["details"],
+        &line["fix"],
+    ];
+    let of_problem = [
+        &problem["code"],
+        &problem["reason"],
+        &problem["title"],
+        &problem["details"],
+        &problem["fix"],
+    ];
+    (of_line.map(Value::clone), of_problem.map(Value::clone))
+}
+
 /// Returns the commands of the next actions of `line`.
 fn commands(line: &Value) -> Vec<&str> {
     (line["next_actions"].as_array().unwrap().iter())
@@ -200,41 +233,83 @@ fn a_leaf_whose_time_is_up_before_the_run_has_ended_is_timed_out() {
 /// Scenario: a server answers `runs wait r1` with the problem `not_found`.
 ///
 /// Expected behavior:
+/// - the server is asked one call, of `run` alone;
 /// - the line is a refusal whose code, reason, message, details and fix are the problem's.
 #[test]
 fn a_run_that_is_not_there_is_refused_as_the_server_says() {
-    let problem = json!({
-        "type": "/v1/reasons/not_found",
-        "status": 404,
-        "title": "What the request names is not in the space.",
-        "code": "not_found",
-        "reason": "not_found",
-        "details": {},
-        "fix": "Name something that is in the space.",
-    });
-    let answering = Answering::each(vec![Answer::Problem(problem)]);
+    let not_found = problem("not_found", "not_found", 404);
+    let answering = Answering::each(vec![Answer::Problem(not_found.clone())]);
 
     let line = waited(&answering.address);
 
     assert_eq!(answering.asked_each(), [json!({"run": "r1"})]);
-    let error = &line["error"];
-    assert_eq!(
-        [
-            &error["code"],
-            &error["reason"],
-            &error["message"],
-            &error["details"],
-            &line["fix"]
-        ],
-        [
-            &json!("not_found"),
-            &json!("not_found"),
-            &json!("What the request names is not in the space."),
-            &json!({}),
-            &json!("Name something that is in the space.")
-        ],
-        "{line}"
+    let (of_line, of_problem) = carried(&line, &not_found);
+    assert_eq!(of_line, of_problem, "{line}");
+}
+
+/// A server's problem on a held read is the leaf's refusal, carried whole, and the leaf asks nothing more.
+///
+/// Scenario: `runs wait r1` is described with a time of 10 seconds; its server answers the first read with the record of a live run, numbered 3, and the read held after it with the problem `unavailable`.
+///
+/// Expected behavior:
+/// - the server is asked the whole record, then the read held after 3;
+/// - the line is a refusal whose code, `transient`, reason, message, details and fix are the problem's.
+#[test]
+fn a_problem_on_a_held_read_is_refused_as_the_server_says() {
+    let unavailable = problem("unavailable", "transient", 503);
+    let answering = Answering::each(vec![
+        Answer::Reply(running(3)),
+        Answer::Problem(unavailable.clone()),
+    ]);
+    let args = json!({"run": "r1", "server": answering.address, "space": "shop"});
+
+    let line = line_of(
+        Leaf::Wait,
+        &timed(Leaf::Wait, NonZeroU32::new(10).unwrap()),
+        &args,
     );
+
+    assert_eq!(
+        answering.asked_each(),
+        [
+            json!({"run": "r1"}),
+            json!({"run": "r1", "after": 3, "wait_seconds": 60})
+        ]
+    );
+    assert_eq!(line["error"]["code"], json!("transient"), "{line}");
+    let (of_line, of_problem) = carried(&line, &unavailable);
+    assert_eq!(of_line, of_problem, "{line}");
+}
+
+/// A server's problem on the last whole read, after an update showed the run ended, is the leaf's refusal, carried whole.
+///
+/// Scenario: a server answers `runs wait r1` with the record of a live run, numbered 3; then with an update, numbered 5, that shows the run ended; then the last whole read with the problem `not_found`.
+///
+/// Expected behavior:
+/// - the server is asked `run` alone, then `run`, `after` 3 and `wait_seconds` 60, then `run` alone;
+/// - the line is a refusal whose code, reason, message, details and fix are the problem's.
+#[test]
+fn a_problem_on_the_last_whole_read_is_refused_as_the_server_says() {
+    let not_found = problem("not_found", "not_found", 404);
+    let update = json!({"number": 5, "run": completed(5)["run"], "firings": []});
+    let answering = Answering::each(vec![
+        Answer::Reply(running(3)),
+        Answer::Reply(update),
+        Answer::Problem(not_found.clone()),
+    ]);
+
+    let line = waited(&answering.address);
+
+    assert_eq!(
+        answering.asked_each(),
+        [
+            json!({"run": "r1"}),
+            json!({"run": "r1", "after": 3, "wait_seconds": 60}),
+            json!({"run": "r1"}),
+        ]
+    );
+    let (of_line, of_problem) = carried(&line, &not_found);
+    assert_eq!(of_line, of_problem, "{line}");
 }
 
 /// A server that is away is `server_unreachable`, as the connection failed.
