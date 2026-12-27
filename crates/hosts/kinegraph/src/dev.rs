@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinegraph dev`, as the program runs it (project §5): its settings, its folder, its watcher, its server, and its events and log.
 //!
-//! It reads `dev`'s settings, which refuse `production`, then its folder, through `cli_dev`, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said on standard error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it when `dev` asks; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone; its log is a line on standard error.
+//! It reads `dev`'s settings, which refuse `production`, then its folder, through `cli_dev`, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said on standard error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it when `dev` asks; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT`, `SIGHUP` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone; its log is a line on standard error.
 
 use std::future::Future as _;
 use std::io::Write;
@@ -15,7 +15,7 @@ use listen::Stop;
 use output::{Event, LeafDescription, PROGRAM, ProgramRefusal};
 use serde_json::{Map, Value};
 use settings::{Settings, Store};
-use tokio::signal::unix::{SignalKind, signal};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::oneshot;
 
 use crate::events::Teller;
@@ -130,13 +130,7 @@ pub(crate) fn dev(
         Ok(runtime) => runtime,
         Err(error) => return faulted(stderr, format!("cannot run: {error}")),
     };
-    let signals = {
-        let _entered = runtime.enter();
-        signal(SignalKind::interrupt()).and_then(|interrupt| {
-            signal(SignalKind::terminate()).map(|terminate| (interrupt, terminate))
-        })
-    };
-    let (mut interrupt, mut terminate) = match signals {
+    let (mut interrupt, mut hangup, mut terminate) = match signals(&runtime) {
         Ok(signals) => signals,
         Err(error) => return faulted(stderr, format!("cannot take signals: {error}")),
     };
@@ -150,7 +144,7 @@ pub(crate) fn dev(
         Begun::Failed(failed) => return faulted(stderr, failed),
     };
     let told = std::future::poll_fn(move |context| {
-        if interrupt.poll_recv(context).is_ready() {
+        if interrupt.poll_recv(context).is_ready() || hangup.poll_recv(context).is_ready() {
             Poll::Ready(Told::Now)
         } else if terminate.poll_recv(context).is_ready() {
             Poll::Ready(Told::Draining)
@@ -185,6 +179,16 @@ pub(crate) fn dev(
     } = telling;
     drop(sender);
     ended_as(leaf, args, ended, out, teller, stderr)
+}
+
+/// Returns the signals that `dev` takes on `runtime`: `SIGINT`, `SIGHUP` and `SIGTERM`. A hangup is taken as an interrupt is: the workers' programs stand in groups of their own, which the terminal's hangup does not reach (project §5).
+fn signals(runtime: &tokio::runtime::Runtime) -> std::io::Result<(Signal, Signal, Signal)> {
+    let _entered = runtime.enter();
+    Ok((
+        signal(SignalKind::interrupt())?,
+        signal(SignalKind::hangup())?,
+        signal(SignalKind::terminate())?,
+    ))
 }
 
 /// Returns the exit that `dev` ends with, once it has ended as `ended`: its `end`, which `teller` writes; the line of the refusal by which it did not begin, on `out`; nothing, where it was told to end before it began; or one line on `stderr`.

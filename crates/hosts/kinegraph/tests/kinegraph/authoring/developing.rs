@@ -22,6 +22,7 @@ if [ "$last" = --manifests ]; then
   printf '{"lock":1,"kinds":[]}\n'
   exit 0
 fi
+echo $$ > .saying.id
 if [ -e long.flag ]; then printf '%20000s\n' long; fi
 printf 'to out %s %s %s %s %s\n' "$KINEGRAPH_SERVER" "$KINEGRAPH_SPACE" "${KINEGRAPH_CREDENTIAL-none}" "${KINEGRAPH_CREDENTIAL_FILE-none}" "$PWD"
 printf 'to err\n' >&2
@@ -58,6 +59,17 @@ pub(crate) fn project(name: &str, workers: Workers) -> PathBuf {
     std::fs::write(refunds.join("kinegraph.toml"), text).unwrap();
     std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
     std::fs::canonicalize(refunds).unwrap()
+}
+
+/// Returns whether a program has the process id written in the file `id`, as a signal of none finds it.
+pub(crate) fn alive(id: &Path) -> bool {
+    let id = std::fs::read_to_string(id).unwrap();
+    Command::new("/bin/kill")
+        .args(["-0", id.trim()])
+        .stderr(Stdio::null())
+        .status()
+        .unwrap()
+        .success()
 }
 
 /// Returns whether a program runs whose command names `script`, as `ps` lists it.
@@ -429,4 +441,31 @@ fn a_change_while_the_lock_file_is_made_makes_it_once_more() {
     let first = developing.event();
 
     assert_eq!(first["event"], "ready", "{first}");
+}
+
+/// Where its terminal hangs up, `dev` ends as it does when it is told to end: the hangup does not reach the workers' programs, which stand in groups of their own, and `dev` ends them.
+///
+/// Scenario: once `dev` is ready over a project whose second worker's program writes its process id to `.saying.id` and a line on each stream, and both lines are told, `dev` is sent `SIGHUP`.
+///
+/// Expected behavior:
+/// - its last line is `end`, and it exits 0;
+/// - the second worker's program, by its process id, no longer runs.
+#[test]
+fn a_hangup_ends_dev_and_its_workers_programs() {
+    let refunds = project("developing-hangup", Workers::Saying);
+
+    let (developing, _ready) = Developing::ready(&refunds);
+    let _told = (developing.until("said"), developing.until("said"));
+    let id = refunds.join(".saying.id");
+    let ran = alive(&id);
+    developing.signal("HUP");
+    let mut developing = developing;
+    let (rest, _errors, exit) = developing.ended();
+
+    assert!(ran);
+    assert_eq!(
+        (rest.last().map(String::as_str), exit),
+        (Some(END), Some(0))
+    );
+    assert!(!alive(&id));
 }
