@@ -138,7 +138,7 @@ fn a_lock_file_that_is_not_text_is_refused_with_its_path() {
     assert_eq!(ran, Err(ProgramRefusal::FileUnreadable(unreadable)));
 }
 
-/// A folder's lock file is read once, by the folder that the system resolves its documents' paths to, so its findings stand once where two paths reach that folder; they stand at the path by which the folder was first reached.
+/// A folder's lock file is read once, by the folder that the system resolves its documents' paths to, so its findings stand once where two paths reach that folder; they stand at its path under that folder.
 ///
 /// Scenario: a folder `l` holds two documents, a folder `x` and a lock file that holds `{"lock":1}`, which lacks `kinds`; `check` is given `l/a.workflow.json` and `l/x/../b.workflow.json`.
 ///
@@ -163,6 +163,30 @@ fn a_folder_reached_two_ways_gives_its_lock_file_s_findings_once() {
         findings.iter().all(|(file, _)| *file == at(&lock)),
         "{findings:?}"
     );
+}
+
+/// A document's own folder is the folder of its path as the system resolves it: a document that a symbolic link in another folder reaches is checked beside the lock file of the folder that holds the file, whichever path gives it first.
+///
+/// Scenario: a folder `a` holds a lock file with the manifest of `shop.refund@1`, and `r.workflow.json`, a symbolic link to `refunds.workflow.json` of a folder `b`, a document that names that kind; `b` holds no lock file; `check` is given `a` then `b`, and `b` then `a`.
+///
+/// Expected behavior:
+/// - given `a` then `b`, it is refused as `document_refused`, of one finding, `no_manifest`, in `b`'s document's file;
+/// - given `b` then `a`, it answers the same.
+#[test]
+fn a_document_that_a_link_reaches_is_checked_beside_the_lock_file_of_the_file_s_folder() {
+    let folder = folder("adtalricbtlfotfsf");
+    let a = folder.join("a");
+    written(&a, "kinds.lock.json", LOCK);
+    let document = written(&folder, "b/refunds.workflow.json", refunding("refunds"));
+    std::os::unix::fs::symlink(&document, a.join("r.workflow.json")).unwrap();
+    let b = folder.join("b");
+
+    let link_first = checked(&[&a, &b], &folder);
+    let file_first = checked(&[&b, &a], &folder);
+
+    let refused = link_first.clone().unwrap_err();
+    assert_eq!(found(&refused), (1, vec![(at(&document), "no_manifest")]));
+    assert_eq!(file_first, link_first);
 }
 
 /// A lock file that the system refuses to read is refused as `read_refused`, with its path and what the system said.
