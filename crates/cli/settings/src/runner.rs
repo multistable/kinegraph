@@ -39,7 +39,7 @@ pub enum Runner {
 
 /// Where Temporal is reached: a host's name, an IPv4 address or an IPv6 address in brackets, a colon, and a port of 1 to 65535 in digits with no leading zero.
 ///
-/// A host whose last label is a number, as the URL standard reads one, digits alone or `0x` and hexadecimal digits, is read by that standard as an IPv4 address, so it is taken only where the whole host is an IPv4 address of four decimal parts, as [`Ipv4Addr`] reads one: of `999.0.0.1`, `10.0.0.256`, `1.2.3.4.5` or `1.0x2`, no URL can be written, and `1.2.3` would name another address than it says.
+/// A host whose last label is a number, as the URL standard reads one, digits alone or `0x` and hexadecimal digits, is read by that standard as an IPv4 address, so it is taken only where the whole host is an IPv4 address of four decimal parts, as [`Ipv4Addr`] reads one: of `999.0.0.1`, `10.0.0.256` or `1.2.3.4.5`, no URL can be written, and `1.2.3` or `1.0x2` would name another address than it says.
 pub(crate) struct HostAndPort(String);
 
 impl Takes for HostAndPort {

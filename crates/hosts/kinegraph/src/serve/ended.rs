@@ -74,7 +74,8 @@ mod tests {
     /// Expected behavior:
     /// - the exit is 4, `refused`;
     /// - `end` is written, within a result's line's 8,192 bytes, as `runner_refused`;
-    /// - its `said` opens as the runner's did, and is a part of it followed by `…`.
+    /// - its `said` opens as the runner's did, and is a part of it followed by `…`;
+    /// - the part is the longest that fits: the runner's next character is an `é`, and its two bytes would take `end` past that bound.
     #[test]
     fn what_the_runner_said_past_an_event_s_bound_is_cut_so_that_end_is_within_it() {
         let tree = leaves::tree().unwrap();
@@ -97,5 +98,12 @@ mod tests {
         let kept = cut.strip_suffix('…').unwrap();
         assert!(kept.starts_with(opening), "{cut}");
         assert!(said.starts_with(kept), "{cut}");
+        let next = said.strip_prefix(kept).unwrap().chars().next();
+        assert_eq!(next, Some('é'), "{cut}");
+        assert!(
+            text.len() + 'é'.len_utf8() > Line::RESULT_BYTES,
+            "{}",
+            text.len()
+        );
     }
 }
