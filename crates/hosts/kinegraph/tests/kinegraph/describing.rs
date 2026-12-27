@@ -134,6 +134,7 @@ fn describe_prints_its_line_with_the_programs_description() {
 /// Scenario: `describe` is run, and each path that its next actions describe is described.
 ///
 /// Expected behavior:
+/// - `describe` names more than one leaf;
 /// - each leaf's `errors` holds `invalid_variable`, directly after `unknown_option`.
 #[test]
 fn every_leaf_lists_the_refusal_of_its_variable() {

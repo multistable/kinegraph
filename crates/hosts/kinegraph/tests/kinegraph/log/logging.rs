@@ -111,7 +111,7 @@ fn a_refused_write_of_the_line_is_one_line_at_warn_at_the_level_given() {
 /// - `--version --verbose` is the version, and exits 0;
 /// - `chek` is `unknown_leaf`;
 /// - `runs read r1` is `invalid_variable` of `KINEGRAPH_LOG`, not of `KINEGRAPH_SERVER`;
-/// - standard error is empty each time.
+/// - standard error is empty each time that `KINEGRAPH_LOG` holds `WARN`.
 #[test]
 fn a_value_outside_the_four_is_refused_in_the_command_line_s_order() {
     let at = folder("logging-refused");
@@ -161,8 +161,8 @@ fn a_value_outside_the_four_is_refused_in_the_command_line_s_order() {
 /// Scenario: a server of the Temporal runner, which speaks TLS to Temporal, where nothing listens, is started with `runner.temporal.ca` naming `ca.pem` in a folder of the test's; once it says that it is ready, the folder is taken away, so that the system's words for the file's next reading are "No such file or directory"; its standard output is read all along, and the lines of its log are read until one says that the CA's file cannot be read.
 ///
 /// Expected behavior:
-/// - within the tests' patience, a line of the log says that Temporal is not reached, since the CA's file cannot be read, and when it is tried again;
-/// - no line of the log holds the folder's name or the system's words.
+/// - within the tests' patience, a line of the log, at `warn`, says that Temporal is not reached, since the CA's file cannot be read, and when it is tried again;
+/// - no line of the log read by then holds the folder's name or the system's words.
 #[test]
 fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
     let at = folder("logging-unread-ca");
