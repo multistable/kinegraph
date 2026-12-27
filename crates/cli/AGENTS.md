@@ -30,6 +30,7 @@
 Owns:
 
 - **client**, of a leaf: the server, the space and the credential that a leaf that asks a server is told, once for an invocation, through which it makes its one call (`crates/cli/client`). The plain sense, any caller of a server, is the [API page](../../docs/spec/api.md)'s.
+- **kind**, of an error of the system: the one word of `cli_log::KINDS`, or `other`, by which a log line says it ([security](../../docs/spec/security.md) §4). Not a node's kind, which is [types](../../docs/spec/types.md)'s.
 - **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another: why a settings file is not read. Not another hub's unread.
 
 Reads from the [command line page](../../docs/spec/cli.md), §15:
