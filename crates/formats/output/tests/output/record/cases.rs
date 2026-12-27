@@ -8,8 +8,7 @@ use crate::schemas::{complaints_of_at, schema_at, with};
 use crate::values::written;
 
 /// Each published file that holds a run.
-const FILES: [&str; 4] = [
-    "contracts/schemas/line.v1.json",
+const FILES: [&str; 3] = [
     "contracts/schemas/read.v1.json",
     "contracts/schemas/record.v1.json",
     "contracts/schemas/rehearsal.v1.json",

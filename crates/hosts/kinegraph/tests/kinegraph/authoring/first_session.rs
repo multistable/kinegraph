@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The folder `refunds` holds what the session's steps read: a document of the workflow `refunds`, which names one kind of its own, `refunds.refund@1`, and the lock file that holds that kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds.
+//! The folder `refunds` holds what the session's steps read: a document of the workflow `refunds`, which names one kind of its own, `refunds.refund@1`, the lock file that holds that kind's manifest, and a scenario of the document. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds.
 
 use std::path::Path;
 use std::process::Command;
@@ -31,6 +31,19 @@ const DOCUMENT: &str = r#"{
 
 /// The folder's lock file: the manifest of `refunds.refund@1`.
 const LOCK_FILE: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"refunds.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string","description":"The order to refund.","x-takes":"expression"}},"required":["order_id"],"additionalProperties":false,"description":"What a refund takes."},"ports":{"main":{"schema":{"type":"object","properties":{"refund_id":{"type":"string","description":"The refund's id."}},"required":["refund_id"],"description":"What a refund gives."}}},"failures":{},"examples":[{"with":{"order_id":"o1"},"port":"main","output":{"refund_id":"r1"}}]}]}
+"#;
+
+/// The folder's scenario: an order refunded, its refund answered by the kind's first example.
+const SCENARIO: &str = r#"{
+  "scenario": 1,
+  "name": "an order is refunded",
+  "document": "refunds.workflow.json",
+  "event": {"order_id": "o1"},
+  "expect": {
+    "status": "completed",
+    "tokens": [{"node": "refund", "port": "main", "holds": {"/refund_id": "r1"}}]
+  }
+}
 "#;
 
 /// One step of the session: the words that it gives, and what its line holds.
@@ -65,10 +78,11 @@ fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
 
 /// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
 ///
-/// Scenario: a folder holds the folder `refunds`, with its document and its lock file; from the first folder, `check refunds` is given.
+/// Scenario: a folder holds the folder `refunds`, with its document, its lock file and its scenario; from the first folder, `check refunds` is given, then `test refunds`.
 ///
 /// Expected behavior:
-/// - `check refunds` answers `ok`, `true`, of `kinegraph check`, with `documents` 1, the one document that the folder holds, and exits 0.
+/// - `check refunds` answers `ok`, `true`, of `kinegraph check`, with `documents` 1, the one document that the folder holds, and exits 0;
+/// - `test refunds` answers `ok`, `true`, of `kinegraph test`, with `passed` 1, the one scenario that the folder holds, and exits 0.
 #[test]
 fn an_author_s_first_session() {
     let session = folder("an_author_s_first_session");
@@ -76,11 +90,19 @@ fn an_author_s_first_session() {
     std::fs::create_dir(&refunds).unwrap();
     std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
     std::fs::write(refunds.join("kinds.lock.json"), LOCK_FILE).unwrap();
-    let steps = [Step {
-        words: &["check", "refunds"],
-        holds: json!({"ok": true, "command": "kinegraph check", "result": {"documents": 1}}),
-        exit: 0,
-    }];
+    std::fs::write(refunds.join("refunds.scenario.json"), SCENARIO).unwrap();
+    let steps = [
+        Step {
+            words: &["check", "refunds"],
+            holds: json!({"ok": true, "command": "kinegraph check", "result": {"documents": 1}}),
+            exit: 0,
+        },
+        Step {
+            words: &["test", "refunds"],
+            holds: json!({"ok": true, "command": "kinegraph test", "result": {"passed": 1}}),
+            exit: 0,
+        },
+    ];
 
     for step in steps {
         let (line, exit) = ran(step.words, &session);

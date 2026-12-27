@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-rehearsals"
+description = "The leaves of rehearsals, which ask no server: `test`, which takes each scenario of the files and folders that it is given, holds it to the document that it names, checked beside the lock file of the document's own folder, rehearses each that fits, with its description, and gives how many passed, or the scenarios that do not fit or do not pass."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `cli-runtime` takes the files of the paths that the leaf is given and reads each as text.
+# `output` states the leaf's description, its result and the program's reasons. `rehearsal`
+# reads each scenario, holds it to its document beside the lock file, and rehearses it;
+# `rehearsals` gives what a rehearsal gives and a scenario's refusal. `serde_json` holds the
+# leaf's arguments.
+[dependencies]
+cli-runtime.workspace = true
+output.workspace = true
+rehearsal.workspace = true
+rehearsals.workspace = true
+serde_json.workspace = true
