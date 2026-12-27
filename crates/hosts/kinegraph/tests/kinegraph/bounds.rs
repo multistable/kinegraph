@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A refusal of `serve`'s or `migrate`'s own is one line within a refusal's bound, with its reason's exit class, whatever the caller gave: each text that the caller gave is cut, and `settings_refused` holds its first settings, in their order, as many as fit, beside the count of them all (command line §4, §5, §10).
 //!
+//! `check` given many paths is one line within its bound too, its result or its refusal: `args` holds the first paths, as many as keep it within 1,024 bytes, and `…` after them, and `document_refused` its first findings, as many as fit, beside the count of them all.
+//!
 //! What each test gives is taken alike by macOS and by Linux: a path that is to be too long is past both systems' most, 1,024 bytes and 4,096, each count holding the NUL that ends a path, and one that is to be missing is within both; and what the system says of a file is read on the same system by the settings' own reader.
 
 use std::fs;
@@ -18,6 +20,12 @@ use crate::shared::folder;
 
 /// A refusal's bound: the most bytes that its line holds, its line feed among them (command line §10).
 const BOUND: usize = 4096;
+
+/// A result's bound: the most bytes that its line holds, its line feed among them (command line §10).
+const RESULT_BOUND: usize = 8192;
+
+/// The most bytes that `args` takes as the line writes it, where a list in it is cut (command line §10).
+const ARGS_BOUND: usize = 1024;
 
 /// Runs `kinegraph <leaf> --config <config>`, with no variable, in the folder `at`, and returns its two streams and its exit.
 fn ran(leaf: &str, at: &Path, config: &str) -> Output {
@@ -277,5 +285,73 @@ fn a_first_setting_that_does_not_fit_leaves_the_list_empty() {
             (&3.into(), &Value::Array(Vec::new())),
             "{leaf}"
         );
+    }
+}
+
+/// A document that the check refuses nothing in, of kinegraph's own kinds alone: a start, then a wait.
+const PASSING: &str = r#"{"kinegraph":1,"name":"many","nodes":[{"id":"start","kind":"on_start@1"},{"id":"pause","kind":"wait@1","with":{"duration_seconds":60}}],"edges":[{"from":"start","to":"pause"}]}"#;
+
+/// A document with one field that no document takes, `colour`: the check gives it one finding.
+const COLOURED: &str = r#"{"colour":"red","kinegraph":1,"name":"many","nodes":[{"id":"start","kind":"on_start@1"},{"id":"pause","kind":"wait@1","with":{"duration_seconds":60}}],"edges":[{"from":"start","to":"pause"}]}"#;
+
+/// Returns a folder of its own, `name`, holding eighty documents of `text`, and their names in their order, each 120 characters long.
+fn documents(name: &str, text: &str) -> (PathBuf, Vec<String>) {
+    let at = folder(name);
+    let names: Vec<String> = (0..80)
+        .map(|count| format!("{count:03}{}.workflow.json", "d".repeat(103)))
+        .collect();
+    for name in &names {
+        fs::write(at.join(name), text).unwrap();
+    }
+    (at, names)
+}
+
+/// Returns the line that `kinegraph check` writes over `paths`, run in the folder `at` with no variable, where it writes one line and nothing on standard error, with how many bytes it takes and the program's exit.
+fn checked(at: &Path, paths: &[String]) -> (Value, usize, Option<i32>) {
+    let output = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .arg("check")
+        .args(paths)
+        .env_clear()
+        .current_dir(at)
+        .output()
+        .unwrap();
+    let (out, err) = (
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert_eq!((out.lines().count(), err.as_ref()), (1, ""), "{out}");
+    let line = serde_json::from_str(&out).unwrap();
+    (line, output.stdout.len(), output.status.code())
+}
+
+/// `check` given eighty paths is one line within its bound, whether every document passes or each has a finding: `args` holds its first paths and `…`, and the refusal its first findings beside the count of them all.
+///
+/// Scenario: `check` is given eighty paths of 120 characters each, the names of the documents of the folder that it is run in, whose `args` whole would take 9,850 bytes; once where every document passes, once where each has one finding.
+///
+/// Expected behavior:
+/// - where every document passes, the line is `ok`, of at most 8,192 bytes, with `documents` 80, and exits 0;
+/// - where each has a finding, the line is `document_refused`, of at most 4,096 bytes, with `count` 80 and at least one finding, and exits 6;
+/// - in each, `args` takes at most 1,024 bytes as the line writes it, and its `path` holds the first eight paths and `…`.
+#[test]
+fn many_paths_given_to_check_are_one_line_within_its_bound() {
+    let (passing, names) = documents("bounds-check-passing", PASSING);
+    let (coloured, _) = documents("bounds-check-coloured", COLOURED);
+    let mut kept: Vec<Value> = names[..8].iter().map(|name| Value::from(name.as_str())).collect();
+    kept.push(Value::from("…"));
+
+    let (ok, ok_bytes, ok_exit) = checked(&passing, &names);
+    let (refused, refused_bytes, refused_exit) = checked(&coloured, &names);
+
+    assert!(ok_bytes <= RESULT_BOUND, "{ok_bytes} bytes");
+    assert_eq!((&ok["result"]["documents"], ok_exit), (&Value::from(80), Some(0)));
+    assert!(refused_bytes <= BOUND, "{refused_bytes} bytes");
+    assert_eq!(
+        (&refused["error"]["reason"], &refused["error"]["details"]["count"], refused_exit),
+        (&Value::from("document_refused"), &Value::from(80), Some(6))
+    );
+    assert!(!refused["error"]["details"]["findings"].as_array().unwrap().is_empty());
+    for line in [&ok, &refused] {
+        assert!(written_bytes(&line["args"]).unwrap() <= ARGS_BOUND, "{line}");
+        assert_eq!(line["args"]["path"], Value::Array(kept.clone()));
     }
 }
