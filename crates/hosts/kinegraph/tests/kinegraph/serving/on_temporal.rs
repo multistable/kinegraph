@@ -26,6 +26,12 @@ const INTERRUPTED: Duration = Duration::from_secs(10);
 /// The longest that a server stopped by `SIGTERM` takes to end: 5 seconds served on, and the drain's 10 (command line §1).
 const TERMINATED: Duration = Duration::from_secs(15);
 
+/// How long after Temporal's development server listens a run started while Temporal was away may take to complete: the runner's next try comes at most a minute after its last, its waits doubling from a second to a minute; that try may take 10 seconds to open its connection; and the tests' patience is left for the look that starts the run and for the run, which waits 5 seconds.
+const AFTER_READY: Duration = Duration::from_secs(60 + 10 + 30);
+
+/// How many ports, each free as it is chosen, a test that starts its development server on a port that it chose tries before it fails for none that its server kept.
+const PORTS: usize = 3;
+
 /// Writes, in the folder `at`, settings that name the Temporal runner, reached at `address` in the Temporal namespace `namespace`, beside the settings of `beside`, and returns the file's path.
 pub(crate) fn temporal_settings(
     at: &Path,
@@ -88,10 +94,10 @@ fn read(address: SocketAddr, body: &Value) -> (u16, Value) {
     (answer.status, answer.json())
 }
 
-/// Returns whether `run` at `address` comes to be `completed` within the tests' patience, and its record as last read.
-fn completed(address: SocketAddr, run: &Value) -> (bool, Value) {
+/// Returns whether `run` at `address` comes to be `completed` within `time`, and its record as last read.
+fn completed(address: SocketAddr, run: &Value, time: Duration) -> (bool, Value) {
     let mut record = Value::Null;
-    let done = within(PATIENCE, || {
+    let done = within(time, || {
         record = read(address, &json!({"run": run})).1;
         record["run"]["status"] == "completed"
     });
@@ -129,7 +135,7 @@ fn a_run_on_temporal_completes_and_a_held_read_is_answered_at_its_write() {
         address,
         &json!({"run": run, "after": number, "wait_seconds": A_MINUTE}),
     );
-    let (done, record) = completed(address, &run);
+    let (done, record) = completed(address, &run, PATIENCE);
     running.signal("INT");
     let ended = running.ended(INTERRUPTED);
 
@@ -151,28 +157,43 @@ fn a_run_on_temporal_completes_and_a_held_read_is_answered_at_its_write() {
 
 /// A run started while Temporal cannot be reached is kept, and carried out once Temporal is reached: the runner's serving tries again, and its look starts each run that no server carried out (temporal §1, §8).
 ///
-/// Scenario: a port of `127.0.0.1` that is free; a server of the Temporal runner reached there, where nothing listens; a workflow of no job that waits 5 seconds is deployed in `shop` and a run of it started; then Temporal's development server is started on that port; the run is read until it completes.
+/// Scenario: a port of `127.0.0.1` that is free; a server of the Temporal runner reached there, where nothing listens; a workflow of no job that waits 5 seconds is deployed in `shop` and a run of it started; then Temporal's development server is started on that port, and waited for however long it takes to listen; the run is read until it completes, for as long as the runner's next try, the look and the run take after that. Where the development server ends, as where another process took the port in between, all of it is begun again on another port, at most three times.
 ///
 /// Expected behavior:
 /// - the run is `started`, though Temporal cannot be reached;
-/// - the run completes within the tests' patience, with the output that the document states.
+/// - the run completes within [`AFTER_READY`] of the development server's listening, with the output that the document states, while the development server runs.
 ///
 /// It breaks where the server does not poll the runner's serving.
 #[test]
 fn a_run_started_while_temporal_is_away_completes_once_temporal_is_reached() {
-    let port = free_port();
-    let at = folder("temporal-away");
-    let (_running, address) = ready_on(&at, &format!("127.0.0.1:{port}"), NAMESPACE);
+    let mut lost = Vec::new();
+    for attempt in 0..PORTS {
+        let port = free_port();
+        let at = folder(&format!("temporal-away-{attempt}"));
+        let (_running, address) = ready_on(&at, &format!("127.0.0.1:{port}"), NAMESPACE);
+        let (deployed, started) = deployed_and_started(address);
+        assert_eq!(deployed, 200);
+        assert_eq!(started["verdict"], "started", "{started}");
 
-    let (deployed, started) = deployed_and_started(address);
-    let temporal = DevProcess::listening_at(port);
-    let (done, record) = completed(address, &started["run"]);
+        let temporal = match DevProcess::listening_at(port) {
+            Ok(temporal) => temporal,
+            Err(ended) => {
+                lost.push((port, ended));
+                continue;
+            }
+        };
+        let (done, record) = completed(address, &started["run"], AFTER_READY);
+        if let (false, Some(ended)) = (done, temporal.ended()) {
+            lost.push((port, ended));
+            continue;
+        }
 
-    assert_eq!(deployed, 200);
-    assert_eq!(started["verdict"], "started", "{started}");
-    assert!(done, "{record}");
-    assert_eq!(record["run"]["output"], json!({"done": true}));
-    assert!(temporal.ended().is_none());
+        assert!(done, "{record}");
+        assert_eq!(record["run"]["output"], json!({"done": true}));
+        assert!(temporal.ended().is_none());
+        return;
+    }
+    panic!("each development server ended on its port, taken in between: {lost:?}");
 }
 
 /// A server of the Temporal runner serves none of the worker's three calls: a request for one names no route there (API §7.1), with Temporal reached or not; and, stopped by `SIGINT` while Temporal cannot be reached, it ends at once.
