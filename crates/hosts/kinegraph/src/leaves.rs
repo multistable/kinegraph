@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's tree: `check`, `test`, `kinds lock`, `kinds list` and `kinds show`, of an author in a folder, which `cli_graphs` and `cli_rehearsals` describe and run, the last three under the first word `kinds` and its sentence; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
+//! The program's tree: `check`, `test`, `kinds lock`, `kinds list` and `kinds show`, of an author in a folder, which `cli_graphs` and `cli_rehearsals` describe and run, the last three under the first word `kinds` and its sentence; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence, and `releases plan`, `releases deploy` and `releases deployment`, which `cli_releases` describes and runs, under `releases`; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
 //! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name, of the six kinds of command line §7.
 
@@ -43,6 +43,7 @@ pub(crate) fn form(
         Some(Leaf::Runs(leaf)) => runs.judged(leaf, member, value),
         Some(Leaf::Graphs(leaf)) => leaf.judged(member, value),
         Some(Leaf::Rehearsals(leaf)) => leaf.judged(member, value),
+        Some(Leaf::Releases(leaf)) => leaf.judged(member, value),
         Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
             Ok(Value::String(value.to_owned()))
         }
@@ -58,6 +59,8 @@ pub(crate) enum Leaf {
     Rehearsals(cli_rehearsals::Leaf),
     /// A leaf of runs, which asks a server.
     Runs(cli_runs::Leaf),
+    /// A leaf of releases, which asks a server.
+    Releases(cli_releases::Leaf),
     /// `serve`, which starts a server.
     Serve,
     /// `migrate`, which moves the store forward.
@@ -68,7 +71,7 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 14] = [
         Self::Graphs(cli_graphs::Leaf::Check),
         Self::Rehearsals(cli_rehearsals::Leaf::Test),
         Self::Graphs(cli_graphs::Leaf::KindsLock),
@@ -77,6 +80,9 @@ impl Leaf {
         Self::Runs(cli_runs::Leaf::Start),
         Self::Runs(cli_runs::Leaf::Read),
         Self::Runs(cli_runs::Leaf::Wait),
+        Self::Releases(cli_releases::Leaf::Plan),
+        Self::Releases(cli_releases::Leaf::Deploy),
+        Self::Releases(cli_releases::Leaf::Deployment),
         Self::Serve,
         Self::Migrate,
         Self::Describe,
@@ -88,6 +94,7 @@ impl Leaf {
             Self::Graphs(leaf) => leaf.path(),
             Self::Rehearsals(leaf) => leaf.path(),
             Self::Runs(leaf) => leaf.path(),
+            Self::Releases(leaf) => leaf.path(),
             Self::Serve => "serve",
             Self::Migrate => "migrate",
             Self::Describe => DESCRIBE,
@@ -163,16 +170,24 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
         .filter_map(|leaf| match leaf {
             Leaf::Graphs(leaf) => Some(leaf.description()),
             Leaf::Rehearsals(leaf) => Some(leaf.description()),
-            Leaf::Runs(_) | Leaf::Serve | Leaf::Migrate | Leaf::Describe => None,
+            Leaf::Runs(_) | Leaf::Releases(_) | Leaf::Serve | Leaf::Migrate | Leaf::Describe => {
+                None
+            }
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let runs = (cli_runs::Leaf::ALL.into_iter())
+    let releases = cli_releases::Leaf::ALL.map(cli_releases::Leaf::description);
+    let space = (cli_runs::Leaf::ALL.into_iter())
         .map(cli_runs::Leaf::description)
+        .chain(releases)
         .collect::<Result<Vec<_>, _>>()?;
-    let groups = vec![author, runs, vec![serve, migrate], vec![describe]];
+    let groups = vec![author, space, vec![serve, migrate], vec![describe]];
     Ok(Tree::new(
         groups,
-        &[cli_graphs::FIRST_WORD, cli_runs::FIRST_WORD],
+        &[
+            cli_graphs::FIRST_WORD,
+            cli_runs::FIRST_WORD,
+            cli_releases::FIRST_WORD,
+        ],
     )?)
 }
 
@@ -197,7 +212,12 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: &[ProgramReaso
         json!({"type": "object", "properties": properties, "additionalProperties": false});
     let example = match leaf {
         Leaf::Migrate => format!("{PROGRAM} {path} {CONFIG} settings.toml"),
-        Leaf::Graphs(_) | Leaf::Rehearsals(_) | Leaf::Runs(_) | Leaf::Serve | Leaf::Describe => {
+        Leaf::Graphs(_)
+        | Leaf::Rehearsals(_)
+        | Leaf::Runs(_)
+        | Leaf::Releases(_)
+        | Leaf::Serve
+        | Leaf::Describe => {
             format!("{PROGRAM} {path}")
         }
     };
@@ -337,7 +357,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -358,6 +378,9 @@ mod tests {
                 "runs start",
                 "runs read",
                 "runs wait",
+                "releases plan",
+                "releases deploy",
+                "releases deployment",
                 "serve",
                 "migrate",
                 "describe"

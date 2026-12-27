@@ -1,4 +1,4 @@
-`crates/cli/` is the row `cli`: the program's leaves, and the client of its HTTP API ([`crates/map.toml`](../map.toml)). The hubs above it hold for it too. Its words are its pages': a setting's, a layer's and a mode's are the [settings page](../../docs/spec/settings.md)'s, and a leaf's the [command line page](../../docs/spec/cli.md)'s.
+`crates/cli/` is the row `cli`: the program's leaves and the client of its HTTP API ([`crates/map.toml`](../map.toml)). The hubs above it hold for it too. Its words are its pages': a setting's, a layer's and a mode's are the [settings page](../../docs/spec/settings.md)'s, and a leaf's the [command line page](../../docs/spec/cli.md)'s.
 
 ## Rules
 
@@ -14,36 +14,37 @@
 
 ## Map
 
-- `client`: what a leaf that asks a server is told, judged in the command line's order (the variables before `--help`, then the server, the space and the credential), its one call of the API, answered with the reply as JSON or a refusal as a leaf says one, the caller's files that it reads and writes, the reasons of any call in a space, and the line that the program makes of a leaf that it runs (command line §5, §6, §8, §10). Its calls are held against the library's test server, read by its path.
-- `graphs`: `check`, which checks the documents of the paths given, each beside its folder's lock file, asking no server (command line §8, document §7, manifest §5); and `kinds lock`, `kinds list` and `kinds show`, which write or judge a project's lock file from its workers' programs, and read a folder's (project §4, §7). Its example `stand_in` is a worker's program for its tests.
+- `client`: what a leaf that asks a server is told, judged in the command line's order (variables before `--help`, then server, space and credential), and what its description holds of it; its one call of the API, answered with the reply as JSON, a leaf's refusal or what no reason names; the caller's files that it reads and writes; the reasons of any call in a space; and the line of a leaf that it runs (command line §5, §6, §8, §10). Its calls are held against the library's test server, read by path.
+- `graphs`: `check`, which checks each document of the paths given beside its folder's lock file, asking no server (command line §8, document §7, manifest §5); and `kinds lock`, `kinds list` and `kinds show`, which write or judge a project's lock file from its workers' programs and read a folder's (project §4, §7). Its example `stand_in` is a worker's program for its tests.
 - `project`: the project file, read strictly into its workers, and a worker's program, started, timed, ended and heard (project §2, §4).
 - `rehearsals`: `test`, which holds each scenario of the paths given to the document that it names, checked beside that document's folder's lock file, and rehearses each that fits, asking no server (command line §8, scenario §1, §6). What this build does not carry out, and a fault of the program's own, it hands the program to say on standard error, since no reason names them.
-- `runs`: the leaves `runs start` and `runs read`, each one call of the context `runs` (API §7.1) through `client`, and `runs wait`, which asks `read` again, held, until the run has ended. Their calls are held against their tests' own server, since the library's judges a worker's calls alone.
-- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result, whole, as a page of a list or cut to the bound, and a refusal of its own; for a leaf that asks a server, the result that it passed through, or its cut where the whole would be past the bound or nest deeper than anything read, the file that `--out` wrote, and what it met, each with where it asked), the names of the six kinds that `describe` answers, the words read from the pages that the host hands it, the `ready` event of a leaf that stays, the cut of a text that the caller gave, the reader of a file that it names, as text or TOML, from the folder that the program started in, and of the files of the paths that a leaf is given, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words, and prints its lines and events, through it.
-- `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of settings, the file walked strictly, the listed credentials, the store and the runner, each with its rules, and the rules that rest on more than one setting; and what a start does not take, handed to the program as its refusal (command line §5).
-- `store`: a server's store, as its settings name it: reached and its version read; for `migrate`, made where it is missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table, with a further connection to the one database for another context's adapter; or refused with the reason that the command line gives (command line §5).
+- `releases`: `releases plan` and `releases deploy`, which check and rehearse a folder through `graphs` and `rehearsals`, then make one call of the context `releases` (API §7.2); and `releases deployment`, which reads one.
+- `runs`: `runs start` and `runs read`, each one call of the context `runs` (API §7.1) through `client`, and `runs wait`, which asks `read` again, held, until the run ends. Their calls are held against their tests' own server, as the library's judges a worker's alone.
+- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines that the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result, whole, as a page of a list, cut or in the file of `--out`, as command line §10 bounds a line, and a refusal of its own; of a leaf that asks a server, the result passed through, and what it met, each with where it asked), the names of the six kinds that `describe` answers, the words of the pages that the host hands it, the `ready` event of a leaf that stays, the cut of a text the caller gave, the reader of a file that it names, as text or TOML, from the folder the program started in, of the files of the paths that a leaf is given, and of the one folder that it takes, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words and prints its lines and events through it.
+- `settings`: a server's settings, read once as it starts (settings §1–§4): the table of settings, the file walked strictly, the listed credentials, the store and the runner, each with its rules, and the rules over several settings; and what a start does not take, handed to the program as its refusal (command line §5).
+- `store`: a server's store, as its settings name it: reached, its version read; for `migrate`, made where missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table, with a further connection to the one database for another context's adapter; or refused with the command line's reason (§5).
 
 ## Language
 
 Owns:
 
 - **client**, of a leaf: the server, the space and the credential that a leaf that asks a server is told, once for an invocation, through which it makes its one call (`crates/cli/client`). The plain sense, any caller of a server, is the [API page](../../docs/spec/api.md)'s.
-- **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another thing: why a settings file is not read. Not another hub's unread.
+- **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another: why a settings file is not read. Not another hub's unread.
 
-Reads from the [command line page](../../docs/spec/cli.md):
+Reads from the [command line page](../../docs/spec/cli.md), §15:
 
-- **leaf**: one thing that the program does, named by its path in the tree (§15).
-- **invocation**: one running of the program: its name, and the words that it is given (§15).
-- **tree**: the leaves of a build, in their order (§15).
-- **option**: a word of an invocation that opens with `--` (§15).
-- **switch**: an option that takes no value (§15).
-- **listing**: what the program answers where it is given no word but `--human` or `--verbose`, or the first words of paths (§15).
-- **first words**, of a path: its leading words, short of the whole path; the tree's first words are the first word of each path (§15).
-- **description**: what `describe` returns: of the program, of a leaf, or of a name's senses (§15).
-- **name**, of `describe`: the words that `describe` is asked for, of one of the six kinds of §7; `Names` is its plural, and no word of its own (§15).
-- **path**, of a leaf: the words that name it in the tree, such as `runs start` (§15).
-- **line**: the one JSON object that the program prints for an invocation that asks for it (§15).
-- **reason**: the fixed name of why a refusal was given: the program's own, or a server's, which the program carries whole (§15).
-- **next action**: an invocation that may follow a line, written so that it runs as it is (§15).
-- **session**, of a caller: the invocations that one `KINEGRAPH_SESSION` names (§15).
-- **census**: the test that runs every leaf and provokes every reason (§15).
+- **leaf**: one thing that the program does, named by its path in the tree.
+- **invocation**: one running of the program: its name, and the words that it is given.
+- **tree**: the leaves of a build, in their order.
+- **option**: a word of an invocation that opens with `--`.
+- **switch**: an option that takes no value.
+- **listing**: what the program answers where it is given no word but `--human` or `--verbose`, or the first words of paths.
+- **first words**, of a path: its leading words, short of the whole path; the tree's first words are the first word of each path.
+- **description**: what `describe` returns: of the program, of a leaf, or of a name's senses.
+- **name**, of `describe`: the words that `describe` is asked for, of one of the six kinds of §7; `Names` is its plural, and no word of its own.
+- **path**, of a leaf: the words that name it in the tree, such as `runs start`.
+- **line**: the one JSON object that the program prints for an invocation that asks for it.
+- **reason**: the fixed name of why a refusal was given: the program's own, or a server's, which the program carries whole.
+- **next action**: an invocation that may follow a line, written so that it runs as it is.
+- **session**, of a caller: the invocations that one `KINEGRAPH_SESSION` names.
+- **census**: the test that runs every leaf and provokes every reason.

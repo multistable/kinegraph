@@ -7,14 +7,12 @@ pub(crate) mod list;
 pub(crate) mod lock;
 pub(crate) mod show;
 
-use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use check::{LockFile, check_lock_file, parse};
-use cli_runtime::{Expected, NotText, cut_path, resolved, same_file};
+use cli_runtime::{Expected, NotText, cut_path, one_folder};
 use graphs::KindAndVersion;
-use output::{DocumentRefused, FileRefused, InvalidArgument, NoFile, ProgramRefusal};
+use output::{DocumentRefused, ProgramRefusal};
 use serde_json::{Map, Value};
 
 use crate::lock_file::{LOCK_FILE, lock_text};
@@ -28,9 +26,6 @@ pub const FIRST_WORD: (&str, &str) = (
 /// What a kind with its version is to be, as a document writes one.
 pub(crate) const KIND_FORM: &str =
     "a kind and its version, written `name@version`, such as `shop.refund@1`";
-
-/// What `folder` is to be, where a file stands at it.
-const FOLDER_FORM: &str = "a folder";
 
 /// Returns the value of a kind with its version that `value` writes, as the reader judges it.
 ///
@@ -47,38 +42,15 @@ pub(crate) fn kind_judged(value: &str) -> Result<Value, Expected> {
 ///
 /// # Errors
 ///
-/// `no_file` where nothing stands there, or the folder in which the program was started cannot be read; `invalid_argument` of `folder` where a file stands there; `read_refused` where the system refuses to say what stands there.
+/// What [`one_folder`] refuses the folder as.
 pub(crate) fn folder_of(
     args: &Map<String, Value>,
     folder: &dyn Fn() -> Option<PathBuf>,
 ) -> Result<PathBuf, ProgramRefusal> {
-    let named = args.get("folder").and_then(Value::as_str).map(Path::new);
-    let path = match named {
-        Some(named) => resolved(named, folder).ok_or_else(|| no_file(named))?,
-        None => folder().ok_or_else(|| no_file(Path::new(".")))?,
-    };
-    match fs::metadata(&path) {
-        Ok(metadata) if metadata.is_dir() => Ok(same_file(&path)),
-        Ok(_) => Err(ProgramRefusal::InvalidArgument(InvalidArgument {
-            argument: "folder".to_owned(),
-            expected: FOLDER_FORM.to_owned(),
-            valid: None,
-        })),
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            Err(no_file(&path))
-        }
-        Err(error) => Err(ProgramRefusal::ReadRefused(FileRefused {
-            path: cut_path(&path),
-            why: error.to_string(),
-        })),
-    }
-}
-
-/// Returns the refusal of `path`, at which nothing stands.
-fn no_file(path: &Path) -> ProgramRefusal {
-    ProgramRefusal::NoFile(NoFile {
-        path: cut_path(path),
-    })
+    one_folder(
+        args.get("folder").and_then(Value::as_str).map(Path::new),
+        folder,
+    )
 }
 
 /// Returns the lock file of `folder` as the check takes it, or the lock file of no manifests where the folder holds none.
