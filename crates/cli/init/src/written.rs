@@ -15,7 +15,7 @@ pub type Write<'w> = dyn FnMut(&Path, &[u8]) -> io::Result<()> + 'w;
 ///
 /// # Errors
 ///
-/// `path_taken` where anything stands at the folder's path, and `write_refused` where the system refuses to resolve `started`, to say what stands at the path, to make the folder, or to write a file, the first of them; after a write of the last two is refused, the folder is removed where the system lets it.
+/// `path_taken` where anything stands at the folder's path, a link that leads nowhere too, since the system makes no folder there; and `write_refused` where the system refuses to resolve `started`, to make the folder, or to write a file, the first of them; after a file's write is refused, the folder is removed where the system lets it.
 pub(crate) fn written(
     started: io::Result<PathBuf>,
     name: &str,
@@ -37,11 +37,6 @@ pub(crate) fn written(
             path: cut_path(&folder),
         })
     };
-    match fs::symlink_metadata(&folder) {
-        Ok(_) => return Err(taken()),
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        Err(error) => return Err(refused(&folder, &error)),
-    }
     match fs::create_dir(&folder) {
         Ok(()) => {}
         Err(error) if error.kind() == ErrorKind::AlreadyExists => return Err(taken()),
