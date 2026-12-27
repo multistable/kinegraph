@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A worker's program, started, timed, ended and heard (project §2, §4).
 //!
-//! The program is started with no shell, in the project's folder, with standard input closed and the environment as it is: the system finds it by its first word, as it finds any program, and a first word that holds a path separator and is not absolute is read from the project's folder. Each of its two streams is read on a thread of its own, which hands what it reads to one channel; standard output is kept whole, and standard error by the [`Said`] keeper.
+//! The program is started with no shell, in the project's folder, with standard input closed and the environment as it is: the system finds it by its first word, as it finds any program, and a first word that holds a path separator and is not absolute is read from the project's folder. Each of its two streams is read on a thread of its own, which hands what it reads to one channel; standard output is kept as far as the bound that the leaf gives and one byte more, so that what went past the bound is told by its length, and what comes after is read and not kept; standard error is kept by the [`Said`] keeper. A leaf that takes a lock file gives [`OUT_BYTES`].
 //!
 //! A [`Patience`] is the time that the programs a leaf starts share, counted from the first one's start, by a thread that waits for it on a channel of its own and tells the program that is running when it is up. Once both streams have closed, the program is asked whether it has ended at each short receive of the channel, until it has or the time is up; so no clock is read and nothing sleeps. A program that has not ended when the time is up is ended outright, as the system ends one (`SIGKILL`, where the system has it), and has given nothing; what it started itself is not reached, and a stream that such a program holds open is left to its reader, which is not waited for.
 
@@ -18,6 +18,9 @@ use crate::said::Keeper;
 
 /// How long the leaf waits on the channel between two questions of whether a program whose streams have closed has ended.
 const ASKED_AGAIN: Duration = Duration::from_millis(10);
+
+/// The most bytes of what a worker's program writes on standard output that `kinds lock` takes: as many as a body of `deploy` may hold (API §1, project §4).
+pub const OUT_BYTES: usize = 16_777_216;
 
 /// How many bytes a stream's reader reads at once.
 const READ_BYTES: usize = 8192;
@@ -43,7 +46,7 @@ pub struct Ended {
     pub succeeded: bool,
     /// The status that it ended with, where it has one: none where a signal ended it. The system's 32 bits are read as a whole number from 0.
     pub status: Option<u32>,
-    /// What it wrote on standard output, whole.
+    /// What it wrote on standard output, as far as the bound that the leaf gave and one byte more: longer than the bound where it wrote past it.
     pub out: Vec<u8>,
     /// What it wrote on standard error.
     pub said: Said,
@@ -127,17 +130,24 @@ fn waited(ended: &Receiver<()>, time: Duration, told: &Mutex<Told>) {
     }
 }
 
-/// Returns what the program that `command` starts, in the project's folder `folder`, with `added` after its words, gave within `patience`.
+/// Returns what the program that `command` starts, in the project's folder `folder`, with `added` after its words, gave within `patience`, of its standard output as far as `bound` bytes and one more.
 #[must_use]
-pub fn heard(folder: &Path, command: &[String], added: &[&str], patience: &Patience) -> Heard {
+pub fn heard(
+    folder: &Path,
+    command: &[String],
+    added: &[&str],
+    patience: &Patience,
+    bound: usize,
+) -> Heard {
     let (to, from) = mpsc::channel();
     if !patience.running(to.clone()) {
         return Heard::TimeUp {
             said: Said::default(),
         };
     }
-    let heard = started(folder, command, added)
-        .map_or(Heard::NotStarted, |child| listened(child, &to, &from));
+    let heard = started(folder, command, added).map_or(Heard::NotStarted, |child| {
+        listened(child, &to, &from, bound)
+    });
     patience.ended();
     heard
 }
@@ -162,8 +172,8 @@ fn started(folder: &Path, command: &[String], added: &[&str]) -> Option<Child> {
         .ok()
 }
 
-/// Returns what `child` gave, heard on `from`, to which its streams' readers and the patience send by `to`.
-fn listened(mut child: Child, to: &Sender<Event>, from: &Receiver<Event>) -> Heard {
+/// Returns what `child` gave, heard on `from`, to which its streams' readers and the patience send by `to`, of its standard output as far as `bound` bytes and one more.
+fn listened(mut child: Child, to: &Sender<Event>, from: &Receiver<Event>, bound: usize) -> Heard {
     let mut open = 0_u8;
     if let Some(out) = child.stdout.take() {
         read(out, to.clone(), Event::Out);
@@ -189,7 +199,10 @@ fn listened(mut child: Child, to: &Sender<Event>, from: &Receiver<Event>) -> Hea
             }
         };
         match event {
-            Some(Event::Out(bytes)) => out.extend(bytes),
+            Some(Event::Out(bytes)) => {
+                let room = bound.saturating_add(1).saturating_sub(out.len());
+                out.extend(bytes.iter().take(room));
+            }
             Some(Event::Err(bytes)) => said.heard(&bytes),
             Some(Event::Closed) => open = open.saturating_sub(1),
             Some(Event::Up) => {

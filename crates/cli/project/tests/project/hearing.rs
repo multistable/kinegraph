@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A worker's program, started with no shell in the project's folder, and heard: what it wrote on standard output whole, the last lines that it wrote on standard error, and how it ended.
+//! A worker's program, started with no shell in the project's folder, and heard: what it wrote on standard output, as far as the bound that the leaf gives and one byte more, the last lines that it wrote on standard error, and how it ended.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::Duration;
 
-use kinegraph_cli_project::{Ended, Heard, Patience, Said, heard};
+use kinegraph_cli_project::{Ended, Heard, OUT_BYTES, Patience, Said, heard};
 
 use crate::shared::folder;
 
@@ -16,7 +16,13 @@ const PATIENT: Duration = Duration::from_secs(60);
 /// Returns what `/bin/sh` gives, started in `folder` to run `script`, with `--manifests` after its words, which the script reads as `$1`.
 fn shell(folder: &Path, script: &str) -> Heard {
     let command = ["/bin/sh", "-c", script, "sh"].map(str::to_owned);
-    heard(folder, &command, &["--manifests"], &Patience::new(PATIENT))
+    heard(
+        folder,
+        &command,
+        &["--manifests"],
+        &Patience::new(PATIENT),
+        OUT_BYTES,
+    )
 }
 
 /// Returns `words` as owned texts.
@@ -101,8 +107,9 @@ fn a_program_is_found_as_the_system_finds_one_and_a_relative_path_from_the_folde
         &texts(&["no-such-program-of-kinegraph"]),
         &[],
         &patience,
+        OUT_BYTES,
     );
-    let relative = heard(&folder, &texts(&["./worker"]), &[], &patience);
+    let relative = heard(&folder, &texts(&["./worker"]), &[], &patience, OUT_BYTES);
 
     assert_eq!(missing, Heard::NotStarted);
     let Heard::Ended(ended) = relative else {
@@ -156,4 +163,29 @@ fn a_program_s_lines_are_read_cut_and_the_last_kept() {
         &format!("1000{}", "0".repeat(96))
     );
     assert!(bytes <= 4096 && bytes + 100 > 4096, "{bytes}");
+}
+
+/// What a program writes on standard output is kept as far as the bound that the leaf gives and one byte more, so that one that writes past the bound is told by what is kept, and one that writes up to it is kept whole.
+///
+/// Scenario: with a bound of 8 bytes, `/bin/sh` writes 20 bytes on standard output and ends; then it writes 8 and ends.
+///
+/// Expected behavior:
+/// - the first ended with the status 0, and keeps its first 9 bytes, one past the bound;
+/// - the second ended with the status 0, and keeps its 8 bytes whole.
+#[test]
+fn standard_output_is_kept_as_far_as_the_bound_and_one_byte_more() {
+    let folder = folder("bound");
+    let written = |script: &str| {
+        let command = ["/bin/sh", "-c", script].map(str::to_owned);
+        match heard(&folder, &command, &[], &Patience::new(PATIENT), 8) {
+            Heard::Ended(ended) => (ended.succeeded, ended.out),
+            other @ (Heard::NotStarted | Heard::TimeUp { said: _ }) => panic!("{other:?}"),
+        }
+    };
+
+    let past = written("printf 0123456789abcdefghij");
+    let at = written("printf 01234567");
+
+    assert_eq!(past, (true, b"012345678".to_vec()));
+    assert_eq!(at, (true, b"01234567".to_vec()));
 }

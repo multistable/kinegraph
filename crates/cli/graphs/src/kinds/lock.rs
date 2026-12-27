@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinds lock [<folder>] [--check]`: a project's lock file, written from what its workers' programs give (project §4, manifest §5).
 //!
-//! The leaf reads the project file (project §2), then starts each worker's program, in the order of the file's list and one at a time, with `--manifests` as its last word, and takes what it writes on standard output as a lock file: exactly one line, ended by a line feed, which the check takes as a lock file. The programs share the leaf's time, counted from the first one's start; one that has not ended when it is up is ended, and the leaf is refused as `leaf_timed_out`. The first program that gives no lock file refuses the leaf as `manifests_not_given`, and no program after it is started; one that gives a kind and version that an earlier one gave with another digest is `differs`, and one that gives it with the same digest gives it once.
+//! The leaf reads the project file (project §2), then starts each worker's program, in the order of the file's list and one at a time, with `--manifests` as its last word, and takes what it writes on standard output as a lock file: exactly one line, ended by a line feed, which the check takes as a lock file, of no more bytes than a body of `deploy` may hold, [`OUT_BYTES`]; a program that writes more gave no lock file. The programs share the leaf's time, counted from the first one's start; one that has not ended when it is up is ended, and the leaf is refused as `leaf_timed_out`. The first program that gives no lock file refuses the leaf as `manifests_not_given`, and no program after it is started; one that gives a kind and version that an earlier one gave with another digest is `differs`, and one that gives it with the same digest gives it once.
 //!
 //! The lock file that the programs give holds their manifests, by kind and then by version, each compared as text, and no other; it is written with two spaces of indentation and a line feed at its end, in place of the file that was there. It is compared with the folder's lock file by kind, version and digest; a lock file that cannot be read, or that the check does not take, is as none. Without `--check` the leaf writes the file exactly where they differ, and with it, it writes nothing and is refused as `lock_stale` there, its three lists each by kind and then by version.
 
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use check::{LockFile, Manifest, check_lock_file, parse};
-use cli_project::{Ended, Heard, Patience, Project, Said, heard, project};
+use cli_project::{Ended, Heard, OUT_BYTES, Patience, Project, Said, heard, project};
 use cli_runtime::{Expected, carried, cut, cut_path, path_judged};
 use graphs::{Digest, KindAndVersion};
 use output::{
@@ -169,7 +169,13 @@ fn given(project: &Project) -> Result<LockFile, ProgramRefusal> {
     for worker in &project.workers {
         let command = worker.command();
         let refused = |why: NotGivenWhy, said: Said| not_given(&command, why, said);
-        let ended = match heard(&project.folder, &command, &[MANIFESTS], &patience) {
+        let ended = match heard(
+            &project.folder,
+            &command,
+            &[MANIFESTS],
+            &patience,
+            OUT_BYTES,
+        ) {
             Heard::Ended(ended) => ended,
             Heard::NotStarted => return Err(refused(NotGivenWhy::NotStarted, Said::default())),
             Heard::TimeUp { said: _ } => {
@@ -213,8 +219,11 @@ fn same_kind(one: &Manifest, other: &Manifest) -> bool {
     (one.kind(), one.version()) == (other.kind(), other.version())
 }
 
-/// Returns the lock file that `out`, what a program wrote on standard output, is: exactly one line, ended by a line feed, which the check takes as a lock file; none where it is not.
+/// Returns the lock file that `out`, what a program wrote on standard output, is: exactly one line, ended by a line feed, which the check takes as a lock file, of no more than [`OUT_BYTES`] bytes; none where it is not.
 fn lock_of(out: &[u8]) -> Option<LockFile> {
+    if out.len() > OUT_BYTES {
+        return None;
+    }
     let line = out.strip_suffix(b"\n")?;
     if line.contains(&b'\n') {
         return None;

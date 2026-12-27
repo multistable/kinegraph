@@ -329,3 +329,24 @@ fn the_folder_and_the_project_file_are_judged_first_and_a_refused_write_is_said(
     };
     assert_eq!(path, resolved(&unwritten.join("kinds.lock.json")));
 }
+
+/// A program that writes on standard output more than a body of `deploy` may hold, 16,777,216 bytes, gave no lock file, even where what it wrote reads as one.
+///
+/// Scenario: a project's one program writes a lock file of `shop.a@1` as one line, spaced out after its first comma so that the line with its line feed is 16,777,217 bytes; `kinds lock` runs.
+///
+/// Expected behavior:
+/// - the leaf is refused as `manifests_not_given` with `not_a_lock`;
+/// - no lock file is written.
+#[test]
+fn a_program_that_writes_past_a_deployment_s_body_gives_no_lock_file() {
+    let folder = folder("past");
+    let line = lock(&[effect("shop.a", "1", "A.")]);
+    let spaces = " ".repeat(16_777_217 - line.len());
+    let text = line.replacen(',', &format!(",{spaces}"), 1);
+    project(&folder, &[printing(&folder, "long.json", &text, None)]);
+
+    let refused = not_given(locked(&folder, Checking::Write).unwrap_err());
+
+    assert_eq!(refused.why, NotGivenWhy::NotALock);
+    assert!(!folder.join("kinds.lock.json").exists());
+}

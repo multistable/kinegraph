@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use kinegraph_cli_project::{Heard, Patience, Said, heard};
+use kinegraph_cli_project::{Heard, OUT_BYTES, Patience, Said, heard};
 
 use crate::shared::folder;
 
@@ -31,12 +31,14 @@ fn a_program_that_runs_past_the_time_is_ended_whether_or_not_its_streams_are_ope
         &shell("echo waiting >&2; exec sleep 60"),
         &[],
         &Patience::new(TIME),
+        OUT_BYTES,
     );
     let closed = heard(
         &folder,
         &shell("exec >&- 2>&-; exec sleep 60"),
         &[],
         &Patience::new(TIME),
+        OUT_BYTES,
     );
 
     assert_eq!(
@@ -69,9 +71,15 @@ fn programs_share_one_time_and_none_starts_once_it_is_up() {
     let folder = folder("shared");
     let patience = Patience::new(TIME);
 
-    let first = heard(&folder, &shell("exit 0"), &[], &patience);
-    let second = heard(&folder, &shell("exec sleep 60"), &[], &patience);
-    let third = heard(&folder, &shell("echo started >&2"), &[], &patience);
+    let first = heard(&folder, &shell("exit 0"), &[], &patience, OUT_BYTES);
+    let second = heard(&folder, &shell("exec sleep 60"), &[], &patience, OUT_BYTES);
+    let third = heard(
+        &folder,
+        &shell("echo started >&2"),
+        &[],
+        &patience,
+        OUT_BYTES,
+    );
 
     assert!(matches!(first, Heard::Ended(_)), "{first:?}");
     assert!(matches!(second, Heard::TimeUp { said: _ }), "{second:?}");
