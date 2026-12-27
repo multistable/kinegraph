@@ -60,16 +60,16 @@ fn a_folder_beneath_is_not_read() {
 
 /// A folder's documents are read in the order of their names, byte by byte, so the first of them that is refused refuses the invocation.
 ///
-/// Scenario: a folder holds `b.workflow.json`, `a.workflow.json` and `B.workflow.json`, written in that order, of which `a` and `b` are not UTF-8; `check` is given the folder.
+/// Scenario: a folder holds `a.workflow.json`, `Z.workflow.json` and `0.workflow.json`, written in that order, of which `a` and `Z` are not UTF-8; `check` is given the folder.
 ///
 /// Expected behavior:
-/// - it is refused as `file_unreadable`, `not_utf8`, of `a.workflow.json`, since `B` comes first byte by byte and is read.
+/// - it is refused as `file_unreadable`, `not_utf8`, of `Z.workflow.json`: byte by byte `0` comes first and is read, then `Z` before `a`, which it would not where case were not told apart.
 #[test]
 fn a_folder_s_documents_are_read_in_the_order_of_their_names() {
     let folder = folder("afsdaritootn");
-    written(&folder, "b.workflow.json", [0xff]);
-    let first = written(&folder, "a.workflow.json", [0xff]);
-    written(&folder, "B.workflow.json", plain("upper"));
+    written(&folder, "a.workflow.json", [0xff]);
+    let first = written(&folder, "Z.workflow.json", [0xff]);
+    written(&folder, "0.workflow.json", plain("zero"));
 
     let ran = checked(&[&folder], &folder);
 
