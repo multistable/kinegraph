@@ -330,7 +330,7 @@ fn the_version_is_printed_as_its_line() {
 
 /// Words that name no leaf, an option that a leaf lacks, a value that is missing or given twice, and a word that is not text are each refused in a line, and exit 2.
 ///
-/// Scenario: the program is run with `explain`; with `describe workflow.json`; with `serve --port 80`; with `describe --foo`; with `serve --listen` and no value; with `--listen` given twice; with `serve --config` followed by a word that opens with `--`; with `init` given both of its switches; and with a word whose one byte is not UTF-8.
+/// Scenario: the program is run with `explain`; with `describe workflow.json`; with `serve --port 80`; with `describe --foo`; with `serve --listen` and no value; with `--listen` given twice; with `serve --config` followed by a word that opens with `--`; with `init` given both of its switches before a name that it does not take, so that nothing is written where the switches are taken; and with a word whose one byte is not UTF-8.
 ///
 /// Expected behavior:
 /// - each prints one line that passes the line's schema, with nothing on standard error, and exits 2, `usage`;
@@ -385,7 +385,7 @@ fn words_that_the_tree_does_not_take_are_refused_in_a_line() {
             "--listen",
         ),
         (&["serve", "--config", "--listen=[::1]:1"], "--config"),
-        (&["init", "refunds", "--python", "--rust"], "--rust"),
+        (&["init", "--python", "--rust", "1x"], "--rust"),
     ] {
         let refusal = refused(words);
         assert_eq!(refusal["error"]["reason"], "invalid_argument", "{words:?}");
