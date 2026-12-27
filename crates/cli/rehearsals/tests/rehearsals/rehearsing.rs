@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, each rehearsed against its own document, and those that do not pass by their files, with how they stopped and their differences.
+//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
 
 use output::{FileUnreadable, ProgramRefusal, Tested};
 use serde_json::{Value, json};
@@ -222,6 +222,54 @@ fn a_scenario_whose_rehearsal_stops_unanswered_does_not_pass() {
             "node": "refund",
             "differences": [],
         }]})
+    );
+}
+
+/// A scenario whose start is refused does not pass, and stands in `not_passed` with the step at which its start was refused and no difference.
+///
+/// Scenario: a folder holds a document whose `input_schema` requires `cents`, and a scenario of it that gives no event and expects the run to complete; `test` is given the folder.
+///
+/// Expected behavior:
+/// - it is refused as `not_passed`, of none passed and 1 not, whose one scenario is the scenario's, by its file, stopped as `refused`, with a refusal at the step `input`, and with no difference.
+#[test]
+fn a_scenario_whose_start_is_refused_does_not_pass() {
+    let folder = folder("aswsirdnp");
+    let document = plain("d").replacen(
+        r#""nodes""#,
+        r#""input_schema":{"type":"object","required":["cents"]},"nodes""#,
+        1,
+    );
+    written(&folder, "d.workflow.json", document);
+    let scenario = written(
+        &folder,
+        "a.scenario.json",
+        completing("a", "d.workflow.json"),
+    );
+
+    let refused = refusal(tested(&[&folder], &folder));
+
+    let held = details(&refused);
+    let entry = &held["scenarios"][0];
+    assert_eq!(
+        (&held["passed"], &held["not_passed"]),
+        (&json!(0), &json!(1))
+    );
+    assert_eq!(held["scenarios"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        (
+            &entry["stopped"],
+            &entry["file"],
+            &entry["scenario"],
+            &entry["refusal"]["step"],
+            &entry["differences"],
+        ),
+        (
+            &json!("refused"),
+            &json!(file(&scenario)),
+            &json!("a"),
+            &json!("input"),
+            &json!([]),
+        )
     );
 }
 
