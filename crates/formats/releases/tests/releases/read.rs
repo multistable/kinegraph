@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::values::{self, written};
 
-/// Each body of `deploy` that its schema passes is read, and reads back as it was written: the reader refuses nothing that the schema passes, and judges nothing that a stage of the deployment judges.
+/// Each body of `deploy` that its schema passes, with no label's text past a value's bound, is read, and reads back as it was written: the reader refuses nothing else that the schema passes, and judges nothing that a stage of the deployment judges.
 ///
 /// Scenario: bodies that the schema of `deploy` passes are read as a server reads them, then written again: one workflow by its document with no manifest; every member given, a workflow stated by its name with a revision's text written as no digest is among them; no workflow; an empty list of manifests; a document of no member, and a manifest of no member, which the deployment's stages refuse; and a workflow stated by its name twice.
 ///

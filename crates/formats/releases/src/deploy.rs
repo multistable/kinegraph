@@ -14,7 +14,7 @@ use crate::Labels;
 
 /// The body of `deploy`: what a deployment is given, as API §7.2's table states it: `workflows`, `manifests`, `prune`, `labels` and `evidence`.
 ///
-/// It is read as a server reads it, after its schema has passed it: the reader refuses nothing that the schema passes, and judges nothing that a stage of the deployment judges.
+/// It is read as a server reads it, after its schema has passed it: of what the schema passes, the reader refuses only a label's text past a value's bound (bounds §1), which a schema cannot state, since it counts characters, and it judges nothing that a stage of the deployment judges.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Deploy {
