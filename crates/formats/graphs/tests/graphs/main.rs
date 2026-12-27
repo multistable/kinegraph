@@ -3,6 +3,7 @@
 
 mod digests;
 mod errors;
+#[path = "instants/texts.rs"]
 mod instant_texts;
 mod instants;
 mod judged;
