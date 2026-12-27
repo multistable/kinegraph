@@ -6,6 +6,7 @@
 //! - [`first_occurrence`]: the run's first occurrence, its `started` and the instant of its start.
 //! - [`run_of`]: the digest of the revision that the run runs, and whether it ended.
 //! - [`live_runs`]: each run that has not ended, in every space, with the digest of its revision.
+//! - [`keeps_a_run`]: whether `runs_records` is there and holds a row, ended or not, which the runner's module reads before a store is opened with its settings.
 //!
 //! Each takes a transaction and neither commits it nor rolls it back: the one that began it does. One that writes is to be begun with `sqlite::write`, so that what it reads stays as it read it until it commits.
 //!
@@ -26,7 +27,9 @@ use runs::{Instant, Occurrence, RunId};
 use sqlite::{Error, OptionalExtension, Transaction, params, unreadable};
 
 pub(crate) use self::keeping::{start, whole, write};
-pub(crate) use self::reading::{counted, ended_of, named, parts, pending_starts, start_written};
+pub(crate) use self::reading::{
+    counted, ended_of, keeps_a_run, named, parts, pending_starts, start_written,
+};
 
 use self::keeping::{numbered, parts_kept};
 use self::reading::held;

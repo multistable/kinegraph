@@ -20,7 +20,7 @@ pub use code::Code;
 pub use details::{
     CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, FileRefused,
     FileUnreadable, InvalidArgument, InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused,
-    ListenWhy, NoFile, NotPassed, ReplyUnread, ScenarioRefused, ServerUnreachable,
+    ListenWhy, NoFile, NotPassed, ReplyUnread, RunnerRefused, ScenarioRefused, ServerUnreachable,
     ServerUnverified, SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
     UnreachableWhy,
 };

@@ -12,8 +12,8 @@ use crate::line::asked::{NextAction, ServerAsked, SpaceAsked};
 use crate::line::details::{
     CredentialUnusable, DocumentRefused, FileRefused, FileUnreadable, InvalidArgument,
     InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused, NoFile, NotPassed, ReplyUnread,
-    ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
-    Unconfirmed, UnknownLeaf, UnknownOption,
+    RunnerRefused, ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused,
+    UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
 };
 use crate::problem::{REASON_PATTERN, details as problem_details};
 use crate::{Answers, Code, Event, Line, NotReady, ProgramReason, Reason, StoreUnreachable};
@@ -145,6 +145,7 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
         ProgramReason::StoreRefused => store_refused(),
         ProgramReason::StoreUnreachable => generator.subschema_for::<StoreUnreachable>(),
         ProgramReason::ListenRefused => generator.subschema_for::<ListenRefused>(),
+        ProgramReason::RunnerRefused => generator.subschema_for::<RunnerRefused>(),
         ProgramReason::ServerUnreachable => generator.subschema_for::<ServerUnreachable>(),
         ProgramReason::ServerUnverified => generator.subschema_for::<ServerUnverified>(),
         ProgramReason::LeafTimedOut => generator.subschema_for::<LeafTimedOut>(),

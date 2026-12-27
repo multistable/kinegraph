@@ -10,8 +10,8 @@ use access::Role;
 use serde_json::{Value, json};
 use settings::{Given, Mode, Store};
 
-use crate::lines::{line, parts};
-use crate::running::{PATIENCE, Running, sent};
+use crate::lines::line;
+use crate::running::{Running, sent};
 use crate::shared::folder;
 use crate::starting::migrated_in;
 
@@ -72,40 +72,6 @@ fn a_production_server_with_no_credential_does_not_start() {
         )
     );
     assert_eq!(ran.status.code(), Some(6));
-}
-
-/// A server whose settings name the Temporal runner does not start, before it takes its store: this build serves runs with the local runner alone.
-///
-/// Scenario: `serve` is started in a folder of its own with [`TEMPORAL`], and no other setting, so that its store would be `.kinegraph/dev.db` in that folder.
-///
-/// Expected behavior:
-/// - it ends within the tests' patience, with nothing on standard error, and exit 6, `invalid_input`;
-/// - standard output is the line of `settings_refused`, of one setting, `runner.kind` from the file, with the change that serves runs with the local runner;
-/// - the folder holds no `.kinegraph`: no store was made.
-#[test]
-fn serve_refuses_the_temporal_runner_in_this_build() {
-    let at = folder("temporal-runner");
-
-    let mut running = Running::start_in(&at, &["--config", TEMPORAL, "--listen", "127.0.0.1:0"]);
-    let ended = running.ended(PATIENCE);
-
-    assert!(ended.is_some(), "the server did not end");
-    let (lines, errors) = running.rest();
-    assert_eq!(errors, "");
-    let refused = parts(&lines[0]);
-    assert_eq!(
-        (&refused["reason"], &refused["details"]),
-        (
-            &json!("settings_refused"),
-            &json!({"count": 1, "settings": [{
-                "setting": "runner.kind",
-                "layer": "file",
-                "change": "Set `runner.kind` to `local`, or leave it unsaid, and remove each setting under `runner.temporal`: this build serves runs with the local runner alone.",
-            }]})
-        )
-    );
-    assert_eq!(ended.and_then(|ended| ended.code()), Some(6));
-    assert!(!at.join(".kinegraph").exists());
 }
 
 /// `migrate` takes settings that name the Temporal runner, since it serves no run: it makes the store that they name.

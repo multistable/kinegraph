@@ -49,32 +49,43 @@ pub struct StepTold {
 /// What a worker of the server's serves over: its store, what keeps the deployments, the map of checked graphs and the waiters of held `read`s.
 type Over<S, D> = (Arc<S>, Arc<D>, Arc<CheckedGraphs>, Arc<Waiters>);
 
-/// Temporal's library did not make the worker: its options, as this build gives them, or its connection, are refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WorkerRefused;
+/// Temporal's library did not make the worker: its options, as this build gives them, or its connection, are refused, for the cause that it holds and says in the library's words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkerRefused(String);
 
-/// The serving, or the server's worker, ended otherwise than by its stop: the worker was never made, or Temporal's library ended it with an error, which it holds and says.
+impl fmt::Display for WorkerRefused {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// The serving, or the server's worker, ended otherwise than by its stop: the worker was never made, for a cause that Temporal's library gave, or the library ended it with an error; it holds either and says it in the library's words.
 #[derive(Debug)]
 pub struct Stopped(Why);
 
 /// Why the serving or the worker ended otherwise than by its stop.
 #[derive(Debug)]
 enum Why {
-    /// The server's worker was never made.
-    NotMade,
+    /// The server's worker was never made, for the cause that Temporal's library gave, in its words.
+    NotMade(String),
     /// Temporal's library ended the server's worker with the error that it gave.
     Ended(WorkerRunError),
 }
 
 impl Stopped {
-    /// The serving ended before the server's worker was made.
-    pub(crate) const NOT_MADE: Self = Self(Why::NotMade);
+    /// Returns that the serving ended before the server's worker was made, for `cause`, which Temporal's library gave, in its words.
+    pub(crate) const fn not_made(cause: String) -> Self {
+        Self(Why::NotMade(cause))
+    }
 }
 
 impl fmt::Display for Stopped {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.0 {
-            Why::NotMade => formatter.write_str("the server's worker of Temporal's was not made"),
+            Why::NotMade(cause) => write!(
+                formatter,
+                "the server's worker of Temporal's was not made: {cause}"
+            ),
             Why::Ended(error) => {
                 write!(
                     formatter,
@@ -168,9 +179,10 @@ where
                     watcher.clone(),
                 )
             })
-            .map_err(|_| WorkerRefused)?
+            .map_err(|error| WorkerRefused(error.to_string()))?
             .build();
-        let worker = Worker::new(runtime, client, options).map_err(|_| WorkerRefused)?;
+        let worker = Worker::new(runtime, client, options)
+            .map_err(|error| WorkerRefused(error.to_string()))?;
         Ok(Self {
             worker,
             loads,

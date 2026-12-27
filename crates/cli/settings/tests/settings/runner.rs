@@ -299,3 +299,62 @@ fn worker_deployment_build_and_held_are_refused_as_keys_that_name_no_setting() {
         ]
     );
 }
+
+/// An address of Temporal's whose host ends in a number, as the URL standard reads one, is taken only where the host is an IPv4 address of four decimal parts, since the standard reads any other such host as an IPv4 address that is none, or another than it says; a host that ends in no number is taken as a name.
+///
+/// Scenario: the address is given by its variable beside `temporal`, with each host in turn: `999.0.0.1`, `10.0.0.256`, `1.2.3.4.5`, `1.2.3`, `7`, `01.2.3.4`, `1.0x2`, `example.0x1F`, `example.0X1F`, `example.0x` and `example.123`; then `10.0.0.255`, `0.0.0.0`, `temporal.example.com`, `7a.example`, `123.example` and `example.1a`, each on the port 7233.
+///
+/// Expected behavior:
+/// - each of the first eleven is refused once, as `runner.temporal.address`, from the variable, with the change that a host and a port need;
+/// - each of the last six is read, and the runner is Temporal's at that address.
+#[test]
+fn a_host_that_ends_in_a_number_is_taken_only_as_an_ipv4_address_of_four_decimal_parts() {
+    let given = |host: &str| {
+        let address = format!("{host}:7233");
+        let read = settings(
+            None,
+            &[],
+            &[TEMPORAL[0], ("KINEGRAPH_RUNNER_TEMPORAL_ADDRESS", &address)],
+        );
+        (address, read)
+    };
+    let refused_hosts = [
+        "999.0.0.1",
+        "10.0.0.256",
+        "1.2.3.4.5",
+        "1.2.3",
+        "7",
+        "01.2.3.4",
+        "1.0x2",
+        "example.0x1F",
+        "example.0X1F",
+        "example.0x",
+        "example.123",
+    ];
+    let taken_hosts = [
+        "10.0.0.255",
+        "0.0.0.0",
+        "temporal.example.com",
+        "7a.example",
+        "123.example",
+        "example.1a",
+    ];
+
+    let change = "Set `KINEGRAPH_RUNNER_TEMPORAL_ADDRESS` to a host and a port, as `127.0.0.1:7233`, or unset it.";
+    for host in refused_hosts {
+        let (_, read) = given(host);
+        assert_eq!(
+            refused(read),
+            [(
+                "runner.temporal.address".to_owned(),
+                Layer::Variable,
+                change.to_owned()
+            )],
+            "{host}"
+        );
+    }
+    for host in taken_hosts {
+        let (address, read) = given(host);
+        assert_eq!(temporal(read).address, address, "{host}");
+    }
+}

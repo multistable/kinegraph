@@ -11,6 +11,13 @@ mod bounds;
 #[cfg(test)]
 mod describing;
 #[cfg(test)]
+#[path = "../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/dev/process.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the program's tests reach a server by its address alone"
+)]
+mod dev_process;
+#[cfg(test)]
 #[path = "authoring/first_session.rs"]
 mod first_session;
 #[cfg(test)]

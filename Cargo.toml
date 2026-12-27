@@ -124,6 +124,7 @@ requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/
 run-calls = { package = "kinegraph-run-calls", path = "crates/contexts/runs/api/run-calls" }
 runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runner" }
 runner-local = { package = "kinegraph-runner-local", path = "crates/contexts/runs/processes/runner-local" }
+runner-temporal = { package = "kinegraph-runner-temporal", path = "crates/contexts/runs/processes/runner-temporal" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 runs-clock = { package = "kinegraph-runs-clock", path = "crates/contexts/runs/infrastructure/runs-clock" }
 # runs' tables in SQLite, in which the server and the local runner's tests keep runs.

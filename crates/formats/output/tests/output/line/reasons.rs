@@ -70,13 +70,13 @@ fn typed() -> Vec<Stated> {
 /// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5 is read, and compared with every reason that the type lists.
 ///
 /// Expected behavior:
-/// - there are twenty-five;
+/// - there are twenty-six;
 /// - each has the name, the code, who answers it and the keys of details that its row gives, in the row's order.
 #[test]
 fn the_programs_reasons_are_section_5s_table() {
     let tabled = tabled(CLI).unwrap();
 
-    assert_eq!(tabled.len(), 25);
+    assert_eq!(tabled.len(), 26);
     assert_eq!(typed(), tabled);
 }
 
