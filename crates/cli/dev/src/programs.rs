@@ -3,9 +3,11 @@
 //!
 //! Each is started as the project file gives it (project §2), in the order of its list, with no shell, in the project's folder, standard input closed, and in a group of programs of its own. It is told its server and its space as a worker is told them (worker §5), `KINEGRAPH_SERVER` the address at which `dev`'s server listens and `KINEGRAPH_SPACE` `dev`; neither `KINEGRAPH_CREDENTIAL` nor `KINEGRAPH_CREDENTIAL_FILE` reaches it, and every other variable does, as `dev` has it. A program that the system cannot start is no refusal: it is told as `worker`, with no status, and what the system said is for `dev`'s log.
 //!
-//! Each of its two streams is read a line at a time, and only while `dev` has room for the line's event, so that a program which writes faster than `dev`'s events are taken waits on its own stream, and nothing that `dev` holds grows. Once the program has ended, what its streams hold already is read, and they are read no more, since a program that it started may hold them open.
+//! Each of its two streams is read a line at a time, and only while `dev` has room for the line's event, so that a program which writes faster than `dev`'s events are taken waits on its own stream, and nothing that `dev` holds grows.
 //!
-//! `dev` ends a program by asking its group to end, `SIGTERM`, and ends the group outright, `SIGKILL`, where the program has not ended [`GRACE`] later, so that a program which the worker's command started ends with it. A program that ends while `dev` has not asked it to is told as `worker`, with its status where it has one.
+//! The worker's command is the program, and nothing that it started outlives it. `dev` ends a program by asking its group to end, `SIGTERM`, and ends the group outright, `SIGKILL`, where it is still there [`GRACE`] later. What is left of a group once its program has ended is ended in the same way: `dev` asks it to end as the program is heard as ended, where it had not asked already, and ends it outright where it is still there [`GRACE`] after it asked. The group's streams are read until it is through, so that a line which what is left of it writes as it ends is told as any line is. A program that ends while `dev` has not asked it to is told as `worker`, with its status where it has one, after every line that it wrote: once its streams have closed, or its group is through.
+//!
+//! A group's number is the system's to give again once the group is empty, so `dev` signals it at two moments alone, and keeps it no longer: as its program is heard as ended, while the number is held by what is left of the group or has been freed that instant; and at the end of the grace, where a signal of none finds the group there. A group whose program has ended and whose two streams have closed is asked whether it is there, and is through where it is not. The grace's end is the last moment that `dev` holds a group's number: between the program's end and it, another program takes the number only where the system has given every other number of its range within the grace.
 
 use std::future::Future;
 use std::io;
@@ -49,10 +51,12 @@ struct Running {
     out: Option<Lines<ChildStdout>>,
     /// Its standard error's lines, until they end.
     err: Option<Lines<ChildStderr>>,
-    /// Where `dev` has asked it to end: when it ends it outright, where it has not ended.
+    /// Where its group was asked to end, by `dev` or as the program ended: when the group is ended outright, where it is still there.
     asked: Option<Pin<Box<Sleep>>>,
-    /// Whether it has been ended outright.
-    killed: bool,
+    /// Whether `dev` asked the program to end before it ended, so that its end is not told.
+    wanted: bool,
+    /// Whether `dev` is through with its group: ended outright, or found no longer there; its number is signalled no more.
+    through: bool,
     /// Whether its end has been given back, or, where `dev` asked it to end, passed over.
     told: bool,
 }
@@ -134,9 +138,9 @@ impl Programs {
         self.running.len()
     }
 
-    /// Returns whether every program has ended, whatever its streams still hold.
+    /// Returns whether every program has ended with its group, whatever its streams still hold.
     pub(crate) fn all_ended(&self) -> bool {
-        self.running.iter().all(|running| running.ended.is_some())
+        (self.running.iter()).all(|running| running.ended.is_some() && running.through)
     }
 
     /// Drops every program that has ended, with what its streams still hold.
@@ -144,12 +148,12 @@ impl Programs {
         self.running.retain(|running| running.ended.is_none());
     }
 
-    /// Asks each program that runs, and that `dev` has not asked already, to end: its group is sent `SIGTERM`, and `SIGKILL` [`GRACE`] later where it has not ended.
+    /// Asks each program that runs, and that `dev` has not asked already, to end: its group is sent `SIGTERM`, and `SIGKILL` `grace` later where it is still there.
     pub(crate) fn end(&mut self, grace: Duration) {
         for running in &mut self.running {
             if running.asked.is_none() && running.ended.is_none() {
-                signalled(running.group, Signal::SIGTERM);
-                running.asked = Some(Box::pin(sleep(grace)));
+                running.wanted = true;
+                running.ask(grace);
             }
         }
     }
@@ -175,21 +179,31 @@ impl Programs {
 }
 
 impl Running {
-    /// Returns what the program said or did, where it did, reading a line only where `room` says so; ends it outright where `dev` asked it to end and it has not by then. Once it has ended, its streams are read until they give no more at once, and then its end is given back, but where `dev` asked it to end.
+    /// Asks the program's group to end, and begins its grace.
+    fn ask(&mut self, grace: Duration) {
+        signalled(self.group, Signal::SIGTERM);
+        self.asked = Some(Box::pin(sleep(grace)));
+    }
+
+    /// Returns what the program said or did, where it did, reading a line only where `room` says so. As the program is heard as ended, what is left of its group is asked to end, where `dev` had not asked already; at the end of the grace, the group is ended outright where it is still there. The streams are read until the group is through; once the program has ended and its streams have closed, or its group is through, its end is given back, but where `dev` asked it to end.
     fn poll(&mut self, context: &mut Context<'_>, room: Room) -> Option<Heard> {
         if self.ended.is_none()
             && let Poll::Ready(status) = self.exit.as_mut().poll(context)
         {
             let status = status.ok().and_then(|status| status.code());
             self.ended = Some(Status(status.map(i32::cast_unsigned)));
+            if self.asked.is_none() {
+                self.ask(GRACE);
+            }
         }
-        if self.ended.is_none()
-            && !self.killed
+        if !self.through
             && let Some(asked) = self.asked.as_mut()
             && asked.as_mut().poll(context).is_ready()
         {
-            signalled(self.group, Signal::SIGKILL);
-            self.killed = true;
+            if there(self.group) {
+                signalled(self.group, Signal::SIGKILL);
+            }
+            self.through = true;
         }
         if room == Room::Full {
             return None;
@@ -198,13 +212,15 @@ impl Running {
             return Some(heard);
         }
         let Status(status) = self.ended?;
-        self.out = None;
-        self.err = None;
-        if self.told {
+        let closed = self.out.is_none() && self.err.is_none();
+        if !self.through && closed && !there(self.group) {
+            self.through = true;
+        }
+        if self.told || !(closed || self.through) {
             return None;
         }
         self.told = true;
-        self.asked.is_none().then_some(Heard::Ended {
+        (!self.wanted).then_some(Heard::Ended {
             worker: self.worker,
             status,
         })
@@ -234,9 +250,9 @@ impl Running {
         None
     }
 
-    /// Returns whether `dev` is through with the program: it has ended, its streams are read no more, and its end was given back or passed over.
+    /// Returns whether `dev` is through with the program: it has ended, its end was given back or passed over, and its group is through.
     fn done(&self) -> bool {
-        self.told
+        self.told && self.through
     }
 }
 
@@ -285,7 +301,8 @@ fn started(folder: &std::path::Path, command: &[String], url: &str) -> io::Resul
         out,
         err,
         asked: None,
-        killed: false,
+        wanted: false,
+        through: false,
         told: false,
     })
 }
@@ -296,205 +313,10 @@ fn signalled(group: Pid, signal: Signal) {
     let _ = killpg(group, signal);
 }
 
-#[cfg(test)]
-mod tests {
-    use std::future::poll_fn;
-    use std::num::NonZeroU32;
-    use std::path::PathBuf;
-    use std::task::Poll;
-    use std::time::Duration;
-
-    use cli_project::Project;
-    use nix::sys::signal::kill;
-    use nix::unistd::Pid;
-    use output::SaidStream;
-    use tokio::time::{sleep, timeout};
-
-    use super::{GRACE, Heard, Programs, Room};
-    use crate::lines::Line;
-
-    /// How long a test waits for what a program does before it fails.
-    const PATIENCE: Duration = Duration::from_secs(30);
-
-    /// Returns the project of a folder of the test `name`'s own, whose workers' programs are the shell scripts `scripts`, in their order.
-    fn project(name: &str, scripts: &[&str]) -> Project {
-        let folder: PathBuf = [
-            env!("CARGO_MANIFEST_DIR"),
-            "..",
-            "..",
-            "..",
-            "target",
-            "tmp",
-        ]
-        .iter()
-        .collect::<PathBuf>()
-        .join(format!("kinegraph-cli-dev-{name}"));
-        if folder.exists() {
-            std::fs::remove_dir_all(&folder).unwrap();
-        }
-        std::fs::create_dir_all(&folder).unwrap();
-        let mut text = "project = 1\n".to_owned();
-        for (at, script) in scripts.iter().enumerate() {
-            let file = folder.join(format!("{at}.sh"));
-            std::fs::write(&file, script).unwrap();
-            let command = serde_json::json!(["/bin/sh", file]);
-            text = format!("{text}\n[[workers]]\ncommand = {command}\n");
-        }
-        std::fs::write(folder.join("kinegraph.toml"), text).unwrap();
-        cli_project::project(&std::fs::canonicalize(&folder).unwrap()).unwrap()
-    }
-
-    /// Returns a runtime of the program's kind: one thread, with its time and its processes.
-    fn runtime() -> tokio::runtime::Runtime {
-        tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap()
-    }
-
-    /// Returns the next thing that `programs` heard, with room for every line.
-    async fn next(programs: &mut Programs) -> Heard {
-        let heard = poll_fn(|context| programs.poll_heard(context, Room::Free));
-        timeout(PATIENCE, heard).await.unwrap()
-    }
-
-    /// Returns a line of `text`, whole.
-    fn line(text: &str) -> Line {
-        Line {
-            bytes: text.as_bytes().to_vec(),
-            past: false,
-        }
-    }
-
-    /// A program that ends by itself is heard: each line that it wrote, on either stream, the last with no line feed among them, and then its end, with its status.
-    ///
-    /// Scenario: a worker's program writes `a` and a line feed on its standard output, `b` with none on its standard error, and ends with status 4.
-    ///
-    /// Expected behavior:
-    /// - the first two things heard, in either order, are `b` on `err` and `a` on `out`, of worker 1;
-    /// - the third is the end of worker 1, with status 4, and the program is dropped.
-    #[test]
-    fn a_program_that_ends_by_itself_is_heard_after_its_lines() {
-        let project = project("ends", &["printf 'a\\n'; printf 'b' >&2; exit 4\n"]);
-        let worker = NonZeroU32::MIN;
-
-        let (mut heard, count) = runtime().block_on(async {
-            let mut programs = Programs::default();
-            assert!(programs.start(&project, "http://127.0.0.1:1").is_empty());
-            let mut heard = vec![next(&mut programs).await, next(&mut programs).await];
-            heard.sort_by_key(|heard| format!("{heard:?}"));
-            heard.push(next(&mut programs).await);
-            (heard, programs.count())
-        });
-
-        let ended = heard.pop();
-        assert_eq!(
-            heard,
-            [
-                Heard::Said {
-                    worker,
-                    stream: SaidStream::Err,
-                    line: line("b")
-                },
-                Heard::Said {
-                    worker,
-                    stream: SaidStream::Out,
-                    line: line("a")
-                },
-            ]
-        );
-        assert_eq!(
-            ended,
-            Some(Heard::Ended {
-                worker,
-                status: Some(4)
-            })
-        );
-        assert_eq!(count, 0);
-    }
-
-    /// `dev` asks a program's group to end, and ends the group outright where the program has not ended within its grace: a program that the worker's command started ends with it, and an end that `dev` asked for is not heard.
-    ///
-    /// Scenario: a worker's program that takes no `SIGTERM` starts a wait of its own, which takes none either, and writes its number; `dev` asks the programs to end, with a grace of 200 milliseconds.
-    ///
-    /// Expected behavior:
-    /// - the program is dropped, with nothing heard of its end;
-    /// - the wait that it started is no longer there.
-    #[test]
-    fn a_program_that_does_not_end_is_ended_outright_with_its_group() {
-        let project = project(
-            "outright",
-            &["trap '' TERM\n/bin/sleep 600 &\necho $!\nwait\n"],
-        );
-
-        let (waiting, count) = runtime().block_on(async {
-            let mut programs = Programs::default();
-            assert!(programs.start(&project, "http://127.0.0.1:1").is_empty());
-            let Heard::Said {
-                line,
-                worker: _,
-                stream: _,
-            } = next(&mut programs).await
-            else {
-                panic!("the program wrote no number");
-            };
-            let waiting = Pid::from_raw(String::from_utf8(line.bytes).unwrap().parse().unwrap());
-            programs.end(Duration::from_millis(200));
-            let dropped = poll_fn(|context| match programs.poll_heard(context, Room::Free) {
-                Poll::Ready(heard) => panic!("heard {heard:?}"),
-                Poll::Pending if programs.count() == 0 => Poll::Ready(()),
-                Poll::Pending => Poll::Pending,
-            });
-            timeout(PATIENCE, dropped).await.unwrap();
-            let gone = async {
-                while kill(waiting, None).is_ok() {
-                    sleep(Duration::from_millis(10)).await;
-                }
-            };
-            timeout(PATIENCE, gone).await.unwrap();
-            (waiting, programs.count())
-        });
-
-        assert_eq!(count, 0);
-        assert!(kill(waiting, None).is_err());
-    }
-
-    /// A program that the system cannot start is given back with its place, and the others start.
-    ///
-    /// Scenario: a project's first worker's program is a file that is not there, and its second a shell script that ends at once.
-    ///
-    /// Expected behavior:
-    /// - one program is given back as not started, worker 1, with what the system said;
-    /// - one program runs.
-    #[test]
-    fn a_program_that_the_system_cannot_start_is_given_back() {
-        let mut project = project("not-started", &["exit 0\n"]);
-        let missing = cli_project::Worker {
-            program: "/no/such/program".to_owned(),
-            arguments: Vec::new(),
-        };
-        project.workers.insert(0, missing);
-
-        let (not_started, count) = runtime().block_on(async {
-            let mut programs = Programs::default();
-            let not_started = programs.start(&project, "http://127.0.0.1:1");
-            (not_started, programs.count())
-        });
-
-        assert_eq!(not_started.len(), 1);
-        assert_eq!(not_started[0].worker, NonZeroU32::MIN);
-        assert_ne!(not_started[0].said, "");
-        assert_eq!(count, 1);
-    }
-
-    /// `dev` waits 10 seconds for a program that it asked to end before it ends it outright (project §5).
-    ///
-    /// Scenario: the grace is read.
-    ///
-    /// Expected behavior:
-    /// - it is 10 seconds.
-    #[test]
-    fn the_grace_is_ten_seconds() {
-        assert_eq!(GRACE, Duration::from_secs(10));
-    }
+/// Returns whether the group of programs `group` is there, as a signal of none finds it.
+fn there(group: Pid) -> bool {
+    killpg(group, None).is_ok()
 }
+
+#[cfg(test)]
+mod tests;
