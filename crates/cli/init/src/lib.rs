@@ -16,7 +16,7 @@ mod written;
 
 use std::io;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use cli_runtime::{Expected, cut_path, shell_word};
 use output::{
@@ -27,7 +27,6 @@ use serde_json::{Map, Value, json};
 
 use crate::files::{Language, files};
 use crate::name::Named;
-pub use crate::written::Write;
 
 /// The leaf's path.
 pub const PATH: &str = "init";
@@ -106,23 +105,10 @@ pub fn judged(member: &str, value: &str) -> Result<Value, Expected> {
 ///
 /// # Errors
 ///
-/// The leaf's refusal, as [`written_by`] gives it.
+/// `invalid_argument` of `name` where `args` holds no name that the leaf takes, which the reader of the words refuses first; `path_taken` where anything stands at the new folder's path; and `write_refused`, with the path and the system's words, of the first write that the system refuses, after which the folder that the leaf made is removed where the system lets it.
 pub fn ran(
     args: &Map<String, Value>,
     folder: &dyn Fn() -> io::Result<PathBuf>,
-) -> Result<Written, ProgramRefusal> {
-    written_by(args, folder, &mut |path, bytes| std::fs::write(path, bytes))
-}
-
-/// Returns what the leaf gives when it runs with `args`, in the folder that `folder` gives, each file written by `write`.
-///
-/// # Errors
-///
-/// `invalid_argument` of `name` where `args` holds no name that the leaf takes, which the reader of the words refuses first; `path_taken` where anything stands at the new folder's path; and `write_refused`, with the path and the system's words, of the first write that the system refuses, after which the folder that the leaf made is removed where the system lets it.
-pub fn written_by(
-    args: &Map<String, Value>,
-    folder: &dyn Fn() -> io::Result<PathBuf>,
-    write: &mut Write<'_>,
 ) -> Result<Written, ProgramRefusal> {
     let text = args.get("name").and_then(Value::as_str).unwrap_or_default();
     let named = Named::written(text).map_err(|Expected(expected)| {
@@ -138,6 +124,7 @@ pub fn written_by(
         Language::Python
     };
     let files = files(&named, language);
+    let write = &mut |path: &Path, bytes: &[u8]| std::fs::write(path, bytes);
     let made = written::written(folder(), named.name(), &files, write)?;
     let found = made.to_string_lossy();
     let next_actions = vec![NextAction {
