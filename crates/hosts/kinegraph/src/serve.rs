@@ -13,6 +13,8 @@
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
+mod joining;
+
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::io::{self, ErrorKind};
@@ -37,12 +39,14 @@ use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::Notify;
-use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep};
+use tokio::time::sleep;
 
 use crate::describe;
 use crate::migrate::MOVES;
 use crate::route::{Routes, gate};
 use crate::space::{Runner, Served};
+
+use self::joining::{beating, both, carried};
 
 /// The bounds that the server holds its callers to, each chosen so:
 ///
@@ -348,11 +352,12 @@ impl Listening {
                 };
                 let served = listen::run(self.listener, routes, BOUNDS, self.phases, stop);
                 let carried = async {
-                    let ended = carried(serving.serve(), async {
+                    // The serving's future is large: it is kept on the heap, and not in the server's.
+                    let ended = Box::pin(carried(serving.serve(), async {
                         terminated.notified().await;
                         sleep(SERVING_ON).await;
                         stopping.stop();
-                    })
+                    }))
                     .await;
                     if ended.is_err() {
                         refused.notify_one();
@@ -377,105 +382,14 @@ fn runner_refused(stopped: &Stopped) -> ProgramRefusal {
     })
 }
 
-/// Awaits `serving`, polling `stopping` beside it until `serving` ends, and returns what `serving` gave: `stopping` stops the serving, and is not awaited past that.
-async fn carried<T>(serving: impl Future<Output = T>, stopping: impl Future<Output = ()>) -> T {
-    let (mut serving, mut stopping) = (pin!(serving), pin!(stopping));
-    let mut stopped = false;
-    poll_fn(|context| {
-        if !stopped && stopping.as_mut().poll(context).is_ready() {
-            stopped = true;
-        }
-        serving.as_mut().poll(context)
-    })
-    .await
-}
-
-/// Awaits `first` and `second` together, and returns what each gave, once both have ended.
-async fn both<A: Future, B: Future>(first: A, second: B) -> (A::Output, B::Output) {
-    let (mut first, mut second) = (pin!(first), pin!(second));
-    let (mut left, mut right) = (None, None);
-    poll_fn(|context| {
-        if left.is_none()
-            && let Poll::Ready(given) = first.as_mut().poll(context)
-        {
-            left = Some(given);
-        }
-        if right.is_none()
-            && let Poll::Ready(given) = second.as_mut().poll(context)
-        {
-            right = Some(given);
-        }
-        match (left.take(), right.take()) {
-            (Some(left), Some(right)) => Poll::Ready((left, right)),
-            (first_given, second_given) => {
-                left = first_given;
-                right = second_given;
-                Poll::Pending
-            }
-        }
-    })
-    .await
-}
-
-/// Awaits `served`, calling `beat` after each `period` in which it did not, and none once `served` has ended, and returns what `served` gave.
-async fn beating<T>(
-    served: impl Future<Output = T>,
-    period: Duration,
-    mut beat: impl FnMut(),
-) -> T {
-    let mut served = pin!(served);
-    let mut beats = interval_at(Instant::now() + period, period);
-    beats.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    poll_fn(|context| {
-        if let Poll::Ready(given) = served.as_mut().poll(context) {
-            return Poll::Ready(given);
-        }
-        while beats.poll_tick(context).is_ready() {
-            beat();
-        }
-        Poll::Pending
-    })
-    .await
-}
-
 #[cfg(test)]
 mod tests {
     use std::io::{self, ErrorKind};
     use std::net::{Ipv4Addr, SocketAddr};
-    use std::time::Duration;
 
     use output::{ListenRefused, ListenWhy, ProgramRefusal};
-    use tokio::time::{Instant, sleep};
 
-    use super::{Failed, HEARTBEAT, Unserved, beating, unlistened};
-
-    /// A server beats after each 15 seconds in which it did not, and not once what it serves has ended (command line §1).
-    ///
-    /// Scenario: on a stopped clock, what is served ends after 40 seconds, and the server beats with its period.
-    ///
-    /// Expected behavior:
-    /// - it beats twice, after 15 seconds and after 30, and not before 15;
-    /// - it returns after 40 seconds, and beats no more.
-    #[test]
-    fn a_server_beats_after_each_15_seconds_until_what_it_serves_ends() {
-        let stopped = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .start_paused(true)
-            .build()
-            .unwrap();
-
-        let (beats, ended) = stopped.block_on(async {
-            let started = Instant::now();
-            let mut beats = Vec::new();
-            let served = sleep(Duration::from_secs(40));
-            beating(served, HEARTBEAT, || beats.push(started.elapsed())).await;
-            (beats, started.elapsed())
-        });
-
-        let seconds = Duration::from_secs;
-        assert_eq!(beats, [seconds(15), seconds(30)]);
-        assert_eq!(ended, seconds(40));
-    }
+    use super::{Failed, Unserved, unlistened};
 
     /// Each cause that the command line names of an address that a server cannot listen on is `listen_refused` with its word, and any other is the system's refusal (command line §5).
     ///

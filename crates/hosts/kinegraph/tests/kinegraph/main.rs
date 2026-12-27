@@ -11,7 +11,7 @@ mod bounds;
 #[cfg(test)]
 mod describing;
 #[cfg(test)]
-#[path = "../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/dev_process.rs"]
+#[path = "../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/dev/process.rs"]
 #[expect(
     dead_code,
     reason = "the file is shared; the program's tests reach a server by its address alone"
@@ -32,8 +32,6 @@ mod kept_texts;
 mod lines;
 #[cfg(test)]
 mod migrating;
-#[cfg(test)]
-mod on_temporal;
 #[cfg(test)]
 mod routes;
 #[cfg(test)]
