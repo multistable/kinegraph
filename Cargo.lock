@@ -2886,7 +2886,10 @@ name = "replay"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
+ "kinegraph-graphs",
+ "kinegraph-jsonata",
  "serde",
+ "serde_json",
  "sha2",
  "toml",
 ]
