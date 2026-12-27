@@ -17,9 +17,9 @@ fn written(name: &str, text: &str) -> std::path::PathBuf {
     folder
 }
 
-/// Returns the violation, as JSON, of the project file that `text` writes, or none where the file is not refused as `project_refused`.
-fn violation(text: &str) -> Option<Value> {
-    let folder = written("violation", text);
+/// Returns the violation, as JSON, of the project file that `text` writes, in the folder of the test `name`'s own, or none where the file is not refused as `project_refused`.
+fn violation(name: &str, text: &str) -> Option<Value> {
+    let folder = written(name, text);
     match project(&folder) {
         Err(ProgramRefusal::ProjectRefused(refused)) => {
             assert_eq!(refused.path, at(&folder.join(PROJECT_FILE)));
@@ -199,9 +199,31 @@ fn a_project_file_that_is_not_what_section_2_states_is_refused_with_its_violatio
 
     for (text, at, expected, found) in cases {
         assert_eq!(
-            violation(text),
+            violation("violation", text),
             Some(json!({"at": at, "expected": expected, "found": found})),
             "{text}"
         );
     }
+}
+
+/// A key of the project file in a violation's place is carried as a line carries a text that the caller gave: its first 128 characters, followed by `…`.
+///
+/// Scenario: a project file writes a key of 5,000 characters beside `project = 1`; then one whose worker writes such a key beside its `command`.
+///
+/// Expected behavior:
+/// - each is refused as `project_refused`, with the violation at the key's first 128 characters followed by `…`, under the root and under the worker.
+#[test]
+fn a_long_key_is_carried_cut() {
+    let key = "k".repeat(5_000);
+    let kept = format!("{}…", "k".repeat(128));
+
+    let top = violation("longtop", &format!("project = 1\n{key} = 1\n"));
+    let worker = violation(
+        "longworker",
+        &format!("project = 1\n[[workers]]\ncommand = [\"uv\"]\n{key} = 1\n"),
+    );
+
+    let at = |found: Option<Value>| found.map(|found| found["at"].clone());
+    assert_eq!(at(top), Some(json!(format!("/{kept}"))));
+    assert_eq!(at(worker), Some(json!(format!("/workers/0/{kept}"))));
 }

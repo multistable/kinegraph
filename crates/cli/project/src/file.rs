@@ -3,11 +3,11 @@
 //!
 //! The file holds `project`, the version of its format, which is `1`, and `workers`, a list of tables, each of which holds `command`, a list of at least one text. It is refused, in project §2's order: as `no_file` where the folder is not there, with the folder's path, and where it holds no project file, with the path at which the file would stand; as `read_refused` or `file_unreadable`, as the runtime reads a file of TOML; and as `project_refused` where the file is TOML and is not what project §2 states.
 //!
-//! `project_refused` holds the one violation that describes the file as a value (types §2.5): the first, as the file is written, of a key that project §2 does not state, a value of another form, a `project` that is not `1`, and, after them all, of each table that lacks a key that it needs, the key; its `expected` is in the validator's words, and its `found` is the kind of value that a JSON reading of the file holds there, a date or a time of TOML being a text, as the reader of the settings file takes one for no text that it reads. The pages give no other order of violations, so the file's own is the one. Each path is as the system resolves it, carried as a line carries a path.
+//! `project_refused` holds the one violation that describes the file as a value (types §2.5): the first, as the file is written, of a key that project §2 does not state, a value of another form, a `project` that is not `1`, and, after them all, of each table that lacks a key that it needs, the key; its `expected` is in the validator's words, and its `found` is the kind of value that a JSON reading of the file holds there, a date or a time of TOML being a text, as the reader of the settings file takes one for no text that it reads. The pages give no other order of violations, so the file's own is the one. Each path is as the system resolves it, carried as a line carries a path; a key of the file in the violation's place is a text that the caller gave, carried so too, as its first 128 characters followed by `…` where it is longer (command line §10 item 3).
 
 use std::path::{Path, PathBuf};
 
-use cli_runtime::{NotText, cut_path, file_toml, same_file};
+use cli_runtime::{NotText, cut, cut_path, file_toml, same_file};
 use found::Found;
 use output::{NoFile, ProgramRefusal, ProjectRefused};
 use pointer::Pointer;
@@ -78,7 +78,7 @@ fn workers(table: Table) -> Result<Vec<Worker>, Violation> {
     let root = Pointer::root();
     let (mut version, mut workers) = (false, Vec::new());
     for (key, value) in table {
-        let at = root.key(&key);
+        let at = root.key(&cut(&key));
         match key.as_str() {
             "project" => {
                 if value.as_integer() != Some(VERSION) {
@@ -116,7 +116,7 @@ fn listed(at: &Pointer, value: Value) -> Result<Vec<Worker>, Violation> {
 fn worker(at: &Pointer, table: Table) -> Result<Worker, Violation> {
     let mut command = None;
     for (key, value) in table {
-        let at = at.key(&key);
+        let at = at.key(&cut(&key));
         if key != "command" {
             return Err(violation(at, "no key of this name", found(&value)));
         }

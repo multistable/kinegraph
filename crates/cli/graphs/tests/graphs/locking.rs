@@ -3,10 +3,12 @@
 
 use std::fs;
 
+use kinegraph_cli_graphs::Leaf;
 use output::{
     FileRefused, InvalidArgument, LockStale, LockedKinds, ManifestsNotGiven, NoFile, NotGivenWhy,
     ProgramRefusal,
 };
+use serde_json::{Map, Value};
 
 use crate::kinds::{
     Checking, effect, lock, locked, printing, process, project, resolved, saying, written_lock,
@@ -349,4 +351,39 @@ fn a_program_that_writes_past_a_deployment_s_body_gives_no_lock_file() {
 
     assert_eq!(refused.why, NotGivenWhy::NotALock);
     assert!(!folder.join("kinds.lock.json").exists());
+}
+
+/// A project file with a key far longer than a line may carry is refused as `project_refused` on one line within a refusal's bound.
+///
+/// Scenario: a project file writes a key of 5,000 characters beside `project = 1`; `kinds lock` runs, and the program's line of its refusal is made.
+///
+/// Expected behavior:
+/// - the leaf is refused as `project_refused`;
+/// - its line is made, one line of no more than 4,096 bytes.
+#[test]
+fn a_long_key_of_the_project_file_is_refused_on_one_line() {
+    let folder = folder("longkey");
+    project(&folder, &[]);
+    let file = folder.join("kinegraph.toml");
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, format!("{text}{} = 1\n", "k".repeat(5_000))).unwrap();
+
+    let refused = locked(&folder, Checking::Write).unwrap_err();
+
+    assert!(
+        matches!(refused, ProgramRefusal::ProjectRefused(_)),
+        "{refused:?}"
+    );
+    let args = Map::from_iter([(
+        "folder".to_owned(),
+        Value::from(folder.to_string_lossy().into_owned()),
+    )]);
+    let leaf = Leaf::KindsLock.description().unwrap();
+    let line = cli_runtime::refusal_line(&leaf, &args, &refused).unwrap();
+    let text = line.text().unwrap();
+    assert!(
+        text.len() <= 4096 && text.lines().count() == 1,
+        "{}",
+        text.len()
+    );
 }
