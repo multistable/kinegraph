@@ -17,8 +17,8 @@ class Model(BaseModel):
 
     Of a model whose schema takes a later word, as those of `describe`, of a problem and of what
     the worker's calls answer do, a word of a set that a later build may add to reads as text, and
-    equals this build's member of the set by `==` (versions §2). A case of a sum that is not in
-    form reads as the sum's later case, as a model does not hold a later case's tag to be none of
+    equals this build's member of the set by `==` (versions §2). A case of a union that is not in
+    form reads as the union's later case, as a model does not hold a later case's tag to be none of
     this build's: the schema is what refuses it, and of what `settle` answers, the worker's reader.
     The others, of the worker's bodies and of a manifest, whose schemas take no later word, read
     the words of this build alone.

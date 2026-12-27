@@ -81,6 +81,12 @@ async def briefly(job: Job, config: Order) -> Slip:
     return Slip(slip_id=job.key + config.order_id)
 
 
+@effect("shop.quit@1", examples=EXAMPLES)
+async def quits(_job: Job, _config: Order) -> Slip:
+    """Give up the order, as code that is cancelled from within does."""
+    raise asyncio.CancelledError
+
+
 # What `shop.refund@1` gives, which the tests' other kinds give too, on purpose: a kind whose
 # output says nothing of its test needs none of its own. Its doc is the lock files' golden text.
 class Receipt(BaseModel):

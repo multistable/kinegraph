@@ -23,7 +23,7 @@ import tempfile
 import tomllib
 import zipfile
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from producer.archives import tar_gz, write_bytes
 from producer.image import found
@@ -40,7 +40,13 @@ EXPORTS = ("describe",)
 # The fields of `[project]` that the clients take.
 Project = TypedDict(
     "Project",
-    {"description": str, "license": str, "requires-python": str, "dependencies": list[str]},
+    {
+        "description": str,
+        "license": str,
+        "requires-python": str,
+        "dependencies": list[str],
+        "optional-dependencies": NotRequired[dict[str, list[str]]],
+    },
 )
 
 
@@ -50,9 +56,16 @@ def project_of() -> Project:
     return tomllib.loads(text)["project"]
 
 
+def extras() -> dict[str, list[str]]:
+    """The extras that `python/kinegraph` states, each with its dependencies as written."""
+    return dict(project_of().get("optional-dependencies", {}))
+
+
 def dependencies() -> list[str]:
-    """The dependencies that `python/kinegraph` states, each as it is written."""
-    return list(project_of()["dependencies"])
+    """The dependencies that `python/kinegraph` states, each as it is written, and each of an
+    extra as hatchling writes it in the metadata, with the extra's marker."""
+    marked = [f"{d}; extra == {name!r}" for name, listed in extras().items() for d in listed]
+    return [*project_of()["dependencies"], *marked]
 
 
 def q(value: object) -> str:
@@ -62,8 +75,8 @@ def q(value: object) -> str:
 
 def client_project(release: Release) -> str:
     """The `pyproject.toml` that hatchling builds the Python client from: its name,
-    description, licence, Python and dependencies as `python/kinegraph` states them, at the
-    program's version, with the description as its readme."""
+    description, licence, Python, dependencies and extras as `python/kinegraph` states them, at
+    the program's version, with the description as its readme."""
     project = project_of()
     return "\n".join(
         [
@@ -79,6 +92,9 @@ def client_project(release: Release) -> str:
             f"license-files = {q(list(LICENCES))}",
             f"requires-python = {q(project['requires-python'])}",
             f"dependencies = {q(project['dependencies'])}",
+            "optional-dependencies = { "
+            + ", ".join(f"{q(name)} = {q(listed)}" for name, listed in extras().items())
+            + " }",
             f"urls = {{ Source = {q(release.repository)} }}",
             "[tool.hatch.build.targets.wheel]",
             'packages = ["src/kinegraph"]',
@@ -153,7 +169,7 @@ def python_client(release: Release, out: Path) -> list[Path]:
 
 def metadata_problems(text: str, release: Release, where: str) -> list[str]:
     """What is wrong with the client's core metadata, `where` in its file: the project at the
-    version, its Python, and its dependencies, as `python/kinegraph` states them."""
+    version, its Python, its dependencies and its extras, as `python/kinegraph` states them."""
     head = text.split("\n\n", 1)[0].splitlines()
     fields = [tuple(line.split(": ", 1)) for line in head if ": " in line]
     project = project_of()
@@ -171,6 +187,10 @@ def metadata_problems(text: str, release: Release, where: str) -> list[str]:
     stated = sorted(dependencies())
     if requires != stated:
         problems.append(f"{where} requires {requires}, and `python/kinegraph` states {stated}")
+    provides = sorted(v for k, v in fields if k == "Provides-Extra")
+    named = sorted(extras())
+    if provides != named:
+        problems.append(f"{where} provides {provides}, and `python/kinegraph` states {named}")
     return problems
 
 
