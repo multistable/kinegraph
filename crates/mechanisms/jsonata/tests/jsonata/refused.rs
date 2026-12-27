@@ -230,6 +230,33 @@ fn a_bind_of_no_name_is_refused_as_jsonata_s_parser_refuses_it() {
     }
 }
 
+/// A `..` is read as an item of a list alone, as `JSONata`'s array constructor reads it: elsewhere it is unread, with no code and no place, and so is one under a `:=`, which `JSONata` and `jsonata-core` group otherwise.
+///
+/// Scenario: `input.data.items[1..2]`, `input..data`, `[1..2..3]`, `[(1..2)]` and `[$x := 1..3]`; then `[1..2]`, `x.[1..2]` and `[0, 1..2, 5]`.
+///
+/// Expected behavior:
+/// - each of the first five is refused as unread, with no code and no place;
+/// - the last three are parsed.
+#[test]
+fn a_range_outside_a_list_is_unread() {
+    let unread = Refusal::Unread(Unread {
+        code: None,
+        at: None,
+    });
+    for text in [
+        "input.data.items[1..2]",
+        "input..data",
+        "[1..2..3]",
+        "[(1..2)]",
+        "[$x := 1..3]",
+    ] {
+        assert_eq!(refusal(text), Some(unread.clone()), "{text}");
+    }
+    for text in ["[1..2]", "x.[1..2]", "[0, 1..2, 5]"] {
+        assert_eq!(refusal(text), None, "{text}");
+    }
+}
+
 /// `jsonata-core` reads `$x@$y := 1` as a bind of `$x`, where `JSONata`'s parser refuses the text with `S0212`: its pass after the parse drops a focus bind that stands on no step of a path, so the tree holds a plain bind, and an expression takes it. This holds the crate's values of today through the expression; a release that refuses the text makes this check fail.
 ///
 /// Scenario: `$x@$y := 1`, and a block that binds so and then reads `$y`, each parsed as an expression and evaluated over an empty object.
