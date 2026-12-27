@@ -1660,6 +1660,7 @@ dependencies = [
 name = "kinegraph-releases"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-access",
  "kinegraph-graphs",
  "kinegraph-own-members",
  "kinegraph-pointer",
@@ -1823,6 +1824,7 @@ dependencies = [
  "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
+ "kinegraph-releases",
  "proptest",
  "schemars",
  "serde",

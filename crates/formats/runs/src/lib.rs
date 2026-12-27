@@ -54,16 +54,18 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatReplyRead, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName,
-    NotYetWritten, Read, ReadReply, SecretRead, Settle, SettleReply, SettleReplyRead, Settlement,
-    Start, StartReply, StartVerdict, Take, TakeReply, Unwritten, WaitSeconds, Word, Work, trace_of,
+    Beat, BeatReply, BeatReplyRead, BeatVerdict, Job, MaxJobs, NotYetWritten, Read, ReadReply,
+    SecretRead, Settle, SettleReply, SettleReplyRead, Settlement, Start, StartReply, StartVerdict,
+    Take, TakeReply, Unwritten, WaitSeconds, Word, Work, trace_of,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
 pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat, attempt_error_details};
 pub use failure::{Failure, LOST_AFTER, LimitFailure, MOST_RETRY_AFTER, Made, NotMade};
 pub use found::Found;
-pub use graphs::{GivenInstant, Instant, NotAnInstant, duration_of};
+pub use graphs::{
+    GivenInstant, Instant, NotAnInstant, VALUE_DEEPEST, VALUE_MOST_BYTES, duration_of,
+};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey, hashed};
 /// Exported again for a pack, which may not import the plumbing (`crates/map.toml`).
 pub use nesting::{Unread, read_json};
@@ -73,15 +75,10 @@ pub use occurrence::{Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};
+pub use releases::{LabelName, Labels, NotALabelName};
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token};
 pub use status::Status;
 pub use violation::{Violation, ViolationRead};
-
-/// The most bytes that a value takes, counted in its canonical form (bounds §1). With [`VALUE_DEEPEST`], it is a value's bound, stated once, for each point at which a value enters (types §2.5) and for a label's text.
-pub const VALUE_MOST_BYTES: usize = 1_048_576;
-
-/// The deepest that a value nests, an object or a list being one deeper than the deepest value that it holds (bounds §1).
-pub const VALUE_DEEPEST: usize = 128;
 
 /// What a queue's name writes for a job's space, which stands for the space's name where the job is issued (settings §2, Temporal runner §5): one name gives every space a queue of its own.
 pub const SPACE_IN_A_QUEUE: &str = "{space}";
