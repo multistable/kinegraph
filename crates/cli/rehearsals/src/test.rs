@@ -204,12 +204,10 @@ pub(crate) fn ran(
                 .collect()
         });
     let mut taken = Vec::new();
-    read_taken(&paths, ENDING, folder, &mut |file| {
-        let text = file_text(file)?;
-        taken.push(Taken {
-            file: same_file(file),
-            text,
-        });
+    read_taken(&paths, ENDING, folder, &mut |given| {
+        let file = same_file(given);
+        let text = file_text(&file)?;
+        taken.push(Taken { file, text });
         Ok(())
     })
     .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
