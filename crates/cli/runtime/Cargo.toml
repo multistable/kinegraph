@@ -21,6 +21,8 @@ number.workspace = true
 output.workspace = true
 serde_json.workspace = true
 
-# The tests plant a rule among the names that `describe` answers.
+# The tests plant a rule among the names that `describe` answers, and `rehearsals` gives
+# the reasons of the scenarios that a refusal of `test` holds.
 [dev-dependencies]
 graphs.workspace = true
+rehearsals.workspace = true

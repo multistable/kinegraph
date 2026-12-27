@@ -56,6 +56,8 @@ cli = ["cli", "formats", "utils"]
 "cli/settings" = ["access"]
 # The leaf `check`, which takes each document that it is given to the check, beside its lock file.
 "cli/graphs" = ["graphs"]
+# The leaf `test`, which rehearses each scenario that it is given against its document.
+"cli/rehearsals" = ["rehearsals"]
 
 # A layer that only these rows import. What needs a supplier, or a fact that a
 # higher context keeps, calls a trait in `ports`, and the host hands it the

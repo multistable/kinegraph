@@ -11,6 +11,7 @@ mod read;
 mod refusal;
 mod result;
 mod said;
+mod scenarios;
 mod schema;
 mod setting;
 mod text;
@@ -31,8 +32,9 @@ pub use read::NotALine;
 pub use refusal::ProgramRefusal;
 pub use result::{
     Checked, CutRecord, CutRun, FirstWord, Group, LeafItem, LeafResult, Listing, Migrated,
-    ReadResult, Version,
+    ReadResult, Tested, Version,
 };
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
+pub use scenarios::{NotPassedScenario, RefusedScenario};
 pub use setting::{Layer, SettingRefusal};
 pub use text::{Unwritten, written_bytes};

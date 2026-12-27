@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `check [<path>...]`: each document that the leaf is given, checked where it is, beside the lock file of its own folder (command line §8, document §7, manifest §5).
 //!
-//! It reads first, and judges after (command line §8): each path in the order given, and of each the documents that it gives, each followed, where it is the first of its folder, by that folder's lock file, before the next path is taken: two paths give one document where the system resolves them to the same, through a link or `..` too, and a document is read at its path so resolved, whichever path gave it, and its own folder is the folder of that path, by which its lock file is read once and at which it stands; the first that is refused, in that order, refuses the invocation, as `no_file`, `read_refused` or `file_unreadable`, with its path as the system resolves it (command line §5). A folder that holds no lock file has none, and its documents are checked beside none. Then the check parses each lock file once, and each document, and checks each document that it parsed beside its folder's lock file where the check took that lock file. Every finding, of a document or of a lock file, stands in `document_refused`, file by file in the order of the files' paths as text, and in one file in the check's order (types §3); each finding's `file` is its file's path as the system resolves it, carried as `no_file` carries a path.
+//! It reads first, and judges after (command line §8): each path in the order given, and of each the documents that it gives, each followed, where it is the first of its folder, by that folder's lock file, before the next path is taken: two paths give one document where the system resolves both to one path, through a symbolic link or `..` too, and a document is read at its path so resolved, whichever path gave it, and its own folder is the folder of that path, by which its lock file is read once and at which it stands; the first that is refused, in that order, refuses the invocation, as `no_file`, `read_refused` or `file_unreadable`, with its path as the system resolves it (command line §5). A folder that holds no lock file has none, and its documents are checked beside none. Then the check parses each lock file once, and each document, and checks each document that it parsed beside its folder's lock file where the check took that lock file. Every finding, of a document or of a lock file, stands in `document_refused`, file by file in the order of the files' paths as text, and in one file in the check's order (types §3); each finding's `file` is its file's path as the system resolves it, carried as `no_file` carries a path.
 
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use check::{LockFile, check, check_lock_file, parse};
-use cli_runtime::{Expected, NotText, cut_path, file_text, read_taken, same_file};
+use cli_runtime::{Expected, NotText, cut_path, file_text, path_judged, read_taken, same_file};
 use graphs::Finding;
 use output::{
     Asks, Checked, DocumentRefused, Effect, Lasting, Leaf as Fields, LeafError, PROGRAM,
@@ -23,9 +23,6 @@ const ENDING: &str = ".workflow.json";
 
 /// The name of the lock file in a document's own folder (manifest §5).
 const LOCK_FILE: &str = "kinds.lock.json";
-
-/// What a path is to be: an empty path is refused (command line §8).
-const PATH_FORM: &str = "a path that is not empty";
 
 /// How long the leaf may take, in whole seconds: it reads its files and checks them, and asks nothing.
 const TIMEOUT: NonZeroU32 = match NonZeroU32::new(60) {
@@ -75,14 +72,14 @@ pub(crate) fn described() -> Fields {
     }
 }
 
-/// Returns the value of the leaf's argument of `member` that `value` gives, as the reader judges it: a path as it is written, where it is not empty.
+/// Returns the value of the leaf's argument of `member` that `value` gives, as the reader judges it: a path as it is written, where it is not empty, by the rule that `test` shares.
 ///
 /// # Errors
 ///
 /// What a path is to be, where `value` is empty.
 pub(crate) fn form(member: &str, value: &str) -> Result<Value, Expected> {
-    if member == "path" && value.is_empty() {
-        return Err(Expected(PATH_FORM.to_owned()));
+    if member == "path" {
+        return path_judged(value);
     }
     Ok(Value::String(value.to_owned()))
 }
@@ -137,7 +134,7 @@ pub(crate) fn ran(
         });
         Ok(())
     })
-    .map_err(refusal)?;
+    .map_err(NotText::refusal)?;
     let findings = judged(&documents, &locks);
     if findings.is_empty() {
         return Ok(Checked {
@@ -209,13 +206,4 @@ fn judged(documents: &[Document], locks: &[Lock]) -> Vec<Finding> {
 /// Returns `count` as a published count, the most that 32 bits hold where it is more.
 fn counted(count: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
-}
-
-/// Returns the refusal of a file that gives no text (command line §5).
-fn refusal(not_text: NotText) -> ProgramRefusal {
-    match not_text {
-        NotText::NoFile(no_file) => ProgramRefusal::NoFile(no_file),
-        NotText::ReadRefused(refused) => ProgramRefusal::ReadRefused(refused),
-        NotText::Unreadable(details) => ProgramRefusal::FileUnreadable(details),
-    }
 }
