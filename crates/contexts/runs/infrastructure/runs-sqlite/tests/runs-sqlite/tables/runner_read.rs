@@ -19,15 +19,15 @@ fn read_by_both(path: &Path) -> [Result<Option<Whose>, Fault>; 2] {
     ServerRunner::ALL.map(|runner| runner_read(&mut connection(path, PATIENT), runner))
 }
 
-/// Returns the path of a database of the test `name`'s own, moved by `moves`, in which the run `a` is started in `shop` where `with_a_run` says so, and no runner is written.
-fn kept(name: &str, moves: &[&str], with_a_run: bool) -> PathBuf {
+/// Returns the path of a database of the test `name`'s own, moved by `moves`, in which each run of `runs` is started in `shop`, and no runner is written.
+fn kept(name: &str, moves: &[&str], runs: &[&str]) -> PathBuf {
     let path = folder(name).join("store.db");
     let mut moving = make(&path, PATIENT).unwrap();
     forward(&mut moving, moves).unwrap();
-    if with_a_run {
-        let tables = Tables::new(moving);
+    let tables = Tables::new(moving);
+    for run in runs {
         assert!(
-            at_once(tables.start(&shop(), &start("a", None)))
+            at_once(tables.start(&shop(), &start(run, None)))
                 .unwrap()
                 .is_ok()
         );
@@ -46,11 +46,11 @@ fn kept(name: &str, moves: &[&str], with_a_run: bool) -> PathBuf {
 /// - no store that named no runner names one after it is read.
 #[test]
 fn a_store_names_its_runner_and_one_that_keeps_a_run_and_names_none_is_the_local_runner_s() {
-    let unmoved = kept("runner-read-unmoved", &[], false);
-    let first_empty = kept("runner-read-first-empty", &[MAKE_TABLES], false);
-    let first_with_a_run = kept("runner-read-first-run", &[MAKE_TABLES], true);
-    let both_empty = kept("runner-read-both-empty", &MOVES, false);
-    let both_with_a_run = kept("runner-read-both-run", &MOVES, true);
+    let unmoved = kept("runner-read-unmoved", &[], &[]);
+    let first_empty = kept("runner-read-first-empty", &[MAKE_TABLES], &[]);
+    let first_with_a_run = kept("runner-read-first-run", &[MAKE_TABLES], &["a"]);
+    let both_empty = kept("runner-read-both-empty", &MOVES, &[]);
+    let both_with_a_run = kept("runner-read-both-run", &MOVES, &["a"]);
     let named = ["local", "temporal", "nomad"].map(|word| {
         let path = database(&format!("runner-read-{word}"));
         connection(&path, PATIENT)
