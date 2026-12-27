@@ -11,7 +11,7 @@ use crate::context::{Call, Places, Whole};
 use crate::failure::{Failure, Refusal, Unread};
 use crate::gives::{Gives, gives};
 use crate::read::Read;
-use crate::refused::{binds_no_name, refused};
+use crate::refused::{binds_no_name, bound_and_dropped, refused};
 use crate::value;
 
 /// An expression in `JSONata`, within its bounds.
@@ -38,7 +38,8 @@ impl Expression {
     /// Returns the [`Refusal`] of the first of those that it finds, in that order; of what
     /// the text may not write, the first that the walk meets: depth first and from left to
     /// right, each tree before the trees that it holds, and a path's names, bound by `@`
-    /// and `#`, before its steps.
+    /// and `#`, before its steps; then a name that the first of two binds of one step binds,
+    /// which the tree no longer holds.
     pub fn parse(text: &str, bounds: Bounds) -> Result<Self, Refusal> {
         let characters = text.chars().count();
         if characters > bounds.characters {
@@ -51,7 +52,7 @@ impl Expression {
         if depth(&tree, bounds.depth) > bounds.depth {
             return Err(Refusal::Deep);
         }
-        if let Some(refusal) = refused(&tree) {
+        if let Some(refusal) = refused(&tree).or_else(|| bound_and_dropped(text)) {
             return Err(refusal);
         }
         let gives = gives(&tree);

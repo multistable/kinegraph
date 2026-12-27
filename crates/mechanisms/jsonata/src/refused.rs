@@ -7,9 +7,12 @@
 //! of them from the left, so one text would give two values. And, before what it may not
 //! write and its depth are judged, a `:=` that binds no name: its left side is no `$name`,
 //! which `JSONata`'s parser does not read, or is `$$` or a name with `[]`, which `jsonata-core`
-//! cannot bind; it is refused as the parse refuses it, with `S0212`.
+//! cannot bind; it is refused as the parse refuses it, with `S0212`. And a name of those
+//! functions bound by the first of two binds of one step, which the tree no longer holds: it
+//! is found in the text's tokens.
 
 use jsonata_core::ast::{AstNode, BinaryOp};
+use jsonata_core::parser::{self, Token};
 
 use crate::failure::{Refusal, Unread};
 use crate::tree::{bound_by, inside};
@@ -87,6 +90,31 @@ pub(crate) fn binds_no_name(tree: &AstNode) -> Option<Refusal> {
         trees.extend(inside(tree));
     }
     None
+}
+
+/// Returns the refusal of a name of a function that an expression never names, or of
+/// `$toMillis`, that `text` binds with `@` or `#` and that its tree no longer holds:
+/// `jsonata-core`'s pass after its parse keeps the later of two binds of one step alone, as
+/// `JSONata` does, so the name of the first is found in the tokens of the text, a mark and then
+/// the name. The refusal is the one that a bind of the name alone is given. The tokens are
+/// read only where the walk of the tree refused nothing and the text holds either mark, since
+/// reading them parses the text a second time.
+pub(crate) fn bound_and_dropped(text: &str) -> Option<Refusal> {
+    if !text.contains(['@', '#']) {
+        return None;
+    }
+    parser::trace(text)
+        .tokens
+        .windows(2)
+        .find_map(|pair| match pair {
+            [mark, bound] if matches!(mark.token, Token::At | Token::Hash) => {
+                let Token::Variable(name) = &bound.token else {
+                    return None;
+                };
+                (never(name) || name == ONE_ARGUMENT).then(|| named(name))
+            }
+            _ => None,
+        })
 }
 
 /// Returns why `tree` itself is refused, apart from the trees that it holds, where it is

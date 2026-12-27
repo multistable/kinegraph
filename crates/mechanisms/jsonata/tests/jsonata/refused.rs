@@ -69,6 +69,36 @@ fn an_expression_that_names_a_function_that_is_never_named_is_refused() {
     }
 }
 
+/// A name of a function that is never named, or `$toMillis`, bound by the first of two binds of one step, is refused as a bind of it alone is, though the tree that the parse gives keeps the later bind alone; two binds of other names are parsed, and so is a text that writes such a bind within a string.
+///
+/// Scenario: each of `$eval`, `$now`, `$millis`, `$random`, `$shuffle` and `$toMillis`, bound by `@` and then `@$y`, and by `#` and then `#$i`, on one step; then `items@$a@$y.x`, `items#$a#$i.x`, and `items@$a@$y.x & "@$now@$y"`.
+///
+/// Expected behavior:
+/// - each of the first twelve is refused as one that names the function, with its name;
+/// - the last three are parsed.
+#[test]
+fn a_name_bound_first_of_two_binds_is_refused() {
+    for name in [
+        "$eval",
+        "$now",
+        "$millis",
+        "$random",
+        "$shuffle",
+        "$toMillis",
+    ] {
+        for text in [format!("items@{name}@$y.x"), format!("items#{name}#$i.x")] {
+            assert_eq!(refusal(&text), Some(names(name)), "{text}");
+        }
+    }
+    for text in [
+        "items@$a@$y.x",
+        "items#$a#$i.x",
+        "items@$a@$y.x & \"@$now@$y\"",
+    ] {
+        assert_eq!(refusal(text), None, "{text}");
+    }
+}
+
 /// `$toMillis` is refused, but where it is called with one argument alone, written between its parentheses, and stands nowhere in the right operand of a `~>`, as the parser groups the text: so it is refused with none, with two, named and not called, passed on, and anywhere in the right operand of a `~>`; and a call of it that stands outside that operand is parsed, wherever it stands in the text.
 ///
 /// Scenario: `$toMillis()`, `$toMillis(at, "[Y0001]")`, `($f := $toMillis; $f(at))` and `$each(o, $toMillis)`; then on the right of `~>`, `$toMillis`, `$toMillis()`, `$toMillis(pic)` alone and followed by `[]`, `[0]`, `[true]` and `{"k": 1}`, `($toMillis(y))`, and `$string($toMillis(y))`; then `$toMillis(at)`, `$toMillis(at) ~> $string()`, `[a ~> $trim(), $toMillis(b)]`, `(a ~> $trim) & $string($toMillis(b))`, and `a ~> $trim() = $toMillis(b)`, in which `=` groups to the left.
