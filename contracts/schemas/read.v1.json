@@ -398,7 +398,7 @@
     },
     "Labels": {
       "type": "object",
-      "description": "A run's labels: each name with its text (starts §1). A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+      "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text. A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
       "propertyNames": {
         "$ref": "#/$defs/LabelName"
       },
@@ -410,7 +410,7 @@
       "type": "string",
       "maxLength": 63,
       "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
-      "description": "The name of a run's label, written as a space's name is (principals §1)."
+      "description": "The name of a label, a run's or a deployment's, written as a space's name is (principals §1)."
     },
     "Open": {
       "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4).",

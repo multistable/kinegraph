@@ -30,7 +30,8 @@ pub use doctor::{
     Check, CheckId, CheckOutcome, Checks, Found, NoneFailed, NotAsChecked, NotReady, NotRun,
 };
 pub use generated::{
-    Generated, deploy_schema, generated, read_schema, scenario_schema, start_schema, worker_schema,
+    Generated, deploy_schema, deployment_schema, generated, plan_schema, read_schema,
+    scenario_schema, start_schema, worker_schema,
 };
 pub use line::{
     Code, CredentialSource, CredentialUnusable, CredentialWhy, CutRecord, CutRun, DocumentRefused,

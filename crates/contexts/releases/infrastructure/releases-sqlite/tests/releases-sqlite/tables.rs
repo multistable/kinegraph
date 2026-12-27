@@ -3,22 +3,23 @@
 
 use sqlite::{Connection, ErrorCode, memory};
 
-use kinegraph_releases_sqlite::MAKE_TABLES;
+use kinegraph_releases_sqlite::{KEEP_DEPLOYMENTS, MAKE_TABLES};
 
-/// Returns a database in memory in which releases' move alone was made, so its version stays 0.
+/// Returns a database in memory in which releases' two moves alone were made, so its version stays 0.
 fn made() -> Connection {
     let connection = memory().unwrap();
     connection.execute_batch(MAKE_TABLES).unwrap();
+    connection.execute_batch(KEEP_DEPLOYMENTS).unwrap();
     connection
 }
 
-/// Every table and index that releases' move makes is named for releases, and belongs to a table of releases.
+/// Every table and index that releases' moves make is named for releases, and belongs to a table of releases.
 ///
-/// Scenario: releases' move is made in a new database, and the name of each table and index that the database holds is read from `sqlite_schema` with the table that it belongs to, SQLite's own indexes among them.
+/// Scenario: releases' two moves are made in a new database, and the name of each table and index that the database holds is read from `sqlite_schema` with the table that it belongs to, SQLite's own indexes among them.
 ///
 /// Expected behavior:
 /// - each name starts `releases_`, or, of an index that SQLite makes for a key, `sqlite_autoindex_releases_`;
-/// - each belongs to a table whose name starts `releases_`, and there are the four tables.
+/// - each belongs to a table whose name starts `releases_`, and there are the ten tables.
 #[test]
 fn every_name_that_releases_move_makes_is_releases_own() {
     let connection = made();
@@ -38,12 +39,12 @@ fn every_name_that_releases_move_makes_is_releases_own() {
         .filter(|(name, table, _)| !own(name) || !table.starts_with("releases_"))
         .collect();
     let tables = names.iter().filter(|(_, _, kind)| kind == "table").count();
-    assert_eq!((foreign, tables), (Vec::new(), 4));
+    assert_eq!((foreign, tables), (Vec::new(), 10));
 }
 
-/// Each table refuses a value of another type than its column's, a number out of its range, a digest not of its form, a place below 0, a manifest or a live revision of no revision kept, a NULL in any column, and a second row of one key.
+/// Each table refuses a value of another type than its column's, a number out of its range, a digest not of its form, a place below 0, a manifest or a live revision of no revision kept, a record, a label, evidence or a change of no deployment, a `prune` other than 0 and 1, a change's word or a list of what differs other than its three, a revision changed to of no change or of no revision kept, a name of what differs of no change, a NULL in any column, and a second row of one key.
 ///
-/// Scenario: in a database with releases' tables and one revision kept, a row is written for each: a deployment numbered 0, and one past 2³² − 1; a number written as a text that is no whole number; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; a manifest at a place below 0, and one of a revision not kept; a live revision not kept; and, in each table, a blob in a text column that no check covers: a document, a space's name, a manifest, and, with foreign keys off so that only its type refuses it, a live digest. The last is written last. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
+/// Scenario: in a database with releases' tables, one revision kept, two deployments, the record of the first, and its change of `orders`, a row is written for each: a deployment numbered 0, and one past 2³² − 1; a number written as a text that is no whole number; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; a manifest at a place below 0, and one of a revision not kept; a live revision not kept; a record whose `prune` is 2, and one of no deployment; a label and evidence of no record; a change whose word is `removed`, and one of no record; a revision changed to of no change, and one of no revision kept; a name of what differs in the list `edges`, one at a place below 0, and one of no change; a record whose instant is a blob, and evidence that is a blob; and, in each table, a blob in a text column that no check covers: a document, a space's name, a manifest, and, with foreign keys off so that only its type refuses it, a live digest. The last is written last. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
 ///
 /// Expected behavior:
 /// - each is refused as a broken constraint.
@@ -55,6 +56,13 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
         .execute(
             "INSERT INTO releases_revisions VALUES ('shop', 'orders', ?1, '{}')",
             [&digest],
+        )
+        .unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO releases_deployments VALUES ('shop', 1), ('shop', 2);
+             INSERT INTO releases_made VALUES ('shop', 1, 'dev', '2026-12-27T09:30:00Z', 0);
+             INSERT INTO releases_changes VALUES ('shop', 1, 'orders', 'changed');",
         )
         .unwrap();
     let other = format!("sha256:{}", "1".repeat(64));
@@ -82,6 +90,20 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
             "INSERT INTO releases_revisions VALUES ('shop', 'orders', 'sha256:{}' || char(0) || 'zz', '{{}}')",
             "0".repeat(64)
         ),
+        "INSERT INTO releases_made VALUES ('shop', 2, 'dev', '2026-12-27T09:30:00Z', 2)".to_owned(),
+        "INSERT INTO releases_made VALUES ('shop', 3, 'dev', '2026-12-27T09:30:00Z', 0)".to_owned(),
+        "INSERT INTO releases_labels VALUES ('shop', 2, 'commit', '4fc4313')".to_owned(),
+        "INSERT INTO releases_evidence VALUES ('shop', 2, '{}')".to_owned(),
+        "INSERT INTO releases_changes VALUES ('shop', 1, 'refunds', 'removed')".to_owned(),
+        "INSERT INTO releases_changes VALUES ('shop', 2, 'orders', 'added')".to_owned(),
+        format!("INSERT INTO releases_changed_to VALUES ('shop', 2, 'orders', '{digest}')"),
+        format!("INSERT INTO releases_changed_to VALUES ('shop', 1, 'orders', '{other}')"),
+        "INSERT INTO releases_differs VALUES ('shop', 1, 'orders', 'edges', 0, 'start')".to_owned(),
+        "INSERT INTO releases_differs VALUES ('shop', 1, 'orders', 'nodes', -1, 'start')"
+            .to_owned(),
+        "INSERT INTO releases_differs VALUES ('shop', 2, 'orders', 'nodes', 0, 'start')".to_owned(),
+        "INSERT INTO releases_made VALUES ('shop', 2, 'dev', x'00', 0)".to_owned(),
+        "INSERT INTO releases_evidence VALUES ('shop', 1, x'7b7d')".to_owned(),
         "INSERT INTO releases_deployments VALUES (x'73686f70', 1)".to_owned(),
         format!("INSERT INTO releases_manifests VALUES ('shop', 'orders', '{digest}', 0, x'7b7d')"),
         "PRAGMA foreign_keys = OFF; INSERT INTO releases_live VALUES ('shop', 'orders', x'00')"
@@ -138,7 +160,13 @@ fn seeded(digest: &str) -> Connection {
             "INSERT INTO releases_deployments VALUES ('shop', 1);
              INSERT INTO releases_revisions VALUES ('shop', 'orders', '{digest}', '{{}}');
              INSERT INTO releases_manifests VALUES ('shop', 'orders', '{digest}', 0, '{{}}');
-             INSERT INTO releases_live VALUES ('shop', 'orders', '{digest}');"
+             INSERT INTO releases_live VALUES ('shop', 'orders', '{digest}');
+             INSERT INTO releases_made VALUES ('shop', 1, 'dev', '2026-12-27T09:30:00Z', 0);
+             INSERT INTO releases_labels VALUES ('shop', 1, 'commit', '4fc4313');
+             INSERT INTO releases_evidence VALUES ('shop', 1, '{{}}');
+             INSERT INTO releases_changes VALUES ('shop', 1, 'orders', 'changed');
+             INSERT INTO releases_changed_to VALUES ('shop', 1, 'orders', '{digest}');
+             INSERT INTO releases_differs VALUES ('shop', 1, 'orders', 'nodes', 0, 'make');"
         ))
         .unwrap();
     connection

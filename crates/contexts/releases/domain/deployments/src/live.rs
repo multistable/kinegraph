@@ -64,6 +64,11 @@ impl Live {
         self.revisions.get(workflow.as_str())
     }
 
+    /// Retires `workflow`: it has no live revision after.
+    pub(crate) fn remove(&mut self, workflow: &WorkflowName) {
+        self.revisions.remove(workflow.as_str());
+    }
+
     /// Makes `revision` the live revision of its workflow.
     pub(crate) fn insert(&mut self, revision: &Revision) {
         self.revisions.insert(

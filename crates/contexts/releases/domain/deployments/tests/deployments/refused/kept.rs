@@ -2,7 +2,7 @@
 //! A revision stated by its digest, as the texts that were kept under it: what the second stage makes of them where they are not that revision's, or where the check refuses one of its manifests now; and the same texts, replaced while live.
 
 use graphs::WorkflowName;
-use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy, make};
+use kinegraph_deployments::{Given, Kept, Live, Prune, Stated, Unmade, deploy, make};
 use releases::AloneReason;
 use serde_json::{Value, json};
 
@@ -18,6 +18,7 @@ fn stated_as(found: &Kept, given: Kept) -> Result<(), Unmade> {
             by_digest("refunds", found.digest.as_str()),
         ],
         manifests: Vec::new(),
+        prune: Prune::Leave,
     };
     deploy(&stated, &Live::default(), &[given]).map(|_| ())
 }
@@ -123,6 +124,7 @@ fn a_kept_manifest_that_the_check_refuses_now_is_left_out_alone() {
     let stated = Given {
         stated: vec![by_digest("refunds", found.digest.as_str())],
         manifests: Vec::new(),
+        prune: Prune::Leave,
     };
     let expected: Vec<AloneReason> = (findings(&named, &[ship]).into_iter())
         .map(|finding| AloneReason::DocumentRefused {
@@ -186,7 +188,7 @@ fn texts_that_are_not_read_as_the_revision_are_astray_wherever_they_are_read() {
         });
         assert_eq!(stated_as(&given, given.clone()), expected, "{given:?}");
         assert_eq!(
-            make(&Live::read([&given]), [replacing.clone()]).map(|_| ()),
+            make(&Live::read([&given]), [replacing.clone()], Prune::Leave).map(|_| ()),
             expected,
             "{given:?}"
         );
@@ -215,6 +217,7 @@ fn kept_texts_that_pass_the_check_and_make_another_digest_are_astray() {
     let stated = Given {
         stated: vec![by_digest("refunds", given.digest.as_str())],
         manifests: Vec::new(),
+        prune: Prune::Leave,
     };
     let replacing = revision(&paying("refunds", &json!(2)), &[pay("Pay an order.")]);
 
@@ -226,7 +229,7 @@ fn kept_texts_that_pass_the_check_and_make_another_digest_are_astray() {
             revision: given.digest.clone(),
         })
     );
-    assert!(make(&Live::read([&given]), [replacing]).is_ok());
+    assert!(make(&Live::read([&given]), [replacing], Prune::Leave).is_ok());
 }
 
 /// A revision kept with no manifest of a kind that its document names, under the digest that its texts make, is that revision as it was kept: stated by its digest, its document is refused at the node of that kind, by the check's own finding.
@@ -242,6 +245,7 @@ fn a_revision_kept_with_no_manifest_of_a_kind_that_it_names_is_refused_at_its_no
     let stated = Given {
         stated: vec![by_digest("refunds", found.digest.as_str())],
         manifests: Vec::new(),
+        prune: Prune::Leave,
     };
     let expected: Vec<AloneReason> = (findings(&refunds, &[]).into_iter())
         .map(|finding| AloneReason::DocumentRefused {

@@ -3,10 +3,12 @@
 
 use std::num::NonZeroU32;
 
-use graphs::{Digest, KindAndVersion, Name, WorkflowName};
+use std::collections::BTreeMap;
+
+use graphs::{Digest, Instant, KindAndVersion, Name, WorkflowName};
 use kinegraph_releases::{
-    Change, Deploy, DeployReply, Differs, RevisionBody, RevisionReply, StatedWorkflow, Workflow,
-    WorkflowsBody, WorkflowsReply,
+    Change, Deploy, DeployReply, Deployment, Differs, Labels, PlanReply, RevisionBody,
+    RevisionReply, StatedWorkflow, Workflow, WorkflowsBody, WorkflowsReply,
 };
 use serde_json::{Map, Value, json};
 
@@ -65,10 +67,13 @@ pub(crate) fn bare_deploy() -> Deploy {
             document: document(),
         }],
         manifests: None,
+        prune: None,
+        labels: None,
+        evidence: None,
     }
 }
 
-/// Returns a `deploy` with every member given: one workflow by its document, one by its name and a revision's digest written as no digest is, and one manifest.
+/// Returns a `deploy` with every member given: one workflow by its document, one by its name and a revision's digest written as no digest is, one manifest, `prune`, one label, and evidence.
 pub(crate) fn deploy() -> Deploy {
     Deploy {
         workflows: vec![
@@ -81,6 +86,9 @@ pub(crate) fn deploy() -> Deploy {
             },
         ],
         manifests: Some(vec![manifest()]),
+        prune: Some(true),
+        labels: Some(labels()),
+        evidence: Some(evidence()),
     }
 }
 
@@ -104,6 +112,85 @@ pub(crate) fn deploy_reply() -> Option<DeployReply> {
             },
         ],
     })
+}
+
+/// Returns the labels of one name, `commit`, with its text.
+pub(crate) fn labels() -> Labels {
+    Labels::new(BTreeMap::from([(
+        "commit".parse().unwrap(),
+        "4fc4313".to_owned(),
+    )]))
+    .unwrap()
+}
+
+/// Returns evidence of one scenario that passed, as a JSON object.
+pub(crate) fn evidence() -> Map<String, Value> {
+    object(json!({"scenarios": [{"name": "refund", "passed": true}]}))
+}
+
+/// Returns the instant at which the values' deployment was made.
+fn made_at() -> Instant {
+    "2026-12-27T09:30:00.5Z".parse().unwrap()
+}
+
+/// Returns a deployment read back with every member that may be left out given: labels, evidence, and a change of each of the three kinds, or none where a digest of the values is written as none is.
+pub(crate) fn deployment() -> Option<Deployment> {
+    Some(Deployment {
+        number: NonZeroU32::MIN.saturating_add(2),
+        made_by: "listed:ci".to_owned(),
+        made_at: made_at(),
+        prune: true,
+        labels: labels(),
+        evidence: Some(evidence()),
+        changes: vec![
+            Change::Added {
+                workflow: workflow("invoices"),
+                revision: digest(FIRST)?,
+            },
+            Change::Retired {
+                workflow: workflow("orders"),
+            },
+            Change::Changed {
+                workflow: workflow("refunds"),
+                revision: digest(SECOND)?,
+                differs: Differs {
+                    nodes: Vec::new(),
+                    fields: vec!["output".to_owned()],
+                    kinds: Vec::new(),
+                },
+            },
+        ],
+    })
+}
+
+/// Returns a deployment read back that was given no label and no evidence, did not prune and changed nothing.
+pub(crate) fn bare_deployment() -> Deployment {
+    Deployment {
+        number: NonZeroU32::MIN,
+        made_by: "dev".to_owned(),
+        made_at: made_at(),
+        prune: false,
+        labels: Labels::default(),
+        evidence: None,
+        changes: Vec::new(),
+    }
+}
+
+/// Returns a deployment read back that was given evidence of no member.
+pub(crate) fn empty_evidence_deployment() -> Deployment {
+    Deployment {
+        evidence: Some(Map::new()),
+        ..bare_deployment()
+    }
+}
+
+/// Returns what a plan answers whose deployment would retire one workflow.
+pub(crate) fn plan_changes() -> PlanReply {
+    PlanReply::Changes {
+        changes: vec![Change::Retired {
+            workflow: workflow("orders"),
+        }],
+    }
 }
 
 /// Returns what a deployment answers that changed nothing.

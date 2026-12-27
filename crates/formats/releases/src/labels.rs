@@ -69,7 +69,7 @@ impl JsonSchema for LabelName {
         let mut schema = Space::json_schema(generator);
         schema.insert(
             "description".to_owned(),
-            "The name of a run's label, written as a space's name is (principals §1).".into(),
+            "The name of a label, a run's or a deployment's, written as a space's name is (principals §1).".into(),
         );
         schema
     }
@@ -165,7 +165,7 @@ impl JsonSchema for Labels {
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "object",
-            "description": "A run's labels: each name with its text (starts §1). A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+            "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text. A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
             "propertyNames": generator.subschema_for::<LabelName>(),
             "additionalProperties": {"type": "string"},
         })

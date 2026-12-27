@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The calls in a space that the server answers, and what they are answered over.
 //!
-//! The calls in a space are runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, each answered by its route once the judge admitted it, and only there: the one arm of an admitted call in a space hands each its principal, its space and its body. Every route is handed what the server holds once: releases' tables and runs', the map of checked graphs, the waiters of a held `read`, the server's clock and its runner, the very values that the runner is handed, so that a step, or a write of a run's record, wakes a held `read`, and a start reads the graphs that a step reads; and one count of the requests held open, which `read` and `take` count against (API §6).
+//! The calls in a space are runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, `plan` and `deployment`, each answered by its route once the judge admitted it, and only there: the one arm of an admitted call in a space hands each its principal, its space and its body. A `deploy` is handed its principal's name and the server's clock, read once there, as the server takes the request and before the deployment is judged (deployments §5). Every route is handed what the server holds once: releases' tables and runs', the map of checked graphs, the waiters of a held `read`, the server's clock and its runner, the very values that the runner is handed, so that a step, or a write of a run's record, wakes a held `read`, and a start reads the graphs that a step reads; and one count of the requests held open, which `read` and `take` count against (API §6).
 //!
 //! The runner is the local runner or the Temporal runner, as the settings name it (local §1, temporal §1). A start is carried out by either. The worker's three calls are the local runner's alone: a server of the Temporal runner serves none of them, so the judge refuses a request for one as `unknown_route` (API §7.1), and its arm, which no request reaches there, answers the same.
 
@@ -14,10 +14,10 @@ use hyper::body::Bytes;
 use listen::Holds;
 use output::Refusal;
 use principals::Principal;
-use release_calls::answer_deploy;
+use release_calls::{answer_deploy, answer_deployment, answer_plan};
 use requests::problem;
 use run_calls::{answer_read, answer_start};
-use runner::Unavailable;
+use runner::{Clock as _, Unavailable};
 use runner_local::LocalRunner;
 use runner_temporal::TemporalRunner;
 use runs::{RunId, ServerRunner};
@@ -41,6 +41,10 @@ pub(crate) enum AnsweredInSpace {
     Settle,
     /// releases' `deploy`.
     Deploy,
+    /// releases' `plan`.
+    Plan,
+    /// releases' `deployment`.
+    Deployment,
 }
 
 /// The runner that carries out the server's runs: one of the two, as the settings name it.
@@ -138,7 +142,12 @@ impl Served {
                 Some(local) => answer_settle(space, body, local).await,
                 None => problem(Refusal::UnknownRoute),
             },
-            AnsweredInSpace::Deploy => answer_deploy(space, body, &*served.releases).await,
+            AnsweredInSpace::Deploy => {
+                let made_at = served.clock.now();
+                answer_deploy(space, principal.name(), made_at, body, &*served.releases).await
+            }
+            AnsweredInSpace::Plan => answer_plan(space, body, &*served.releases).await,
+            AnsweredInSpace::Deployment => answer_deployment(space, body, &*served.releases).await,
         }
     }
 }

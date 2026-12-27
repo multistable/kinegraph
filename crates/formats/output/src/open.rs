@@ -39,7 +39,7 @@ pub(crate) const CLOSED: [(&str, &str); 4] = [
     ),
 ];
 
-/// The sums under a tag whose page gives a case that holds less than every case of this build does, each with the members that a case of a later build holds and the page's sentence: a later case of each requires those alone, and states the form of every member that every case of this build holds, where it is there. This build makes no such case, so the format states none.
+/// The sums under a tag whose page gives a case that holds less than every case of this build does, each with the members that a case of a later build holds and the page's sentence: a later case of each requires those alone, and states the form of every member that every case of this build holds, where it is there. Of a change, `retired` holds those members alone (deployments §6), so what every case of this build holds is the row's members, and the row keeps a later case to them whatever cases a build makes.
 pub(crate) const LATER_HOLDS: [(&str, &[&str], &str); 1] = [(
     "Change",
     &["change", "workflow"],
@@ -47,12 +47,20 @@ pub(crate) const LATER_HOLDS: [(&str, &[&str], &str); 1] = [(
 )];
 
 /// The sums under a tag whose page gives a reader of a later case a member that not every case of this build holds, each with the member, the later case's description, and the member's, which says the page's sentence: a later case of each states the member, in the form that the cases that hold it state, and does not require it. Where [`LATER_HOLDS`] says what a later case must hold, where that is less than every case holds, this says what it may state beside it.
-pub(crate) const LATER_STATES: [(&str, &str, &str, &str); 1] = [(
-    "Run",
-    "ended_at",
-    "Of a case that a later build adds: the members that every case holds, and `ended_at` where the run has ended.",
-    "The instant at which the run ended, where it has ended. A reader that does not know the status reads this member: the run has ended where it is there, and is live otherwise (record §2, §3).",
-)];
+pub(crate) const LATER_STATES: [(&str, &str, &str, &str); 2] = [
+    (
+        "Run",
+        "ended_at",
+        "Of a case that a later build adds: the members that every case holds, and `ended_at` where the run has ended.",
+        "The instant at which the run ended, where it has ended. A reader that does not know the status reads this member: the run has ended where it is there, and is live otherwise (record §2, §3).",
+    ),
+    (
+        "Change",
+        "revision",
+        "Of a case that a later build adds: the members that every case holds, and `revision` where it names one.",
+        "The revision that the change names, where it names one. A reader that does not know the word by which a change says which of the three it is (§6), its `change` (API §7.2), takes what is live from the change alone: the revision that it names, and none where it names none (deployments §7).",
+    ),
+];
 
 /// The description of the case that a sum takes of a later build.
 const LATER_CASE: &str = "Of a case that a later build adds: the members that every case holds.";

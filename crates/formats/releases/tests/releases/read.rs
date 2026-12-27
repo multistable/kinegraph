@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a server reads of the calls of releases: the body of `deploy`, read once its schema has passed it (API §7.2, deployments §2).
+//! What a server reads of the calls of releases: the body of `deploy`, which `plan` takes too, and the body of `deployment`, each read once its schema has passed it (API §7.2, deployments §2).
 
-use kinegraph_releases::Deploy;
+use kinegraph_releases::{Deploy, DeploymentBody};
 use serde_json::{Value, json};
 
 use crate::values::{self, written};
@@ -34,5 +34,39 @@ fn each_deploy_that_its_schema_passes_is_read_and_reads_back_as_it_was_written()
             Some(body.clone()),
             "{body}"
         );
+    }
+}
+
+/// The body of `deployment` is read from an object of its number alone, and a number written with a zero fraction is that number (types §2.6).
+///
+/// Scenario: bodies of `deployment` are read: `number` 1, 4,294,967,295 and 2.0; 0, 4,294,967,296, 1.5, a text, no number, and a number with a second member.
+///
+/// Expected behavior:
+/// - the first three are read as 1, 4,294,967,295 and 2;
+/// - the rest are refused.
+#[test]
+fn a_deployment_s_number_is_read_as_the_whole_number_that_it_is() {
+    let read = |body: Value| serde_json::from_value::<DeploymentBody>(body).ok();
+
+    for (body, number) in [
+        (json!({"number": 1}), 1),
+        (json!({"number": 4_294_967_295_u32}), 4_294_967_295),
+        (json!({"number": 2.0}), 2),
+    ] {
+        assert_eq!(
+            read(body.clone()).map(|body| body.number.get()),
+            Some(number),
+            "{body}"
+        );
+    }
+    for body in [
+        json!({"number": 0}),
+        json!({"number": 4_294_967_296_u64}),
+        json!({"number": 1.5}),
+        json!({"number": "1"}),
+        json!({}),
+        json!({"number": 1, "workflow": "orders"}),
+    ] {
+        assert_eq!(read(body.clone()), None, "{body}");
     }
 }

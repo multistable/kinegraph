@@ -15,7 +15,7 @@ use check::{LockFile, Manifest, ManifestFindings, Named, Parsed, check, check_ma
 use graphs::{Digest, Finding, KindAndVersion, WorkflowName};
 use releases::{AloneReason, GivenReason, Refusal};
 
-use crate::{Live, Made, Revision, Unchecked, make};
+use crate::{Live, Made, Prune, Revision, Unchecked, make};
 
 /// What a deployment is given (deployments §2): the workflows that it states, and the manifests of the kinds that its documents name, each as the check parsed it.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,6 +24,8 @@ pub struct Given {
     pub stated: Vec<Stated>,
     /// The manifests, in the order given.
     pub manifests: Vec<Parsed>,
+    /// Whether it prunes. No stage judges it: it says what the deployment makes (deployments §5).
+    pub prune: Prune,
 }
 
 /// A workflow that a deployment states, in one of two ways (deployments §2).
@@ -84,7 +86,7 @@ pub fn deploy(given: &Given, live: &Live, kept: &[Kept]) -> Result<Made, Unmade>
     let (lock_file, found) =
         first(given, kept).map_err(|reasons| Unmade::Refused(Refusal::Given { reasons }))?;
     let revisions = alone(&lock_file, &found)?;
-    make(live, revisions)
+    make(live, revisions, given.prune)
 }
 
 /// Returns the lock file of the manifests given and each workflow stated, found; or every reason of the first stage, in the order of deployments §8.

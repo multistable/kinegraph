@@ -15,7 +15,7 @@ use crate::racing::{inside, raced};
 use crate::shared::PATIENT;
 
 /// The counts of SQLite's steps on a keeper's connection after which another keeps from inside the keep: from its first step to past its last, since the keep of one revision runs about 120 of them.
-const STEPS: RangeInclusive<usize> = 1..=150;
+const STEPS: RangeInclusive<usize> = 1..=300;
 
 /// Two deployments kept at once over one `after` make one deployment.
 ///

@@ -24,11 +24,12 @@ use crate::starting::{
     IN_PRODUCTION, development, migrated_in, production, refusal, refused_in, served_and_stopped,
 };
 
-/// The program's three moves, in their order.
-const MOVES: [&str; 3] = [
+/// The program's four moves, in their order.
+const MOVES: [&str; 4] = [
     releases_sqlite::MAKE_TABLES,
     runs_sqlite::MAKE_TABLES,
     runs_sqlite::MAKE_RUNNER_TABLE,
+    releases_sqlite::KEEP_DEPLOYMENTS,
 ];
 
 /// Returns the store in the file at `data`, opened by `kinegraph-store`'s `migrate` with the program's moves, which moves nothing where the store is at the program's version.
@@ -171,7 +172,7 @@ fn a_server_writes_its_runner_into_a_store_that_holds_none() {
 ///
 /// Expected behavior:
 /// - standard output is the line of the refusal `store_refused` with `other_runner` alone, nothing on standard error, and exit 4, `refused`, each time;
-/// - each store is at version 3 and names `temporal`;
+/// - each store is at version 4 and names `temporal`;
 /// - each store holds the bytes that it held before the start, and the one in the rollback journal says so in its header after the start.
 #[test]
 fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_what_it_holds() {
@@ -220,7 +221,7 @@ fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_wh
         if *at == &in_the_journal {
             assert_eq!(journal(data), [1, 1]);
         }
-        assert_eq!(version(data), 3, "{words:?}");
+        assert_eq!(version(data), 4, "{words:?}");
         assert_eq!(runner(data), Some("temporal".to_owned()), "{words:?}");
     }
 }
@@ -230,7 +231,7 @@ fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_wh
 /// Scenario: `migrate` is run in an empty folder; the Temporal runner is written into the store that it made; `migrate` is run again; then `migrate` is run on a store at version 2 that keeps a run.
 ///
 /// Expected behavior:
-/// - each exits 0; the second finds the store at 3 and leaves it there, and the third finds its store at 2 and leaves it at 3;
+/// - each exits 0; the second finds the store at 4 and leaves it there, and the third finds its store at 2 and leaves it at 4;
 /// - the store names no runner after the first, and `temporal` after the second;
 /// - the older store names `local`.
 #[test]
@@ -251,13 +252,13 @@ fn migrate_writes_no_runner_of_its_own_and_its_move_names_the_local_runner_where
     assert_eq!(after_first, None);
     assert!(second.status.success(), "{second:?}");
     assert!(
-        result(&second).contains(r#""result":{"left":3,"found":3}"#),
+        result(&second).contains(r#""result":{"left":4,"found":4}"#),
         "{second:?}"
     );
     assert_eq!(runner(&data), Some("temporal".to_owned()));
     assert!(third.status.success(), "{third:?}");
     assert!(
-        result(&third).contains(r#""result":{"left":3,"found":2}"#),
+        result(&third).contains(r#""result":{"left":4,"found":2}"#),
         "{third:?}"
     );
     assert_eq!(runner(&older_data), Some("local".to_owned()));
@@ -269,7 +270,7 @@ fn migrate_writes_no_runner_of_its_own_and_its_move_names_the_local_runner_where
 ///
 /// Expected behavior:
 /// - it listens, and ends when it is stopped;
-/// - the store is at version 3, and names `local`.
+/// - the store is at version 4, and names `local`.
 #[test]
 fn a_development_server_moves_an_older_store_with_a_run_and_serves_it_as_the_local_runner_s() {
     let at = folder("runners-older-with-a-run");
@@ -278,7 +279,7 @@ fn a_development_server_moves_an_older_store_with_a_run_and_serves_it_as_the_loc
     let stopped = served_and_stopped(&at, &DEVELOPMENT);
 
     assert!(stopped);
-    assert_eq!(version(&data), 3);
+    assert_eq!(version(&data), 4);
     assert_eq!(runner(&data), Some("local".to_owned()));
 }
 
@@ -359,7 +360,7 @@ fn a_server_of_the_temporal_runner_does_not_start_on_a_store_that_the_local_runn
 
 /// A store at the program's version that keeps a run and names no runner, as where a run was written into it by a build before the runner's table, was the local runner's: a server of the Temporal runner does not start on it, and writes no runner into it; one of the local runner serves it, and names it its own.
 ///
-/// Scenario: `migrate` makes development's store, at version 3, naming no runner; a run is started in it through runs' adapter, which writes no runner; a server of the Temporal runner, reached where nothing listens, is started over it; then a server of the local runner, stopped once it listens.
+/// Scenario: `migrate` makes development's store, at version 4, naming no runner; a run is started in it through runs' adapter, which writes no runner; a server of the Temporal runner, reached where nothing listens, is started over it; then a server of the local runner, stopped once it listens.
 ///
 /// Expected behavior:
 /// - the first writes the line of the refusal `store_refused` with `other_runner` alone, nothing on standard error, and exits 4, `refused`, and the store names no runner after it;

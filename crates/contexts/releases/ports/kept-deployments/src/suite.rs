@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: it reads back what it keeps as it was kept, numbers the deployments of each space from 1 with no gap, keeps one only over the number that it was judged against, and orders names by their bytes.
+//! The suite that each adapter of the port passes: it reads back what it keeps as it was kept, numbers the deployments of each space from 1 with no gap, keeps one only over the number that it was judged against, orders names by their bytes, retires what a deployment retires, and reads each deployment back whole by its number.
 
 mod revisions;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::{NonZeroU8, NonZeroU32};
 
 use access::Space;
 use deployments::Kept;
-use graphs::{Digest, WorkflowName};
-use releases::Workflow;
+use graphs::{Digest, Instant, WorkflowName};
+use releases::{Change, Labels, Workflow};
+use serde_json::{Map, Value, json};
 
 use self::revisions::Revisions;
 use crate::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
@@ -39,6 +40,10 @@ pub enum Clause {
     Workflows,
     /// The live revision of one workflow is answered by its digest, the one that `live` and `workflows` give for it, whichever of its revisions kept is live; none where the space has no live revision of the workflow, as of a name that begins the names of two of its workflows, or of one live in another space alone.
     LiveOf,
+    /// A workflow of a `retired` change has no live revision after the deployment: `live` and `live_of` give none of it, `workflows` lists it with none, and its revisions stay kept (deployments §1, §5).
+    Retired,
+    /// Each deployment is read back by its number as it was kept: who made it and when, whether it pruned, its labels, its evidence, an empty object among them, and its changes; and none for a number that names no deployment of the space (deployments §5).
+    Whole,
 }
 
 /// Why [`suite`] does not pass: how an adapter breaks a clause of the port, in the state that the suite arranged; or, at a clause whose workflows' names the suite makes, that a text of its own is no workflow's name.
@@ -54,7 +59,7 @@ pub enum Broken {
 
 /// Holds an adapter to each clause of the port, in order, and returns why it does not pass at the first clause where it does not: how the adapter breaks it, or that the suite cannot make a workflow's name of its own there.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, and then one in `other`.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, then one in `other`, and then a fifth in `space`, which retires a workflow.
 ///
 /// # Errors
 ///
@@ -75,7 +80,9 @@ pub async fn suite(
     empty(adapter, other, &kept, Clause::Apart).await?;
     each_space(adapter, space, other, &kept).await?;
     workflows(adapter, space, &kept).await?;
-    live_of(adapter, space, other, &kept, changed).await
+    live_of(adapter, space, other, &kept, changed).await?;
+    retired(adapter, space, &kept).await?;
+    whole(adapter, space, other, &kept).await
 }
 
 /// What the suite reads of `space` while the later revision of `orders` is live, which is not the first revision of it kept: what `live` gave, with what `workflows` and `live_of` of `orders` answered, held to [`Clause::LiveOf`] once the clauses before it pass.
@@ -331,6 +338,101 @@ async fn live_of(
     )
 }
 
+/// Holds a fifth deployment in `space`, which prunes and retires `re-run`, to [`Clause::Retired`].
+async fn retired(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let clause = Clause::Retired;
+    let fifth = adapter.keep(space, &retiring(kept)).await;
+    numbers(fifth, Ok(number(5)), clause)?;
+    let live = read(adapter.live(space).await, clause)?;
+    let of_rerun = read(adapter.live_of(space, &kept.rerun.workflow).await, clause)?;
+    let listed = read(adapter.workflows(space, None, NonZeroU8::MAX).await, clause)?;
+    let found = read(
+        adapter.revisions(space, &asked(&[&kept.rerun])).await,
+        clause,
+    )?;
+    same(
+        &(live, of_rerun, listed, found),
+        &(
+            standing(Some(5), &[&kept.orders, &kept.refunds]),
+            None,
+            vec![
+                workflow(&kept.orders),
+                Workflow {
+                    name: kept.rerun.workflow.clone(),
+                    revision: None,
+                },
+                workflow(&kept.refunds),
+            ],
+            vec![kept.rerun.clone()],
+        ),
+        clause,
+    )
+}
+
+/// Holds each deployment that the suite kept to [`Clause::Whole`]: the five of `space` and the one of `other`, each read back by its number, and none past the last of each space.
+async fn whole(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    other: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let clause = Clause::Whole;
+    let mut read_back = Vec::new();
+    let mut expected = Vec::new();
+    for (in_space, at, deployment) in kept_by_the_suite(space, other, kept) {
+        read_back.push(read(
+            adapter.deployment(in_space, number(at)).await,
+            clause,
+        )?);
+        expected.push(Some(whole_of(&deployment, number(at))));
+    }
+    for (in_space, past) in [(space, 6), (other, 2)] {
+        read_back.push(read(
+            adapter.deployment(in_space, number(past)).await,
+            clause,
+        )?);
+        expected.push(None);
+    }
+    same(&read_back, &expected, clause)
+}
+
+/// Returns each deployment that the suite keeps, with its space and its number, in the order kept.
+fn kept_by_the_suite<'s>(
+    space: &'s Space,
+    other: &'s Space,
+    kept: &Revisions,
+) -> Vec<(&'s Space, u32, Deployment)> {
+    vec![
+        (
+            space,
+            1,
+            over(0, &[&kept.refunds, &kept.orders, &kept.rerun]),
+        ),
+        (space, 2, over(1, &[])),
+        (space, 3, over(2, &[&kept.changed])),
+        (space, 4, over(3, &[&kept.orders_again])),
+        (other, 1, over(0, &[&kept.changed])),
+        (space, 5, retiring(kept)),
+    ]
+}
+
+/// Returns `deployment` as it is read back under `number`.
+fn whole_of(deployment: &Deployment, number: NonZeroU32) -> releases::Deployment {
+    releases::Deployment {
+        number,
+        made_by: deployment.made_by.clone(),
+        made_at: deployment.made_at,
+        prune: deployment.prune,
+        labels: deployment.labels.clone(),
+        evidence: deployment.evidence.clone(),
+        changes: deployment.changes.clone(),
+    }
+}
+
 /// Returns what was read, or how it was not read, as [`Broken::Unavailable`] or [`Broken::Unreadable`] at `clause`.
 fn read<T>(answer: Result<T, NotRead>, clause: Clause) -> Result<T, Broken> {
     answer.map_err(|not_read| match not_read {
@@ -366,11 +468,67 @@ fn number(number: u32) -> NonZeroU32 {
     NonZeroU32::MIN.saturating_add(number.saturating_sub(1))
 }
 
-/// Returns a deployment over the deployment numbered `after`, or over none where it is 0, that made `live` live.
+/// Returns a deployment over the deployment numbered `after`, or over none where it is 0, that made `live` live, each revision as a change of its workflow, the changes in the order of their workflows' names, as a deployment makes them, and that did not prune.
+///
+/// Each is made by its own principal, at its own instant, a millisecond and `after` seconds past one instant. The first is given a label and evidence that holds a text past ASCII, one past the basic plane, a number with a fraction and an object in a list; the second is given evidence of no member; the others are given neither.
 fn over(after: u32, live: &[&Kept]) -> Deployment {
+    let (labels, evidence) = match after {
+        0 => (
+            ("commit".parse().ok())
+                .and_then(|name| Labels::new(BTreeMap::from([(name, "4fc4313".to_owned())])))
+                .unwrap_or_default(),
+            object(
+                json!({"note": "é 𝄞", "scenarios": [{"name": "refund", "passed": true, "seconds": 0.25}]}),
+            ),
+        ),
+        1 => (Labels::default(), Some(Map::new())),
+        _ => (Labels::default(), None),
+    };
     Deployment {
         after: NonZeroU32::new(after),
+        made_by: format!("listed:deployer-{after}"),
+        made_at: made_at(after),
+        prune: false,
+        labels,
+        evidence,
         live: live.iter().map(|&kept| kept.clone()).collect(),
+        changes: (live.iter())
+            .map(|kept| (kept.workflow.as_str(), kept))
+            .collect::<BTreeMap<_, _>>()
+            .into_values()
+            .map(|kept| Change::Added {
+                workflow: kept.workflow.clone(),
+                revision: kept.digest.clone(),
+            })
+            .collect(),
+    }
+}
+
+/// Returns the fifth deployment of the space, over the fourth, which prunes and retires `re-run`, and makes nothing live.
+fn retiring(kept: &Revisions) -> Deployment {
+    Deployment {
+        prune: true,
+        changes: vec![Change::Retired {
+            workflow: kept.rerun.workflow.clone(),
+        }],
+        ..over(4, &[])
+    }
+}
+
+/// Returns the instant at which the deployment over `after` was made: a millisecond and `after` seconds past one instant.
+fn made_at(after: u32) -> Instant {
+    let first: Option<Instant> = "2026-12-27T09:30:00.001Z".parse().ok();
+    first.map_or_else(
+        || Instant::of(std::time::UNIX_EPOCH),
+        |first| first.later_by(std::time::Duration::from_secs(u64::from(after))),
+    )
+}
+
+/// Returns `value` as an object, or none where it is no object.
+fn object(value: Value) -> Option<Map<String, Value>> {
+    match value {
+        Value::Object(object) => Some(object),
+        _ => None,
     }
 }
 

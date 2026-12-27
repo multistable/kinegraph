@@ -3,7 +3,7 @@
 
 use check::LockFile;
 use graphs::{KindAndVersion, Name, WorkflowName};
-use kinegraph_deployments::{Kept, Live, Revision, Unmade, make};
+use kinegraph_deployments::{Kept, Live, Prune, Revision, Unmade, make};
 use releases::{Change, Differs};
 use serde_json::{Value, json};
 
@@ -16,7 +16,7 @@ fn across_lines(value: &Value) -> String {
 
 /// Returns the changes that `make` makes of `stated` over `live`.
 fn changes(live: &Live, stated: &Revision) -> Result<Vec<Change>, Unmade> {
-    make(live, [stated.clone()]).map(|made| made.changes().to_vec())
+    make(live, [stated.clone()], Prune::Leave).map(|made| made.changes().to_vec())
 }
 
 /// A revision given as the texts that it was kept as is live as the revision that was kept is, and what differs where another replaces it is read from those texts as it is from the revision.
@@ -127,7 +127,7 @@ fn a_live_text_is_read_only_where_it_is_replaced() {
     ]);
     let changed = revision(&document("orders", &json!(2)), &[]);
 
-    let made = make(&live, [changed.clone()]).unwrap();
+    let made = make(&live, [changed.clone()], Prune::Leave).unwrap();
 
     assert_eq!(
         made.changes(),
@@ -249,10 +249,17 @@ fn replaced_live_texts_not_of_their_digest_are_kept_astray() {
         manifests_as(&[pay("Pay an order, once.")]),
     ];
 
-    assert!(make(&Live::read([&orders, &good]), [stated.clone()]).is_ok());
+    assert!(
+        make(
+            &Live::read([&orders, &good]),
+            [stated.clone()],
+            Prune::Leave
+        )
+        .is_ok()
+    );
     for kept in &astray {
         assert_eq!(
-            make(&Live::read([&orders, kept]), [stated.clone()]),
+            make(&Live::read([&orders, kept]), [stated.clone()], Prune::Leave),
             Err(Unmade::KeptAstray {
                 workflow: WorkflowName::written("refunds").unwrap(),
                 revision: digest.clone(),
@@ -265,7 +272,7 @@ fn replaced_live_texts_not_of_their_digest_are_kept_astray() {
         ..orders.clone()
     };
     assert_eq!(
-        make(&Live::read([&elsewhere]), [stated]),
+        make(&Live::read([&elsewhere]), [stated], Prune::Leave),
         Err(Unmade::KeptAstray {
             workflow: WorkflowName::written("refunds").unwrap(),
             revision: orders.digest,
