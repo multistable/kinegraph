@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The folder `refunds` holds what the session's steps read: a document of the workflow `refunds`, which names one kind of its own, `refunds.refund@1`, the lock file that holds that kind's manifest, and a scenario of the document. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds; a step that asks a server asks one that the test runs in development, about the space `dev`.
+//! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
 
 use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
 
+use crate::built::example;
 use crate::running::{DEVELOPMENT, Running};
 use crate::shared::folder;
 
@@ -28,10 +29,6 @@ const DOCUMENT: &str = r#"{
   "edges": [{"from": "start", "to": "refund"}],
   "output": {"refund_id": {"$expr": "steps.refund.output.refund_id"}}
 }
-"#;
-
-/// The folder's lock file: the manifest of `refunds.refund@1`.
-const LOCK_FILE: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"refunds.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string","description":"The order to refund.","x-takes":"expression"}},"required":["order_id"],"additionalProperties":false,"description":"What a refund takes."},"ports":{"main":{"schema":{"type":"object","properties":{"refund_id":{"type":"string","description":"The refund's id."}},"required":["refund_id"],"description":"What a refund gives."}}},"failures":{},"examples":[{"with":{"order_id":"o1"},"port":"main","output":{"refund_id":"r1"}}]}]}
 "#;
 
 /// The folder's scenario: an order refunded, its refund answered by the kind's first example.
@@ -81,11 +78,14 @@ fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
 
 /// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
 ///
-/// Scenario: a folder holds the folder `refunds`, with its document, its lock file and its scenario, and a server runs in development; from the first folder, `check refunds` is given, then `test refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`.
+/// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario, and a server runs in development; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`.
 ///
 /// Expected behavior:
-/// - `check refunds` answers `ok`, `true`, of `kinegraph check`, with `documents` 1, the one document that the folder holds, and exits 0;
-/// - `test refunds` answers `ok`, `true`, of `kinegraph test`, with `passed` 1, the one scenario that the folder holds, and exits 0;
+/// - `kinds lock refunds` answers `ok`, `true`, with the lock file's path as a line carries it, the count 1 and `written` true, and exits 0;
+/// - `check refunds` answers with `documents` 1, and `test refunds` with `passed` 1, each `ok` and exiting 0;
+/// - `kinds lock refunds --check` answers with the count 1 and `written` false;
+/// - `kinds list refunds` answers with one item, `refunds.refund` at `1`, an effect, `Refund an order.`, from the lock file, with no `next`;
+/// - `kinds show refunds.refund@1 refunds` answers with the manifest that the lock file holds, and the digest that the list gave.
 /// - `releases deploy refunds` answers `ok`, `true`, with the deployment numbered 1, which added `refunds`, and exits 0;
 /// - `releases deployment 1` answers `ok`, `true`, untrusted, with the deployment numbered 1 and its evidence, the one scenario passed, and exits 0.
 #[test]
@@ -93,13 +93,28 @@ fn an_author_s_first_session() {
     let session = folder("an_author_s_first_session");
     let refunds = session.join("refunds");
     std::fs::create_dir(&refunds).unwrap();
+    let project = format!(
+        "project = 1\n\n[[workers]]\ncommand = [{}]\n",
+        serde_json::to_string(&example("refunds_worker", "kinegraph")).unwrap()
+    );
+    std::fs::write(refunds.join("kinegraph.toml"), project).unwrap();
     std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
-    std::fs::write(refunds.join("kinds.lock.json"), LOCK_FILE).unwrap();
     std::fs::write(refunds.join("refunds.scenario.json"), SCENARIO).unwrap();
+    let lock_file = std::fs::canonicalize(&refunds)
+        .unwrap()
+        .join("kinds.lock.json");
+    let carried = cli_runtime::cut_path(&lock_file);
+    let locked = |written: bool| json!({"path": carried, "count": 1, "written": written});
     std::fs::create_dir(session.join("server")).unwrap();
     let (_running, address) = Running::ready_in(&session.join("server"), &DEVELOPMENT);
     let server = format!("http://{address}");
     let steps = [
+        Step {
+            words: &["kinds", "lock", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds lock", "result": locked(true)}),
+            exit: 0,
+        },
         Step {
             words: &["check", "refunds"],
             asks: false,
@@ -110,6 +125,24 @@ fn an_author_s_first_session() {
             words: &["test", "refunds"],
             asks: false,
             holds: json!({"ok": true, "command": "kinegraph test", "result": {"passed": 1}}),
+            exit: 0,
+        },
+        Step {
+            words: &["kinds", "lock", "refunds", "--check"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds lock", "result": locked(false)}),
+            exit: 0,
+        },
+        Step {
+            words: &["kinds", "list", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds list"}),
+            exit: 0,
+        },
+        Step {
+            words: &["kinds", "show", "refunds.refund@1", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds show"}),
             exit: 0,
         },
         Step {
@@ -126,6 +159,7 @@ fn an_author_s_first_session() {
         },
     ];
 
+    let mut lines = Vec::new();
     for step in steps {
         let asked = ["--server", server.as_str(), "--space", "dev"];
         let asked = if step.asks { &asked[..] } else { &[] };
@@ -143,5 +177,97 @@ fn an_author_s_first_session() {
             .collect();
         assert_eq!(Value::Object(holds), step.holds, "{:?}: {line}", step.words);
         assert_eq!(exit, Some(step.exit), "{:?}", step.words);
+        lines.push(line);
     }
+    let (listed, shown) = (&lines[4]["result"], &lines[5]["result"]);
+    let item = &listed["kinds"][0];
+    assert_eq!(listed["kinds"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        [
+            &item["kind"],
+            &item["version"],
+            &item["shape"],
+            &item["description"],
+            &item["from"]
+        ],
+        ["refunds.refund", "1", "effect", "Refund an order.", "lock"]
+    );
+    assert_eq!(listed.get("next"), None);
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(&lock_file).unwrap()).unwrap();
+    assert_eq!(
+        (&shown["manifest"], &shown["digest"]),
+        (&written["kinds"][0], &item["digest"])
+    );
+}
+
+/// Returns the manifest of the effect `kind` at version 1, which says `description`, as a lock file lists it.
+fn effect(kind: &str, description: &str) -> String {
+    format!(
+        r#"{{"manifest":1,"kind":"{kind}","version":"1","shape":"effect","description":"{description}","config":{{"type":"object","additionalProperties":false}},"ports":{{"main":{{"schema":{{"type":"object"}}}}}}}}"#
+    )
+}
+
+/// `kinds show`, through the program, writes its result whole to the file of `--out`, as one JSON value, and its line holds the file in place of the result; a manifest that does not fit the line gives its digest and where it comes from alone, with `result_cut`.
+///
+/// Scenario: a folder `shown` holds a lock file of `shop.short@1` and of `shop.long@1`, whose description is 20,000 characters; from the folder above it, `kinds show shop.short@1 shown --out shown.json` is given, then `kinds show shop.long@1 shown`.
+///
+/// Expected behavior:
+/// - the first exits 0, and its result holds `out`, the file as the system resolves it, `bytes`, the file's size, and `sha256`, a digest, and nothing else; the file holds one JSON value, the manifest whole, its `digest` and `from` `lock`;
+/// - the second exits 0, with `result_cut` `true`, and its result holds `digest` and `from` `lock` alone.
+#[test]
+fn kinds_show_writes_its_out_file_and_cuts_a_manifest_that_does_not_fit() {
+    let session = folder("kinds_show_out_and_cut");
+    let shown = session.join("shown");
+    std::fs::create_dir(&shown).unwrap();
+    let short = effect("shop.short", "Short.");
+    let long = effect("shop.long", &"d".repeat(20_000));
+    std::fs::write(
+        shown.join("kinds.lock.json"),
+        format!("{{\"lock\":1,\"kinds\":[{long},{short}]}}\n"),
+    )
+    .unwrap();
+
+    let (out, out_exit) = ran(
+        &[
+            "kinds",
+            "show",
+            "shop.short@1",
+            "shown",
+            "--out",
+            "shown.json",
+        ],
+        &session,
+    );
+    let (cut, cut_exit) = ran(&["kinds", "show", "shop.long@1", "shown"], &session);
+
+    let file = std::fs::canonicalize(&session).unwrap().join("shown.json");
+    let bytes = std::fs::read(&file).unwrap();
+    let result = out["result"].as_object().unwrap();
+    assert_eq!(out_exit, Some(0));
+    assert_eq!(
+        (&result["out"], &result["bytes"], result.len()),
+        (&json!(file.to_string_lossy()), &json!(bytes.len()), 3)
+    );
+    let sha256 = result["sha256"].as_str().unwrap();
+    assert!(
+        sha256.starts_with("sha256:") && sha256.len() == 71,
+        "{sha256}"
+    );
+    let whole: Value = serde_json::from_slice(&bytes).unwrap();
+    let manifest: Value = serde_json::from_str(&short).unwrap();
+    assert_eq!(
+        (
+            &whole["manifest"],
+            &whole["from"],
+            whole["digest"].is_string()
+        ),
+        (&manifest, &json!("lock"), true)
+    );
+    assert_eq!((cut_exit, &cut["result_cut"]), (Some(0), &json!(true)));
+    let result = cut["result"].as_object().unwrap();
+    assert_eq!(
+        (result.len(), &result["from"], result["digest"].is_string()),
+        (2, &json!("lock"), true)
+    );
 }

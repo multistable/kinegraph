@@ -6,5 +6,5 @@ mod file;
 mod folder;
 
 pub use cut::{carried, cut, cut_path};
-pub use file::{NotText, file_text, file_text_within, read_within, resolved};
+pub use file::{NotText, file_text, file_text_within, file_toml, read_within, resolved};
 pub use folder::{path_judged, read_in_folder, read_taken, same_file};

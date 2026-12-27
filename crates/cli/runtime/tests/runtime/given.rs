@@ -4,11 +4,14 @@
 use std::cell::Cell;
 use std::fs::Permissions;
 use std::io::{self, Read};
+use std::num::NonZeroU32;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use kinegraph_cli_runtime::{NotText, file_text, file_text_within, read_within, resolved};
+use kinegraph_cli_runtime::{
+    NotText, file_text, file_text_within, file_toml, read_within, resolved,
+};
 use output::{FileUnreadable, NoFile};
 
 /// Returns the folder of these tests' files, made where it is not there.
@@ -156,4 +159,38 @@ fn a_stream_that_fails_after_some_bytes_is_said_by_its_failure() {
     let failed = read_within(Failing { gave: false }, 64).unwrap_err();
 
     assert_eq!(failed.to_string(), "the disk is gone");
+}
+
+/// A file of TOML is read as its table, its keys in the order written; a text that is no TOML says where it stops being TOML, by its line and its column in code points.
+///
+/// Scenario: `file_toml` reads a file that writes `project = 1` and then `[[workers]]` with a `command`; then a file whose first line ends at a carriage return and a line feed, its second at a line feed, and whose third writes `"é" = ` and nothing after it; then a file that is not there.
+///
+/// Expected behavior:
+/// - the first is a table of `project` and then `workers`, in that order;
+/// - the second is `file_unreadable` of `not_toml`, at line 3, column 7, after the `é` that counts as one, where the value is missing, with its path;
+/// - the third is `no_file`, with its path.
+#[test]
+fn a_file_of_toml_is_read_as_its_table_and_otherwise_says_where_it_stops() {
+    let toml = written(
+        "project.toml",
+        b"project = 1\n\n[[workers]]\ncommand = [\"./worker\"]\n",
+    );
+    let broken = written("broken.toml", "a = 1\r\nb = 2\n\"\u{e9}\" = ".as_bytes());
+    let gone = folder().join("gone.toml");
+
+    let table = file_toml(&toml).unwrap();
+    let keys: Vec<&String> = table.keys().collect();
+    assert_eq!(keys, ["project", "workers"]);
+    assert_eq!(
+        file_toml(&broken),
+        Err(NotText::Unreadable(FileUnreadable::NotToml {
+            path: at(&broken),
+            line: NonZeroU32::new(3).unwrap(),
+            column: NonZeroU32::new(7).unwrap(),
+        }))
+    );
+    assert_eq!(
+        file_toml(&gone),
+        Err(NotText::NoFile(NoFile { path: at(&gone) }))
+    );
 }

@@ -45,6 +45,7 @@
 {"row":"code","id":"4eda3e0d9f","name":"approval.render_failed"}
 {"row":"code","id":"500b649203","name":"expectation.send_missing"}
 {"row":"code","id":"507ea3ad2e","name":"sim.node.parked"}
+{"row":"code","id":"50f15657ad","name":"workflow_not_found"}
 {"row":"code","id":"53075e1407","name":"v4/config/skill-tool-by-hand"}
 {"row":"code","id":"53c09038e2","name":"fuzz.input_falsified"}
 {"row":"code","id":"5466bda3eb","name":"workflow_call.arguments_schema_violation"}
@@ -68,6 +69,7 @@
 {"row":"code","id":"7e2c826e5c","name":"workflow_call.arguments_render_failed"}
 {"row":"code","id":"80d1bf8b37","name":"v4/agents/bad-suffix"}
 {"row":"code","id":"840527596c","name":"tree.decision.unknown-unit"}
+{"row":"code","id":"85438ad37b","name":"workflow_inactive"}
 {"row":"code","id":"85779d3c23","name":"scenario.node.unknown"}
 {"row":"code","id":"87f5ae136d","name":"child_workflow_error"}
 {"row":"code","id":"8edac7542a","name":"fuzz.skipped"}
@@ -111,6 +113,7 @@
 {"row":"code","id":"cd962cb8fd","name":"v4/structural/forbidden-dir"}
 {"row":"code","id":"cfefc2e0d6","name":"guard_subject_not_a_path"}
 {"row":"code","id":"d1d58576ad","name":"scenario.stub.unknown_output_key"}
+{"row":"code","id":"d23b775010","name":"no_direct_source"}
 {"row":"code","id":"d249a8d343","name":"v4/config/unparsable"}
 {"row":"code","id":"d25373792a","name":"edge_port_undeclared"}
 {"row":"code","id":"d2844ad2d2","name":"tree.worker.agent-unit-required"}
@@ -660,6 +663,7 @@
 {"row":"nothing","id":"9f2793a978"}
 {"row":"nothing","id":"a238b9690b"}
 {"row":"nothing","id":"a300852536"}
+{"row":"nothing","id":"a354b5d70b"}
 {"row":"nothing","id":"a367880491"}
 {"row":"nothing","id":"a4961756d7"}
 {"row":"nothing","id":"a67d720376"}

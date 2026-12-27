@@ -37,13 +37,15 @@ pub use line::{
     Checked, Code, CredentialSource, CredentialUnusable, CredentialWhy, CutChanges, CutRecord,
     CutRun, DeployResult, DeploymentResult, DocumentRefused, End, Ended, Event, EventName,
     FileRefused, FileUnreadable, FirstWord, Group, Heartbeat, InvalidArgument, InvalidVariable,
-    InvalidWord, LaterPlace, Layer, LeafItem, LeafResult, LeafTimedOut, Line, LineError,
-    LineReason, ListenRefused, ListenWhy, Listing, Migrated, Named, NextAction, NoFile, NotALine,
-    NotPassed, NotPassedScenario, Out, PlanResult, ProgramReason, ProgramRefusal, Ran, ReadResult,
-    Readied, Ready, Refused, RefusedScenario, ReplyUnread, RunnerRefused, Said, ScenarioRefused,
-    ServeReady, ServerAsked, ServerUnreachable, ServerUnverified, SettingRefusal, SettingsRefused,
-    Source, SpaceAsked, Tested, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption, Unmade,
-    UnreachableWhy, Unwritten, Version, written_bytes,
+    InvalidWord, KindFrom, LaterPlace, Layer, LeafItem, LeafResult, LeafTimedOut, Line, LineError,
+    LineReason, ListedKind, ListedKinds, ListenRefused, ListenWhy, Listing, LockStale, LockedKinds,
+    ManifestsNotGiven, Migrated, Named, NextAction, NoFile, NoKind, NotALine, NotGivenWhy,
+    NotPassed, NotPassedScenario, Out, PathTaken, PlanResult, ProgramReason, ProgramRefusal,
+    ProjectRefused, Ran, ReadResult, Readied, Ready, Refused, RefusedScenario, ReplyUnread,
+    RunnerRefused, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
+    ServerUnverified, SettingRefusal, SettingsRefused, ShownKind, Source, SpaceAsked, Tested,
+    UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten,
+    Version, written_bytes,
 };
 pub use problem::Problem;
 pub use problem_read::{ProblemRead, REPLY_SECONDS, ReplyRead, seconds_waited};
