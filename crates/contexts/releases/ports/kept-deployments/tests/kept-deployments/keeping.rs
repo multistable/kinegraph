@@ -8,9 +8,9 @@ use std::sync::Mutex;
 
 use kinegraph_access::Space;
 use kinegraph_deployments::Kept;
-use kinegraph_graphs::{Digest, WorkflowName};
+use kinegraph_graphs::{Digest, Instant, WorkflowName};
 use kinegraph_kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
-use kinegraph_releases::Workflow;
+use kinegraph_releases::{Change, Labels, Workflow};
 
 /// A fault that the adapter keeps with, each against one clause of the port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +71,22 @@ pub(crate) enum Fault {
     LiveOfAnySpace,
     /// It answers that no workflow has a live revision.
     LiveOfNone,
+    /// It leaves the live revision of a retired workflow live.
+    RetiredStaysLive,
+    /// It lists the live workflows alone, a retired one not among them.
+    RetiredUnlisted,
+    /// It drops the revisions of a workflow that it retires.
+    RetiredDropped,
+    /// It keeps evidence of no member as no evidence.
+    EmptyEvidenceDropped,
+    /// It keeps no label.
+    LabelsDropped,
+    /// It keeps the nodes that differ in a change of `changed` in the other order.
+    DiffersReversed,
+    /// It reads a deployment back by its number from the first space, in the order of their names, that kept one of that number.
+    WholeOfAnySpace,
+    /// It answers a number past the space's last with its last deployment.
+    PastLastAnswered,
 }
 
 /// What it keeps of a space.
@@ -82,6 +98,8 @@ struct InSpace {
     revisions: Vec<Kept>,
     /// The digest of each workflow's live revision, by the workflow's name, in the order made live.
     live: Vec<(String, Digest)>,
+    /// Each deployment kept, as it is read back, in the order of their numbers.
+    deployments: Vec<kinegraph_releases::Deployment>,
 }
 
 /// An adapter that keeps the deployments of each space in memory, with one fault where it is told one.
@@ -104,7 +122,7 @@ impl Keeping {
         }
     }
 
-    /// Keeps in `space` a deployment over the space's last that makes `revisions` live, as they are and unchecked.
+    /// Keeps in `space` a deployment over the space's last that makes `revisions` live, as they are and unchecked, each as its workflow added: one made by `dev`, that does not prune and is given no label and no evidence.
     ///
     /// # Panics
     ///
@@ -113,7 +131,18 @@ impl Keeping {
         let after = at_once::at_once(self.live(space)).unwrap().unwrap().last;
         let deployment = Deployment {
             after,
+            made_by: "dev".to_owned(),
+            made_at: "2026-12-27T09:30:00Z".parse::<Instant>().unwrap(),
+            prune: false,
+            labels: Labels::default(),
+            evidence: None,
             live: revisions.to_vec(),
+            changes: (revisions.iter())
+                .map(|kept| Change::Added {
+                    workflow: kept.workflow.clone(),
+                    revision: kept.digest.clone(),
+                })
+                .collect(),
         };
         at_once::at_once(self.keep(space, &deployment))
             .unwrap()
@@ -181,6 +210,11 @@ impl Keeping {
         for made in &deployment.live {
             self.keep_one(kept, made);
         }
+        for change in &deployment.changes {
+            if let Change::Retired { workflow } = change {
+                self.retire(kept, workflow);
+            }
+        }
         let mut counted = self.counted.lock().unwrap();
         *counted += 1;
         kept.last = if self.has(Fault::OneCounter) {
@@ -188,7 +222,62 @@ impl Keeping {
         } else {
             kept.last + if self.has(Fault::Gap) { 2 } else { 1 }
         };
-        Ok(NonZeroU32::new(kept.last).unwrap())
+        let number = NonZeroU32::new(kept.last).unwrap();
+        kept.deployments.push(self.whole(deployment, number));
+        Ok(number)
+    }
+
+    /// Makes `workflow` have no live revision in `kept`, its revisions kept still, or as it keeps with a fault.
+    fn retire(&self, kept: &mut InSpace, workflow: &WorkflowName) {
+        if self.has(Fault::RetiredStaysLive) {
+            return;
+        }
+        kept.live.retain(|(live, _)| live != workflow.as_str());
+        if self.has(Fault::RetiredDropped) {
+            kept.revisions
+                .retain(|revision| revision.workflow != *workflow);
+        }
+    }
+
+    /// Returns `deployment` as it is read back under `number`, or as it keeps it with a fault.
+    fn whole(&self, deployment: &Deployment, number: NonZeroU32) -> kinegraph_releases::Deployment {
+        let empty = deployment
+            .evidence
+            .as_ref()
+            .is_some_and(serde_json::Map::is_empty);
+        kinegraph_releases::Deployment {
+            number,
+            made_by: deployment.made_by.clone(),
+            made_at: deployment.made_at,
+            prune: deployment.prune,
+            labels: if self.has(Fault::LabelsDropped) {
+                Labels::default()
+            } else {
+                deployment.labels.clone()
+            },
+            evidence: if self.has(Fault::EmptyEvidenceDropped) && empty {
+                None
+            } else {
+                deployment.evidence.clone()
+            },
+            changes: (deployment.changes.iter().cloned())
+                .map(|change| self.differing(change))
+                .collect(),
+        }
+    }
+
+    /// Returns `change` as it keeps it: as it is given, or, where it keeps with that fault, with the nodes that differ in it reversed.
+    fn differing(&self, mut change: Change) -> Change {
+        if self.has(Fault::DiffersReversed)
+            && let Change::Changed {
+                workflow: _,
+                revision: _,
+                differs,
+            } = &mut change
+        {
+            differs.nodes.reverse();
+        }
+        change
     }
 
     /// Keeps `made` in `kept`, where it is not kept yet, and makes it its workflow's live one.
@@ -276,7 +365,22 @@ impl KeptDeployments for Keeping {
         ready(self.reading(space, |kept| {
             let skipping = [Fault::HyphenSkipped, Fault::ListHyphenSkipped];
             let skipped = self.has_any(&skipping);
-            let live = self.ordered(kept, &skipping);
+            let mut live: Vec<(String, Option<Digest>)> = (self.ordered(kept, &skipping))
+                .into_iter()
+                .map(|(name, digest)| (name, Some(digest)))
+                .collect();
+            if !self.has(Fault::RetiredUnlisted) {
+                let retired: BTreeSet<String> = (kept.revisions.iter())
+                    .map(|revision| revision.workflow.as_str().to_owned())
+                    .filter(|name| live.iter().all(|(live, _)| live != name))
+                    .collect();
+                live.extend(retired.into_iter().map(|name| (name, None)));
+                if skipped {
+                    live.sort_by_key(|(name, _)| name.replace('-', ""));
+                } else {
+                    live.sort();
+                }
+            }
             let whole = self.has(Fault::WholeList);
             let known =
                 after.is_none_or(|after| live.iter().any(|(name, _)| *name == after.as_str()));
@@ -303,7 +407,7 @@ impl KeptDeployments for Keeping {
                 })
                 .map(|(workflow, digest)| Workflow {
                     name: WorkflowName::written(&workflow).unwrap(),
-                    revision: Some(digest),
+                    revision: digest,
                 })
                 .collect()
         }))
@@ -363,6 +467,28 @@ impl KeptDeployments for Keeping {
         ready(kept.unwrap_or_else(|not_read| match not_read {
             NotRead::Unavailable => Err(NotKept::Unavailable),
             NotRead::Unreadable => Err(NotKept::Unreadable),
+        }))
+    }
+
+    fn deployment(
+        &self,
+        space: &Space,
+        number: NonZeroU32,
+    ) -> impl Future<Output = Result<Option<kinegraph_releases::Deployment>, NotRead>> + Send {
+        if self.has(Fault::WholeOfAnySpace) {
+            let spaces = self.spaces.lock().unwrap();
+            return ready(Ok((spaces.values().flat_map(|kept| &kept.deployments))
+                .find(|deployment| deployment.number == number)
+                .cloned()));
+        }
+        ready(self.reading(space, |kept| {
+            let found = (kept.deployments.iter())
+                .find(|deployment| deployment.number == number)
+                .cloned();
+            if self.has(Fault::PastLastAnswered) && number.get() > kept.last {
+                return kept.deployments.last().cloned();
+            }
+            found
         }))
     }
 }

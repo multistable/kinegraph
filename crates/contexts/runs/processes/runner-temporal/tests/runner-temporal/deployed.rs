@@ -78,4 +78,12 @@ impl KeptDeployments for Deployed {
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
         ready(at_once(self.kept.keep(space, deployment)).unwrap())
     }
+
+    fn deployment(
+        &self,
+        space: &Space,
+        number: NonZeroU32,
+    ) -> impl Future<Output = Result<Option<kinegraph_releases::Deployment>, NotRead>> + Send {
+        ready(at_once(self.kept.deployment(space, number)).unwrap())
+    }
 }

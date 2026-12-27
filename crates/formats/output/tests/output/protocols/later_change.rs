@@ -26,7 +26,7 @@ fn replied(change: &Value) -> Value {
 
 /// A change whose word this build does not make is read with its workflow, whether it names a revision or none, as deployments §7 says a reader takes it; one with no workflow, or with a revision that is no digest, is refused.
 ///
-/// Scenario: replies of `deploy` that each made one change of the word `retired`, which the pages give and this build makes none of: of `orders` with no revision, of `orders` with a revision that is a digest, of `orders` with a revision that is no digest, and with no workflow.
+/// Scenario: replies of `deploy` that each made one change of the word `split`, which neither the pages nor this build give, as a later build may add a word: of `orders` with no revision, of `orders` with a revision that is a digest, of `orders` with a revision that is no digest, and with no workflow.
 ///
 /// Expected behavior:
 /// - the first two are taken by `$defs/DeployReply`;
@@ -35,12 +35,12 @@ fn replied(change: &Value) -> Value {
 fn a_later_change_is_read_with_its_workflow_and_the_revision_that_it_names_or_none() {
     let digest = format!("sha256:{}", "0".repeat(64));
     let taken = [
-        json!({"change": "retired", "workflow": "orders"}),
-        json!({"change": "retired", "workflow": "orders", "revision": digest}),
+        json!({"change": "split", "workflow": "orders"}),
+        json!({"change": "split", "workflow": "orders", "revision": digest}),
     ];
     let refused = [
-        json!({"change": "retired", "workflow": "orders", "revision": "sha256:NOT-A-DIGEST"}),
-        json!({"change": "retired"}),
+        json!({"change": "split", "workflow": "orders", "revision": "sha256:NOT-A-DIGEST"}),
+        json!({"change": "split"}),
     ];
 
     for change in taken {

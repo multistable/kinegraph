@@ -305,6 +305,16 @@ impl KeptDeployments for Deployments {
         self.calls.count("keep");
         ready(at_once(self.adapter.keep(space, deployment)).unwrap())
     }
+
+    fn deployment(
+        &self,
+        space: &Space,
+        number: NonZeroU32,
+    ) -> impl Future<Output = Result<Option<releases::Deployment>, kept_deployments::NotRead>> + Send
+    {
+        self.calls.count("deployment");
+        ready(at_once(self.adapter.deployment(space, number)).unwrap())
+    }
 }
 
 /// The clock that the test moves, which goes on by a millisecond after each `now` that it answers, so that two reads of it give two instants, and counts them.

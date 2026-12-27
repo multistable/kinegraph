@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The calls of runs that this build states: the worker's three, `take`, `beat` and `settle`, and two that a client makes, `start` and `read` (API §7.1). Of each, the body, and what the engine answers; and three members that bodies hold, a request's [`WaitSeconds`], which `take` and `read` take, how many jobs `take` asks for, [`MaxJobs`], and a run's [`Labels`], which `start` carries.
+//! The calls of runs that this build states: the worker's three, `take`, `beat` and `settle`, and two that a client makes, `start` and `read` (API §7.1). Of each, the body, and what the engine answers; and three members that bodies hold, a request's [`WaitSeconds`], which `take` and `read` take, how many jobs `take` asks for, [`MaxJobs`], and a run's [`Labels`](crate::Labels), which `start` carries, whose type releases' format states.
 //!
 //! A worker's body names the protocol's version and holds no member that its call does not take. It is read as the call's schema takes it, by its reader alone: from an object alone, each member in the form that the schema states it in, and refused where it holds a member more at any object that the schema closes, a failure's among them. Each reply may hold members that a worker does not know, and the worker reads past them (API §9); so each reply is read as a worker of this build reads what a later server writes: past such a member, and with a word that it does not know as that word (versions §2). The replies of `beat` and `settle` are each two types: what the call answers, in the form that a server of `/v1` writes, which holds its words alone, and the type that a worker reads it through; `take`'s reply is one type, read as it is written. A client's body is read as a server reads it, from an object alone as a worker's is, and its reply is written. The calls are written so over HTTP; the Temporal runner hands the same attempt over and takes the same result or failure back by its own means (worker §5).
 
 mod beat;
 mod job;
-mod labels;
 mod max_jobs;
 mod read;
 mod settle;
@@ -23,7 +22,6 @@ use serde::{Deserialize, Deserializer};
 
 pub use beat::{Beat, BeatReply, BeatReplyRead, BeatVerdict};
 pub use job::{Job, SecretRead, Work, trace_of};
-pub use labels::{LabelName, Labels, NotALabelName};
 pub use max_jobs::MaxJobs;
 pub(crate) use read::one_object;
 pub use read::{NotYetWritten, Read, ReadReply, Unwritten};

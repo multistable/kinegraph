@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `deploy`: the workflows that a deployment states, judged against what is live in a space and kept as its next deployment (deployments §2, §3, §5, §7; API §7.2).
+//! `deploy`: the workflows that a deployment states, judged against what is live in a space and kept as its next deployment, whole, with who made it and when (deployments §2, §3, §5, §7; API §7.2).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use access::Space;
 use check::{Parsed, digest, parse};
-use deployments::{Given, Kept, Live, Revision, Stated, Unmade};
-use graphs::{Digest, WorkflowName};
+use deployments::{Given, Kept, Live, Prune, Revision, Stated, Unmade};
+use graphs::{Digest, Instant, WorkflowName};
 use kept_deployments::{Deployment, KeptDeployments, NotKept, NotRead};
 use releases::{Deploy, DeployReply, Refusal, StatedWorkflow};
 use serde_json::{Map, Value};
@@ -22,9 +22,9 @@ pub enum NotDeployed {
     Unreadable,
 }
 
-/// Keeps in `space` the deployment that `body` states, as `kept`'s next one, and returns its number and the changes that it made: each workflow stated by a document or by a revision's digest, judged with the manifests given against what is live (deployments §3), and each revision that it makes live kept with the texts that state it.
+/// Keeps in `space` the deployment that `body` states, as `kept`'s next one, and returns its number and the changes that it made: each workflow stated by a document or by a revision's digest, judged with the manifests given against what is live (deployments §3), where `body` prunes each live workflow that it does not state retired, and each revision that it makes live kept with the texts that state it. The deployment is kept whole (deployments §5): `made_by`, the name of the principal that made it; `made_at`, the server's clock as it took the request, which its caller read once; whether it pruned; its labels and its evidence, as `body` gives them; and its changes.
 ///
-/// A document and a manifest, given as JSON objects, are written as text and read by the check's parse, as a file is; a revision made live from a document is kept as that text and the texts of the manifests of the kinds that it names, where it is new to the space: where the space keeps a revision of that digest already, it stays as the texts that it was first kept with, since a revision is "kept first where it is new" (deployments §5); and one stated by its digest as the texts that were kept under it. Where another deployment was kept in the space since what is live was read, the deployment is judged again against the space as that one left it (deployments §5).
+/// A document and a manifest, given as JSON objects, are written as text and read by the check's parse, as a file is; a revision made live from a document is kept as that text and the texts of the manifests of the kinds that it names, where it is new to the space: where the space keeps a revision of that digest already, it stays as the texts that it was first kept with, since a revision is "kept first where it is new" (deployments §5); and one stated by its digest as the texts that were kept under it. Where another deployment was kept in the space since what is live was read, the deployment is judged again against the space as that one left it (deployments §5), and is kept with the same `made_at`.
 ///
 /// # Errors
 ///
@@ -33,16 +33,11 @@ pub async fn deploy(
     kept: &impl KeptDeployments,
     space: &Space,
     body: &Deploy,
+    made_by: &str,
+    made_at: Instant,
 ) -> Result<DeployReply, NotDeployed> {
     let (given, texts) = given(body).ok_or(NotDeployed::Unreadable)?;
-    let asked: BTreeSet<(WorkflowName, Digest)> = (given.stated.iter())
-        .filter_map(|stated| match stated {
-            Stated::Revision { workflow, revision } => {
-                Some((workflow.clone(), revision.parse().ok()?))
-            }
-            Stated::Document(_) => None,
-        })
-        .collect();
+    let asked = asked(&given);
     loop {
         let live = (kept.live(space).await).map_err(not_read)?;
         let found = (kept.revisions(space, &asked).await).map_err(not_read)?;
@@ -57,10 +52,16 @@ pub async fn deploy(
         )?;
         let deployment = Deployment {
             after: live.last,
+            made_by: made_by.to_owned(),
+            made_at,
+            prune: given.prune == Prune::Retire,
+            labels: body.labels.clone().unwrap_or_default(),
+            evidence: body.evidence.clone(),
             live: (made.revisions().iter())
                 .map(|revision| keeping(revision, &found, &texts))
                 .collect::<Option<_>>()
                 .ok_or(NotDeployed::Unreadable)?,
+            changes: made.changes().to_vec(),
         };
         match kept.keep(space, &deployment).await {
             Ok(number) => {
@@ -76,8 +77,20 @@ pub async fn deploy(
     }
 }
 
+/// Returns each revision that `given` states by its digest, by its workflow and that digest, leaving out a digest not written as deployments §1 writes one, which the first stage refuses.
+pub(crate) fn asked(given: &Given) -> BTreeSet<(WorkflowName, Digest)> {
+    (given.stated.iter())
+        .filter_map(|stated| match stated {
+            Stated::Revision { workflow, revision } => {
+                Some((workflow.clone(), revision.parse().ok()?))
+            }
+            Stated::Document(_) => None,
+        })
+        .collect()
+}
+
 /// The texts that the use case wrote of the objects that a body states, each by the digest of the value that the check's parse read of it: the documents' apart from the manifests', since a revision finds its document's by its graph's digest and each manifest's by that manifest's.
-struct Texts {
+pub(crate) struct Texts {
     /// The text of each document stated, by the digest of its value.
     documents: BTreeMap<Digest, String>,
     /// The text of each manifest given, by its digest.
@@ -85,7 +98,7 @@ struct Texts {
 }
 
 /// Returns what `body` gives a deployment, each document and manifest written as text and read by the check's parse; and the texts so written. None where the parse does not read a text so written.
-fn given(body: &Deploy) -> Option<(Given, Texts)> {
+pub(crate) fn given(body: &Deploy) -> Option<(Given, Texts)> {
     let mut documents = BTreeMap::new();
     let stated = (body.workflows.iter())
         .map(|stated| match stated {
@@ -113,6 +126,11 @@ fn given(body: &Deploy) -> Option<(Given, Texts)> {
         Given {
             stated,
             manifests: manifests.into_iter().map(|(_, parsed)| parsed).collect(),
+            prune: if body.prune == Some(true) {
+                Prune::Retire
+            } else {
+                Prune::Leave
+            },
         },
         texts,
     ))

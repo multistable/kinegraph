@@ -190,7 +190,7 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
 
 /// The reader of a given instant and the scenario's schema answer alike over the texts of `at`, and the schema takes a text of a form that names no instant, since a pattern cannot know the calendar.
 ///
-/// Scenario: the scenario with only what it needs is given, as its `at`, each text of `instant_texts.rs` that is given as an instant, each refused for its form, among them one with a closing line feed, and each refused for the calendar, and is validated against `contracts/schemas/scenario.v1.json`.
+/// Scenario: the scenario with only what it needs is given, as its `at`, each text of graphs' `instants/texts.rs` that is given as an instant, each refused for its form, among them one with a closing line feed, and each refused for the calendar, and is validated against `contracts/schemas/scenario.v1.json`.
 ///
 /// Expected behavior:
 /// - each given text is a given instant, and the scenario that holds it passes;

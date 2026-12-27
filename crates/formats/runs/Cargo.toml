@@ -18,7 +18,9 @@ workspace = true
 # `read`'s reply nests once it is written from a record's kept parts, and reads each part's text
 # within its bound; serde_json holds each part's text as one value and writes it out as it was
 # kept (`raw_value`). sha2 gives the SHA-256 by which a key or a tag is written where it is not
-# to be read, in the digits that graphs' `digits_of` writes.
+# to be read, in the digits that graphs' `digits_of` writes. releases states a run's labels, in
+# the form that a deployment's take too, and graphs an instant and a value's bound, each of which
+# this crate exports again.
 [dependencies]
 access.workspace = true
 found.workspace = true
@@ -27,12 +29,11 @@ nesting.workspace = true
 number.workspace = true
 own-members.workspace = true
 pointer.workspace = true
+releases.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2.workspace = true
-# jiff reads an instant's date and time, so that a day that does not exist is refused.
-jiff.workspace = true
 
 # proptest generates the occurrences, the commands and the states that are read back as written.
 [dev-dependencies]

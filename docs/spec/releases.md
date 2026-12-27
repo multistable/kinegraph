@@ -11,7 +11,7 @@ Owns, each word with the page that defines it:
 | Word | Defined on |
 |---|---|
 | **revision** | [manifest](manifest.md) |
-| **retired**, **prune**, **evidence**, **astray** | [deployments](deployments.md) |
+| **retired**, **prune**, **evidence**, **astray**, **label**, of a deployment | [deployments](deployments.md) |
 
 Owns, defined here:
 

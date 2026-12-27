@@ -18,7 +18,8 @@ workspace = true
 # and each case of a check of `doctor` too, in the type's schema, which the
 # published files read past;
 # releases gives the refusal of a deployment, which `deployment_refused` holds, and the
-# body and the reply of `deploy`, whose schema `generated` writes; and
+# body and the reply of `deploy`, whose schema `generated` writes, and the labels whose
+# text past a value's bound `malformed` places; and
 # rehearsals gives a scenario and what a rehearsal gives, whose schemas `generated` writes;
 # number reads a whole number written with a zero fraction as that number, and gives the
 # most of a published number not held in 32 bits, which `state_most` states.

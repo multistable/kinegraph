@@ -2,7 +2,7 @@
 //! What differs between two revisions of a workflow, in three lists (deployments §6).
 
 use graphs::{KindAndVersion, Name};
-use kinegraph_deployments::{Live, Revision, make};
+use kinegraph_deployments::{Live, Prune, Revision, make};
 use releases::{Change, Differs};
 use serde_json::{Value, json};
 
@@ -10,7 +10,7 @@ use crate::{document, effect, naming, pay, paying, revision};
 
 /// Returns what differs where `after` is made over `before`, or none where the change is no change of a revision.
 fn differs(before: &Revision, after: &Revision) -> Option<Differs> {
-    match make(&Live::new([before.clone()]), [after.clone()])
+    match make(&Live::new([before.clone()]), [after.clone()], Prune::Leave)
         .unwrap()
         .changes()
     {
@@ -26,7 +26,8 @@ fn differs(before: &Revision, after: &Revision) -> Option<Differs> {
             Change::Added {
                 workflow: _,
                 revision: _,
-            },
+            }
+            | Change::Retired { workflow: _ },
             ..,
         ]
         | [

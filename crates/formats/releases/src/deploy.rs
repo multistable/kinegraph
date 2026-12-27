@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `deploy`: what a deployment is given, and what a deployment that is made answers (deployments §2, §5 to §7; API §7.2).
 //!
-//! A body states each workflow in one of two ways, by a document or by a workflow's name with the digest of a revision that the workflow already has, and gives the manifests of the kinds that its documents name. A deployment that is made answers with its number and the changes that it made. A change is a workflow added, with its first live revision, or changed, with the revision that is live after it and what differs between the two.
+//! A body states each workflow in one of two ways, by a document or by a workflow's name with the digest of a revision that the workflow already has, and gives the manifests of the kinds that its documents name. A deployment that is made answers with its number and the changes that it made. A change is a workflow added, with its first live revision; retired, with none; or changed, with the revision that is live after it and what differs between the two.
 
 use std::num::NonZeroU32;
 
@@ -10,9 +10,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-/// The body of `deploy`: `workflows` and `manifests`, of the rows of API §7.2's table of what a deployment is given; the table's other three rows, `prune`, `labels` and `evidence`, are not taken by this build.
+use crate::Labels;
+
+/// The body of `deploy`: what a deployment is given, as API §7.2's table states it: `workflows`, `manifests`, `prune`, `labels` and `evidence`.
 ///
-/// It is read as a server reads it, after its schema has passed it: the reader refuses nothing that the schema passes, and judges nothing that a stage of the deployment judges.
+/// It is read as a server reads it, after its schema has passed it: of what the schema passes, the reader refuses only a label's text past a value's bound (bounds §1), which a schema cannot state, since it counts characters, and it judges nothing that a stage of the deployment judges.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Deploy {
@@ -21,6 +23,15 @@ pub struct Deploy {
     /// The manifests of the kinds that its documents name, one for each kind and version that is not kinegraph's own, each as a JSON object. The check reads each at the deployment's first stage, and refuses one that is not a manifest (deployments §8, `manifest_refused`), so a manifest that it would refuse reaches it. Left out, the deployment gives none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manifests: Option<Vec<Map<String, Value>>>,
+    /// True where the deployment prunes: it retires every workflow that is live in the space and that it does not state (deployments §2). Left out, or false, it prunes none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prune: Option<bool>,
+    /// The deployment's labels, in the form of a run's (deployments §2): a name, written as a space's name is, with a text within a value's bound. Left out, it has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub labels: Option<Labels>,
+    /// The deployment's evidence: one JSON object that whoever deploys attaches for a reader, held to a value's bound (deployments §2). releases reads none of it. Left out, none is given; an empty object is evidence that was given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Map<String, Value>>,
 }
 
 /// A workflow that a deployment states: by a document, or by a workflow's name with the digest of a revision that the workflow already has (deployments §2). An item that is neither is refused.
@@ -51,7 +62,7 @@ pub struct DeployReply {
     pub changes: Vec<Change>,
 }
 
-/// One difference that a deployment makes: a workflow added or changed, with the revision that is live after it (deployments §6, API §7.2).
+/// One difference that a deployment makes: a workflow added or changed, with the revision that is live after it, or retired, with none (deployments §6, §7; API §7.2).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "change", rename_all = "snake_case")]
 pub enum Change {
@@ -61,6 +72,11 @@ pub enum Change {
         workflow: WorkflowName,
         /// The digest of the revision that is live after the change.
         revision: Digest,
+    },
+    /// A workflow that had a live revision, and has none: a deployment that prunes retires each live workflow that it does not state (deployments §5).
+    Retired {
+        /// The workflow's name.
+        workflow: WorkflowName,
     },
     /// A workflow whose live revision is another.
     Changed {

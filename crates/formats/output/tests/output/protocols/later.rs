@@ -24,9 +24,10 @@ const REPLIES: [(&str, &[&str]); 10] = [
 /// The definitions that a page calls closed: the seven codes and the two values of `answers` (command line §2, §3 item 4), the classes of the reasons (API §4) and what a leaf does (command line §7).
 const CLOSED: [&str; 4] = ["Code", "Answers", "Class", "Effect"];
 
-/// The sums whose cases leave no value for a later case, each by its file and its pointer: what `whoami` answers is told apart by the principal, the development identity's or another, and by whether `every_space` is there (principals §2.1, §6 item 4); a reason's sense, by whether `status` is there, which the API's reasons hold and the program's own do not (command line §7); and what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8), each of which reads past what a later build adds to it, so that a later build's record is one of the two.
-const NO_LATER_CASE: [(&str, &str); 3] = [
+/// The sums whose cases leave no value for a later case, each by its file and its pointer: what `whoami` answers is told apart by the principal, the development identity's or another, and by whether `every_space` is there (principals §2.1, §6 item 4); a reason's sense, by whether `status` is there, which the API's reasons hold and the program's own do not (command line §7); what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8), each of which reads past what a later build adds to it, so that a later build's record is one of the two; and what `plan` answers, the changes or the refusal (API §7.2), each of which reads past what a later build adds to it, so that a later build's reply is one of the two.
+const NO_LATER_CASE: [(&str, &str); 4] = [
     ("contracts/schemas/leaf.v1.json", "/$defs/ReasonSense"),
+    ("contracts/schemas/plan.v1.json", "/$defs/PlanReply"),
     ("contracts/schemas/results.v1.json", "/$defs/ReadResult"),
     ("contracts/schemas/whoami.v1.json", ""),
 ];

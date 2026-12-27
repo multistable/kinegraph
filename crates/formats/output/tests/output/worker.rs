@@ -435,7 +435,7 @@ fn the_readers_and_the_schema_admit_the_same_names() {
 
 /// The reader of an instant and the schema's definition answer alike over the texts of a form, and the definition takes a text of the form that names no instant, since a pattern cannot know the calendar.
 ///
-/// Scenario: each text of `instant_texts.rs` is read as an instant and validated against the definition `Instant` of `contracts/schemas/worker.v1.json`, read alone: the admitted, those refused for their form, among them one with a closing line feed, and those refused for the calendar.
+/// Scenario: each text of graphs' `instants/texts.rs` is read as an instant and validated against the definition `Instant` of `contracts/schemas/worker.v1.json`, read alone: the admitted, those refused for their form, among them one with a closing line feed, and those refused for the calendar.
 ///
 /// Expected behavior:
 /// - each admitted text is an instant, and passes the definition;

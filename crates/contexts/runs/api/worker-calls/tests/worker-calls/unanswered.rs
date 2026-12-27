@@ -28,7 +28,7 @@ const LATER: &str = "2026-12-25T21:00:00.000000000Z";
 #[test]
 fn a_call_that_the_runner_cannot_serve_is_unavailable() {
     on_one_thread(async {
-        let server = Server::over(moved(runs_sqlite::MAKE_TABLES), HELD, Going::Ended).await;
+        let server = Server::over(moved(&[runs_sqlite::MAKE_TABLES]), HELD, Going::Ended).await;
         let job = json!({"key": PLANTED, "attempt": 1});
 
         for reply in [
@@ -54,7 +54,7 @@ fn a_call_that_the_runner_cannot_serve_is_unavailable() {
 #[test]
 fn a_beat_or_settle_whose_attempt_cannot_be_read_back_is_internal_error() {
     on_one_thread(async {
-        let planted = moved(runs_sqlite::MAKE_TABLES);
+        let planted = moved(&[runs_sqlite::MAKE_TABLES]);
         let key = attempt_key(&JobKey(PLANTED.to_owned()), NonZeroU32::MIN);
         planted
             .execute(
