@@ -173,6 +173,8 @@ struct Finishing {
     told: Told,
     /// Whether the server was asked to stop.
     stopped: bool,
+    /// The making that it gave up, which ends the program that it runs: waited for, so that no such program outlives `dev`.
+    making: Option<JoinHandle<Result<Made, ProgramRefusal>>>,
     /// Once the programs have ended, until when it waits for the writer to take what they wrote and what the queue holds.
     flushing: Option<Pin<Box<Sleep>>>,
 }
@@ -406,23 +408,37 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         if self.finishing.is_some() {
             return;
         }
-        if let Step::Making { patience, .. } = &self.step {
-            patience.give_up();
-        }
-        self.step = Step::Idle;
+        let making = match std::mem::replace(&mut self.step, Step::Idle) {
+            Step::Making { work, patience, .. } => {
+                patience.give_up();
+                Some(work)
+            }
+            Step::Idle
+            | Step::Checking { .. }
+            | Step::Planning { .. }
+            | Step::Ending
+            | Step::Deploying { .. } => None,
+        };
         self.watched.stop();
         self.programs.end(GRACE);
         self.finishing = Some(Finishing {
             finish,
             told,
             stopped: false,
+            making,
             flushing: None,
         });
     }
 
-    /// Returns how `dev` ended, once its programs and its server have ended and the writer has taken what the programs wrote and what the queue holds, or [`ENDING`] has passed since the programs ended; or, before it began, once its server has ended.
+    /// Returns how `dev` ended, once the making that it gave up, its programs and its server have ended and the writer has taken what the programs wrote and what the queue holds, or [`ENDING`] has passed since the programs ended; or, before it began, once its server has ended.
     fn poll_finishing(&mut self, context: &mut Context<'_>) -> Option<Ended> {
         let finishing = self.finishing.as_mut()?;
+        if let Some(making) = finishing.making.as_mut() {
+            if Pin::new(making).poll(context).is_pending() {
+                return None;
+            }
+            finishing.making = None;
+        }
         if self.programs.count() > 0 {
             if !self.programs.all_ended() {
                 return None;

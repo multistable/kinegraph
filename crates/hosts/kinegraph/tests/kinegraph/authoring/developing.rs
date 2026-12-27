@@ -331,7 +331,8 @@ fn dev_s_two_streams_hold_its_events_and_its_log_alone() {
 /// Scenario: a project's second worker's program, asked for its manifests, makes a mark outside the folder and then waits; once the mark is there, `dev` is sent `SIGTERM`.
 ///
 /// Expected behavior:
-/// - it ends, with nothing on standard output and on standard error, and exits 0.
+/// - it ends, with nothing on standard output and on standard error, and exits 0;
+/// - the program that it asked for its manifests no longer runs.
 #[test]
 fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     let refunds = project("developing-not-begun", Workers::Refunds);
@@ -340,7 +341,10 @@ fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     let waiting = session.join("waiting.sh");
     std::fs::write(
         &waiting,
-        format!("/usr/bin/touch {}\nexec /bin/sleep 600\n", mark.display()),
+        format!(
+            "/usr/bin/touch {}\nwhile :; do /bin/sleep 1; done\n",
+            mark.display()
+        ),
     )
     .unwrap();
     let file = refunds.join("kinegraph.toml");
@@ -363,6 +367,7 @@ fn told_to_end_before_it_has_begun_dev_writes_no_event() {
         (lines, errors.as_str(), exit),
         (Vec::<String>::new(), "", Some(0))
     );
+    assert!(!runs(&waiting));
 }
 
 /// Where the project's folder is no longer there, `dev` ends as it does when it is told to, and its `end` holds `no_file` with the folder's path.
