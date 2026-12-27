@@ -27,7 +27,7 @@ dev = [
     # through `kinegraph/tests/aids/schemas.py`.
     "jsonschema>=4.26.0",
     # For what it depends on: the package itself is read from its source.
-    "kinegraph",
+    "kinegraph[temporal]",
     "pyright[nodejs]>=1.1.414",
     "pytest>=9.2.0",
     "pytest-timeout>=2.4.0",
@@ -63,7 +63,7 @@ use-single-line-docstring = true
 # `uv run --directory python --locked datamodel-codegen --profile worker`. A constraint
 # is written as an annotation, which the type checker reads; a value of any form of
 # JSON as pydantic's `JsonValue`, which is no `Any`; and a name of a form, such as a
-# kind's, as the text that it is, in place of a model of its own. A case of a sum that the schema
+# kind's, as the text that it is, in place of a model of its own. A case of a union that the schema
 # writes inline carries its name as its title, and the model takes that name.
 [tool.datamodel-codegen.profiles.worker]
 input = "../contracts/schemas/worker.v1.json"
@@ -124,7 +124,7 @@ hand, by:
 """
 '''
 
-# Writes the model of a problem in the same way. A case of a sum that the schema writes inline
+# Writes the model of a problem in the same way. A case of a union that the schema writes inline
 # carries its name as its title, and the model takes that name.
 [tool.datamodel-codegen.profiles.problem]
 input = "../contracts/schemas/problem.v1.json"
@@ -151,7 +151,7 @@ Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 '''
 
 # Writes the models of a client's call `start` of the runs in the same way: its body, and its reply,
-# `Started`. A case of a sum that the schema writes inline carries its name as its title, and the
+# `Started`. A case of a union that the schema writes inline carries its name as its title, and the
 # model takes that name.
 [tool.datamodel-codegen.profiles.start]
 input = "../contracts/schemas/start.v1.json"
@@ -195,7 +195,7 @@ custom-file-header = '''
 
 The models are for two things: writing a body, through `Model.written`, and reading a reply that
 the engine wrote. A reply's model reads past a member that it does not know (API §9), and takes a
-word that a later build adds to a set, or a case that it adds to a sum, as what every case holds
+word that a later build adds to a set, or a case that it adds to a union, as what every case holds
 (versions §2).
 
 Written from `contracts/schemas/read.v1.json`, and never by hand, by:
@@ -255,7 +255,7 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 # `Optional`, whose `X | None` would not run in the generic's brackets (UP045).
 "kinegraph/src/kinegraph/formats/graphs/manifest.py" = ["E501", "D101", "UP045"]
 # A sentence of the schema is written on one line (E501), and a root model's description on its
-# `root` (D101). A set's later word is written beside a constant of the same sum, whose `Literal`
+# `root` (D101). A set's later word is written beside a constant of the same union, whose `Literal`
 # is then redundant with `str` (PYI051): it is the generator's own spelling, which the check of
 # the models holds them to.
 "kinegraph/src/kinegraph/formats/problem.py" = ["E501", "D101", "PYI051"]
@@ -331,8 +331,9 @@ type = "layers"
 containers = ["kinegraph.sdk"]
 exhaustive = true
 layers = [
-    "worker",
+    "worker | temporal",
     "serving",
+    "carried",
     "handlers",
     "manifested",
     "placed | secret",
@@ -353,7 +354,7 @@ name = "How a part reaches its server imports only what is below it"
 type = "layers"
 containers = ["kinegraph.server"]
 exhaustive = true
-layers = ["received"]
+layers = ["credential | received"]
 
 [[tool.importlinter.contracts]]
 name = "A model imports only what is below it"
@@ -365,7 +366,7 @@ layers = [
     "runs",
     "(releases)",
     "graphs",
-    "(access)",
+    "access",
     "describe | problem",
     "model",
 ]

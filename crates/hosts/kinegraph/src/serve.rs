@@ -13,6 +13,7 @@
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
+mod ended;
 mod joining;
 
 use std::fmt;
@@ -24,6 +25,7 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
+use futures_util::future::join;
 use listen::{Bounds, Holds, Phases, Stop};
 use output::{
     ListenRefused, ListenWhy, ProgramRefusal, Readied, RunnerRefused, ServeReady, StoreRefused,
@@ -46,7 +48,8 @@ use crate::migrate::MOVES;
 use crate::route::{Routes, gate};
 use crate::space::{Runner, Served};
 
-use self::joining::{beating, both, carried};
+pub(crate) use self::ended::end_of;
+use self::joining::{beating, carried};
 
 /// The bounds that the server holds its callers to, each chosen so:
 ///
@@ -138,7 +141,7 @@ impl fmt::Display for Failed {
             ),
             Self::Unrun(error) => write!(formatter, "cannot run a server: {error}"),
             Self::NotAnAddress => formatter.write_str(
-                "cannot serve runs on Temporal: no URL can be written of `runner.temporal.address`: give it a host and a port",
+                "cannot serve runs on Temporal: no URL can be written of the address that `runner.temporal.address` gives",
             ),
         }
     }
@@ -366,7 +369,7 @@ impl Listening {
                 };
                 let ((), ended) =
                     self.runtime
-                        .block_on(beating(both(served, carried), HEARTBEAT, beat));
+                        .block_on(beating(join(served, carried), HEARTBEAT, beat));
                 ended.map_err(|stopped| runner_refused(&stopped))
             }
         };

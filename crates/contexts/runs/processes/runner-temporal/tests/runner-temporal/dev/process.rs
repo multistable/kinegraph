@@ -81,25 +81,18 @@ impl DevProcess {
         }
     }
 
-    /// Returns a server started as [`DevProcess::at`] starts one on `port`, once a connection to its port is made while its process runs, starting one again on the port where one ends first, at most [`STARTS`]; fails where each ended first, saying how each ended, or where one makes no connection within [`READY`].
-    pub(crate) fn listening_at(port: u16) -> Self {
-        let mut ended = Vec::new();
-        for _ in 0..STARTS {
-            let server = Self::at(port);
-            match server.listened() {
-                Ok(()) => return server,
-                Err(status) => ended.push(status),
-            }
-        }
-        panic!("each development server on the port {port} ended before it listened: {ended:?}");
+    /// Returns a server started as [`DevProcess::at`] starts one on `port`, once a connection to its port is made while its process runs, however long that takes; or how its process ended, where it ended first, as where another process took the port.
+    pub(crate) fn listening_at(port: u16) -> Result<Self, ExitStatus> {
+        let server = Self::at(port);
+        server.listened(None).map(|()| server)
     }
 
-    /// Returns a server started as [`DevProcess::start`] starts one, once it listens, as [`DevProcess::listening_at`] says, each on a port free as it is chosen.
+    /// Returns a server started as [`DevProcess::start`] starts one, once a connection to its port is made while its process runs, within [`READY`], starting one again on another port free as it is chosen where one ends first, at most [`STARTS`]; fails where each ended first, saying how each ended, or where one makes no connection within [`READY`].
     pub(crate) fn listening() -> Self {
         let mut ended = Vec::new();
         for _ in 0..STARTS {
             let server = Self::start();
-            match server.listened() {
+            match server.listened(Some(READY)) {
                 Ok(()) => return server,
                 Err(status) => ended.push(status),
             }
@@ -122,12 +115,12 @@ impl DevProcess {
         self.child().try_wait().unwrap()
     }
 
-    /// Returns once a connection to the server's port is made while its process runs, within [`READY`], or how its process ended where it ended first.
+    /// Returns once a connection to the server's port is made while its process runs, within `ready` where it is given, or how its process ended where it ended first.
     #[expect(
         clippy::disallowed_methods,
         reason = "the tests wait on a process of their own, and no clock is handed to it"
     )]
-    fn listened(&self) -> Result<(), ExitStatus> {
+    fn listened(&self, ready: Option<Duration>) -> Result<(), ExitStatus> {
         // A channel that nobody sends on paces the tries.
         let ((_tell, pace), started) = (channel::<()>(), Instant::now());
         loop {
@@ -137,11 +130,13 @@ impl DevProcess {
             if TcpStream::connect(("127.0.0.1", self.port)).is_ok() && self.ended().is_none() {
                 return Ok(());
             }
-            assert!(
-                started.elapsed() < READY,
-                "the development server on the port {} made no connection within {READY:?}",
-                self.port
-            );
+            if let Some(ready) = ready {
+                assert!(
+                    started.elapsed() < ready,
+                    "the development server on the port {} made no connection within {ready:?}",
+                    self.port
+                );
+            }
             let _paced = pace.recv_timeout(TRIED_AGAIN);
         }
     }

@@ -229,15 +229,15 @@ fn an_address_of_which_no_url_can_be_written_is_refused() {
     assert!(matches!(made, Err(NotAnAddress)));
 }
 
-/// A serving that is polled outside a runtime of tokio's says so at `error`, with the Temporal namespace, and ends, before it tries to connect.
+/// A serving that is polled outside a runtime of tokio's says so at `error`, with the Temporal namespace, and ends, before it tries to connect; what it says as it stops names the cause, in the words that Temporal's library gave it.
 ///
 /// Scenario: the serving, made over `127.0.0.1:1` with no server, is polled once, by no runtime.
 ///
 /// Expected behavior:
-/// - the poll ends the serving with an error;
-/// - the serving says at `error`, once, that it ends in the Temporal namespace `default`, since it is polled outside a runtime of tokio's.
+/// - the poll ends the serving with an error, which says that the server's worker of Temporal's was not made, since no runtime of tokio's is active on the thread, in the library's words;
+/// - the serving says at `error`, once, that it ends in the Temporal namespace `default`, since it is polled outside a runtime of tokio's, with the library's words.
 ///
-/// It breaks where the serving tries to connect before it reads the runtime: Temporal's library then panics, or the poll does not end.
+/// It breaks where the serving tries to connect before it reads the runtime: Temporal's library then panics, or the poll does not end; and where what it says as it stops is a fixed sentence that names no cause.
 #[test]
 fn a_serving_polled_outside_a_runtime_of_tokio_s_says_so_and_ends() {
     listen();
@@ -256,13 +256,22 @@ fn a_serving_polled_outside_a_runtime_of_tokio_s_says_so_and_ends() {
     .unwrap();
     let mut serve = pin!(serving.serve());
     let polled = serve.as_mut().poll(&mut Context::from_waker(Waker::noop()));
-    assert!(matches!(polled, Poll::Ready(Err(_))));
+    let cause = "no Tokio runtime is active on the current thread";
+    let Poll::Ready(Err(stopped)) = polled else {
+        panic!("the poll did not end the serving with an error: {polled:?}");
+    };
+    assert_eq!(
+        stopped.to_string(),
+        format!("the server's worker of Temporal's was not made: {cause}")
+    );
     let said = said_with("the serving in the Temporal namespace default ends");
     assert_eq!(said.len(), 1, "{said:?}");
     let (level, line) = &said[0];
     assert_eq!(*level, Level::Error);
     assert!(
-        line.ends_with("since it is polled outside a runtime of tokio's"),
+        line.ends_with(&format!(
+            "since it is polled outside a runtime of tokio's: {cause}"
+        )),
         "{line}"
     );
 }

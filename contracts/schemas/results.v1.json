@@ -1,11 +1,14 @@
 {
-  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Migrated`, what `migrate` gives (versions §3); and `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10). A result is judged by the definition of its own; any of them passes this one.",
+  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); and `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10). A result is judged by the definition of its own; any of them passes this one.",
   "anyOf": [
     {
       "$ref": "#/$defs/Version"
     },
     {
       "$ref": "#/$defs/Listing"
+    },
+    {
+      "$ref": "#/$defs/Checked"
     },
     {
       "$ref": "#/$defs/Migrated"
@@ -129,6 +132,21 @@
         "description"
       ],
       "description": "A leaf, by its path and its description."
+    },
+    "Checked": {
+      "type": "object",
+      "properties": {
+        "documents": {
+          "type": "integer",
+          "description": "How many documents it checked.",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "required": [
+        "documents"
+      ],
+      "description": "What `check` gives: how many documents it checked, of which the check refused none (command line §8)."
     },
     "Migrated": {
       "type": "object",

@@ -82,7 +82,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `check`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -107,6 +107,7 @@ fn describe_prints_its_line_with_the_programs_description() {
     assert_eq!(
         commands(&line),
         [
+            "kinegraph describe check",
             "kinegraph describe runs start",
             "kinegraph describe runs read",
             "kinegraph describe runs wait",
@@ -119,13 +120,13 @@ fn describe_prints_its_line_with_the_programs_description() {
 
 /// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
 ///
-/// Scenario: the program is run with `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
+/// Scenario: the program is run with `describe check`, `check --help`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
-/// - `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
-/// - `serve`'s examples are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
-/// - `serve`'s reasons are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
+/// - `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
+/// - `check`'s examples are `kinegraph check`, of a folder and of a file; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
+/// - `check`'s reasons are those of its words, of its files and `document_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
@@ -143,6 +144,23 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
         .chain(["listen_refused", "runner_refused"])
         .collect();
     for (path, lasting, examples, errors) in [
+        (
+            "check",
+            json!({"effect": "read", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/Checked"}),
+            json!([
+                "kinegraph check",
+                "kinegraph check refunds",
+                "kinegraph check refunds/refunds.workflow.json"
+            ]),
+            vec![
+                "unknown_option",
+                "invalid_argument",
+                "no_file",
+                "read_refused",
+                "file_unreadable",
+                "document_refused",
+            ],
+        ),
         (
             "serve",
             json!({"effect": "write", "stays": true, "events": ["ready", "heartbeat", "end"]}),
@@ -252,8 +270,8 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph`, its `args` `{}`, and it exits 0;
-/// - its result holds three groups: `runs`, of whoever asks a server, with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
-/// - its next actions list `runs`, the first item, then describe the program;
+/// - its result holds four groups: `check`, of an author in a folder; `runs`, of whoever asks a server, with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
+/// - its next actions describe `check`, the first item, then the program;
 /// - the two lines are the same.
 #[test]
 fn the_bare_program_lists_its_first_words_in_their_groups() {
@@ -271,12 +289,16 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
     assert_eq!(
         listed["result"],
         json!({"groups": [
+            {"first_words": [word("check")]},
             {"first_words": [{"word": "runs", "description": "Start the runs of a space, and read their records."}]},
             {"first_words": [word("serve"), word("migrate")]},
             {"first_words": [word("describe")]},
         ]})
     );
-    assert_eq!(commands(&listed), ["kinegraph runs", "kinegraph describe"]);
+    assert_eq!(
+        commands(&listed),
+        ["kinegraph describe check", "kinegraph describe"]
+    );
     assert_eq!(line(&["--verbose"]), (listed, exit));
 }
 

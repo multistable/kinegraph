@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a leaf that ran says: the line of its result, the line of a refusal of its own, and the `ready` of one that stays, each written as a caller reads it (command line §1, §2, §5).
 
+use graphs::{Finding, Rule};
 use kinegraph_cli_runtime::{print_event, ready_event, refusal_line, result_line};
 use output::{
-    Event, Layer, LeafDescription, Line, Migrated, ProgramRefusal, Readied, ServeReady,
-    SettingRefusal, SettingsRefused, StoreUnreachable, written_bytes,
+    DocumentRefused, Event, Layer, LeafDescription, Line, Migrated, ProgramRefusal, Readied,
+    ServeReady, SettingRefusal, SettingsRefused, StoreUnreachable, written_bytes,
 };
 use serde_json::{Map, Value, json};
 
@@ -166,6 +167,55 @@ fn a_refusal_of_the_settings_holds_as_many_as_fit_and_the_count_of_all() {
     assert_eq!(
         details(&few),
         json!({"count": 3, "settings": serde_json::to_value(&settings[..3]).unwrap()})
+    );
+}
+
+/// A refusal of a document that is past a refusal's bound holds the first of its findings that fit, in their order, and the count of them all.
+///
+/// Scenario: `check` is refused as `document_refused` with 40 findings, each with a message of 200 characters, run with `document`; then with the first 3 of them alone.
+///
+/// Expected behavior:
+/// - the first line is no longer than 4,096 bytes, and one more finding would make it longer;
+/// - its `count` is 40, and its `findings` are the first of the 40, in their order;
+/// - the second holds its 3 findings, and the count 3.
+#[test]
+fn a_refusal_of_a_document_holds_as_many_findings_as_fit_and_the_count_of_all() {
+    let findings: Vec<Finding> = (0..40)
+        .map(|at| Finding {
+            at: format!("/nodes/{at}").parse().unwrap(),
+            location: None,
+            rule: Rule::FieldNotTaken,
+            message: "m".repeat(200),
+        })
+        .collect();
+    let refused = |findings: &[Finding]| {
+        let refusal = ProgramRefusal::DocumentRefused(DocumentRefused {
+            count: u32::try_from(findings.len()).unwrap(),
+            findings: findings.to_vec(),
+        });
+        let given = args(&json!({"document": "refunds.workflow.json"}));
+        refusal_line(planted("check"), &given, &refusal).unwrap()
+    };
+    let details = |line: &Line| {
+        let said: Value = serde_json::from_str(&line.text().unwrap()).unwrap();
+        said["error"]["details"].clone()
+    };
+
+    let (all, few) = (refused(&findings), refused(&findings[..3]));
+
+    let (text, held) = (all.text().unwrap(), details(&all));
+    let kept = held["findings"].as_array().unwrap();
+    let next = serde_json::to_string(&findings[kept.len()]).unwrap();
+    assert!(text.len() <= 4096, "{}", text.len());
+    assert!(text.len() + 1 + next.len() > 4096, "{}", text.len());
+    assert_eq!(held["count"], 40);
+    assert_eq!(
+        Value::from(kept.clone()),
+        serde_json::to_value(&findings[..kept.len()]).unwrap()
+    );
+    assert_eq!(
+        details(&few),
+        json!({"count": 3, "findings": serde_json::to_value(&findings[..3]).unwrap()})
     );
 }
 

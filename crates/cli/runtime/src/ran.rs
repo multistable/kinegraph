@@ -5,11 +5,11 @@
 //!
 //! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the leaf's next actions, then by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit, with `details_cut` (command line §10 item 4).
 //!
-//! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, whose list is the one that may be long, holds its first settings, in their order, as many as fit, beside the count of them all.
+//! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused` and `document_refused`, whose lists are those that may be long, hold their first settings or findings, in their order, as many as fit, beside the count of them all.
 
 use output::{
-    Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction, Out,
-    ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said, ServerAsked,
+    DocumentRefused, Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction,
+    Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said, ServerAsked,
     SettingsRefused, SpaceAsked, Unmade, Unwritten, written_bytes,
 };
 use serde_json::{Map, Value};
@@ -38,7 +38,7 @@ pub fn result_line<T: LeafResult>(
     Ok(Line::of_result(command(leaf), ran, Vec::new()))
 }
 
-/// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, followed by the description of the leaf and then by the program's. Where `refusal` is `settings_refused`, the line holds the first of its settings, in their order, as many as fit within its bound, and its count stays the count of them all (command line §10 item 4).
+/// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, followed by the description of the leaf and then by the program's. Where `refusal` is `settings_refused` or `document_refused`, the line holds the first of its settings or of its findings, in their order, as many as fit within its bound, and its count stays the count of them all (command line §10 item 4).
 ///
 /// # Errors
 ///
@@ -48,21 +48,64 @@ pub fn refusal_line(
     args: &Map<String, Value>,
     refusal: &ProgramRefusal,
 ) -> Result<Line, Unmade> {
-    let ProgramRefusal::SettingsRefused(refused) = refusal else {
-        return made(leaf, args, refusal);
-    };
-    let fitted = |settings| {
-        ProgramRefusal::SettingsRefused(SettingsRefused {
-            count: refused.count,
-            settings,
-        })
-    };
-    let bare = written(&made(leaf, args, &fitted(Vec::new()))?);
-    let taken =
-        (refused.settings.iter()).map(|setting| written_bytes(setting).unwrap_or(usize::MAX));
-    let kept = first_fitting(taken, Line::REFUSAL_BYTES.saturating_sub(bare));
-    let settings = refused.settings.iter().take(kept).cloned().collect();
-    made(leaf, args, &fitted(settings))
+    match refusal {
+        ProgramRefusal::SettingsRefused(refused) => {
+            let sizes = (refused.settings.iter())
+                .map(|setting| written_bytes(setting).unwrap_or(usize::MAX));
+            fitted(leaf, args, sizes, |kept| {
+                ProgramRefusal::SettingsRefused(SettingsRefused {
+                    count: refused.count,
+                    settings: refused.settings.iter().take(kept).cloned().collect(),
+                })
+            })
+        }
+        ProgramRefusal::DocumentRefused(refused) => {
+            let sizes = (refused.findings.iter())
+                .map(|finding| written_bytes(finding).unwrap_or(usize::MAX));
+            fitted(leaf, args, sizes, |kept| {
+                ProgramRefusal::DocumentRefused(DocumentRefused {
+                    count: refused.count,
+                    findings: refused.findings.iter().take(kept).cloned().collect(),
+                })
+            })
+        }
+        ProgramRefusal::InvalidWord(_)
+        | ProgramRefusal::UnknownLeaf(_)
+        | ProgramRefusal::UnknownOption(_)
+        | ProgramRefusal::InvalidVariable(_)
+        | ProgramRefusal::InvalidArgument(_)
+        | ProgramRefusal::Unconfirmed(_)
+        | ProgramRefusal::NoSpace
+        | ProgramRefusal::CredentialUnusable(_)
+        | ProgramRefusal::NoFile(_)
+        | ProgramRefusal::ReadRefused(_)
+        | ProgramRefusal::FileUnreadable(_)
+        | ProgramRefusal::StoreRefused(_)
+        | ProgramRefusal::StoreUnreachable(_)
+        | ProgramRefusal::ListenRefused(_)
+        | ProgramRefusal::RunnerRefused(_)
+        | ProgramRefusal::ServerUnreachable(_)
+        | ProgramRefusal::ServerUnverified(_)
+        | ProgramRefusal::LeafTimedOut(_)
+        | ProgramRefusal::NotReady(_)
+        | ProgramRefusal::UnchangedRetry(_)
+        | ProgramRefusal::ReplyUnread(_)
+        | ProgramRefusal::ScenarioRefused(_)
+        | ProgramRefusal::NotPassed(_)
+        | ProgramRefusal::WriteRefused(_) => made(leaf, args, refusal),
+    }
+}
+
+/// Returns the line of `refusal(kept)`, a refusal of `leaf`'s own when it ran with `args`, that holds the first `kept` items of its list, as many as fit within its bound, where `sizes` are the bytes that each item takes, in their order.
+fn fitted(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    sizes: impl Iterator<Item = usize>,
+    refusal: impl Fn(usize) -> ProgramRefusal,
+) -> Result<Line, Unmade> {
+    let bare = written(&made(leaf, args, &refusal(0))?);
+    let kept = first_fitting(sizes, Line::REFUSAL_BYTES.saturating_sub(bare));
+    made(leaf, args, &refusal(kept))
 }
 
 /// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, whole.

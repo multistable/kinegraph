@@ -18,6 +18,9 @@ mod describing;
 )]
 mod dev_process;
 #[cfg(test)]
+#[path = "authoring/first_session.rs"]
+mod first_session;
+#[cfg(test)]
 mod going_on;
 #[cfg(test)]
 mod in_space;
@@ -60,6 +63,9 @@ mod starting;
 mod stops;
 #[cfg(test)]
 mod walked;
+#[cfg(test)]
+#[path = "authoring/words.rs"]
+mod words;
 
 use std::process::{Command, Output};
 

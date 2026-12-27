@@ -13,7 +13,7 @@ publish.workspace = true
 workspace = true
 
 # `cli-runtime` reads the words against the program's tree, and makes and writes the
-# lines of what the tree answers itself. `cli-runs` describes and runs the leaves of
+# lines of what the tree answers itself. `cli-graphs` describes and runs `check`. `cli-runs` describes and runs the leaves of
 # runs, each told its server by `cli-client`, which judges the variables that a leaf
 # that asks a server reads before `--help` is answered. `store` reaches the store that the settings
 # name and moves it, as `migrate` does and as `serve` does as it starts, by the moves
@@ -28,7 +28,8 @@ workspace = true
 # gives the body of an answer that is bytes and no text, as a file of the web page may
 # be. Of tokio, beside the workspace's `net`, `rt` and `time`, for what it runs on:
 # `signal`, for what stops the server, and `sync`, for what tells the listening that
-# the Temporal runner's serving ended and the serving that the listening drains.
+# the Temporal runner's serving ended and the serving that the listening drains;
+# `futures-util` awaits that serving beside the listening.
 # `graphs` lists the rules that a finding names,
 # whose names `describe` answers. The calls in a space are answered by their routes:
 # runs' `start` and `read` (`run-calls`), the worker's `take`, `beat` and `settle`
@@ -38,9 +39,11 @@ workspace = true
 [dependencies]
 access.workspace = true
 cli-client.workspace = true
+cli-graphs.workspace = true
 cli-runs.workspace = true
 cli-runtime.workspace = true
 deployed-spaces.workspace = true
+futures-util.workspace = true
 graphs.workspace = true
 http-body-util.workspace = true
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }

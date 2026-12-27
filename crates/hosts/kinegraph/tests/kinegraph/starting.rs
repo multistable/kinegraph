@@ -69,7 +69,12 @@ pub(crate) fn refused_in(at: &Path, words: &[&str]) -> (Vec<Value>, String, Opti
 
 /// Returns what a start that `refusal` ends before it listens writes: the line of the refusal alone, nothing on standard error, and exit 4, `refused`.
 pub(crate) fn refusal(refusal: &ProgramRefusal) -> (Vec<Value>, String, Option<i32>) {
-    (vec![said("serve", refusal)], String::new(), Some(4))
+    said_of(refusal, 4)
+}
+
+/// Returns what a start that `refusal` ends before it listens writes: the line of the refusal alone, nothing on standard error, and the exit `exit`.
+pub(crate) fn said_of(refusal: &ProgramRefusal, exit: i32) -> (Vec<Value>, String, Option<i32>) {
+    (vec![said("serve", refusal)], String::new(), Some(exit))
 }
 
 /// Returns the refusal of a store at `store`, or at no version, by this program, at version 4.

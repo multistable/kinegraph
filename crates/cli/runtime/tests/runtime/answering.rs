@@ -4,7 +4,7 @@
 use kinegraph_cli_runtime::{
     NotATree, Tree, carried, cut, describe, description_line, listing_line, version_line,
 };
-use output::{Described, Line, Program};
+use output::{Described, Line, Program, written_bytes};
 use serde_json::{Map, Value, json};
 
 use crate::planted::{NAMES, RUNS, TREE, leaf};
@@ -318,6 +318,73 @@ fn a_leafs_arguments_are_carried_no_longer_than_128_characters() {
         Value::Object(carried(&args)),
         json!({"text": cut, "list": [cut, "b"], "labels": {"lead": cut}, "wait": true, "short": "c"})
     );
+}
+
+/// Returns `args`, written as JSON, as arguments by name.
+fn args_of(args: &Value) -> Map<String, Value> {
+    args.as_object().cloned().unwrap()
+}
+
+/// A list in `args` is carried whole where `args`, as the line writes it, is within 1,024 bytes (command line §10 item 3).
+///
+/// Scenario: arguments whose one member, `path`, is a list of nine texts of 100 letters each are carried: `args` takes 11 bytes, and each text 102 and its comma.
+///
+/// Expected behavior:
+/// - the list is carried whole, and `args` takes 937 bytes as the line writes it.
+#[test]
+fn a_list_within_the_bound_of_args_is_carried_whole() {
+    let path = vec!["p".repeat(100); 9];
+    let args = args_of(&json!({ "path": path }));
+
+    let carried = carried(&args);
+
+    assert_eq!(Value::Object(carried.clone()), json!({ "path": path }));
+    assert_eq!(written_bytes(&carried), Ok(937));
+}
+
+/// A list that would take `args` past 1,024 bytes holds its first items, as many as keep `args` within them with the item `…` that ends it, and where no item fits, the item `…` alone (command line §10 item 3).
+///
+/// Scenario: arguments whose one member, `path`, is a list of ten texts of 100 letters each are carried, 1,040 bytes whole; then that list beside two texts of 128 characters each written as an escape of six bytes, which leave it no room.
+///
+/// Expected behavior:
+/// - the list holds its first nine texts and `…`, 943 bytes, since ten would take 1,046;
+/// - beside the two texts, the list holds `…` alone, and the texts are as they were.
+#[test]
+fn a_list_past_the_bound_of_args_holds_its_first_items_and_the_item_that_says_it_was_cut() {
+    let path = vec!["p".repeat(100); 10];
+    let wide = "\u{2028}".repeat(128);
+    let crowded = args_of(&json!({ "a": wide, "b": wide, "path": path }));
+
+    let cut = carried(&args_of(&json!({ "path": path })));
+    let alone = carried(&crowded);
+
+    let mut kept: Vec<Value> = path[..9].iter().map(|text| json!(text)).collect();
+    kept.push(json!("…"));
+    assert_eq!(Value::Object(cut.clone()), json!({ "path": kept }));
+    assert_eq!(written_bytes(&cut), Ok(943));
+    assert_eq!(
+        Value::Object(alone),
+        json!({ "a": wide, "b": wide, "path": ["…"] })
+    );
+}
+
+/// A list of `args` is fitted by the bytes that the line writes, each character that it escapes counted as its escape (command line §10 items 2 and 3).
+///
+/// Scenario: arguments whose one member, `path`, is a list of twelve texts of 20 characters U+2028 each are carried: each text takes 62 bytes as JSON and 122 as the line writes it, escaped.
+///
+/// Expected behavior:
+/// - the list holds its first eight texts and `…`, 1,000 bytes as the line writes them, where the twelve would take 766 as JSON alone.
+#[test]
+fn a_list_of_args_is_fitted_by_the_bytes_that_the_line_writes() {
+    let path = vec!["\u{2028}".repeat(20); 12];
+    let args = args_of(&json!({ "path": path }));
+
+    let carried = carried(&args);
+
+    let mut kept: Vec<Value> = path[..8].iter().map(|text| json!(text)).collect();
+    kept.push(json!("…"));
+    assert_eq!(Value::Object(carried.clone()), json!({ "path": kept }));
+    assert_eq!(written_bytes(&carried), Ok(1_000));
 }
 
 /// A text that the caller gave is cut to its first 128 characters, counted as characters and not as bytes, and one that was cut is followed by `…` (command line §10).
