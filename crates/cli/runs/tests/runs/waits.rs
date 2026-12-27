@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `runs wait`, run as the program runs it against a server of the test's own: a run that has ended, one that ends while the leaf waits, a held read that comes back with the run not ended, the leaf's time, a run that is not there and a server that is away.
+//! `runs wait`, run as the program runs it against a server of the test's own: a run that has ended, one that ends while the leaf waits, a held read that comes back with the run not ended, the leaf's time, a run that is not there, a server's problem on a held read and on the last whole read, and a server that is away.
 
 use std::net::TcpListener;
 use std::num::NonZeroU32;

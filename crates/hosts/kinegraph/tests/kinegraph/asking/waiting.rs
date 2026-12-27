@@ -125,8 +125,8 @@ fn runs_wait_gives_one_line_with_the_record_once_the_run_has_ended() {
 ///
 /// Expected behavior:
 /// - the worker's settle is answered 200, and the run is read completed within the test's bound;
-/// - the wait is cut: `result_cut`, and a result that holds the record's number, of its run the six fields that hold no content, the run completed, and a count of each of its lists, and no text of the event;
-/// - `--out` exits 0 and writes the whole record, the text among it, and the line names the file with its bytes, and says that its result is untrusted;
+/// - the wait is cut: `result_cut`, and a result that holds the run by its id, completed, and counts of its lists, and no text of the event;
+/// - `--out` exits 0 and writes the whole record, the text among it, and the line gives the file's bytes, and says that its result is untrusted;
 /// - the cut and the whole record each pass the schema that `runs read` names;
 /// - each line's next actions describe `runs wait`.
 #[test]
