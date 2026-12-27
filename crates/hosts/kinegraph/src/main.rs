@@ -209,9 +209,9 @@ fn graphed(
     leaf: &LeafDescription,
     args: &Map<String, Value>,
     ran: Result<cli_graphs::Gave, ProgramRefusal>,
-) -> Result<Line, String> {
+) -> Result<Line, Unlined> {
     let refused = |refusal: &ProgramRefusal| {
-        cli_runtime::refusal_line(leaf, args, refusal).map_err(|unmade| unmade.to_string())
+        cli_runtime::refusal_line(leaf, args, refusal).map_err(Unlined::Unmade)
     };
     let made = match ran {
         Ok(cli_graphs::Gave::Checked(result)) => cli_runtime::result_line(leaf, args, &result),
@@ -225,10 +225,10 @@ fn graphed(
                     manifest: None,
                     ..shown.clone()
                 };
-                return cli_runtime::kept_line(leaf, args, &shown, cut)
-                    .map_err(|unwritten| unwritten.to_string());
+                return cli_runtime::kept_line(leaf, args, &shown, cut).map_err(Unlined::Unwritten);
             };
-            let whole = serde_json::to_value(&shown).map_err(|fault| fault.to_string())?;
+            let whole = serde_json::to_value(&shown)
+                .map_err(|_| Unlined::Unwritten(output::Unwritten::NotJson))?;
             let folder = || std::env::current_dir().ok();
             match cli_client::written_out(Path::new(named), &whole, &folder) {
                 Ok(out) => cli_runtime::out_line(leaf, args, &Place::default(), &out, Vec::new()),
@@ -237,7 +237,24 @@ fn graphed(
         }
         Err(refusal) => return refused(&refusal),
     };
-    made.map_err(|unwritten| unwritten.to_string())
+    made.map_err(Unlined::Unwritten)
+}
+
+/// Why the line of a leaf of graphs was not made: each a fault of the program's own.
+enum Unlined {
+    /// The line of a result was not written.
+    Unwritten(output::Unwritten),
+    /// The line of a refusal was not made.
+    Unmade(output::Unmade),
+}
+
+impl Display for Unlined {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unwritten(unwritten) => unwritten.fmt(formatter),
+            Self::Unmade(unmade) => unmade.fmt(formatter),
+        }
+    }
 }
 
 /// Prints the line of what `describe` answers for `name`, or of its refusal, and returns the exit that the program ends with.
