@@ -113,8 +113,22 @@ fn answers_after(name: &str, written: &str) -> ([Answer; 7], Gave) {
 /// - every other call answers, and none panics.
 #[test]
 fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
+    let mut gave = BTreeMap::new();
+    for (name, written, expected) in cases().into_iter().chain(whole_cases()) {
+        let (answers, given) = answers_after(name, written);
+        assert_eq!(answers, expected, "{name}");
+        gave.insert(name, given);
+    }
+    assert_eq!(
+        ["blob", "live-of-none", "workflow"].map(|name| gave.remove(name).unwrap()),
+        given_as_they_stand()
+    );
+}
+
+/// Returns the cases of [`a_row_that_the_adapter_cannot_read_is_answered_as_unreadable`] of what the port read before deployments were kept whole, each by its name, with what another tool writes and what each call then answers.
+fn cases() -> [(&'static str, &'static str, [Answer; 7]); 10] {
     use Answer::{Answered as Read, Unreadable as Not};
-    let cases = [
+    [
         (
             "not-utf-8",
             "UPDATE releases_revisions SET document = CAST(x'ff' AS TEXT);",
@@ -173,6 +187,13 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
              DELETE FROM releases_manifests WHERE place = 0;",
             [Not, Not, Read, Read, Read, Read, Read],
         ),
+    ]
+}
+
+/// Returns the cases of [`a_row_that_the_adapter_cannot_read_is_answered_as_unreadable`] of a deployment kept whole, each by its name, with what another tool writes and what each call then answers: the deployment alone is unreadable.
+fn whole_cases() -> [(&'static str, &'static str, [Answer; 7]); 7] {
+    use Answer::{Answered as Read, Unreadable as Not};
+    [
         (
             "made-at",
             "UPDATE releases_made SET made_at = 'not an instant';",
@@ -209,18 +230,7 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
              INSERT INTO releases_differs VALUES ('shop', 1, 'orders', 'nodes', 1, 'refund');",
             [Read, Read, Read, Read, Read, Read, Not],
         ),
-    ];
-
-    let mut gave = BTreeMap::new();
-    for (name, written, expected) in cases {
-        let (answers, given) = answers_after(name, written);
-        assert_eq!(answers, expected, "{name}");
-        gave.insert(name, given);
-    }
-    assert_eq!(
-        ["blob", "live-of-none", "workflow"].map(|name| gave.remove(name).unwrap()),
-        given_as_they_stand()
-    );
+    ]
 }
 
 /// Returns what the workflows and the live revision of `orders` give in the cases of the BLOB, of the live revision of no revision kept, and of the workflow's name, as [`a_row_that_the_adapter_cannot_read_is_answered_as_unreadable`] expects.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `plan` judges a body as `deploy` does, and answers the changes or the refusal that the deployment would get, keeping nothing (deployments §6; API §7.2).
 
+use std::collections::BTreeSet;
+
 use at_once::at_once;
 use kinegraph_deploying::{NotDeployed, NotPlanned, plan};
 use kinegraph_kept_deployments::{KeptDeployments, LiveKept};
@@ -67,7 +69,7 @@ fn a_plan_shows_the_changes_and_the_refusal_that_its_deployment_then_gets() {
         }
     }
     let spaces: [Vec<_>; 3] = [Vec::new(), vec![orders.clone()], vec![orders, refunds]];
-    let mut seen = Seen::default();
+    let mut seen = BTreeSet::new();
 
     for space in &spaces {
         for workflows in &stated {
@@ -89,58 +91,62 @@ fn a_plan_shows_the_changes_and_the_refusal_that_its_deployment_then_gets() {
                         agree(&shown, &made),
                         "{given:?} over {space:?}: {shown:?}, {made:?}"
                     );
-                    seen.note(&shown);
+                    seen.extend(kinds(&shown));
                 }
             }
         }
     }
     assert_eq!(
         seen,
-        Seen {
-            changes: true,
-            none: true,
-            given: true,
-            alone: true,
-            together: false,
-            retired: true,
-        }
+        BTreeSet::from([
+            Shown::Changes,
+            Shown::NoChange,
+            Shown::Retired,
+            Shown::Given,
+            Shown::Alone,
+        ])
     );
 }
 
-/// What the plans of [`a_plan_shows_the_changes_and_the_refusal_that_its_deployment_then_gets`] showed, so that the test is known to judge each kind of answer.
-#[derive(Debug, Default, PartialEq, Eq)]
-struct Seen {
+/// A kind of answer that the plans of [`a_plan_shows_the_changes_and_the_refusal_that_its_deployment_then_gets`] showed, so that the test is known to judge each kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Shown {
     /// A plan of at least one change.
-    changes: bool,
+    Changes,
     /// A plan of no change.
-    none: bool,
-    /// A refusal at the first stage.
-    given: bool,
-    /// A refusal at the second stage.
-    alone: bool,
-    /// A refusal at the third stage, which this build does not judge.
-    together: bool,
+    NoChange,
     /// A plan that retires a workflow.
-    retired: bool,
+    Retired,
+    /// A refusal at the first stage.
+    Given,
+    /// A refusal at the second stage.
+    Alone,
+    /// A refusal at the third stage, which this build does not judge.
+    Together,
 }
 
-impl Seen {
-    /// Notes what `shown` is.
-    fn note(&mut self, shown: &Result<PlanReply, NotPlanned>) {
-        match shown {
-            Ok(PlanReply::Changes { changes }) => {
-                self.changes |= !changes.is_empty();
-                self.none |= changes.is_empty();
-                self.retired |= (changes.iter())
-                    .any(|change| matches!(change, releases::Change::Retired { workflow: _ }));
+/// Returns the kinds of answer that `shown` is.
+fn kinds(shown: &Result<PlanReply, NotPlanned>) -> Vec<Shown> {
+    match shown {
+        Ok(PlanReply::Changes { changes }) => {
+            let retires = (changes.iter())
+                .any(|change| matches!(change, releases::Change::Retired { workflow: _ }));
+            let mut kinds = vec![if changes.is_empty() {
+                Shown::NoChange
+            } else {
+                Shown::Changes
+            }];
+            if retires {
+                kinds.push(Shown::Retired);
             }
-            Ok(PlanReply::Refusal { refusal }) => match refusal {
-                releases::Refusal::Given { reasons: _ } => self.given = true,
-                releases::Refusal::Alone { reasons: _ } => self.alone = true,
-                releases::Refusal::Together { reasons: _ } => self.together = true,
-            },
-            Err(_) => {}
+            kinds
         }
+        Ok(PlanReply::Refusal { refusal }) => vec![match refusal {
+            releases::Refusal::Given { reasons: _ } => Shown::Given,
+            releases::Refusal::Alone { reasons: _ } => Shown::Alone,
+            releases::Refusal::Together { reasons: _ } => Shown::Together,
+        }],
+        Err(_) => Vec::new(),
     }
 }
 

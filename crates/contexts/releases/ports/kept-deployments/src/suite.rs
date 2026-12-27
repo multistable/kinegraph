@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The suite that each adapter of the port passes: it reads back what it keeps as it was kept, numbers the deployments of each space from 1 with no gap, keeps one only over the number that it was judged against, orders names by their bytes, retires what a deployment retires, and reads each deployment back whole by its number.
 
+mod retired;
 mod revisions;
+mod whole;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::{NonZeroU8, NonZeroU32};
@@ -12,7 +14,9 @@ use graphs::{Digest, Instant, WorkflowName};
 use releases::{Change, Labels, Workflow};
 use serde_json::{Map, Value, json};
 
+use self::retired::retired;
 use self::revisions::Revisions;
+use self::whole::whole;
 use crate::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -338,101 +342,6 @@ async fn live_of(
     )
 }
 
-/// Holds a fifth deployment in `space`, which prunes and retires `re-run`, to [`Clause::Retired`].
-async fn retired(
-    adapter: &impl KeptDeployments,
-    space: &Space,
-    kept: &Revisions,
-) -> Result<(), Broken> {
-    let clause = Clause::Retired;
-    let fifth = adapter.keep(space, &retiring(kept)).await;
-    numbers(fifth, Ok(number(5)), clause)?;
-    let live = read(adapter.live(space).await, clause)?;
-    let of_rerun = read(adapter.live_of(space, &kept.rerun.workflow).await, clause)?;
-    let listed = read(adapter.workflows(space, None, NonZeroU8::MAX).await, clause)?;
-    let found = read(
-        adapter.revisions(space, &asked(&[&kept.rerun])).await,
-        clause,
-    )?;
-    same(
-        &(live, of_rerun, listed, found),
-        &(
-            standing(Some(5), &[&kept.orders, &kept.refunds]),
-            None,
-            vec![
-                workflow(&kept.orders),
-                Workflow {
-                    name: kept.rerun.workflow.clone(),
-                    revision: None,
-                },
-                workflow(&kept.refunds),
-            ],
-            vec![kept.rerun.clone()],
-        ),
-        clause,
-    )
-}
-
-/// Holds each deployment that the suite kept to [`Clause::Whole`]: the five of `space` and the one of `other`, each read back by its number, and none past the last of each space.
-async fn whole(
-    adapter: &impl KeptDeployments,
-    space: &Space,
-    other: &Space,
-    kept: &Revisions,
-) -> Result<(), Broken> {
-    let clause = Clause::Whole;
-    let mut read_back = Vec::new();
-    let mut expected = Vec::new();
-    for (in_space, at, deployment) in kept_by_the_suite(space, other, kept) {
-        read_back.push(read(
-            adapter.deployment(in_space, number(at)).await,
-            clause,
-        )?);
-        expected.push(Some(whole_of(&deployment, number(at))));
-    }
-    for (in_space, past) in [(space, 6), (other, 2)] {
-        read_back.push(read(
-            adapter.deployment(in_space, number(past)).await,
-            clause,
-        )?);
-        expected.push(None);
-    }
-    same(&read_back, &expected, clause)
-}
-
-/// Returns each deployment that the suite keeps, with its space and its number, in the order kept.
-fn kept_by_the_suite<'s>(
-    space: &'s Space,
-    other: &'s Space,
-    kept: &Revisions,
-) -> Vec<(&'s Space, u32, Deployment)> {
-    vec![
-        (
-            space,
-            1,
-            over(0, &[&kept.refunds, &kept.orders, &kept.rerun]),
-        ),
-        (space, 2, over(1, &[])),
-        (space, 3, over(2, &[&kept.changed])),
-        (space, 4, over(3, &[&kept.orders_again])),
-        (other, 1, over(0, &[&kept.changed])),
-        (space, 5, retiring(kept)),
-    ]
-}
-
-/// Returns `deployment` as it is read back under `number`.
-fn whole_of(deployment: &Deployment, number: NonZeroU32) -> releases::Deployment {
-    releases::Deployment {
-        number,
-        made_by: deployment.made_by.clone(),
-        made_at: deployment.made_at,
-        prune: deployment.prune,
-        labels: deployment.labels.clone(),
-        evidence: deployment.evidence.clone(),
-        changes: deployment.changes.clone(),
-    }
-}
-
 /// Returns what was read, or how it was not read, as [`Broken::Unavailable`] or [`Broken::Unreadable`] at `clause`.
 fn read<T>(answer: Result<T, NotRead>, clause: Clause) -> Result<T, Broken> {
     answer.map_err(|not_read| match not_read {
@@ -504,17 +413,6 @@ fn over(after: u32, live: &[&Kept]) -> Deployment {
     }
 }
 
-/// Returns the fifth deployment of the space, over the fourth, which prunes and retires `re-run`, and makes nothing live.
-fn retiring(kept: &Revisions) -> Deployment {
-    Deployment {
-        prune: true,
-        changes: vec![Change::Retired {
-            workflow: kept.rerun.workflow.clone(),
-        }],
-        ..over(4, &[])
-    }
-}
-
 /// Returns the instant at which the deployment over `after` was made: a millisecond and `after` seconds past one instant.
 fn made_at(after: u32) -> Instant {
     let first: Option<Instant> = "2026-12-27T09:30:00.001Z".parse().ok();
@@ -528,7 +426,9 @@ fn made_at(after: u32) -> Instant {
 fn object(value: Value) -> Option<Map<String, Value>> {
     match value {
         Value::Object(object) => Some(object),
-        _ => None,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+            None
+        }
     }
 }
 

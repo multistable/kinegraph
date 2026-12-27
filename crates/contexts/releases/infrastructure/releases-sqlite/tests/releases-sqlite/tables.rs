@@ -65,8 +65,53 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
              INSERT INTO releases_changes VALUES ('shop', 1, 'orders', 'changed');",
         )
         .unwrap();
+
+    for row in rows(&digest) {
+        let refused = connection.execute_batch(&row).err();
+        assert_eq!(
+            refused.as_ref().and_then(sqlite::Error::sqlite_error_code),
+            Some(ErrorCode::ConstraintViolation),
+            "{row}"
+        );
+    }
+
+    for table in names(
+        &made(),
+        "SELECT name FROM sqlite_schema WHERE type = ?1",
+        "table",
+    ) {
+        let seeded = seeded(&digest);
+        refused(
+            &seeded,
+            &table,
+            &format!("INSERT INTO {table} SELECT * FROM {table}"),
+        );
+        let columns = names(&seeded, "SELECT name FROM pragma_table_info(?1)", &table);
+        assert!(!columns.is_empty(), "{table}");
+        seeded
+            .execute_batch(&format!(
+                "PRAGMA foreign_keys = OFF; CREATE TEMP TABLE kept AS SELECT * FROM {table};
+                 DELETE FROM {table}; PRAGMA foreign_keys = ON;"
+            ))
+            .unwrap();
+        for column in &columns {
+            let values: Vec<&str> = (columns.iter())
+                .map(|other| if other == column { "NULL" } else { other })
+                .collect();
+            let row = format!(
+                "INSERT INTO {table} ({}) SELECT {} FROM kept",
+                columns.join(", "),
+                values.join(", ")
+            );
+            refused(&seeded, &table, &row);
+        }
+    }
+}
+
+/// Returns the rows that [`each_table_refuses_what_its_types_checks_and_keys_do_not_admit`] writes one at a time, over the revision of `digest` kept, two deployments, the record of the first and its change of `orders`, each of which a table refuses.
+fn rows(digest: &str) -> Vec<String> {
     let other = format!("sha256:{}", "1".repeat(64));
-    let rows = [
+    vec![
         "INSERT INTO releases_deployments VALUES ('shop', 0)".to_owned(),
         "INSERT INTO releases_deployments VALUES ('shop', 4294967296)".to_owned(),
         "INSERT INTO releases_deployments VALUES ('shop', 'one')".to_owned(),
@@ -108,48 +153,7 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
         format!("INSERT INTO releases_manifests VALUES ('shop', 'orders', '{digest}', 0, x'7b7d')"),
         "PRAGMA foreign_keys = OFF; INSERT INTO releases_live VALUES ('shop', 'orders', x'00')"
             .to_owned(),
-    ];
-
-    for row in rows {
-        let refused = connection.execute_batch(&row).err();
-        assert_eq!(
-            refused.as_ref().and_then(sqlite::Error::sqlite_error_code),
-            Some(ErrorCode::ConstraintViolation),
-            "{row}"
-        );
-    }
-
-    for table in names(
-        &made(),
-        "SELECT name FROM sqlite_schema WHERE type = ?1",
-        "table",
-    ) {
-        let seeded = seeded(&digest);
-        refused(
-            &seeded,
-            &table,
-            &format!("INSERT INTO {table} SELECT * FROM {table}"),
-        );
-        let columns = names(&seeded, "SELECT name FROM pragma_table_info(?1)", &table);
-        assert!(!columns.is_empty(), "{table}");
-        seeded
-            .execute_batch(&format!(
-                "PRAGMA foreign_keys = OFF; CREATE TEMP TABLE kept AS SELECT * FROM {table};
-                 DELETE FROM {table}; PRAGMA foreign_keys = ON;"
-            ))
-            .unwrap();
-        for column in &columns {
-            let values: Vec<&str> = (columns.iter())
-                .map(|other| if other == column { "NULL" } else { other })
-                .collect();
-            let row = format!(
-                "INSERT INTO {table} ({}) SELECT {} FROM kept",
-                columns.join(", "),
-                values.join(", ")
-            );
-            refused(&seeded, &table, &row);
-        }
-    }
+    ]
 }
 
 /// Returns a database with releases' tables and one row in each, all of one revision of `digest`.

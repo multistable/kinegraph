@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `deploy` keeps the deployment that a body states, judged against what is live, as its space's next, whole, and answers its number and its changes (deployments §1, §3, §5, §7; API §7.2).
 
-use std::collections::BTreeSet;
-use std::future::Future;
-use std::num::{NonZeroU8, NonZeroU32};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::num::NonZeroU32;
 
-use access::Space;
 use at_once::at_once;
 use deployments::Kept;
 use graphs::{Digest, Instant, WorkflowName};
-use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
-use kinegraph_deploying::{NotDeployed, deployment, revision, workflows};
+use kept_deployments::{KeptDeployments, LiveKept};
+use kinegraph_deploying::{NotDeployed, deployment, revision};
 use releases::{
     Change, Deploy, DeployReply, DeploymentBody, GivenReason, Refusal, RevisionBody, RevisionReply,
-    StatedWorkflow, Workflow, WorkflowsBody,
+    StatedWorkflow,
 };
 use serde_json::{Value, json};
 
@@ -71,7 +67,10 @@ pub(crate) fn deployed(
 }
 
 /// Returns the deployment numbered `number` in `shop` of `adapter`, read back by `deployment`.
-fn read_back(adapter: &impl KeptDeployments, number: u32) -> Option<releases::Deployment> {
+pub(crate) fn read_back(
+    adapter: &impl KeptDeployments,
+    number: u32,
+) -> Option<releases::Deployment> {
     let body = DeploymentBody {
         number: NonZeroU32::new(number).unwrap(),
     };
@@ -79,7 +78,7 @@ fn read_back(adapter: &impl KeptDeployments, number: u32) -> Option<releases::De
 }
 
 /// Returns the deployment number `number`.
-fn number(number: u32) -> NonZeroU32 {
+pub(crate) fn number(number: u32) -> NonZeroU32 {
     NonZeroU32::new(number).unwrap()
 }
 
@@ -92,7 +91,7 @@ fn added(name: &str, revision: Digest) -> Change {
 }
 
 /// Returns each change's workflow and the revision live after it, and whether the workflow was added.
-fn made(changes: &[Change]) -> Vec<(String, Digest, bool)> {
+pub(crate) fn made(changes: &[Change]) -> Vec<(String, Digest, bool)> {
     (changes.iter())
         .map(|change| match change {
             Change::Added { workflow, revision } => {
@@ -327,66 +326,6 @@ fn a_refused_deployment_is_said_so_and_nothing_of_it_is_kept() {
     );
 }
 
-/// An adapter that, at its first keep, first keeps another deployment over the space's last, as one made at once with it would be.
-struct Racing {
-    /// The adapter that keeps.
-    inner: Keeping,
-    /// The revision that the other deployment makes live.
-    other: Kept,
-    /// Whether the other deployment was kept.
-    raced: AtomicBool,
-}
-
-impl KeptDeployments for Racing {
-    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, NotRead>> + Send {
-        self.inner.live(space)
-    }
-
-    fn revisions(
-        &self,
-        space: &Space,
-        asked: &BTreeSet<(WorkflowName, Digest)>,
-    ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send {
-        self.inner.revisions(space, asked)
-    }
-
-    fn workflows(
-        &self,
-        space: &Space,
-        after: Option<&WorkflowName>,
-        limit: NonZeroU8,
-    ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send {
-        self.inner.workflows(space, after, limit)
-    }
-
-    fn live_of(
-        &self,
-        space: &Space,
-        workflow: &WorkflowName,
-    ) -> impl Future<Output = Result<Option<Digest>, NotRead>> + Send {
-        self.inner.live_of(space, workflow)
-    }
-
-    fn keep(
-        &self,
-        space: &Space,
-        deployment: &Deployment,
-    ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
-        if !self.raced.swap(true, Ordering::Relaxed) {
-            self.inner.deploy(space, std::slice::from_ref(&self.other));
-        }
-        self.inner.keep(space, deployment)
-    }
-
-    fn deployment(
-        &self,
-        space: &Space,
-        number: NonZeroU32,
-    ) -> impl Future<Output = Result<Option<releases::Deployment>, NotRead>> + Send {
-        self.inner.deployment(space, number)
-    }
-}
-
 /// A workflow stated by a digest that names no revision kept for it is refused at `given` as `digest_unknown`, and nothing is kept: a text that is no digest, a digest that names nothing kept, and one that names a revision kept for another workflow.
 ///
 /// Scenario: in `shop`, where a revision of `refunds` is live, three deployments each state `orders` alone: by `not a digest`, by a digest written as deployments §1 writes one that nothing keeps, and by the digest of `refunds`' revision.
@@ -424,41 +363,6 @@ fn a_digest_that_names_no_revision_of_its_workflow_is_digest_unknown() {
         );
         assert_eq!(live(&adapter), before, "{revision}");
     }
-}
-
-/// A deployment that another was kept before is judged again against the space as that one left it, and kept after it.
-///
-/// Scenario: in an empty `shop`, a deployment states `orders` that gives 2; between its reading of what is live and its keep, another deployment makes `orders` that gives 9 live.
-///
-/// Expected behavior:
-/// - it is numbered 2, and changes `orders`, where it would add it to the empty space, to the revision that gives 2;
-/// - `orders`' live revision is the one that gives 2;
-/// - it is kept with the instant that it was given, read once before it was first judged, and with the change that it made when judged again.
-#[test]
-fn a_deployment_that_another_was_kept_before_is_judged_again() {
-    let other = document("orders", &json!(9));
-    let adapter = Racing {
-        inner: Keeping::default(),
-        other: kept("orders", &other.to_string(), &[]),
-        raced: AtomicBool::new(false),
-    };
-    let stated = document("orders", &json!(2));
-
-    let reply = deployed(&adapter, &body(vec![by_document(&stated)], &[])).unwrap();
-
-    assert_eq!(reply.number, number(2));
-    assert_eq!(
-        made(&reply.changes),
-        vec![("orders".to_owned(), named(&stated, &[]), false)]
-    );
-    assert_eq!(
-        (live(&adapter).revisions.iter())
-            .map(|kept| kept.digest.clone())
-            .collect::<Vec<_>>(),
-        vec![named(&stated, &[])]
-    );
-    let kept = read_back(&adapter.inner, 2).unwrap();
-    assert_eq!((kept.made_at, kept.changes), (made_at(), reply.changes));
 }
 
 /// What keeps the deployments that does not serve a read or a keep, or cannot read what it holds, is said so.
@@ -528,127 +432,4 @@ fn texts_kept_that_are_not_the_revision_make_no_deployment() {
         );
         assert_eq!(live(&adapter), before);
     }
-}
-
-/// A deployment is kept whole: who made it, when, whether it pruned, its labels, its evidence and its changes, read back by its number; evidence of no member is kept as given, and a deployment given none is kept with none (deployments §5).
-///
-/// Scenario: in an empty `shop`, a deployment of `orders` is made with the label `commit` and evidence that holds a list of one object, a text past ASCII and a number with a fraction; a second states `orders` again, with evidence of no member; a third, with neither.
-///
-/// Expected behavior:
-/// - the first is read back under 1 as it was made: by `listed:ci`, at the instant given, not pruning, with its label, its evidence equal as a value to what was given, and `orders` added;
-/// - the second is read back under 2 with evidence of no member and no change; the third under 3 with no label and no evidence;
-/// - no deployment is read back under 4.
-#[test]
-fn a_deployment_is_kept_with_who_made_it_when_its_labels_evidence_and_changes() {
-    let adapter = Keeping::default();
-    let orders = document("orders", &json!(1));
-    let labels: releases::Labels = serde_json::from_value(json!({"commit": "4fc4313"})).unwrap();
-    let evidence = object(
-        json!({"scenarios": [{"name": "refund", "passed": true}], "note": "é 𝄞", "seconds": 0.25}),
-    );
-    let first = Deploy {
-        labels: Some(labels.clone()),
-        evidence: Some(evidence.clone()),
-        ..body(vec![by_document(&orders)], &[])
-    };
-    let second = Deploy {
-        evidence: Some(serde_json::Map::new()),
-        ..body(vec![by_document(&orders)], &[])
-    };
-
-    let made = deployed(&adapter, &first).unwrap();
-    deployed(&adapter, &second).unwrap();
-    deployed(&adapter, &body(vec![by_document(&orders)], &[])).unwrap();
-
-    assert_eq!(
-        read_back(&adapter, 1),
-        Some(releases::Deployment {
-            number: number(1),
-            made_by: MADE_BY.to_owned(),
-            made_at: made_at(),
-            prune: false,
-            labels,
-            evidence: Some(evidence),
-            changes: made.changes,
-        })
-    );
-    let second = read_back(&adapter, 2).unwrap();
-    assert_eq!(
-        (second.evidence, second.changes),
-        (Some(serde_json::Map::new()), Vec::new())
-    );
-    let third = read_back(&adapter, 3).unwrap();
-    assert_eq!((third.labels.is_empty(), third.evidence), (true, None));
-    assert_eq!(read_back(&adapter, 4), None);
-}
-
-/// A pruning deployment retires each live workflow that it does not state: the workflow has no live revision after it, `workflows` lists it with none, and the deployment is kept as one that pruned, with its retired change.
-///
-/// Scenario: in `shop`, `orders` and `refunds` are deployed; then a pruning deployment states `refunds` alone; then the space's workflows are listed.
-///
-/// Expected behavior:
-/// - the second is numbered 2, and its one change is `orders` retired;
-/// - what is live after it is `refunds` alone;
-/// - `workflows` lists `orders` with no revision, and `refunds` with its live one;
-/// - the second is read back as one that pruned, with that change.
-#[test]
-fn a_pruning_deployment_retires_what_it_does_not_state_and_workflows_lists_it_with_none() {
-    let adapter = Keeping::default();
-    let refunds = document("refunds", &json!(1));
-    let both = body(
-        vec![
-            by_document(&document("orders", &json!(1))),
-            by_document(&refunds),
-        ],
-        &[],
-    );
-    deployed(&adapter, &both).unwrap();
-    let pruning = Deploy {
-        prune: Some(true),
-        ..body(vec![by_document(&refunds)], &[])
-    };
-
-    let reply = deployed(&adapter, &pruning).unwrap();
-
-    let retired = Change::Retired {
-        workflow: WorkflowName::written("orders").unwrap(),
-    };
-    assert_eq!(
-        reply,
-        DeployReply {
-            number: number(2),
-            changes: vec![retired.clone()],
-        }
-    );
-    assert_eq!(
-        (live(&adapter).revisions.iter())
-            .map(|kept| kept.workflow.as_str().to_owned())
-            .collect::<Vec<_>>(),
-        ["refunds"]
-    );
-    let listed = at_once(workflows(
-        &adapter,
-        &shop(),
-        &WorkflowsBody {
-            limit: None,
-            after: None,
-        },
-    ))
-    .unwrap()
-    .unwrap();
-    assert_eq!(
-        listed.items,
-        vec![
-            Workflow {
-                name: WorkflowName::written("orders").unwrap(),
-                revision: None,
-            },
-            Workflow {
-                name: WorkflowName::written("refunds").unwrap(),
-                revision: Some(named(&refunds, &[])),
-            },
-        ]
-    );
-    let kept = read_back(&adapter, 2).unwrap();
-    assert_eq!((kept.prune, kept.changes), (true, vec![retired]));
 }

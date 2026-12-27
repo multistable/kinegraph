@@ -90,10 +90,10 @@ fn a_digest_is_one_revision() {
                             Change::Added {
                                 workflow: _,
                                 revision: _,
-                            },
+                            }
+                            | Change::Retired { workflow: _ },
                             ..,
                         ]
-                        | [Change::Retired { workflow: _ }, ..]
                         | [
                             Change::Changed {
                                 workflow: _,

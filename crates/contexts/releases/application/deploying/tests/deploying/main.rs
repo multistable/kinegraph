@@ -14,6 +14,8 @@ mod deploy;
 #[cfg(test)]
 mod deployment;
 #[cfg(test)]
+mod judged_again;
+#[cfg(test)]
 #[path = "../../../../ports/kept-deployments/tests/kept-deployments/keeping.rs"]
 mod keeping;
 #[cfg(test)]
@@ -23,6 +25,8 @@ mod keeping;
     reason = "these tests keep a revision from texts that they write themselves, and none by `kept_written`"
 )]
 mod kept_texts;
+#[cfg(test)]
+mod kept_whole;
 #[cfg(test)]
 mod live_revision;
 #[cfg(test)]
