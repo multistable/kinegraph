@@ -98,7 +98,8 @@ mod tests {
         let kept = cut.strip_suffix('…').unwrap();
         assert!(kept.starts_with(opening), "{cut}");
         assert!(said.starts_with(kept), "{cut}");
-        assert_eq!(said[kept.len()..].chars().next(), Some('é'), "{cut}");
+        let next = said.strip_prefix(kept).unwrap().chars().next();
+        assert_eq!(next, Some('é'), "{cut}");
         assert!(
             text.len() + 'é'.len_utf8() > Line::RESULT_BYTES,
             "{}",
