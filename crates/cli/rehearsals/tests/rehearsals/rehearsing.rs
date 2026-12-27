@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
+//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, and of two the first taken, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
 
 use output::{FileUnreadable, ProgramRefusal, Tested};
 use serde_json::{Value, json};
@@ -179,6 +179,33 @@ fn a_lock_file_that_cannot_be_read_refuses_before_any_scenario_is_said_not_to_fi
         refused,
         ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path })
     );
+}
+
+/// Of two lock files beside scenarios' documents that cannot be read, the first, in the order in which the scenarios were taken, refuses the invocation.
+///
+/// Scenario: the folders `one` and `two` each hold a document, a scenario of it, and a lock file whose bytes are not UTF-8; `test` is given `one` then `two`, and `two` then `one`.
+///
+/// Expected behavior:
+/// - given `one` first, it is refused as `file_unreadable`, `not_utf8`, of `one`'s lock file;
+/// - given `two` first, of `two`'s.
+#[test]
+fn of_two_lock_files_that_cannot_be_read_the_first_taken_refuses() {
+    let folder = folder("otlftcbrtftr");
+    let (one, two) = (folder.join("one"), folder.join("two"));
+    let mut locks = Vec::new();
+    for each in [&one, &two] {
+        written(each, "d.workflow.json", plain("d"));
+        written(each, "a.scenario.json", completing("a", "d.workflow.json"));
+        locks.push(written(each, "kinds.lock.json", [0xff]));
+    }
+
+    let one_first = refusal(tested(&[&one, &two], &folder));
+    let two_first = refusal(tested(&[&two, &one], &folder));
+
+    let unreadable =
+        |lock| ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path: file(lock) });
+    assert_eq!(one_first, unreadable(&locks[0]));
+    assert_eq!(two_first, unreadable(&locks[1]));
 }
 
 /// Where a scenario that was rehearsed does not pass, `test` is refused as `not_passed`, with how many passed and how many did not, and each that did not by its file, its name, how its rehearsal stopped and its differences, with no record.
