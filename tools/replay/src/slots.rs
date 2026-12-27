@@ -6,6 +6,8 @@
 use crate::case::Type;
 use crate::json::Json;
 
+mod expressions;
+
 /// A slot: asks this engine the question whose arguments it is given, `in` as the case holds it, and returns what the engine answered.
 pub type Slot = fn(&Json) -> Answer;
 
@@ -34,8 +36,12 @@ pub struct Returned {
     pub drawn: Vec<String>,
 }
 
-/// The slots of this engine: none is filled yet.
+/// The slots of this engine: those of set 3 for `validate_jsonata` and `evaluate_jsonata`, the calls of `JSONata`, and none other.
 #[must_use]
-pub fn engine(_set: usize, _call: &str) -> Option<Slot> {
-    None
+pub fn engine(set: usize, call: &str) -> Option<Slot> {
+    match (set, call) {
+        (3, "validate_jsonata") => Some(expressions::validate as Slot),
+        (3, "evaluate_jsonata") => Some(expressions::evaluate as Slot),
+        _ => None,
+    }
 }
