@@ -100,10 +100,8 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         if changed.is_empty() {
             return;
         }
-        let lock = cli_graphs::lock_text(self.folder()).ok().flatten();
-        let alone = changed.iter().all(|path| is_document(path))
-            && lock == self.started_lock
-            && !self.answered_other;
+        let stands = (self.started_lock.as_ref()).is_some_and(|lock| lock.stands_in(self.folder()));
+        let alone = changed.iter().all(|path| is_document(path)) && stands && !self.answered_other;
         self.baseline = now;
         self.pass = Pass {
             all: !alone,
@@ -222,6 +220,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
             }
             Ok(_) => {}
             Err(met) if self.pass.first => return self.refused(*met),
+            // After a plan that passed, a deployment is refused only where the space changed between the plan and it, as no test can make without a server of its own; the programs that the pass ended are started again below.
             Err(met) => {
                 let refused = self.making.refused(&met);
                 self.unnamed(&met);

@@ -130,13 +130,25 @@ pub fn locked(
     }
 }
 
-/// What `dev`'s making of a project's lock file gives (project §5): the project file as it read it, by which it starts the workers' programs, and the text of the lock file that the programs gave, which it wrote where the folder's differed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What `dev`'s making of a project's lock file gives (project §5): the project file as it read it, by which it starts the workers' programs, and what the lock file that the programs gave states, which it wrote where the folder's differed.
+#[derive(Clone, Debug)]
 pub struct Made {
     /// The project file, read.
     pub project: Project,
-    /// The text of the lock file that the programs gave, as [`made`] writes it.
-    pub lock: String,
+    /// What the lock file that the programs gave states.
+    pub lock: Locked,
+}
+
+/// What a lock file that the programs gave states: each manifest's kind, version and digest.
+#[derive(Clone, Debug)]
+pub struct Locked(LockFile);
+
+impl Locked {
+    /// Returns whether the lock file of `folder` states what this one does, judged by kind, version and digest as `kinds lock` judges a stale file, whatever its spacing; a lock file that cannot be read, or that the check does not take, states nothing.
+    #[must_use]
+    pub fn stands_in(&self, folder: &Path) -> bool {
+        stale(&self.0, folder).is_none()
+    }
 }
 
 /// Returns the patience of the programs that make a project's lock file: the time that `kinds lock` may take in all, 600 seconds, which `dev` gives anew to each making (project §5).
@@ -160,7 +172,7 @@ pub fn made(folder: &Path, patience: &Patience) -> Result<Made, ProgramRefusal> 
     written(&path, &given, stale.as_ref())?;
     Ok(Made {
         project,
-        lock: text(&given),
+        lock: Locked(given),
     })
 }
 

@@ -12,15 +12,16 @@ use crate::aids::{plain, written};
 use crate::kinds::{effect, lock, printing, project, written_lock};
 use crate::shared::folder;
 
-/// `dev`'s making writes the lock file as `kinds lock` writes it, and gives the project file as it read it, with the text of the lock file.
+/// `dev`'s making writes the lock file as `kinds lock` writes it, and gives the project file as it read it, with what the lock file states, which a lock file that states the same in another spacing stands for.
 ///
 /// Scenario: a project's one program gives the lock file of `shop.refund@1`; `dev` makes the lock file of the folder, with the patience of `kinds lock`.
 ///
 /// Expected behavior:
-/// - it gives the project file of one worker, whose words are the program's, and the text of the lock file as `kinds lock` writes it;
-/// - the folder's lock file holds that text.
+/// - it gives the project file of one worker, whose words are the program's;
+/// - the folder's lock file holds the text of `kinds lock`, and what it gives stands in the folder;
+/// - it stands in the folder once the lock file is written again in another spacing, and no longer once it is written as one that holds no kind.
 #[test]
-fn dev_s_making_writes_the_lock_file_and_gives_the_project_with_its_text() {
+fn dev_s_making_writes_the_lock_file_and_gives_the_project_with_what_it_states() {
     let folder = fs::canonicalize(folder("devmade")).unwrap();
     let refund = effect("shop.refund", "1", "Refund an order.");
     let printed = printing(
@@ -34,12 +35,16 @@ fn dev_s_making_writes_the_lock_file_and_gives_the_project_with_its_text() {
     let Made { project, lock } = made(&folder, &patience()).unwrap();
 
     let words: Vec<Vec<String>> = (project.workers.iter()).map(Worker::command).collect();
+    let file = folder.join("kinds.lock.json");
+    let text = fs::read_to_string(&file).unwrap();
+    let stood = lock.stands_in(&folder);
+    fs::write(&file, text.replace('\n', "\n    ")).unwrap();
+    let spaced = lock.stands_in(&folder);
+    fs::write(&file, "{\"lock\": 1, \"kinds\": []}\n").unwrap();
+    let emptied = lock.stands_in(&folder);
     assert_eq!(words, [printed]);
-    assert_eq!(lock, written_lock(&[refund]));
-    assert_eq!(
-        fs::read_to_string(folder.join("kinds.lock.json")).unwrap(),
-        lock
-    );
+    assert_eq!(text, written_lock(&[refund]));
+    assert_eq!((stood, spaced, emptied), (true, true, false));
 }
 
 /// A program of `dev`'s making that has not ended when the time is up gives no manifests, as `timed_out`, with its words and what it said, where `kinds lock` is refused as `leaf_timed_out`.
@@ -55,13 +60,13 @@ fn a_program_of_dev_s_making_past_the_time_gives_no_manifests_as_timed_out() {
     let waiting = ["/bin/sh", "-c", "echo waiting >&2; exec sleep 30"].map(str::to_owned);
     project(&folder, &[waiting.to_vec()]);
 
-    let refused = made(&folder, &Patience::new(Duration::from_secs(1)));
+    let refused = made(&folder, &Patience::new(Duration::from_secs(1))).err();
 
     let mut command = waiting.to_vec();
     command.push("--manifests".to_owned());
     assert_eq!(
         refused,
-        Err(ProgramRefusal::ManifestsNotGiven(Box::new(
+        Some(ProgramRefusal::ManifestsNotGiven(Box::new(
             ManifestsNotGiven {
                 command,
                 why: NotGivenWhy::TimedOut,

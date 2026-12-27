@@ -208,7 +208,7 @@ pub(crate) struct Dev<'d, S, T> {
     /// The workers' programs that run.
     pub(crate) programs: Programs,
     /// The lock file beside which `dev` last started the workers' programs.
-    pub(crate) started_lock: Option<String>,
+    pub(crate) started_lock: Option<cli_graphs::Locked>,
     /// Whether `dev` has answered a change to a file that is no document since it last started them.
     pub(crate) answered_other: bool,
     /// Whether `ready` was handed over.
