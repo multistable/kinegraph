@@ -182,7 +182,13 @@ pub fn checked_folder(folder: &Path) -> Result<CheckedFolder, ProgramRefusal> {
             .collect(),
         started: (graphs.iter())
             .map(|(_, graph)| graph)
-            .find(|graph| graph.triggers().filter(|node| node.kind().0 == ON_START).count() == 1)
+            .find(|graph| {
+                graph
+                    .triggers()
+                    .filter(|node| node.kind().0 == ON_START)
+                    .count()
+                    == 1
+            })
             .map(|graph| graph.name().as_str().to_owned()),
     })
 }

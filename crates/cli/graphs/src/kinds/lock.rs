@@ -212,13 +212,7 @@ fn given(
     for worker in &project.workers {
         let command = worker.command();
         let refused = |why: NotGivenWhy, said: Said| not_given(&command, why, said);
-        let ended = match heard(
-            &project.folder,
-            &command,
-            &[MANIFESTS],
-            patience,
-            OUT_BYTES,
-        ) {
+        let ended = match heard(&project.folder, &command, &[MANIFESTS], patience, OUT_BYTES) {
             Heard::Ended(ended) => ended,
             Heard::NotStarted => return Err(refused(NotGivenWhy::NotStarted, Said::default())),
             Heard::TimeUp { said } => return Err(late(&command, said)),

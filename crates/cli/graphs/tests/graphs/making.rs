@@ -23,7 +23,12 @@ use crate::shared::folder;
 fn dev_s_making_writes_the_lock_file_and_gives_the_project_with_its_text() {
     let folder = fs::canonicalize(folder("devmade")).unwrap();
     let refund = effect("shop.refund", "1", "Refund an order.");
-    let printed = printing(&folder, "out.txt", &lock(std::slice::from_ref(&refund)), None);
+    let printed = printing(
+        &folder,
+        "out.txt",
+        &lock(std::slice::from_ref(&refund)),
+        None,
+    );
     project(&folder, std::slice::from_ref(&printed));
 
     let Made { project, lock } = made(&folder, &patience()).unwrap();
@@ -31,7 +36,10 @@ fn dev_s_making_writes_the_lock_file_and_gives_the_project_with_its_text() {
     let words: Vec<Vec<String>> = (project.workers.iter()).map(Worker::command).collect();
     assert_eq!(words, [printed]);
     assert_eq!(lock, written_lock(&[refund]));
-    assert_eq!(fs::read_to_string(folder.join("kinds.lock.json")).unwrap(), lock);
+    assert_eq!(
+        fs::read_to_string(folder.join("kinds.lock.json")).unwrap(),
+        lock
+    );
 }
 
 /// A program of `dev`'s making that has not ended when the time is up gives no manifests, as `timed_out`, with its words and what it said, where `kinds lock` is refused as `leaf_timed_out`.

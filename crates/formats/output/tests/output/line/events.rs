@@ -7,8 +7,8 @@ use std::num::NonZeroU32;
 use kinegraph_output::{
     CheckedEvent, Code, Deployed, DeployedEvent, DevReady, DocumentRefused, End, Ended, Event,
     EventName, Heartbeat, Line, Named, NextAction, ProgramRefusal, Readied, Ready, Refused,
-    RefusedEvent, ReloadedEvent, SaidEvent, SaidStream, ServeReady, ServerAsked,
-    ServerUnreachable, Source, SpaceAsked, Unmade, UnreachableWhy, Unwritten, WorkerEvent,
+    RefusedEvent, ReloadedEvent, SaidEvent, SaidStream, ServeReady, ServerAsked, ServerUnreachable,
+    Source, SpaceAsked, Unmade, UnreachableWhy, Unwritten, WorkerEvent,
 };
 use serde_json::{Value, json};
 
@@ -362,7 +362,14 @@ fn dev_s_events_write_the_members_of_its_table() {
 
     assert_eq!(
         ready,
-        ["event", "format_version", "command", "untrusted", "url", "start"]
+        [
+            "event",
+            "format_version",
+            "command",
+            "untrusted",
+            "url",
+            "start"
+        ]
     );
     assert_eq!(
         rows,
@@ -390,7 +397,12 @@ fn dev_s_events_write_the_members_of_its_table() {
         head("said", &["worker", "stream", "text", "text_cut"]),
     ];
     let named: Vec<(String, Vec<String>)> = (dev_events().iter())
-        .map(|event| serde_json::to_value(event).unwrap()["event"].as_str().unwrap().to_owned())
+        .map(|event| {
+            serde_json::to_value(event).unwrap()["event"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
         .zip(written)
         .collect();
     assert_eq!(named, expected);
@@ -418,7 +430,12 @@ fn dev_s_events_pass_the_lines_schema() {
         );
     }
     for planted in [
-        with(&ready, "", "start", Some(json!("kinegraph runs start refunds"))),
+        with(
+            &ready,
+            "",
+            "start",
+            Some(json!("kinegraph runs start refunds")),
+        ),
         with(&written[1], "", "changes", None),
         with(&written[7], "", "text", None),
         with(&written[5], "", "worker", Some(json!(0))),

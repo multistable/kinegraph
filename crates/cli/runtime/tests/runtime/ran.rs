@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use graphs::{Finding, Name, Rule};
 use kinegraph_cli_runtime::{print_event, ready_event, refusal_line, result_line};
 use output::{
-    DocumentRefused, Event, Layer, Leaf, LeafDescription, Line, Migrated, NotPassed, NotPassedScenario,
-    ProgramRefusal, Readied, RefusedScenario, ScenarioRefused, ServeReady, SettingRefusal,
-    SettingsRefused, StoreUnreachable, written_bytes,
+    DocumentRefused, Event, Layer, Leaf, LeafDescription, Line, Migrated, NotPassed,
+    NotPassedScenario, ProgramRefusal, Readied, RefusedScenario, ScenarioRefused, ServeReady,
+    SettingRefusal, SettingsRefused, StoreUnreachable, written_bytes,
 };
 use rehearsals::{Difference, ExpectedToken, ScenarioName, Unfit};
 use serde_json::{Map, Value, json};
