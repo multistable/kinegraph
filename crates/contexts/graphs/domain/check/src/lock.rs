@@ -149,6 +149,11 @@ impl LockFile {
         }
     }
 
+    /// Returns the manifests, by the kind's name and then its version, each compared as text.
+    pub fn manifests(&self) -> impl Iterator<Item = &Manifest> {
+        self.manifests.values()
+    }
+
     /// Returns the manifest of `kind` at `version`, where the lock file holds one.
     #[must_use]
     pub fn manifest(&self, kind: &KindName, version: &KindVersion) -> Option<&Manifest> {
@@ -222,7 +227,8 @@ impl Manifest {
     }
 
     /// Returns the manifest, as written.
-    pub(crate) fn written(&self) -> &Map<String, Value> {
+    #[must_use]
+    pub fn written(&self) -> &Map<String, Value> {
         &self.written
     }
 

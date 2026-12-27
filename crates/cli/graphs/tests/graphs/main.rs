@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the leaves of graphs, run as the program runs them over folders of their own: what `check` takes of its paths, and what it judges of the documents that it took.
+//! The tests of the leaves of graphs, run as the program runs them over folders of their own: what `check` takes of its paths, and what it judges of the documents that it took; what `kinds lock` writes from the stand-in programs and what it refuses; and what `kinds list` and `kinds show` read of a folder's lock file.
 
 #[cfg(test)]
 mod aids;
 #[cfg(test)]
 mod judging;
+#[cfg(test)]
+mod kinds;
+#[cfg(test)]
+mod listing;
+#[cfg(test)]
+mod locking;
 #[cfg(test)]
 #[path = "../../../../utils/sqlite/tests/sqlite/files.rs"]
 #[expect(

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's tree: `check` and `test`, of an author in a folder, which `cli_graphs` and `cli_rehearsals` describe and run; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
+//! The program's tree: `check`, `test`, `kinds lock`, `kinds list` and `kinds show`, of an author in a folder, which `cli_graphs` and `cli_rehearsals` describe and run, the last three under the first word `kinds` and its sentence; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
 //! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name, of the six kinds of command line §7.
 
@@ -68,9 +68,12 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 11] = [
         Self::Graphs(cli_graphs::Leaf::Check),
         Self::Rehearsals(cli_rehearsals::Leaf::Test),
+        Self::Graphs(cli_graphs::Leaf::KindsLock),
+        Self::Graphs(cli_graphs::Leaf::KindsList),
+        Self::Graphs(cli_graphs::Leaf::KindsShow),
         Self::Runs(cli_runs::Leaf::Start),
         Self::Runs(cli_runs::Leaf::Read),
         Self::Runs(cli_runs::Leaf::Wait),
@@ -156,16 +159,21 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
         None,
     ))?;
     let describe = LeafDescription::new(describing())?;
-    let rehearsals = cli_rehearsals::Leaf::ALL.map(cli_rehearsals::Leaf::description);
-    let author = (cli_graphs::Leaf::ALL.into_iter())
-        .map(cli_graphs::Leaf::description)
-        .chain(rehearsals)
+    let author = (Leaf::ALL.into_iter())
+        .filter_map(|leaf| match leaf {
+            Leaf::Graphs(leaf) => Some(leaf.description()),
+            Leaf::Rehearsals(leaf) => Some(leaf.description()),
+            Leaf::Runs(_) | Leaf::Serve | Leaf::Migrate | Leaf::Describe => None,
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let runs = (cli_runs::Leaf::ALL.into_iter())
         .map(cli_runs::Leaf::description)
         .collect::<Result<Vec<_>, _>>()?;
     let groups = vec![author, runs, vec![serve, migrate], vec![describe]];
-    Ok(Tree::new(groups, &[cli_runs::FIRST_WORD])?)
+    Ok(Tree::new(
+        groups,
+        &[cli_graphs::FIRST_WORD, cli_runs::FIRST_WORD],
+    )?)
 }
 
 /// Returns what the description of `leaf`, `serve` or `migrate`, is made from: what it does, how it lasts, and the reason that it meets beside those of the settings and the store, where it meets one.
@@ -329,7 +337,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `check`, `test`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -344,6 +352,9 @@ mod tests {
             [
                 "check",
                 "test",
+                "kinds lock",
+                "kinds list",
+                "kinds show",
                 "runs start",
                 "runs read",
                 "runs wait",

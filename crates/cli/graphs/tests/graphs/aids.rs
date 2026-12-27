@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use kinegraph_cli_graphs::Leaf;
+use kinegraph_cli_graphs::{Gave, Leaf};
 use output::{Checked, ProgramRefusal};
 use serde_json::{Map, Value};
 
@@ -45,7 +45,11 @@ pub(crate) fn checked(paths: &[&Path], started: &Path) -> Result<Checked, Progra
         let paths = (paths.iter()).map(|path| Value::from(path.to_string_lossy().into_owned()));
         args.insert("path".to_owned(), Value::Array(paths.collect()));
     }
-    Leaf::Check.ran(&args, &|| Some(started.to_owned()))
+    let gave = Leaf::Check.ran(&args, &|| Some(started.to_owned()))?;
+    let Gave::Checked(checked) = gave else {
+        panic!("not what `check` gives: {gave:?}");
+    };
+    Ok(checked)
 }
 
 /// Returns a path as a refusal or a finding holds it: cut as a line carries a path.
