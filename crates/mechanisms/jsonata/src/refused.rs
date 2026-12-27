@@ -130,9 +130,14 @@ pub(crate) fn bound_and_dropped(text: &str) -> Option<Refusal> {
 
 /// Returns the refusal of `tree` where it holds a `..` that is no item of a list: `JSONata`'s
 /// array constructor alone reads `..`, as an item, so `JSONata` reads no other, where
-/// `jsonata-core` reads it as an operator in any operand. Under a `:=` it is refused too,
-/// though `JSONata` reads `[$x := 1..3]`: as `($x := 1)..3`, where `jsonata-core` reads
-/// `$x := (1..3)`, so one text would give two values. The refusal holds no code: `JSONata` says
+/// `jsonata-core` reads it as an operator in any operand. One that the two group otherwise is
+/// refused too: `JSONata` reads the whole item before a `..` and the whole after it, where
+/// `jsonata-core` binds `..` tighter than a `:=`, a condition's `?` and `:`, `??` and `?:`, its
+/// only operators that bind no tighter than `..`, and so puts a `..` beside one under it.
+/// `JSONata` reads `[$x := 1..3]` as `($x := 1)..3` and `[c ? 1 : 2..3]` as `(c ? 1 : 2)..3`,
+/// where `jsonata-core` reads `$x := (1..3)` and `c ? 1 : (2..3)`, so one text would give two
+/// values. Every other operator binds tighter than `..` in both, and the two group it alike.
+/// The refusal holds no code: `JSONata` says
 /// `S0201` of such a text at the root of its parse and `S0202` within brackets, by where its
 /// own parse stops; nor a place, which the tree does not carry.
 pub(crate) fn ranges_out_of_a_list(tree: &AstNode) -> Option<Refusal> {

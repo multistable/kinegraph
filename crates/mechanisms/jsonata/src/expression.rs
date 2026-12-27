@@ -29,7 +29,8 @@ impl Expression {
     /// them, which `jsonata-core`'s parser reads and `JSONata`'s refuses with `S0212`, and so
     /// with `$$` and a name with `[]` on the left, which `JSONata` reads and `jsonata-core`
     /// cannot bind, and a `..` that is no item of a list, which `JSONata`'s array constructor
-    /// alone reads; where
+    /// alone reads, and one that the two group otherwise, beside a `:=`, a condition's `?` or
+    /// `:`, `??` or `?:`; where
     /// its tree is deeper than `bounds` allow; or where it writes what it may not: a
     /// function, a call of one in part, the name of a function that it may not name, or `??`
     /// or `?:`.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random; and where a `:=` binds no name, as `JSONata`'s parser refuses it, though a focus bind on the left is taken as a bind of its name; where `$$` is bound by `@` or `#`; and where a `..` is no item of a list.
+//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random; and where a `:=` binds no name, as `JSONata`'s parser refuses it, though a focus bind on the left is taken as a bind of its name; where `$$` is bound by `@` or `#`; and where a `..` is no item of a list, or is one that `JSONata` and `jsonata-core` group otherwise.
 
 use kinegraph_jsonata::{Expression, Refusal, Unread};
 use serde_json::json;
@@ -247,13 +247,13 @@ fn a_root_bound_by_at_or_hash_is_unread() {
     }
 }
 
-/// A `..` is read as an item of a list alone, as `JSONata`'s array constructor reads it: elsewhere it is unread, with no code and no place, and so is one under a `:=`, which `JSONata` and `jsonata-core` group otherwise.
+/// A `..` is read as an item of a list alone, as `JSONata`'s array constructor reads it: elsewhere it is unread, with no code and no place, and so is one that `JSONata` and `jsonata-core` group otherwise, beside a `:=`, a condition's `?` or `:`, `??` or `?:`.
 ///
-/// Scenario: `input.data.items[1..2]`, `input..data`, `[1..2..3]`, `[(1..2)]` and `[$x := 1..3]`; then `[1..2]`, `x.[1..2]` and `[0, 1..2, 5]`.
+/// Scenario: `input.data.items[1..2]`, `input..data`, `[1..2..3]`, `[(1..2)]`, `[$x := 1..3]`, `[c ? 1 : 2..3]`, `[c ? 1..3]`, `[1..2 ? 3 : 4]`, `[x ?? 1..3]` and `[x ?: 1..3]`; then `[1..2]`, `x.[1..2]`, `[0, 1..2, 5]` and `[(c ? 1 : 2)..3]`.
 ///
 /// Expected behavior:
-/// - each of the first five is refused as unread, with no code and no place;
-/// - the last three are parsed.
+/// - each of the first ten is refused as unread, with no code and no place;
+/// - the last four are parsed.
 #[test]
 fn a_range_outside_a_list_is_unread() {
     let unread = Refusal::Unread(Unread {
@@ -266,10 +266,15 @@ fn a_range_outside_a_list_is_unread() {
         "[1..2..3]",
         "[(1..2)]",
         "[$x := 1..3]",
+        "[c ? 1 : 2..3]",
+        "[c ? 1..3]",
+        "[1..2 ? 3 : 4]",
+        "[x ?? 1..3]",
+        "[x ?: 1..3]",
     ] {
         assert_eq!(refusal(text), Some(unread.clone()), "{text}");
     }
-    for text in ["[1..2]", "x.[1..2]", "[0, 1..2, 5]"] {
+    for text in ["[1..2]", "x.[1..2]", "[0, 1..2, 5]", "[(c ? 1 : 2)..3]"] {
         assert_eq!(refusal(text), None, "{text}");
     }
 }
