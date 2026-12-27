@@ -133,7 +133,7 @@ def carrying(
     async def attempted(given: Sequence[RawValue]) -> RawValue:
         """Does one attempt at a job of a kind carried, and gives what crosses of it."""
         info = temporalio.activity.info()
-        attempt = f"activity `{info.activity_id}`, execution `{info.workflow_id}`"
+        attempt = f"activity `{info.activity_id}`, program `{info.workflow_id}`"
         handler = by_kind.get(info.activity_type)
         if handler is None:
             not_carried(attempt)

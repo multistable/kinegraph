@@ -32,7 +32,7 @@ STARTED = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
 DEADLINE = "2026-12-21T10:00:30Z"
 
 # How a line names the attempts of the tests by Temporal's ids.
-NAMED_BY_TEMPORAL = "activity `a1`, execution `shop/r1`"
+NAMED_BY_TEMPORAL = "activity `a1`, program `shop/r1`"
 
 
 class CompletedAsyncError(Exception):
