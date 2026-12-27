@@ -3,7 +3,7 @@
 //!
 //! The program is started with no shell, in the project's folder, with standard input closed and the environment as it is: the system finds it by its first word, as it finds any program, and a first word that holds a path separator and is not absolute is read from the project's folder. Each of its two streams is read on a thread of its own, which hands what it reads to one channel; standard output is kept as far as the bound that the leaf gives and one byte more, so that what went past the bound is told by its length, and what comes after is read and not kept; standard error is kept by the [`Said`] keeper. A leaf that takes a lock file gives [`OUT_BYTES`].
 //!
-//! A [`Patience`] is the time that the programs a leaf starts share, counted from the first one's start, by a thread that waits for it on a channel of its own and tells the program that is running when it is up. Once both streams have closed, the program is asked whether it has ended at each short receive of the channel, until it has or the time is up; so no clock is read and nothing sleeps. A program that has not ended when the time is up is ended outright, as the system ends one (`SIGKILL`, where the system has it), and has given nothing; what it started itself is not reached, and a stream that such a program holds open is left to its reader, which is not waited for.
+//! A [`Patience`] is the time that the programs a leaf starts share, counted from the first one's start, by a thread that waits for it on a channel of its own and tells the program that is running when it is up. Once both streams have closed, the program is asked whether it has ended at each short receive of the channel, until it has or the time is up; so no clock is read and nothing sleeps. The leaf waits for both streams to close for as long as the time lasts. When the time is up, the program is asked whether it has ended: where it has, while a program that it started itself holds its streams open, it is heard as ended, with its status and what was read of it by then, and those streams are left to their readers, which are not waited for; where it has not, it is ended outright, as the system ends one (`SIGKILL`, where the system has it), and has given nothing. What it started itself is not reached.
 
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf, is_separator};
@@ -206,6 +206,9 @@ fn listened(mut child: Child, to: &Sender<Event>, from: &Receiver<Event>, bound:
             Some(Event::Err(bytes)) => said.heard(&bytes),
             Some(Event::Closed) => open = open.saturating_sub(1),
             Some(Event::Up) => {
+                if let Ok(Some(status)) = child.try_wait() {
+                    return Heard::Ended(ended(status, out, said.said()));
+                }
                 end(&mut child);
                 return Heard::TimeUp { said: said.said() };
             }

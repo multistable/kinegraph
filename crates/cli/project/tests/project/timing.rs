@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The time that the programs a leaf starts share: a program that has not ended when it is up is ended, whether or not its streams are open, and a program is not started once it is up.
+//! The time that the programs a leaf starts share: a program that has not ended when it is up is ended, whether or not its streams are open; one that has ended, while a program that it started holds its streams, is heard as ended when it is up; and a program is not started once it is up.
 
 use std::time::Duration;
 
-use kinegraph_cli_project::{Heard, OUT_BYTES, Patience, Said, heard};
+use kinegraph_cli_project::{Ended, Heard, OUT_BYTES, Patience, Said, heard};
 
 use crate::shared::folder;
 
@@ -88,5 +88,34 @@ fn programs_share_one_time_and_none_starts_once_it_is_up() {
         Heard::TimeUp {
             said: Said::default(),
         }
+    );
+}
+
+/// A program that has ended, while a program that it started holds its streams open past the time, is heard as ended when the time is up, with its status and what it wrote.
+///
+/// Scenario: with a time of one second, `/bin/sh` writes `given` on standard output, starts `sleep 5` in the background with its streams still its own, and exits 0.
+///
+/// Expected behavior:
+/// - it is `Ended`, succeeded with the status 0, having written `given` and a line feed, and said nothing.
+#[test]
+fn a_program_that_ended_while_its_child_holds_its_streams_is_heard_as_ended() {
+    let folder = folder("child");
+
+    let given = heard(
+        &folder,
+        &shell("echo given; sleep 5 & exit 0"),
+        &[],
+        &Patience::new(TIME),
+        OUT_BYTES,
+    );
+
+    assert_eq!(
+        given,
+        Heard::Ended(Ended {
+            succeeded: true,
+            status: Some(0),
+            out: b"given\n".to_vec(),
+            said: Said::default(),
+        })
     );
 }
