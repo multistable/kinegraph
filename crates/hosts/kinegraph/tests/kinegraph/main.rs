@@ -37,6 +37,7 @@ mod kept_texts;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
+#[path = "log/logging.rs"]
 mod logging;
 #[cfg(test)]
 mod migrating;
