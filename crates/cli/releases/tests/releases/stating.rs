@@ -11,6 +11,11 @@ use crate::aids::{
 use crate::answering::{Answer, Answering};
 use crate::shared::folder;
 
+/// A lock file that holds a manifest of `shop.refund@1` other than [`LOCK`]'s, which says another description.
+fn other_lock() -> String {
+    LOCK.replace("Refund an order.", "Refund an order at once.")
+}
+
 /// A reply of `deploy`: the deployment numbered 7, which added the workflow `a`.
 fn deployed() -> Value {
     json!({"number": 7, "changes": [{"change": "added", "workflow": "a", "revision": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}]})
@@ -172,26 +177,23 @@ fn given_evidence_no_scenario_is_read() {
     assert_eq!(line["result"], deployed(), "{line}");
 }
 
-/// The manifests are the given folder's own lock file's, each once, though a document of the folder is a link to one beside another lock file, which the check reads it beside.
+/// The manifests are the given folder's own lock file's, each once, though a document of the folder is a link to one beside another lock file, which the check reads it beside, and reads first.
 ///
-/// Scenario: a folder `own` holds `a.workflow.json`, which names `shop.refund@1`, the lock file that holds its manifest, and `b.workflow.json`, a link to a document of the folder `other` that names `shop.refund@1` too, beside a lock file that holds another manifest of that kind and version; `releases plan` is given `own`.
+/// Scenario: a folder `own` holds `a.workflow.json`, a link to a document of the folder `other` that names `shop.refund@1`, beside a lock file that holds another manifest of that kind and version; `b.workflow.json`, which names `shop.refund@1` too; and the lock file that holds its manifest; `releases plan` is given `own`.
 ///
 /// Expected behavior:
-/// - the server is asked once, with `workflows` the two documents, `manifests` the one manifest as the lock file of `own` holds it, and `evidence` `{passed: 0}`;
+/// - the server is asked once, with `workflows` the two documents, the link's first, `manifests` the one manifest as the lock file of `own` holds it, and `evidence` `{passed: 0}`;
 /// - the line is the reply.
 #[test]
 fn the_manifests_are_the_given_folder_s_own_lock_file_s() {
     let started = folder("tmatgfsolfs");
     let (own, other) = (started.join("own"), started.join("other"));
-    written(&own, "a.workflow.json", refunding("a"));
+    let linked = written(&other, "a.workflow.json", refunding("a"));
+    written(&other, "kinds.lock.json", other_lock());
+    std::fs::create_dir(&own).unwrap();
+    std::os::unix::fs::symlink(&linked, own.join("a.workflow.json")).unwrap();
+    written(&own, "b.workflow.json", refunding("b"));
     written(&own, "kinds.lock.json", LOCK);
-    let linked = written(&other, "b.workflow.json", refunding("b"));
-    written(
-        &other,
-        "kinds.lock.json",
-        LOCK.replace("Refund an order.", "Refund an order at once."),
-    );
-    std::os::unix::fs::symlink(&linked, own.join("b.workflow.json")).unwrap();
     let answering = Answering::with(&deployed());
 
     let words = json!({"folder": "own"});
@@ -202,6 +204,38 @@ fn the_manifests_are_the_given_folder_s_own_lock_file_s() {
         answering.asked(),
         json!({
             "workflows": [a, b],
+            "manifests": [object(LOCK)["kinds"][0].clone()],
+            "evidence": {"passed": 0},
+        })
+    );
+    assert_eq!(line["result"], deployed(), "{line}");
+}
+
+/// A folder whose one document is a link to another folder's sends the manifests that its own lock file holds, which the check did not read.
+///
+/// Scenario: a folder `own` holds `a.workflow.json`, a link to a document of the folder `other` that names `shop.refund@1`, beside a lock file that holds another manifest of that kind and version, and a lock file of its own that holds the manifest of [`LOCK`]; `releases plan` is given `own`.
+///
+/// Expected behavior:
+/// - the server is asked once, with `workflows` the one document, `manifests` the one manifest as the lock file of `own` holds it, and `evidence` `{passed: 0}`;
+/// - the line is the reply.
+#[test]
+fn a_folder_of_links_alone_sends_its_own_lock_file_s_manifests() {
+    let started = folder("afolasolfm");
+    let (own, other) = (started.join("own"), started.join("other"));
+    let linked = written(&other, "a.workflow.json", refunding("a"));
+    written(&other, "kinds.lock.json", other_lock());
+    std::fs::create_dir(&own).unwrap();
+    std::os::unix::fs::symlink(&linked, own.join("a.workflow.json")).unwrap();
+    written(&own, "kinds.lock.json", LOCK);
+    let answering = Answering::with(&deployed());
+
+    let words = json!({"folder": "own"});
+    let line = line_of(Leaf::Plan, &words, &started, &answering.address);
+
+    assert_eq!(
+        answering.asked(),
+        json!({
+            "workflows": [{"document": object(&refunding("a"))}],
             "manifests": [object(LOCK)["kinds"][0].clone()],
             "evidence": {"passed": 0},
         })
