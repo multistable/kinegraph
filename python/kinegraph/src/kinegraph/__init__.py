@@ -6,10 +6,12 @@
 - `kinegraph.server`: how a worker or a client reaches its server.
 - `kinegraph.formats`: the published language's models, written from the schemas.
 
-A user imports from two paths. `kinegraph` gives what a handler is written with and the worker:
+A user imports from three paths. `kinegraph` gives what a handler is written with and the worker:
 `effect`, `Effect`, `Example`, `Takes`, `StatedFailure`, `Job`, `NotAnEffect`, `Worker`,
 `NotServed`, and `NotStarted`, which a worker or a client raises where what it is told would not
 start it. `kinegraph.client` gives the client, the models of what it answers, and its refusals.
+`kinegraph.sdk.temporal` gives `Worker`, the worker for the Temporal runner, which the package does
+not import: it is built with Temporal's library, which the extra `kinegraph[temporal]` installs.
 """
 
 from kinegraph.sdk.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect

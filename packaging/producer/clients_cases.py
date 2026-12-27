@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 from pathlib import Path
 
 from producer.archives import tar_gz, write_bytes, write_zip
@@ -21,7 +22,9 @@ from producer.clients import (
     EXPORTS,
     LICENCES,
     client_problems,
+    client_project,
     dependencies,
+    extras,
     modules,
     project_of,
     pypi_action_checked,
@@ -36,11 +39,13 @@ Cases = list[tuple[str, bool]]
 
 def metadata(release: Release, other: dict[str, str]) -> bytes:
     """Core metadata as hatchling writes it, with each field of `other` given its value there;
-    `Requires-Dist` there stands for every dependency."""
+    `Requires-Dist` there stands for every dependency, and `Provides-Extra` for every extra."""
     project = project_of()
     other = dict(other)
     depends = other.pop("Requires-Dist", None)
     listed = [depends] if depends is not None else dependencies()
+    provided = other.pop("Provides-Extra", None)
+    named = [provided] if provided is not None else list(extras())
     fields = {
         "Name": release.client_project,
         "Version": release.python_version,
@@ -49,6 +54,7 @@ def metadata(release: Release, other: dict[str, str]) -> bytes:
     lines = [
         "Metadata-Version: 2.4",
         *(f"{name}: {value}" for name, value in fields.items()),
+        *(f"Provides-Extra: {n}" for n in named),
         *(f"Requires-Dist: {d}" for d in listed),
     ]
     return ("\n".join(lines) + "\n\nThe description.\n").encode()
@@ -111,6 +117,23 @@ def python_cases(release: Release, root: Path) -> Cases:
         (
             "a Python client that requires what `python/kinegraph` does not state is refused",
             refused("Requires-Dist", "pydantic>=1"),
+        ),
+        (
+            "a Python client that lacks an extra that `python/kinegraph` states is refused",
+            refused("Provides-Extra", "other"),
+        ),
+        (
+            "a Python client that requires no extra's marked dependency is refused",
+            refused("Requires-Dist", "pydantic>=2.14.4"),
+        ),
+        (
+            "the Python client's project states each extra that `python/kinegraph` states",
+            tomllib.loads(client_project(release))["project"].get("optional-dependencies")
+            == extras(),
+        ),
+        (
+            "an extra's dependency is required with the extra's marker, as hatchling writes it",
+            "temporalio>=1.38.0; extra == 'temporal'" in dependencies(),
         ),
         (
             "a source distribution that holds a file beyond its list is refused",
