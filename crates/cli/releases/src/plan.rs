@@ -107,7 +107,7 @@ fn refused(refusal: &Value) -> Box<Met> {
     )
 }
 
-/// Returns the next action that makes the deployment that the plan shows: `releases deploy` of `folder`, as the system resolves it, then `pruned`, ` --prune` where it was given and nothing otherwise, then `asking`, the words that ask the server and the space that the leaf asked; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2, §10 item 6).
+/// Returns the next action that makes the deployment that the plan shows: `releases deploy` of `folder`, as the system resolves it, then `pruned`, ` --prune` where it was given and nothing otherwise, then `asking`, the words that ask the server and the space that the leaf asked; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2).
 fn deploy(folder: &Path, pruned: &str, asking: &str) -> Option<NextAction> {
     Some(NextAction {
         command: format!(
