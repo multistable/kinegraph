@@ -25,6 +25,7 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
+use futures_util::future::join;
 use listen::{Bounds, Holds, Phases, Stop};
 use output::{
     ListenRefused, ListenWhy, ProgramRefusal, Readied, RunnerRefused, ServeReady, StoreRefused,
@@ -48,7 +49,7 @@ use crate::route::{Routes, gate};
 use crate::space::{Runner, Served};
 
 pub(crate) use self::ended::end_of;
-use self::joining::{beating, both, carried};
+use self::joining::{beating, carried};
 
 /// The bounds that the server holds its callers to, each chosen so:
 ///
@@ -368,7 +369,7 @@ impl Listening {
                 };
                 let ((), ended) =
                     self.runtime
-                        .block_on(beating(both(served, carried), HEARTBEAT, beat));
+                        .block_on(beating(join(served, carried), HEARTBEAT, beat));
                 ended.map_err(|stopped| runner_refused(&stopped))
             }
         };

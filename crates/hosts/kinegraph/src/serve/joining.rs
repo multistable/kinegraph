@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How the server awaits what it serves on its one thread: its listening with its heartbeat, and the Temporal runner's serving beside its listening, with what stops that serving.
+//! How the server awaits what it serves on its one thread: its listening with its heartbeat, and the Temporal runner's serving with what stops that serving, which the server awaits beside its listening by `futures_util::future::join`.
 
 use std::future::{Future, poll_fn};
 use std::pin::pin;
@@ -20,33 +20,6 @@ pub(super) async fn carried<T>(
             stopped = true;
         }
         serving.as_mut().poll(context)
-    })
-    .await
-}
-
-/// Awaits `first` and `second` together, and returns what each gave, once both have ended.
-pub(super) async fn both<A: Future, B: Future>(first: A, second: B) -> (A::Output, B::Output) {
-    let (mut first, mut second) = (pin!(first), pin!(second));
-    let (mut left, mut right) = (None, None);
-    poll_fn(|context| {
-        if left.is_none()
-            && let Poll::Ready(given) = first.as_mut().poll(context)
-        {
-            left = Some(given);
-        }
-        if right.is_none()
-            && let Poll::Ready(given) = second.as_mut().poll(context)
-        {
-            right = Some(given);
-        }
-        match (left.take(), right.take()) {
-            (Some(left), Some(right)) => Poll::Ready((left, right)),
-            (first_given, second_given) => {
-                left = first_given;
-                right = second_given;
-                Poll::Pending
-            }
-        }
     })
     .await
 }
