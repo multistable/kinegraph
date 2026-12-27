@@ -4,14 +4,17 @@
 //! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). One reason has no case here, and no problem can be made of it: `answer_refused`, whose details are runs' violation, and which waits for the route that answers a question. The details of two reasons are another context's words, each in that context's own type: `start_refused`'s are runs' refusal of a start, and `deployment_refused`'s are releases' refusal of a deployment.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use access::{Check, Permission, Role};
 use found::Found;
 use graphs::Unspoken;
 use pointer::Pointer;
+use releases::{LabelName, Labels};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Serialize, Serializer};
+use serde_json::{Map, Value};
 
 use crate::Reason;
 
@@ -132,6 +135,31 @@ pub struct MalformedDetails {
     pub expected: String,
     /// The kind of value that is there, or `not JSON` where the body is not JSON.
     pub found: MalformedFound,
+}
+
+impl MalformedDetails {
+    /// Returns the details of the first label of `body`, in the order of the names, whose text [`Labels`] holds past a value's bound (bounds §1), which a schema cannot state, since it counts characters: the label's place under `/labels`, a text of at most [`Labels::MOST_TEXT_BYTES`] bytes written as JSON with its quotes as what was expected, in the manner of the validator's words for a text's length (types §2.5), and a string as what was found; none where no text is past it. It reads a body that its schema passed, so each name is a label's and each text a text; one that is not is left to the type's reading. A call whose body holds a run's labels or a deployment's gives this between its schema and its type.
+    #[must_use]
+    pub fn label_past_its_bound(body: &Map<String, Value>) -> Option<Self> {
+        let labels = body.get("labels")?.as_object()?;
+        let mut named: Vec<(&String, &str)> = (labels.iter())
+            .filter_map(|(name, text)| Some((name, text.as_str()?)))
+            .collect();
+        named.sort_unstable();
+        let (name, _) = named.into_iter().find(|(name, text)| {
+            name.parse::<LabelName>().is_ok_and(|label| {
+                Labels::new(BTreeMap::from([(label, (*text).to_owned())])).is_none()
+            })
+        })?;
+        Some(Self {
+            at: Pointer::root().key("labels").key(name),
+            expected: format!(
+                "text of at most {} bytes, written as JSON with its quotes",
+                Labels::MOST_TEXT_BYTES
+            ),
+            found: MalformedFound::Kind(Found::String),
+        })
+    }
 }
 
 /// What `malformed` found at its position: the kind of value that is there, said as a violation says it (types §2.5), or `not JSON` where the body is not JSON (API §4).
