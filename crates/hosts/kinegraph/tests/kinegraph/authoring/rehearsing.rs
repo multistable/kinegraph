@@ -6,7 +6,7 @@ use std::process::Command;
 use serde_json::json;
 
 use crate::lines::line;
-use crate::logging::logged;
+use crate::logged::logged;
 use crate::shared::folder;
 
 /// A document whose run completes: a start, then a wait of a minute.

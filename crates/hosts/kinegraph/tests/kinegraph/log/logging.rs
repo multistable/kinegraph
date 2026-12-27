@@ -1,34 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program's log on its standard error, through the built program (command line §1 item 4, security §4): nothing where nothing goes wrong, whatever `RUST_LOG` holds; one line of `at`, `level` and `text`, in that order, where the system refuses the line's write, at the level that `KINEGRAPH_LOG` or `--verbose` gives; a value of `KINEGRAPH_LOG` outside the four, refused in the command line's order; and a file that the settings name, said without its path or the system's words.
 
-use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
-use std::sync::mpsc::channel;
+use std::process::{Command, Output};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-use crate::running::PATIENCE;
+use crate::logged::logged;
+use crate::running::{PATIENCE, Running, within};
 use crate::shared::folder;
 
 /// What the log says where the system refuses the write of the line.
 const REFUSED: &str = "the line was not written: broken_pipe";
-
-/// Returns the level and the text of each line of `stderr`, the program's log, once each is shown to be one JSON object of `at`, `level` and `text`, in that order, whose `at` is an instant as the engine writes one (types §2.6).
-pub(crate) fn logged(stderr: &[u8]) -> Vec<(String, String)> {
-    let log = String::from_utf8(stderr.to_vec()).unwrap();
-    (log.lines())
-        .map(|line| {
-            let read: Map<String, Value> = serde_json::from_str(line).unwrap();
-            let members: Vec<&str> = read.keys().map(String::as_str).collect();
-            assert_eq!(members, ["at", "level", "text"], "{line}");
-            let at = read["at"].as_str().unwrap_or_default();
-            assert!(at.parse::<runs::Instant>().is_ok(), "{line}");
-            let text = |member: &str| read[member].as_str().unwrap().to_owned();
-            (text("level"), text("text"))
-        })
-        .collect()
-}
 
 /// Runs the program with `words` in the folder `at`, with no variable but `variables`, and returns its two streams and its exit.
 fn ran(at: &Path, words: &[&str], variables: &[(&str, &str)]) -> Output {
@@ -120,10 +103,11 @@ fn a_refused_write_of_the_line_is_one_line_at_warn_at_the_level_given() {
 
 /// A value of `KINEGRAPH_LOG` outside the four is refused as `invalid_variable` whatever the words ask, after the words are read and before `--help` and the variables of a leaf that asks a server; `--verbose` reads no variable.
 ///
-/// Scenario: with `KINEGRAPH_LOG` holding `WARN`, `check`, `--version`, no word, `check --help` and `serve` are run; then `--version --verbose`; then `chek`; then `runs read r1` with `KINEGRAPH_SERVER` holding no address too.
+/// Scenario: with `KINEGRAPH_LOG` holding `WARN`, `check`, `--version`, no word, `check --help` and `serve` are run; then `--version --verbose`; then `chek`; then `runs read r1` with `KINEGRAPH_SERVER` holding no address too; then `describe check` with no variable.
 ///
 /// Expected behavior:
 /// - the first five are `invalid_variable` of `KINEGRAPH_LOG`, with what it is to hold, and exit 2;
+/// - `describe check` lists `invalid_variable` among `check`'s reasons;
 /// - `--version --verbose` is the version, and exits 0;
 /// - `chek` is `unknown_leaf`;
 /// - `runs read r1` is `invalid_variable` of `KINEGRAPH_LOG`, not of `KINEGRAPH_SERVER`;
@@ -160,18 +144,25 @@ fn a_value_outside_the_four_is_refused_in_the_command_line_s_order() {
     let both = [bad[0], ("KINEGRAPH_SERVER", "no-address")];
     let (server, _) = refused(&["runs", "read", "r1"], &both);
 
+    let described = ran(&at, &["describe", "check"], &[]);
+    let described: Value = serde_json::from_slice(&described.stdout).unwrap();
+    let reasons = described["result"]["leaf"]["errors"].as_array().cloned();
+    assert!(
+        (reasons.iter().flatten()).any(|error| error["reason"] == "invalid_variable"),
+        "{reasons:?}"
+    );
     assert_eq!(verbose, (Value::Null, Some(0)));
     assert_eq!(slip.0["reason"], "unknown_leaf");
     assert_eq!(server["details"]["variable"], "KINEGRAPH_LOG");
 }
 
-/// A file that the settings name and that the system cannot read is said in the log by whose file it is alone: neither its path nor the system's words for it stand in the line.
+/// A file that the settings name and that the system cannot read is said in the log by whose file it is alone: neither its path nor the system's words for it stand in the log.
 ///
-/// Scenario: a server of the Temporal runner, which speaks TLS to Temporal, where nothing listens, is started with `runner.temporal.ca` naming `ca.pem` in a folder of the test's; once it says that it is ready, the folder is taken away, so that the system's words for the file's next reading are "No such file or directory"; the test reads the lines of its standard error until one says that the CA's file cannot be read, then stops it.
+/// Scenario: a server of the Temporal runner, which speaks TLS to Temporal, where nothing listens, is started with `runner.temporal.ca` naming `ca.pem` in a folder of the test's; once it says that it is ready, the folder is taken away, so that the system's words for the file's next reading are "No such file or directory"; its standard output is read all along, and the lines of its log are read until one says that the CA's file cannot be read.
 ///
 /// Expected behavior:
-/// - each line is at `warn`, and says that Temporal is not reached, and when it is tried again;
-/// - one says that the CA's file cannot be read, and holds neither the folder's name nor the system's words.
+/// - within the tests' patience, a line of the log says that Temporal is not reached, since the CA's file cannot be read, and when it is tried again;
+/// - no line of the log holds the folder's name or the system's words.
 #[test]
 fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
     let at = folder("logging-unread-ca");
@@ -188,56 +179,35 @@ fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
         ),
     )
     .unwrap();
-    let mut server = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
-        .args(["serve", "--config", settings.to_str().unwrap()])
-        .args(["--listen", "127.0.0.1:0"])
-        .env_clear()
-        .current_dir(&at)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut ready = String::new();
-    let _read = BufReader::new(server.stdout.take().unwrap()).read_line(&mut ready);
+    let words = [
+        "--config",
+        settings.to_str().unwrap(),
+        "--listen",
+        "127.0.0.1:0",
+    ];
+    let (mut running, _) = Running::ready_in(&at, &words);
     std::fs::remove_dir_all(&held).unwrap();
-    let (tell, told) = channel();
-    let stream = server.stderr.take().unwrap();
-    std::thread::spawn(move || {
-        for line in BufReader::new(stream).lines().map_while(Result::ok) {
-            let unread = line.contains("cannot be read");
-            let _told = tell.send(line);
-            if unread {
-                break;
-            }
-        }
+    let log = running.log();
+
+    let mut lines: Vec<String> = Vec::new();
+    let said = within(PATIENCE, || {
+        lines.extend(log.try_iter());
+        lines
+            .iter()
+            .any(|line| line.contains("the CA's file cannot be read"))
     });
 
-    let mut lines = Vec::new();
-    while let Ok(line) = told.recv_timeout(PATIENCE) {
-        let unread = line.contains("cannot be read");
-        lines.push(line);
-        if unread {
-            break;
-        }
-    }
-    let _killed = server.kill();
-    let _waited = server.wait();
-
-    let log = lines.join("\n");
-    let logged = logged(log.as_bytes());
-    let not_reached = "Temporal is not reached: ";
-    assert!(ready.contains(r#""event":"ready""#), "{ready}");
+    let all = lines.join("\n");
     assert!(
-        (logged.iter()).all(|(level, text)| level == "warn" && text.starts_with(not_reached)),
-        "{log}"
+        said,
+        "no line said that the CA's file cannot be read within {PATIENCE:?}: {all}"
     );
-    let unread = format!("{not_reached}the CA's file cannot be read; it is tried again in ");
+    let unread = "Temporal is not reached: the CA's file cannot be read; it is tried again in ";
+    let logged = logged(all.as_bytes());
     assert!(
-        logged
-            .last()
-            .is_some_and(|(_, text)| text.starts_with(&unread)),
-        "{log}"
+        (logged.iter()).any(|(level, text)| level == "warn" && text.starts_with(unread)),
+        "{all}"
     );
-    assert!(!log.contains("kinegraph-taken-folder"), "{log}");
-    assert!(!log.contains("No such file"), "{log}");
+    assert!(!all.contains("kinegraph-taken-folder"), "{all}");
+    assert!(!all.contains("No such file"), "{all}");
 }

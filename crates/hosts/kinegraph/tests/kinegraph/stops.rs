@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use crate::logging::logged;
+use crate::logged::logged;
 use crate::running::{END, PATIENCE, Running, call, opened, within};
 
 /// A server says that it is there after 15 seconds in which it wrote nothing else.
