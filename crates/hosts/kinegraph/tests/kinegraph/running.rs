@@ -234,6 +234,20 @@ impl Running {
         ended
     }
 
+    /// Returns the lines of its standard error, its log, as they come, until it closes; once they are taken, [`Running::rest`] is not asked.
+    pub(crate) fn log(&mut self) -> Receiver<String> {
+        let log = BufReader::new(self.child.stderr.take().unwrap());
+        let (tell, lines) = channel();
+        std::thread::spawn(move || {
+            for line in log.lines().map_while(Result::ok) {
+                if tell.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        lines
+    }
+
     /// Returns what the program, which has ended, wrote since it was last read: the rest of its standard output, and its standard error.
     pub(crate) fn rest(&mut self) -> (Vec<String>, String) {
         let mut errors = String::new();

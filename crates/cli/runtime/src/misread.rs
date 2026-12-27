@@ -19,10 +19,12 @@ use serde_json::{Map, Value};
 use crate::actions::{describe_leaf, describe_program, first_example, list, once, shell_words};
 use crate::described::{DESCRIBE, named};
 use crate::given::{carried, cut};
+use crate::listing::command_of;
 use crate::nearest::{Candidate, Nearest, closest, nearest, nearest_name};
 use crate::parameters::options;
+use crate::ran::{Place, refused_line};
 use crate::words::{HELP, HUMAN, VERBOSE, split};
-use crate::{Names, Tree};
+use crate::{Asked, Invocation, Names, Tree};
 
 /// Why the words are refused, with what the line of the refusal says beside it.
 #[derive(Clone, Debug, PartialEq)]
@@ -171,4 +173,30 @@ fn of_the_leaf(leaf: &LeafDescription) -> Vec<NextAction> {
     (first_example(leaf).into_iter())
         .chain([describe_leaf(path)])
         .collect()
+}
+
+/// Returns the line of `refusal`, a refusal of a variable that the program reads, which is judged before `--help` is answered (command line §5), of `invocation`, read against `tree`: where its words name a leaf, or ask for the help of a leaf's path, the line of that leaf's refusal, with the arguments that it read, as [`refused_line`] makes it; otherwise the line of a refusal whose `command` is the program's name and the words read as a path, whose next action describes the program.
+///
+/// # Errors
+///
+/// [`Unmade`] where the line is not made.
+pub fn variable_line(
+    tree: &Tree,
+    invocation: &Invocation<'_>,
+    refusal: &ProgramRefusal,
+) -> Result<Line, Unmade> {
+    let said = Refused::from(refusal);
+    let command = match invocation.asked() {
+        Asked::Run { leaf, args } => {
+            return refused_line(leaf, args.as_ref().ok(), &Place::default(), said);
+        }
+        Asked::Help(path) => match tree.leaf(&path.join(" ")) {
+            Some(leaf) => return refused_line(leaf, None, &Place::default(), said),
+            None => command_of(path),
+        },
+        Asked::Listing(words) => command_of(words),
+        Asked::Version => PROGRAM.to_owned(),
+        Asked::Refused(misread) => misread.command.clone(),
+    };
+    refused(command, refusal.clone(), Vec::new()).line()
 }

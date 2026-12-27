@@ -43,6 +43,12 @@ mod libraries;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
+#[path = "log/logged.rs"]
+mod logged;
+#[cfg(test)]
+#[path = "log/logging.rs"]
+mod logging;
+#[cfg(test)]
 mod migrating;
 #[cfg(test)]
 #[path = "authoring/ran.rs"]

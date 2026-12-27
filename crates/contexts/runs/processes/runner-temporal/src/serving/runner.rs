@@ -68,9 +68,9 @@ impl Runner for TemporalRunner {
                 run_id: _,
                 source: _,
             }) => Ok(()),
-            Err(not_started) => {
+            Err(_) => {
                 log::warn!(
-                    "the program of the run {} of the space {} is not started: {not_started}",
+                    "the program of the run {} of the space {} is not started: Temporal's client did not start it",
                     run.0,
                     space.as_str()
                 );

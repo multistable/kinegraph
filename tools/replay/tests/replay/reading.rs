@@ -4,7 +4,7 @@
 use crate::cases::{ADDS, LEFT, REFUSES};
 use crate::folder::Folder;
 
-/// Cases in the recorded form are read, and each is open while no slot is filled.
+/// Cases in the recorded form are read, and each is open while its slot is not filled.
 ///
 /// Scenario: a vector file of set 3 holds a case that returned and one that refused, with its note; one of set 5 holds a case that returned and left an argument changed; the three lists stand beside them, empty.
 ///

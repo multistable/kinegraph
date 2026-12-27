@@ -130,6 +130,40 @@ fn describe_prints_its_line_with_the_programs_description() {
     );
 }
 
+/// Every leaf of the build lists `invalid_variable` among its reasons, since every invocation reads `KINEGRAPH_LOG` (command line §1, §7): the leaves are read from the tree, so that a leaf that is added and does not list it is found.
+///
+/// Scenario: `describe` is run, and each path that its next actions describe is described.
+///
+/// Expected behavior:
+/// - `describe` names more than one leaf;
+/// - each leaf's `errors` holds `invalid_variable`, directly after `unknown_option`.
+#[test]
+fn every_leaf_lists_the_refusal_of_its_variable() {
+    let (program, _) = line(&["describe"]);
+    let paths: Vec<String> = (commands(&program).iter())
+        .filter_map(|command| command.strip_prefix("kinegraph describe "))
+        .map(str::to_owned)
+        .collect();
+
+    let unlisted: Vec<&str> = (paths.iter())
+        .filter(|path| {
+            let (described, _) = line(&["describe", path.as_str()]);
+            let reasons: Vec<&str> = (described["result"]["leaf"]["errors"].as_array())
+                .into_iter()
+                .flatten()
+                .filter_map(|error| error["reason"].as_str())
+                .collect();
+            !reasons
+                .windows(2)
+                .any(|pair| pair == ["unknown_option", "invalid_variable"])
+        })
+        .map(String::as_str)
+        .collect();
+
+    assert!(paths.len() > 1, "{paths:?}");
+    assert_eq!(unlisted, Vec::<&str>::new());
+}
+
 /// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
 ///
 /// Scenario: the program is run with `describe init`, `init --help`, `describe check`, `check --help`, `describe test`, `test --help`, `describe` and `--help` of each leaf of `kinds`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
@@ -138,12 +172,13 @@ fn describe_prints_its_line_with_the_programs_description() {
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
 /// - `init` writes, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/WrittenProject` as its result; `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `kinds lock` writes, finishes within 600 seconds, and states `LockedKinds`; `kinds list` and `kinds show` read within 60, stating `ListedKinds` and `ShownKind`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
 /// - `init`'s examples are `kinegraph init order-refunds`, and the same with `--rust`; `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
-/// - `init`'s reasons are those of its words, `path_taken` and `write_refused`; `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
+/// - `init`'s reasons are those of its words, `path_taken` and `write_refused`; `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order, with `invalid_variable`, of `KINEGRAPH_LOG`, after `unknown_option`;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
-    const STARTING: [&str; 8] = [
+    const STARTING: [&str; 9] = [
         "unknown_option",
+        "invalid_variable",
         "invalid_argument",
         "settings_refused",
         "no_file",
@@ -176,7 +211,12 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
                 "kinegraph describe serve",
                 "kinegraph describe not_found"
             ]),
-            vec!["unknown_option", "invalid_argument", "unknown_leaf"],
+            vec![
+                "unknown_option",
+                "invalid_variable",
+                "invalid_argument",
+                "unknown_leaf",
+            ],
         ),
     ]) {
         let (described, exit) = line(&["describe", path]);
