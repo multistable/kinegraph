@@ -77,6 +77,14 @@ impl Stopped {
     pub(crate) const fn not_made(cause: String) -> Self {
         Self(Why::NotMade(cause))
     }
+
+    /// Returns why the serving ended, in fixed words that hold no text of the library's, as the log says it (security §4).
+    pub(crate) const fn case(&self) -> &'static str {
+        match self.0 {
+            Why::NotMade(_) => "the server's worker of Temporal's was not made",
+            Why::Ended(_) => "Temporal's library ended the server's worker",
+        }
+    }
 }
 
 impl fmt::Display for Stopped {

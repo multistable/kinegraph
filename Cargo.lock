@@ -1226,6 +1226,7 @@ dependencies = [
  "kinegraph-check",
  "kinegraph-cli-client",
  "kinegraph-cli-graphs",
+ "kinegraph-cli-log",
  "kinegraph-cli-rehearsals",
  "kinegraph-cli-releases",
  "kinegraph-cli-runs",
@@ -1254,6 +1255,7 @@ dependencies = [
  "kinegraph-store",
  "kinegraph-ui-files",
  "kinegraph-worker-calls",
+ "log",
  "schemars",
  "serde",
  "serde_json",
@@ -1310,6 +1312,7 @@ dependencies = [
  "hyper",
  "jsonschema",
  "kinegraph-access",
+ "kinegraph-cli-log",
  "kinegraph-cli-runtime",
  "kinegraph-exchange",
  "kinegraph-graphs",
@@ -1332,6 +1335,15 @@ dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-graphs",
  "kinegraph-output",
+ "serde_json",
+]
+
+[[package]]
+name = "kinegraph-cli-log"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-output",
+ "log",
  "serde_json",
 ]
 

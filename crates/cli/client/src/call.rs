@@ -65,15 +65,15 @@ pub enum Met {
     Unnamed(Unnamed),
 }
 
-/// What a leaf met that no reason names: what the program says of it, on one line of standard error.
+/// What a leaf met that no reason names: what the program says of it in its log, on standard error, whose escaping keeps the line whole (security §4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unnamed {
-    /// What the program says, on one line.
+    /// What the program says.
     said: String,
 }
 
 impl Unnamed {
-    /// Returns what no reason names, said as `said` says it, on one line.
+    /// Returns what no reason names, said as `said` says it.
     #[must_use]
     pub fn of(said: &impl fmt::Display) -> Self {
         Self {

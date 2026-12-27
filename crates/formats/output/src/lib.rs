@@ -45,7 +45,7 @@ pub use line::{
     RunnerRefused, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
     ServerUnverified, SettingRefusal, SettingsRefused, ShownKind, Source, SpaceAsked, Tested,
     UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten,
-    Version, written_bytes,
+    Version, written_bytes, written_json,
 };
 pub use problem::Problem;
 pub use problem_read::{ProblemRead, REPLY_SECONDS, ReplyRead, seconds_waited};

@@ -16,6 +16,7 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -33,6 +34,7 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -57,6 +59,7 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -78,6 +81,7 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -95,6 +99,7 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
