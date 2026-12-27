@@ -14,7 +14,7 @@ workspace = true
 
 # `cli-runtime` reads the words against the program's tree, and makes and writes the
 # lines of what the tree answers itself. `cli-graphs` describes and runs `check`, and `cli-rehearsals` `test`. `cli-runs` describes and runs the leaves of
-# runs, each told its server by `cli-client`, which judges the variables that a leaf
+# runs, and `cli-releases` those of releases, each told its server by `cli-client`, which judges the variables that a leaf
 # that asks a server reads before `--help` is answered. `store` reaches the store that the settings
 # name and moves it, as `migrate` does and as `serve` does as it starts, by the moves
 # that `releases-sqlite` and `runs-sqlite` give, and gives a further connection to it,
@@ -41,6 +41,7 @@ access.workspace = true
 cli-client.workspace = true
 cli-graphs.workspace = true
 cli-rehearsals.workspace = true
+cli-releases.workspace = true
 cli-runs.workspace = true
 cli-runtime.workspace = true
 deployed-spaces.workspace = true
@@ -84,7 +85,8 @@ deployments.workspace = true
 jsonschema = { version = "0.65.0", default-features = false }
 kept-deployments.workspace = true
 kept-runs.workspace = true
-# The proof over HTTP works its run with a worker of the Rust library, `sdk`, whose kind
+# The proof over HTTP works its run with a worker of the Rust library, `sdk`, and the
+# example `refunds_worker` is the worker's program of the first session; each kind
 # states what it takes and gives by types that derive their schemas and their reading
 # (`schemars` and `serde`, as the library takes them).
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }

@@ -4,7 +4,6 @@
 //! The program is the crate's example, `examples/worker.rs`, which `cargo test` builds with this test's binary, and which runs in a process of its own, so that a signal that the worker does not handle ends that process and fails its test, and not the tests' own. How a worker takes jobs, beats and settles, which its pace shortens, is in the library's own tests beside its loop, `src/worker/tests/`.
 
 use std::io::{BufRead as _, BufReader};
-use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -12,6 +11,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::aids::built::example;
 use crate::aids::desk::{Desk, PROBLEM, answered, raw, unavailable};
 use crate::aids::given::{NAMED, job};
 use crate::aids::held::locks;
@@ -19,24 +19,9 @@ use crate::aids::held::locks;
 /// How long a test waits for each thing that it waits for of the program, its first calls, a line that it says or its end, before it fails: each wait is given the whole of it, and no time is set for a test as a whole. It bounds a hang and never a speed: what these tests wait for comes at once from a program that is right, and from one that is wrong not within an hour, if ever, as their work waits an hour and their rest 2^64 - 1 seconds.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Returns the path of the example program, which `cargo test` builds in the folder of the build's profile, among the folders that hold this test's binary.
-fn example() -> PathBuf {
-    let binary = std::env::current_exe().unwrap();
-    let name = format!("worker{}", std::env::consts::EXE_SUFFIX);
-    let built = (binary.ancestors().skip(1))
-        .map(|folder| folder.join("examples").join(&name))
-        .find(|built| built.is_file());
-    built.unwrap_or_else(|| {
-        panic!(
-            "the example program is in no folder above {}: `cargo test -p kinegraph-sdk` builds it, and a run narrowed to `--test sdk` does not",
-            binary.display()
-        )
-    })
-}
-
 /// Returns the command that runs the example program with the arguments given, told none of kinegraph's variables of this environment but those given.
 fn program(arguments: &[&str], variables: &[(&str, &str)]) -> Command {
-    let mut command = Command::new(example());
+    let mut command = Command::new(example("worker", "kinegraph-sdk"));
     command.args(arguments);
     for (name, _) in std::env::vars_os() {
         if name.to_string_lossy().starts_with("KINEGRAPH_") {

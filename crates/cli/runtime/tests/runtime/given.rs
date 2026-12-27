@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A file that the caller names: its path, read from the folder that the program was started in where it is relative; its text, or why it gives none; and a stream read within a bound.
+//! A file that the caller names: its path, read from the folder that the program was started in where it is relative; its text, or why it gives none; a stream read within a bound; and the one folder that a leaf takes.
 
 use std::cell::Cell;
 use std::fs::Permissions;
 use std::io::{self, Read};
+use std::num::NonZeroU32;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use kinegraph_cli_runtime::{NotText, file_text, file_text_within, read_within, resolved};
-use output::{FileUnreadable, NoFile};
+use kinegraph_cli_runtime::{
+    NotText, file_text, file_text_within, file_toml, one_folder, read_within, resolved,
+};
+use output::{FileUnreadable, InvalidArgument, NoFile, ProgramRefusal};
 
 /// Returns the folder of these tests' files, made where it is not there.
 fn folder() -> PathBuf {
@@ -156,4 +159,95 @@ fn a_stream_that_fails_after_some_bytes_is_said_by_its_failure() {
     let failed = read_within(Failing { gave: false }, 64).unwrap_err();
 
     assert_eq!(failed.to_string(), "the disk is gone");
+}
+
+/// A file of TOML is read as its table, its keys in the order written; a text that is no TOML says where it stops being TOML, by its line and its column in code points.
+///
+/// Scenario: `file_toml` reads a file that writes `project = 1` and then `[[workers]]` with a `command`; then a file whose first line ends at a carriage return and a line feed, its second at a line feed, and whose third writes `"é" = ` and nothing after it; then a file that is not there.
+///
+/// Expected behavior:
+/// - the first is a table of `project` and then `workers`, in that order;
+/// - the second is `file_unreadable` of `not_toml`, at line 3, column 7, after the `é` that counts as one, where the value is missing, with its path;
+/// - the third is `no_file`, with its path.
+#[test]
+fn a_file_of_toml_is_read_as_its_table_and_otherwise_says_where_it_stops() {
+    let toml = written(
+        "project.toml",
+        b"project = 1\n\n[[workers]]\ncommand = [\"./worker\"]\n",
+    );
+    let broken = written("broken.toml", "a = 1\r\nb = 2\n\"\u{e9}\" = ".as_bytes());
+    let gone = folder().join("gone.toml");
+
+    let table = file_toml(&toml).unwrap();
+    let keys: Vec<&String> = table.keys().collect();
+    assert_eq!(keys, ["project", "workers"]);
+    assert_eq!(
+        file_toml(&broken),
+        Err(NotText::Unreadable(FileUnreadable::NotToml {
+            path: at(&broken),
+            line: NonZeroU32::new(3).unwrap(),
+            column: NonZeroU32::new(7).unwrap(),
+        }))
+    );
+    assert_eq!(
+        file_toml(&gone),
+        Err(NotText::NoFile(NoFile { path: at(&gone) }))
+    );
+}
+
+/// The one folder that a leaf takes is the folder named, read from the folder that the program was started in where it is relative, or that folder itself, as the system resolves it; a file there is `invalid_argument` of `folder`, and nothing there `no_file`.
+///
+/// Scenario: in a folder of its own, `one_folder` is given a link to that folder, an absolute path, none, a file, a name that is not there and a path under the file, each read from that folder; then a relative name and none, where the folder that the program was started in is gone.
+///
+/// Expected behavior:
+/// - the link, the absolute path and none are the folder as the system resolves it;
+/// - the file is `invalid_argument` of `folder`, which is to be `a folder`, with no valid values;
+/// - the name that is not there and the path under the file are `no_file`, each with the path as it was read from the folder;
+/// - where the folder is gone, the relative name is `no_file` of the name as it was given, and none of `.`.
+#[test]
+fn one_folder_is_the_folder_named_as_the_system_resolves_it() {
+    let own = folder().join(format!("{}-one-folder", std::process::id()));
+    let _ = std::fs::remove_dir_all(&own);
+    std::fs::create_dir(&own).unwrap();
+    std::os::unix::fs::symlink(&own, own.join("linked")).unwrap();
+    std::fs::write(own.join("file"), b"").unwrap();
+    let resolved_own = std::fs::canonicalize(&own).unwrap();
+    let started = || Some(own.clone());
+    let gone = || None;
+
+    let taken = [Some(Path::new("linked")), Some(own.as_path()), None]
+        .map(|named| one_folder(named, &started));
+    let file = one_folder(Some(Path::new("file")), &started);
+    let missing =
+        ["missing", "file/under"].map(|named| one_folder(Some(Path::new(named)), &started));
+    let unstarted = [Some(Path::new("missing")), None].map(|named| one_folder(named, &gone));
+
+    assert_eq!(
+        taken,
+        [
+            Ok(resolved_own.clone()),
+            Ok(resolved_own.clone()),
+            Ok(resolved_own)
+        ]
+    );
+    assert_eq!(
+        file,
+        Err(ProgramRefusal::InvalidArgument(InvalidArgument {
+            argument: "folder".to_owned(),
+            expected: "a folder".to_owned(),
+            valid: None,
+        }))
+    );
+    assert_eq!(
+        missing,
+        ["missing", "file/under"].map(|named| Err(ProgramRefusal::NoFile(NoFile {
+            path: at(&own.join(named)),
+        })))
+    );
+    assert_eq!(
+        unstarted,
+        ["missing", "."].map(|named| Err(ProgramRefusal::NoFile(NoFile {
+            path: named.to_owned(),
+        })))
+    );
 }

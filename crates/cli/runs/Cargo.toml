@@ -17,18 +17,14 @@ workspace = true
 # action, and what a value that does not fit its form is to be. `output` states a leaf's
 # description and the program's reasons and the API's; `runs` the two replies whose
 # schemas the leaves' results name, and the bounds of a held read; `access` the
-# permissions that the calls need and the form of a space's name, which `schemars` states
-# in the leaves' parameters as `access::Space`'s schema states it. `serde_json` holds the
-# arguments and the body of each call. `exchange` says how a server's address is written,
-# and the development server, which each example asks.
+# permissions that the calls need. `serde_json` holds the arguments and the body of each
+# call.
 [dependencies]
 access.workspace = true
 cli-client.workspace = true
 cli-runtime.workspace = true
-exchange.workspace = true
 output.workspace = true
 runs.workspace = true
-schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde_json.workspace = true
 
 # tokio's `test-util` stops the clock of a held read in the tests, and tokio's timer bounds

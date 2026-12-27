@@ -1394,6 +1394,146 @@
           "if": {
             "properties": {
               "reason": {
+                "const": "path_taken"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "refused"
+              },
+              "answers": {
+                "const": "caller"
+              },
+              "details": {
+                "$ref": "#/$defs/PathTaken"
+              }
+            },
+            "required": [
+              "answers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "project_refused"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "answers": {
+                "const": "caller"
+              },
+              "details": {
+                "$ref": "#/$defs/ProjectRefused"
+              }
+            },
+            "required": [
+              "answers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "manifests_not_given"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "answers": {
+                "const": "caller"
+              },
+              "details": {
+                "$ref": "#/$defs/ManifestsNotGiven"
+              }
+            },
+            "required": [
+              "answers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "lock_stale"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "generic"
+              },
+              "answers": {
+                "const": "caller"
+              },
+              "details": {
+                "$ref": "#/$defs/LockStale"
+              }
+            },
+            "required": [
+              "answers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "no_kind"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "not_found"
+              },
+              "answers": {
+                "const": "caller"
+              },
+              "details": {
+                "$ref": "#/$defs/NoKind"
+              }
+            },
+            "required": [
+              "answers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
                 "const": "unauthenticated"
               }
             },
@@ -3793,6 +3933,243 @@
       ],
       "description": "A step of a start's judging that can refuse it, by the name that starts §2 gives it, in the page's order. The first step, a key that the start carries already, answers with a run and refuses nothing."
     },
+    "PathTaken": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "What stands where the new folder would be made, as the system resolves it."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "description": "The details of `path_taken`."
+    },
+    "ProjectRefused": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The project file, as the system resolves it."
+        },
+        "violation": {
+          "$ref": "#/$defs/Violation",
+          "description": "The one violation that describes the file as a value (types §2.5): where it is, what was expected there, and the kind of value that was found."
+        }
+      },
+      "required": [
+        "path",
+        "violation"
+      ],
+      "description": "The details of `project_refused`."
+    },
+    "ManifestsNotGiven": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The words that the program was started with, `--manifests` last among them, carried as a list among an invocation's arguments is (command line §10 item 3)."
+        },
+        "said": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The last lines that the program wrote on standard error, as many as fit the line, each read as UTF-8 with U+FFFD for what is not and carried as a text that the caller gave; left out where it wrote none."
+        },
+        "said_count": {
+          "type": "integer",
+          "description": "How many lines the program wrote on standard error, beside `said`; left out where it wrote none.",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "description": "The details of `manifests_not_given`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "not_started"
+            }
+          },
+          "required": [
+            "why"
+          ],
+          "description": "The system could not start it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "timed_out"
+            }
+          },
+          "required": [
+            "why"
+          ],
+          "description": "It had not ended in its time, which `dev` alone gives (project §5)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "ended"
+            },
+            "status": {
+              "type": "integer",
+              "description": "The status that it ended with, where it has one, as the system gives it, its 32 bits read as a whole number from 0.",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "required": [
+            "why"
+          ],
+          "description": "It ended with a status that is not 0, or a signal ended it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "not_a_lock"
+            }
+          },
+          "required": [
+            "why"
+          ],
+          "description": "What it wrote is no lock file, or is one that the check refuses."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "differs"
+            },
+            "kind": {
+              "$ref": "#/$defs/KindAndVersion",
+              "description": "That kind, with its version."
+            }
+          },
+          "required": [
+            "why",
+            "kind"
+          ],
+          "description": "It gives a kind and version that an earlier program of the list gave with another digest."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "not_started",
+                  "timed_out",
+                  "ended",
+                  "not_a_lock",
+                  "differs"
+                ]
+              },
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
+            }
+          },
+          "required": [
+            "why"
+          ],
+          "title": "ManifestsNotGivenLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
+        }
+      ]
+    },
+    "KindAndVersion": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
+    },
+    "LockStale": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The lock file, as the system resolves it."
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The first of those that a program gives and the file lacks, as many as fit."
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The first of those that both hold with different digests, as many as fit."
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The first of those that the file holds and no program gives, as many as fit."
+        },
+        "added_count": {
+          "type": "integer",
+          "description": "How many a program gives that the file lacks, in all.",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "changed_count": {
+          "type": "integer",
+          "description": "How many both hold with different digests, in all.",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "removed_count": {
+          "type": "integer",
+          "description": "How many the file holds that no program gives, in all.",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "required": [
+        "path",
+        "added",
+        "changed",
+        "removed",
+        "added_count",
+        "changed_count",
+        "removed_count"
+      ],
+      "description": "The details of `lock_stale`: the kinds, each with its version, by which the lock file is not what the workers' programs give, three lists that share the line's room in this order, each beside how many it has in all."
+    },
+    "NoKind": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "The kind, as it was asked for."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "The details of `no_kind`."
+    },
     "CredentialRefusedDetails": {
       "type": "object",
       "properties": {
@@ -4304,11 +4681,6 @@
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
       "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
-    },
-    "KindAndVersion": {
-      "type": "string",
-      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
-      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
     },
     "DeploymentAloneReason": {
       "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6).",

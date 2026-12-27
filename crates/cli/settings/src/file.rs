@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The file that `--config` names: read as TOML, and walked strictly, so that a key that no setting names is refused (settings §1).
+//! The file that `--config` names: read as TOML, as the runtime reads one, and walked strictly, so that a key that no setting names is refused (settings §1).
 //!
 //! A key and a path are texts that the caller gave, so each is cut where a refusal holds it, as a line carries such a text (command line §10).
 
@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use cli_runtime::NotText;
-use number::counted;
 use output::{FileRefused, FileUnreadable, NoFile};
 use toml::Value;
 
@@ -61,37 +60,10 @@ pub(crate) fn written(
         let path = cli_runtime::cut_path(named);
         return Err(Unread::NoFile(NoFile { path }));
     };
-    let text = cli_runtime::file_text(&path)?;
-    let table = match toml::from_str::<toml::Table>(&text) {
-        Ok(table) => table,
-        Err(error) => return Err(not_toml(cli_runtime::cut_path(&path), &text, &error)),
-    };
+    let table = cli_runtime::file_toml(&path)?;
     let mut written = Written::default();
     walk(table, "", &mut written, refusals);
     Ok(written)
-}
-
-/// Returns why the file at `path`, whose text is `text`, is no TOML: where it stops being TOML, as `error` says, its line and its column each counted from 1, the column in code points (types §3), a line ending, as the check's parser ends one, at a line feed, at a carriage return and the line feed after it, or at a carriage return alone.
-fn not_toml(path: String, text: &str, error: &toml::de::Error) -> Unread {
-    let offset = error.span().map_or(0, |span| span.start);
-    let before = text.get(..offset).unwrap_or_default();
-    let (mut line, mut column) = (1, 1);
-    for (index, character) in before.char_indices() {
-        match character {
-            // The line feed after it ends the line.
-            '\r' if text.as_bytes().get(index + 1) == Some(&b'\n') => {}
-            '\n' | '\r' => {
-                line += 1;
-                column = 1;
-            }
-            _ => column += 1,
-        }
-    }
-    Unread::Unreadable(FileUnreadable::NotToml {
-        path,
-        line: counted(line),
-        column: counted(column),
-    })
 }
 
 /// Puts the value of each key of `table` that names a setting, its tables' keys before it in `within`, into `written`, walks each table that holds settings, and refuses each other key, named as the file writes it.

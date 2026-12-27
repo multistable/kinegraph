@@ -1,9 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two sentences of each of the program's own reasons: its message, which says what happened, and its fix, which says what to do next, as an instruction.
 //!
-//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message.
+//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons, and the two longest of the command line's, stand apart, as constants, which keeps the match of every fix within a function's length.
 
 use crate::ProgramReason;
+
+/// The fix of `credential_unusable` (command line §5).
+const CREDENTIAL_UNUSABLE: &str = "Mend what `source` names as `why` says: the variable `KINEGRAPH_CREDENTIAL`, or the file that `KINEGRAPH_CREDENTIAL_FILE` names, holds the credential alone, readable, with no white space inside and no control character, in at most 8 KiB.";
+
+/// The fix of `store_refused` (command line §5).
+const STORE_REFUSED: &str = "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does.";
+
+/// The fix of `path_taken` (project §7).
+const PATH_TAKEN: &str = "Give a name at which nothing stands, or move what stands at `path` away.";
+
+/// The fix of `project_refused` (project §7).
+const PROJECT_REFUSED: &str = "Mend the project file at `path` where `violation` points, to what `violation` says was expected there.";
+
+/// The fix of `manifests_not_given` (project §7).
+const MANIFESTS_NOT_GIVEN: &str = "Make the program that `command` names write its lock file on one line, and end with status 0, when it is started with `--manifests`: `why` says what it did, and `said` holds the last lines that it wrote on standard error.";
+
+/// The fix of `lock_stale` (project §7).
+const LOCK_STALE: &str = "Write the lock file by giving the same invocation without `--check`: `added`, `changed` and `removed` say how it differs.";
+
+/// The fix of `no_kind` (project §7).
+const NO_KIND: &str = "Ask for a kind and version that `kinds list` of the folder names, or give its program's manifest to the lock file with `kinds lock`.";
 
 impl ProgramReason {
     /// Returns the reason's message: one sentence that says what happened.
@@ -56,6 +77,17 @@ impl ProgramReason {
             Self::ScenarioRefused => "A scenario does not fit its document, so none is rehearsed.",
             Self::NotPassed => "A scenario that was rehearsed does not pass.",
             Self::WriteRefused => "The system refuses a write that the leaf was asked to make.",
+            Self::PathTaken => "Something stands where the leaf would make a new folder.",
+            Self::ProjectRefused => {
+                "The project file is TOML, and is not what the project page states of it."
+            }
+            Self::ManifestsNotGiven => {
+                "A worker's program, asked for its manifests, did not give a lock file."
+            }
+            Self::LockStale => "The lock file is not what the workers' programs give.",
+            Self::NoKind => {
+                "Neither the build nor the folder's lock file holds a manifest of the kind."
+            }
         }
     }
 
@@ -84,22 +116,18 @@ impl ProgramReason {
             Self::NoSpace => {
                 "Name the space with `--space`, or with the variable `KINEGRAPH_SPACE`."
             }
-            Self::CredentialUnusable => {
-                "Mend what `source` names as `why` says: the variable `KINEGRAPH_CREDENTIAL`, or the file that `KINEGRAPH_CREDENTIAL_FILE` names, holds the credential alone, readable, with no white space inside and no control character, in at most 8 KiB."
-            }
+            Self::CredentialUnusable => CREDENTIAL_UNUSABLE,
             Self::NoFile => "Name a file that is there: `path` is where the system looked.",
             Self::ReadRefused => {
                 "Let the program read the file at `path`, or name another: `why` is what the system said."
             }
             Self::FileUnreadable => {
-                "Name a file of UTF-8 text, and for `--config` one of TOML, mending it where `line` and `column` point."
+                "Name a file of UTF-8 text, and for `--config` or a project file one of TOML, mending it where `line` and `column` point."
             }
             Self::SettingsRefused => {
                 "Make each change that `settings` lists, in the layer that it names, and give the same invocation again."
             }
-            Self::StoreRefused => {
-                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does."
-            }
+            Self::StoreRefused => STORE_REFUSED,
             Self::StoreUnreachable => {
                 "Give the same invocation again once the store that the settings name answers."
             }
@@ -139,6 +167,11 @@ impl ProgramReason {
             Self::WriteRefused => {
                 "Let the program write at `path`, or name another path: `why` is what the system said."
             }
+            Self::PathTaken => PATH_TAKEN,
+            Self::ProjectRefused => PROJECT_REFUSED,
+            Self::ManifestsNotGiven => MANIFESTS_NOT_GIVEN,
+            Self::LockStale => LOCK_STALE,
+            Self::NoKind => NO_KIND,
         }
     }
 }

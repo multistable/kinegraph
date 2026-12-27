@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-releases"
+description = "The leaves of releases that ask a server: `releases plan` and `releases deploy`, which check a folder's documents and rehearse its scenarios as `check` and `test` do, then plan or make the deployment of them or of stated revisions, and `releases deployment`, which reads one deployment by its number, each with its description, its words judged and its calls."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `cli-graphs` does what `check` of a folder does and gives its documents and the manifests
+# that they name, and `cli-rehearsals` what `test` of it does; `cli-client` gives each leaf
+# its client, reads the caller's files and states what a leaf that asks a server holds of
+# what it is told; `cli-runtime` judges a path and the one folder taken, and gives the
+# words of a next action. `output` states a leaf's description, its result and the
+# reasons; `access` the permissions that the calls need. `serde_json` holds the arguments and the body of each
+# call, and tokio runs the check and the rehearsals off the leaf's task, so that the leaf
+# stops waiting for them when its time is up.
+[dependencies]
+access.workspace = true
+cli-client.workspace = true
+cli-graphs.workspace = true
+cli-rehearsals.workspace = true
+cli-runtime.workspace = true
+output.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+# `graphs` and `releases` make the refusal of a deployment that a test's server answers,
+# which `output` writes as the server's problem; tokio's timer bounds how long the tests'
+# server waits for its call.
+[dev-dependencies]
+graphs.workspace = true
+releases.workspace = true
+tokio = { workspace = true, features = ["time"] }

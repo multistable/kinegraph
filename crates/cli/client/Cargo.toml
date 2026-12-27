@@ -18,6 +18,8 @@ workspace = true
 # reasons and the API's, the contexts, a server's problem and the reading of a reply;
 # `cli-runtime` the place of a line, the cut of a text or a path that the caller gave and
 # the reader of a file that it names.
+# `schemars` states a space's form in a leaf's parameters as `access::Space`'s schema states
+# it, and `exchange` the development server that each example asks.
 # `nesting` reads an option's object as deep as anything read nests, and `serde_json`
 # reads a reply and holds what is read as JSON; `sha2` gives the hash of
 # the file that `--out` writes and `graphs` its digits, and `tokio` runs a leaf's work and
@@ -29,6 +31,7 @@ exchange.workspace = true
 graphs.workspace = true
 nesting.workspace = true
 output.workspace = true
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde_json.workspace = true
 sha2.workspace = true
 tokio.workspace = true

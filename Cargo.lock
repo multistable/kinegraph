@@ -1227,6 +1227,7 @@ dependencies = [
  "kinegraph-cli-client",
  "kinegraph-cli-graphs",
  "kinegraph-cli-rehearsals",
+ "kinegraph-cli-releases",
  "kinegraph-cli-runs",
  "kinegraph-cli-runtime",
  "kinegraph-deployed-spaces",
@@ -1316,6 +1317,7 @@ dependencies = [
  "kinegraph-output",
  "kinegraph-runs",
  "rustls",
+ "schemars",
  "serde_json",
  "sha2",
  "tokio",
@@ -1326,10 +1328,24 @@ name = "kinegraph-cli-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-check",
+ "kinegraph-cli-project",
  "kinegraph-cli-runtime",
  "kinegraph-graphs",
  "kinegraph-output",
  "serde_json",
+]
+
+[[package]]
+name = "kinegraph-cli-project"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-cli-runtime",
+ "kinegraph-found",
+ "kinegraph-output",
+ "kinegraph-pointer",
+ "kinegraph-runs",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1344,16 +1360,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-cli-releases"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-cli-client",
+ "kinegraph-cli-graphs",
+ "kinegraph-cli-rehearsals",
+ "kinegraph-cli-runtime",
+ "kinegraph-graphs",
+ "kinegraph-output",
+ "kinegraph-releases",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-cli-runs"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-client",
  "kinegraph-cli-runtime",
- "kinegraph-exchange",
  "kinegraph-output",
  "kinegraph-runs",
- "schemars",
  "serde_json",
  "tokio",
 ]
@@ -1367,6 +1397,7 @@ dependencies = [
  "kinegraph-output",
  "kinegraph-rehearsals",
  "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1918,7 +1949,6 @@ dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-exchange",
  "kinegraph-graphs",
- "kinegraph-number",
  "kinegraph-output",
  "kinegraph-principals",
  "kinegraph-runs",

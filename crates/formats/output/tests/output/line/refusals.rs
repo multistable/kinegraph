@@ -108,7 +108,12 @@ fn after(refusal: Option<&ProgramRefusal>) -> Option<ProgramRefusal> {
             | ProgramRefusal::DocumentRefused(_)
             | ProgramRefusal::ScenarioRefused(_)
             | ProgramRefusal::NotPassed(_)
-            | ProgramRefusal::WriteRefused(_)),
+            | ProgramRefusal::WriteRefused(_)
+            | ProgramRefusal::PathTaken(_)
+            | ProgramRefusal::ProjectRefused(_)
+            | ProgramRefusal::ManifestsNotGiven(_)
+            | ProgramRefusal::LockStale(_)
+            | ProgramRefusal::NoKind(_)),
         ) => return after_a_store(later),
     };
     Some(next)
@@ -130,8 +135,13 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
         | ProgramRefusal::NoFile(_)
         | ProgramRefusal::ReadRefused(_)
         | ProgramRefusal::FileUnreadable(_)
-        | ProgramRefusal::SettingsRefused(_)
-        | ProgramRefusal::WriteRefused(_) => return None,
+        | ProgramRefusal::SettingsRefused(_) => return None,
+        ProgramRefusal::WriteRefused(_)
+        | ProgramRefusal::PathTaken(_)
+        | ProgramRefusal::ProjectRefused(_)
+        | ProgramRefusal::ManifestsNotGiven(_)
+        | ProgramRefusal::LockStale(_)
+        | ProgramRefusal::NoKind(_) => return crate::line::project::after_a_write(refusal),
         ProgramRefusal::StoreRefused(_) => ProgramRefusal::StoreUnreachable(StoreUnreachable {
             why: "disk I/O error".to_owned(),
         }),
@@ -180,35 +190,40 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
     Some(next)
 }
 
-/// Each refusal writes its reason's keys alone, and with every key that it can write, each key that its reason's row gives; every reason has a case.
+/// Each refusal writes its reason's keys alone, and the cases of a reason, together, with every key that each can write, each key that its reason's row gives; every reason has a case.
 ///
-/// Scenario: a refusal of every case, each with every key that it can write, has its details written, and each key is compared with the keys that its reason states.
+/// Scenario: a refusal of every case, each with every key that it can write, has its details written, and the keys that the cases of each reason write together are compared with the keys that the reason states; `manifests_not_given` is listed twice, since its `status` and its `kind` stand beside two cases of its `why`.
 ///
 /// Expected behavior:
 /// - no refusal writes a key that its reason does not state, but `store_refused`, whose keys beside `why` the stores' test holds;
-/// - each writes every key that its reason states, in any order (command line §13), but `sqlstate`, which only a `postgres` database gives;
-/// - the reasons of the cases are every reason, in the type's order.
+/// - the cases of each reason write together every key that it states, in any order (command line §13), but `sqlstate`, which only a `postgres` database gives;
+/// - the reasons of the cases, each once where it is listed twice in a row, are every reason, in the type's order.
 #[test]
 fn each_program_refusal_writes_its_reasons_keys_alone() {
     let refusals = every_refusal();
+    let mut reasons: Vec<ProgramReason> = refusals.iter().map(ProgramRefusal::reason).collect();
+    reasons.dedup();
 
-    for refusal in &refusals {
-        let reason = refusal.reason();
-        let mut written: Vec<String> = refusal.details().keys().cloned().collect();
+    for &reason in &reasons {
+        let mut written: Vec<String> = Vec::new();
+        for refusal in refusals.iter().filter(|refusal| refusal.reason() == reason) {
+            let keys: Vec<String> = refusal.details().keys().cloned().collect();
+            if reason == ProgramReason::StoreRefused {
+                assert_eq!(keys.first().map(String::as_str), Some("why"));
+            }
+            written.extend(keys);
+        }
         let mut stated: Vec<String> = (reason.details().iter())
             .filter(|key| !NOT_WRITTEN.contains(&(reason.name(), key)))
             .map(|&key| key.to_owned())
             .collect();
-        let tagged = written.first().cloned();
         written.sort();
+        written.dedup();
         stated.sort();
-        if reason == ProgramReason::StoreRefused {
-            assert_eq!(tagged.as_deref(), Some("why"));
-        } else {
+        if reason != ProgramReason::StoreRefused {
             assert_eq!(written, stated, "{}", reason.name());
         }
     }
-    let reasons: Vec<ProgramReason> = refusals.iter().map(ProgramRefusal::reason).collect();
     assert_eq!(reasons, ProgramReason::ALL);
 }
 

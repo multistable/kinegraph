@@ -4,6 +4,12 @@
 #[cfg(test)]
 mod aids;
 #[cfg(test)]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the tests of runs ask no server that is to be asked nothing"
+)]
+mod answering;
+#[cfg(test)]
 mod leaves;
 #[cfg(test)]
 mod waits;

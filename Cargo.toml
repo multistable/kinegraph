@@ -7,7 +7,9 @@ resolver = "3"
 members = [
     "crates/cli/client",
     "crates/cli/graphs",
+    "crates/cli/project",
     "crates/cli/rehearsals",
+    "crates/cli/releases",
     "crates/cli/runs",
     "crates/cli/runtime",
     "crates/cli/settings",
@@ -94,7 +96,9 @@ canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonic
 check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/check" }
 cli-client = { package = "kinegraph-cli-client", path = "crates/cli/client" }
 cli-graphs = { package = "kinegraph-cli-graphs", path = "crates/cli/graphs" }
+cli-project = { package = "kinegraph-cli-project", path = "crates/cli/project" }
 cli-rehearsals = { package = "kinegraph-cli-rehearsals", path = "crates/cli/rehearsals" }
+cli-releases = { package = "kinegraph-cli-releases", path = "crates/cli/releases" }
 cli-runs = { package = "kinegraph-cli-runs", path = "crates/cli/runs" }
 cli-runtime = { package = "kinegraph-cli-runtime", path = "crates/cli/runtime" }
 deploying = { package = "kinegraph-deploying", path = "crates/contexts/releases/application/deploying" }
