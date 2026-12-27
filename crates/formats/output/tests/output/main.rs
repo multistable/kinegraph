@@ -32,7 +32,7 @@ mod doctor {
     pub(crate) mod checks;
 }
 mod files;
-#[path = "../../../runs/tests/runs/instant_texts.rs"]
+#[path = "../../../graphs/tests/graphs/instant_texts.rs"]
 mod instant_texts;
 mod malformed;
 /// The line, the codes of its refusals, the program's own reasons and the events of a leaf that stays (command line §1, §2, §4, §5).
