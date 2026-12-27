@@ -7,6 +7,11 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2.14.4"]
 
-# Nothing ships this package yet, so nothing builds it.
+[project.optional-dependencies]
+# What `kinegraph.sdk.temporal`, the worker for the Temporal runner, is built with.
+temporal = ["temporalio>=1.38.0"]
+
+# uv builds nothing of the package: the tests and the tools read its source, and the release
+# builds it.
 [tool.uv]
 package = false

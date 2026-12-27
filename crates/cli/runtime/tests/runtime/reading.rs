@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an invocation's words ask for, as command line §5 reads them: a leaf with its arguments, `--help`, the listing, or the version, with the switches that every leaf takes.
 
-use kinegraph_cli_runtime::Asked;
+use std::ffi::OsString;
+
+use kinegraph_cli_runtime::{Asked, Tree, read};
 use serde_json::{Value, json};
 
-use crate::planted::{held, words};
+use crate::planted::{held, leaf, words};
 
 /// Returns the path of the leaf that `line` runs, and its arguments, or the reason that refuses them.
 fn run(line: &str) -> (String, Result<Value, String>) {
@@ -56,6 +58,50 @@ fn a_leafs_words_become_its_arguments_by_name() {
         Ok(json!({"strict": true, "document": "doc.json"}))
     );
     assert_eq!(run("check doc.json").1, Ok(json!({"document": "doc.json"})));
+}
+
+/// A positional argument that takes every word left gives them as a list of texts, one for each word as it was given, where its schema is an array, and as one text, the words one space apart, where it is not.
+///
+/// Scenario: in a tree of `paths [<path>...]`, whose `path` is a list of texts, and `names [<name>...]`, whose `name` is a text, each is given two words, the first of which holds a space; then nothing.
+///
+/// Expected behavior:
+/// - `paths` runs with `path` the list of the two words, each whole;
+/// - `names` runs with `name` the two words, one space apart;
+/// - given nothing, each runs with no argument.
+#[test]
+fn every_word_left_is_a_list_where_the_schema_is_an_array() {
+    let paths = leaf(
+        "paths",
+        "kinegraph paths [<path>...]",
+        &json!({"type": "object", "properties": {"path": {"type": "array", "items": {"type": "string"}}}}),
+        &[],
+    );
+    let names = leaf(
+        "names",
+        "kinegraph names [<name>...]",
+        &json!({"type": "object", "properties": {"name": {"type": "string"}}}),
+        &[],
+    );
+    let tree = Tree::new(vec![vec![paths, names]], &[]).unwrap();
+    let args = |words: &[&str]| {
+        let words: Vec<OsString> = words.iter().map(OsString::from).collect();
+        let invocation = read(&tree, &words).unwrap();
+        let Asked::Run { leaf: _, args } = invocation.asked() else {
+            panic!("{words:?} runs no leaf");
+        };
+        Value::Object(args.clone().unwrap())
+    };
+
+    assert_eq!(
+        args(&["paths", "my folder", "b.json"]),
+        json!({"path": ["my folder", "b.json"]})
+    );
+    assert_eq!(
+        args(&["names", "my folder", "b.json"]),
+        json!({"name": "my folder b.json"})
+    );
+    assert_eq!(args(&["paths"]), json!({}));
+    assert_eq!(args(&["names"]), json!({}));
 }
 
 /// `--human`, `--help` and `--verbose` stand before a leaf's path or after it, and `--help` is answered in place of the leaf, whatever its arguments are.

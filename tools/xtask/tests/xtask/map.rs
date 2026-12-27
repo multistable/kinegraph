@@ -4,7 +4,7 @@
 use crate::tree::Tree;
 
 /// Each crate, with the crates of the workspace that it imports.
-const CRATES: [(&str, &[&str]); 23] = [
+const CRATES: [(&str, &[&str]); 24] = [
     ("packs/first", &["packs/two"]),
     ("packs/two", &[]),
     ("packs/reads", &["contexts/runs/domain/rule"]),
@@ -54,6 +54,7 @@ const CRATES: [(&str, &[&str]); 23] = [
             "contexts/graphs/domain/text",
         ],
     ),
+    ("cli/graphs", &["contexts/graphs/domain/text"]),
     ("cli/leaf", &["cli/settings", "formats/words"]),
     ("cli/asks", &["contexts/runs/domain/rule"]),
     ("cli/bare", &[]),

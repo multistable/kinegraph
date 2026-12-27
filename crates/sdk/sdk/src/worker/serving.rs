@@ -189,7 +189,7 @@ impl Serving {
         } = &job.work;
         let Some(carried) = self.carried.get(&KindAndVersion::of(kind, version).0) else {
             log::warn!(
-                "the job of the attempt at {} is of a kind that the worker does not carry: it settles nothing, and its attempt ends as lost",
+                "the job of the attempt at {} is of a kind that the worker does not carry: it gives nothing back for the attempt",
                 named(&job)
             );
             return;

@@ -299,7 +299,7 @@ def test_a_known_reason_out_of_form_reads_as_a_later_reason_and_the_schema_refus
 def test_a_reason_that_its_stage_does_not_give_reads_as_the_stage_s_later_reason() -> None:
     """A reason that this build gives at another stage reads as a later reason of its own stage.
 
-    A stage's reasons are a sum under the tag `reason`, which a later build may add a case to
+    A stage's reasons are a union under the tag `reason`, which a later build may add a case to
     (versions §2), and the case is told by the tag alone.
 
     Scenario: a `call_cycle`, which this build gives at `together`, at `given` is judged by the
