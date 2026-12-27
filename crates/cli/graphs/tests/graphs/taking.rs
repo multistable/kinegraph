@@ -185,6 +185,26 @@ fn an_earlier_path_that_is_not_read_refuses_before_a_later_one_where_nothing_sta
     assert_eq!(lock_first, Err(unreadable(at(&lock))));
 }
 
+/// A folder's lock file is read after the first document of that folder, so that document, where it is not read, refuses the invocation before the lock file does.
+///
+/// Scenario: a folder holds one document and a lock file, the bytes of neither of which are UTF-8; `check` is given the folder.
+///
+/// Expected behavior:
+/// - it is refused as `file_unreadable`, `not_utf8`, of the document.
+#[test]
+fn a_folder_s_lock_file_is_read_after_its_first_document() {
+    let folder = folder("afslfiraifd");
+    let document = written(&folder, "refunds.workflow.json", [0xff]);
+    written(&folder, "kinds.lock.json", [0xff]);
+
+    let ran = checked(&[&folder], &folder);
+
+    let unreadable = FileUnreadable::NotUtf8 {
+        path: at(&document),
+    };
+    assert_eq!(ran, Err(ProgramRefusal::FileUnreadable(unreadable)));
+}
+
 /// A document that two paths give is taken once where the system resolves them to the same file, through `..` or through a link to its folder, whatever the paths' texts.
 ///
 /// Scenario: a folder `d` holds one document, and `link` is a symbolic link to `d`; `check` is given `d/a.workflow.json` and `d/../d/a.workflow.json`, then `d/a.workflow.json` and `link/a.workflow.json`.
