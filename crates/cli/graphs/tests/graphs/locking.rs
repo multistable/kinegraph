@@ -416,3 +416,34 @@ fn a_program_past_the_time_refuses_the_leaf_as_timed_out() {
     );
     assert!(!folder.join("kinds.lock.json").exists());
 }
+
+/// `lock_stale` holds each kind whole with its version, however long, since a kind is no text that the caller gave.
+///
+/// Scenario: a project's one program gives a kind whose name after its namespace is 128 characters, so that with its version it is 135; the folder holds no lock file; `kinds lock --check` runs.
+///
+/// Expected behavior:
+/// - it is `lock_stale`, with that kind whole in `added`, and `added_count` 1.
+#[test]
+fn a_long_kind_stands_whole_in_lock_stale() {
+    let folder = folder("longkind");
+    let name = format!("shop.{}", "r".repeat(128));
+    project(
+        &folder,
+        &[printing(
+            &folder,
+            "long.json",
+            &lock(&[effect(&name, "1", "Long.")]),
+            None,
+        )],
+    );
+
+    let stale = locked(&folder, Checking::Check);
+
+    let Err(ProgramRefusal::LockStale(stale)) = stale else {
+        panic!("not lock_stale: {stale:?}");
+    };
+    assert_eq!(
+        (&stale.added, stale.added_count),
+        (&vec![format!("{name}@1")], 1)
+    );
+}

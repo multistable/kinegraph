@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use check::{LockFile, Manifest, check_lock_file, parse};
 use cli_project::{Ended, Heard, OUT_BYTES, Patience, Project, Said, heard, project};
-use cli_runtime::{Expected, carried, cut, cut_path, path_judged};
+use cli_runtime::{Expected, carried, cut_path, path_judged};
 use graphs::{Digest, KindAndVersion};
 use output::{
     Asks, Effect, FileRefused, Lasting, Leaf as Fields, LeafError, LeafTimedOut, LockStale,
@@ -270,10 +270,10 @@ struct Stale {
 }
 
 impl Stale {
-    /// Returns `lock_stale` of the lock file at `path`, each kind carried as a line carries a text that the caller gave, beside the counts of them all.
+    /// Returns `lock_stale` of the lock file at `path`, each kind whole with its version, since a kind is no text that the caller gave, beside the counts of them all; the line keeps of each list as many as fit (project §7).
     fn refusal(self, path: &Path) -> LockStale {
         let texts =
-            |kinds: &[KindAndVersion]| kinds.iter().map(|kind| cut(&kind.0)).collect::<Vec<_>>();
+            |kinds: &[KindAndVersion]| kinds.iter().map(|kind| kind.0.clone()).collect::<Vec<_>>();
         let count = |kinds: &[KindAndVersion]| u32::try_from(kinds.len()).unwrap_or(u32::MAX);
         LockStale {
             path: cut_path(path),
