@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! That `test` takes its paths by the rule that it shares with `check`, in the runtime, which `check`'s tests hold whole (command line §8): with `.scenario.json` as the ending of the files that it takes of a folder, a file whatever its name, the folder in which the program was started where it is given none, a scenario that two paths give once, `no_file` of a folder that holds none, and an empty path refused as its word is read.
+//! That `test` takes its paths by the rule that it shares with `check`, in the runtime, which `check`'s tests hold whole (command line §8): with `.scenario.json` as the ending of the files that it takes of a folder, a file whatever its name, the folder in which the program was started where it is given none, a scenario that two paths give once, `no_file` of a folder that holds none, named as the system resolves it, and an empty path refused as its word is read.
+
+use std::path::Path;
 
 use cli_runtime::Expected;
 use kinegraph_cli_rehearsals::Leaf;
@@ -99,6 +101,29 @@ fn a_folder_that_holds_no_scenario_is_no_file_with_its_path() {
 
     let no_file = NoFile { path: at(&folder) };
     assert_eq!(refusal(ran), ProgramRefusal::NoFile(no_file));
+}
+
+/// A folder that holds no scenario, named as `.` or through a link, is refused as `no_file` with the folder's path as the system resolves it.
+///
+/// Scenario: a folder holds the folder `empty`, which holds nothing, and `linked`, a link to `empty`; `test` is given `.` from inside `empty`, then `linked` from the first folder.
+///
+/// Expected behavior:
+/// - each is refused as `no_file` of `empty`'s path as the system resolves it, with no `.` and no link.
+#[test]
+fn a_folder_named_as_dot_or_through_a_link_is_no_file_as_the_system_resolves_it() {
+    let folder = folder("afnadoatlinfatsri");
+    let empty = folder.join("empty");
+    std::fs::create_dir(&empty).unwrap();
+    std::os::unix::fs::symlink(&empty, folder.join("linked")).unwrap();
+
+    let dot = refusal(tested(&[Path::new(".")], &empty));
+    let linked = refusal(tested(&[Path::new("linked")], &folder));
+
+    let no_file = ProgramRefusal::NoFile(NoFile {
+        path: at(&std::fs::canonicalize(&empty).unwrap()),
+    });
+    assert_eq!(dot, no_file.clone());
+    assert_eq!(linked, no_file);
 }
 
 /// An empty path is refused as its word is read, by the rule that `test` shares with `check`, and any other path is taken as it is written.

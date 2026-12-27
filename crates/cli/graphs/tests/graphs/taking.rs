@@ -3,6 +3,7 @@
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 
 use output::{Checked, FileRefused, FileUnreadable, NoFile, ProgramRefusal};
 
@@ -136,6 +137,29 @@ fn a_folder_that_holds_no_document_is_no_file_with_its_path() {
 
     let no_file = NoFile { path: at(&folder) };
     assert_eq!(ran, Err(ProgramRefusal::NoFile(no_file)));
+}
+
+/// A folder that holds no document, named as `.` or through a link, is refused as `no_file` with the folder's path as the system resolves it.
+///
+/// Scenario: a folder holds the folder `empty`, which holds nothing, and `linked`, a link to `empty`; `check` is given `.` from inside `empty`, then `linked` from the first folder.
+///
+/// Expected behavior:
+/// - each is refused as `no_file` of `empty`'s path as the system resolves it, with no `.` and no link.
+#[test]
+fn a_folder_named_as_dot_or_through_a_link_is_no_file_as_the_system_resolves_it() {
+    let folder = folder("afnadoatlinfatsri");
+    let empty = folder.join("empty");
+    std::fs::create_dir(&empty).unwrap();
+    std::os::unix::fs::symlink(&empty, folder.join("linked")).unwrap();
+
+    let dot = checked(&[Path::new(".")], &empty);
+    let linked = checked(&[Path::new("linked")], &folder);
+
+    let no_file = ProgramRefusal::NoFile(NoFile {
+        path: at(&std::fs::canonicalize(&empty).unwrap()),
+    });
+    assert_eq!(dot, Err(no_file.clone()));
+    assert_eq!(linked, Err(no_file));
 }
 
 /// A path where nothing stands is refused as `no_file`, with the path as the system resolves it; and every path is read before anything is judged, so it refuses the invocation wherever a document with findings stands.
