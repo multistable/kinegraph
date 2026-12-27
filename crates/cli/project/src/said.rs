@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a program wrote on standard error, as `manifests_not_given`'s `said` holds it (project §7): its lines, each read as `dev`'s `said` reads one, as UTF-8 with U+FFFD for what is not, without its line feed, and carried as a line carries a text that the caller gave; the last of them, as many as fit a refusal's line; and how many it wrote, what it wrote last with no line feed among them.
 //!
-//! A line is kept as far as its first 513 bytes, which read as at least 129 characters wherever the line is longer, so that its cut, at 128, is that of the whole line. The keeper holds the last lines whose texts fit a refusal's line together, so that what it holds stays bounded however much a program writes; the line of the refusal holds as many of them as fit beside its other details.
+//! A line is kept as far as its first 513 bytes, which read as at least 129 characters wherever the line is longer, so that its cut, at 128, is that of the whole line. The keeper holds the last lines that fit a refusal's line together, each counted at what it costs in the line that carries it, its text and three bytes more, its two quotes and a comma, so that what it holds stays bounded however much a program writes, empty lines too; the line of the refusal holds as many of them as fit beside its other details.
 
 use std::collections::VecDeque;
 
@@ -20,6 +20,9 @@ pub struct Said {
     pub count: u32,
 }
 
+/// What a kept line costs in the line that carries it beyond its text: its two quotes and the comma after it.
+const CARRYING_BYTES: usize = 3;
+
 /// The keeper of a program's lines as its bytes come.
 #[derive(Default)]
 pub(crate) struct Keeper {
@@ -29,7 +32,7 @@ pub(crate) struct Keeper {
     open: bool,
     /// The last lines, each carried.
     kept: VecDeque<String>,
-    /// How many bytes the kept lines' texts take.
+    /// How many bytes the kept lines take in the line that carries them, each its text and [`CARRYING_BYTES`].
     bytes: usize,
     /// How many lines have ended.
     count: u32,
@@ -66,13 +69,13 @@ impl Keeper {
         self.line.clear();
         self.open = false;
         self.count = self.count.saturating_add(1);
-        self.bytes = self.bytes.saturating_add(text.len());
+        self.bytes = (self.bytes).saturating_add(text.len() + CARRYING_BYTES);
         self.kept.push_back(text);
         while self.bytes > Line::REFUSAL_BYTES {
             let Some(first) = self.kept.pop_front() else {
                 break;
             };
-            self.bytes = self.bytes.saturating_sub(first.len());
+            self.bytes = (self.bytes).saturating_sub(first.len() + CARRYING_BYTES);
         }
     }
 }

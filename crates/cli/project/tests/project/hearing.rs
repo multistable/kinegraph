@@ -124,7 +124,7 @@ fn a_program_is_found_as_the_system_finds_one_and_a_relative_path_from_the_folde
 ///
 /// Expected behavior:
 /// - the first said four lines: the first 128 characters and `…`, `a�b`, the empty line and `last`;
-/// - the second said 1,000, and keeps the last lines, in order, of which the last is the 1,000th, whose texts take no more than 4,096 bytes together, and the line before them would take more.
+/// - the second said 1,000, and keeps the last lines, in order, of which the last is the 1,000th, which take no more than 4,096 bytes together, each its text and three bytes more, and the line before them would take more.
 #[test]
 fn a_program_s_lines_are_read_cut_and_the_last_kept() {
     let folder = folder("said");
@@ -156,13 +156,13 @@ fn a_program_s_lines_are_read_cut_and_the_last_kept() {
         }
     );
     let many = said(many);
-    let bytes: usize = many.lines.iter().map(String::len).sum();
+    let bytes: usize = many.lines.iter().map(|line| line.len() + 3).sum();
     assert_eq!(many.count, 1000);
     assert_eq!(
         many.lines.last().unwrap(),
         &format!("1000{}", "0".repeat(96))
     );
-    assert!(bytes <= 4096 && bytes + 100 > 4096, "{bytes}");
+    assert!(bytes <= 4096 && bytes + 103 > 4096, "{bytes}");
 }
 
 /// What a program writes on standard output is kept as far as the bound that the leaf gives and one byte more, so that one that writes past the bound is told by what is kept, and one that writes up to it is kept whole.
@@ -188,4 +188,29 @@ fn standard_output_is_kept_as_far_as_the_bound_and_one_byte_more() {
 
     assert_eq!(past, (true, b"012345678".to_vec()));
     assert_eq!(at, (true, b"01234567".to_vec()));
+}
+
+/// An empty line costs three bytes in the line that carries it, its quotes and a comma, so the keeper of a program that writes empty lines without end holds no more of them than a refusal's line could carry.
+///
+/// Scenario: `/bin/sh` writes 20,000 empty lines on standard error and ends.
+///
+/// Expected behavior:
+/// - it said 20,000;
+/// - it keeps no more lines than 4,096 bytes divided by three, each of them empty.
+#[test]
+fn empty_lines_are_kept_within_the_bound() {
+    let folder = folder("empty");
+
+    let given = shell(&folder, "yes '' | head -n 20000 >&2");
+
+    let Heard::Ended(ended) = given else {
+        panic!("{given:?}");
+    };
+    assert_eq!(ended.said.count, 20_000);
+    assert!(
+        ended.said.lines.len() <= 4096 / 3,
+        "{}",
+        ended.said.lines.len()
+    );
+    assert!(ended.said.lines.iter().all(String::is_empty));
 }
