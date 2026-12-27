@@ -23,6 +23,7 @@
 - `closed.toml`: the entries, each a table `[[closed]]` that names rows of the recorded lists that a change closes, by their kind in `kind` and their ids in `ids`, and their holder in one of `file` (with `section` or none), `test` and `dropped`.
 - `lists/`: the recorded lists, `capabilities.jsonl` and `explanations.jsonl`, which the export writes.
 - `parity.toml` and `explanations.toml`: the table of each list, which says what holds each closed row; a row without a holder is open.
+- `README.md`: a note for a reader of the cases: how a case is recorded, and what in one is sample data.
 
 ## Language
 
