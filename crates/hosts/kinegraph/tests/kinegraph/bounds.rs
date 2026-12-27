@@ -336,22 +336,38 @@ fn checked(at: &Path, paths: &[String]) -> (Value, usize, Option<i32>) {
 fn many_paths_given_to_check_are_one_line_within_its_bound() {
     let (passing, names) = documents("bounds-check-passing", PASSING);
     let (coloured, _) = documents("bounds-check-coloured", COLOURED);
-    let mut kept: Vec<Value> = names[..8].iter().map(|name| Value::from(name.as_str())).collect();
+    let mut kept: Vec<Value> = names[..8]
+        .iter()
+        .map(|name| Value::from(name.as_str()))
+        .collect();
     kept.push(Value::from("…"));
 
     let (ok, ok_bytes, ok_exit) = checked(&passing, &names);
     let (refused, refused_bytes, refused_exit) = checked(&coloured, &names);
 
     assert!(ok_bytes <= RESULT_BOUND, "{ok_bytes} bytes");
-    assert_eq!((&ok["result"]["documents"], ok_exit), (&Value::from(80), Some(0)));
+    assert_eq!(
+        (&ok["result"]["documents"], ok_exit),
+        (&Value::from(80), Some(0))
+    );
     assert!(refused_bytes <= BOUND, "{refused_bytes} bytes");
     assert_eq!(
-        (&refused["error"]["reason"], &refused["error"]["details"]["count"], refused_exit),
+        (
+            &refused["error"]["reason"],
+            &refused["error"]["details"]["count"],
+            refused_exit
+        ),
         (&Value::from("document_refused"), &Value::from(80), Some(6))
     );
-    assert!(!refused["error"]["details"]["findings"].as_array().unwrap().is_empty());
+    assert_ne!(
+        refused["error"]["details"]["findings"],
+        Value::Array(Vec::new())
+    );
     for line in [&ok, &refused] {
-        assert!(written_bytes(&line["args"]).unwrap() <= ARGS_BOUND, "{line}");
+        assert!(
+            written_bytes(&line["args"]).unwrap() <= ARGS_BOUND,
+            "{line}"
+        );
         assert_eq!(line["args"]["path"], Value::Array(kept.clone()));
     }
 }

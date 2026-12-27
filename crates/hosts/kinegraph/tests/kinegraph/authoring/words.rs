@@ -34,10 +34,18 @@ fn an_empty_path_is_refused_as_its_word_is_read() {
             String::from_utf8_lossy(&ran.stdout),
             String::from_utf8_lossy(&ran.stderr),
         );
-        assert_eq!((out.lines().count(), err.as_ref()), (1, ""), "{words:?}: {out}");
+        assert_eq!(
+            (out.lines().count(), err.as_ref()),
+            (1, ""),
+            "{words:?}: {out}"
+        );
         let line: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(
-            (&line["error"]["reason"], &line["error"]["details"], ran.status.code()),
+            (
+                &line["error"]["reason"],
+                &line["error"]["details"],
+                ran.status.code()
+            ),
             (
                 &json!("invalid_argument"),
                 &json!({"argument": "path", "expected": "a path that is not empty"}),

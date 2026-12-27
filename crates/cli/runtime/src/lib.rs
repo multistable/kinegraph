@@ -62,7 +62,8 @@ mod write;
 pub use actions::{describe_leaf, shell_word};
 pub use described::{DESCRIBE, describe, description_line};
 pub use given::{
-    NotText, carried, cut, cut_path, file_text, file_text_within, read_within, read_taken, resolved, same_file,
+    NotText, carried, cut, cut_path, file_text, file_text_within, read_taken, read_within,
+    resolved, same_file,
 };
 pub use language::unread;
 pub use listing::{listing_line, version_line};

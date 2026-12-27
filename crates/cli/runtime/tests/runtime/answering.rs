@@ -362,7 +362,10 @@ fn a_list_past_the_bound_of_args_holds_its_first_items_and_the_item_that_says_it
     kept.push(json!("…"));
     assert_eq!(Value::Object(cut.clone()), json!({ "path": kept }));
     assert_eq!(written_bytes(&cut), Ok(943));
-    assert_eq!(Value::Object(alone), json!({ "a": wide, "b": wide, "path": ["…"] }));
+    assert_eq!(
+        Value::Object(alone),
+        json!({ "a": wide, "b": wide, "path": ["…"] })
+    );
 }
 
 /// A list of `args` is fitted by the bytes that the line writes, each character that it escapes counted as its escape (command line §10 items 2 and 3).
