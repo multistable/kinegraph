@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `releases plan` and `releases deploy` state of a folder and of revisions (command line §8): each document in the order of the files' names, then each revision in the order given; the manifests of the kinds that the documents name, each once; how many scenarios passed, none where the folder holds none, and what `--evidence` gives in their place; `--prune` and `--labels`; and the next action of each.
+//! What `releases plan` and `releases deploy` state of a folder and of revisions (command line §8): each document in the order of the files' names, then each revision in the order given; the manifests of the kinds that the documents name, each once, as the given folder's own lock file holds it; how many scenarios passed, none where the folder holds none, and what `--evidence` gives in their place; `--prune` and `--labels`; and the next action of each.
 
 use cli_runtime::{same_file, shell_word};
 use kinegraph_cli_releases::Leaf;
@@ -168,6 +168,43 @@ fn given_evidence_no_scenario_is_read() {
     assert_eq!(
         answering.asked(),
         json!({"workflows": [{"document": object(&plain("a"))}], "evidence": {}})
+    );
+    assert_eq!(line["result"], deployed(), "{line}");
+}
+
+/// The manifests are the given folder's own lock file's, each once, though a document of the folder is a link to one beside another lock file, which the check reads it beside.
+///
+/// Scenario: a folder `own` holds `a.workflow.json`, which names `shop.refund@1`, the lock file that holds its manifest, and `b.workflow.json`, a link to a document of the folder `other` that names `shop.refund@1` too, beside a lock file that holds another manifest of that kind and version; `releases plan` is given `own`.
+///
+/// Expected behavior:
+/// - the server is asked once, with `workflows` the two documents, `manifests` the one manifest as the lock file of `own` holds it, and `evidence` `{passed: 0}`;
+/// - the line is the reply.
+#[test]
+fn the_manifests_are_the_given_folder_s_own_lock_file_s() {
+    let started = folder("tmatgfsolfs");
+    let (own, other) = (started.join("own"), started.join("other"));
+    written(&own, "a.workflow.json", refunding("a"));
+    written(&own, "kinds.lock.json", LOCK);
+    let linked = written(&other, "b.workflow.json", refunding("b"));
+    written(
+        &other,
+        "kinds.lock.json",
+        LOCK.replace("Refund an order.", "Refund an order at once."),
+    );
+    std::os::unix::fs::symlink(&linked, own.join("b.workflow.json")).unwrap();
+    let answering = Answering::with(&deployed());
+
+    let words = json!({"folder": "own"});
+    let line = line_of(Leaf::Plan, &words, &started, &answering.address);
+
+    let [a, b] = ["a", "b"].map(|name| json!({"document": object(&refunding(name))}));
+    assert_eq!(
+        answering.asked(),
+        json!({
+            "workflows": [a, b],
+            "manifests": [object(LOCK)["kinds"][0].clone()],
+            "evidence": {"passed": 0},
+        })
     );
     assert_eq!(line["result"], deployed(), "{line}");
 }
