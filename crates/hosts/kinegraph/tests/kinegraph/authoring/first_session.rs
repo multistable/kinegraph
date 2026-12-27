@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The project's folder holds what the session's steps read: a document of the workflow `refunds`, which names one kind of the project's own, and the lock file that holds that kind's manifest. A step is the words that it gives, from the folder that holds the project's, and what its line holds.
+//! The folder `refunds` holds what the session's steps read: a document of the workflow `refunds`, which names one kind of its own, `refunds.refund@1`, and the lock file that holds that kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::shared::folder;
 
-/// The project's document: a start, then a refund by the project's own kind.
+/// The folder's document: a start, then a refund by the kind `refunds.refund@1`.
 const DOCUMENT: &str = r#"{
   "kinegraph": 1,
   "name": "refunds",
@@ -29,7 +29,7 @@ const DOCUMENT: &str = r#"{
 }
 "#;
 
-/// The project's lock file: the manifest of `refunds.refund@1`.
+/// The folder's lock file: the manifest of `refunds.refund@1`.
 const LOCK_FILE: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"refunds.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string","description":"The order to refund.","x-takes":"expression"}},"required":["order_id"],"additionalProperties":false,"description":"What a refund takes."},"ports":{"main":{"schema":{"type":"object","properties":{"refund_id":{"type":"string","description":"The refund's id."}},"required":["refund_id"],"description":"What a refund gives."}}},"failures":{},"examples":[{"with":{"order_id":"o1"},"port":"main","output":{"refund_id":"r1"}}]}]}
 "#;
 
@@ -63,19 +63,19 @@ fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
     (serde_json::from_str(&out).unwrap(), ran.status.code())
 }
 
-/// An author's first session goes from the project's folder to what each step answers, each step in its turn.
+/// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
 ///
-/// Scenario: a folder holds the project `refunds`, its document and its lock file; from that folder, `check refunds` is given.
+/// Scenario: a folder holds the folder `refunds`, with its document and its lock file; from the first folder, `check refunds` is given.
 ///
 /// Expected behavior:
 /// - `check refunds` answers `ok`, `true`, of `kinegraph check`, with `documents` 1, the one document that the folder holds, and exits 0.
 #[test]
 fn an_author_s_first_session() {
     let session = folder("an_author_s_first_session");
-    let project = session.join("refunds");
-    std::fs::create_dir(&project).unwrap();
-    std::fs::write(project.join("refunds.workflow.json"), DOCUMENT).unwrap();
-    std::fs::write(project.join("kinds.lock.json"), LOCK_FILE).unwrap();
+    let refunds = session.join("refunds");
+    std::fs::create_dir(&refunds).unwrap();
+    std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
+    std::fs::write(refunds.join("kinds.lock.json"), LOCK_FILE).unwrap();
     let steps = [Step {
         words: &["check", "refunds"],
         holds: json!({"ok": true, "command": "kinegraph check", "result": {"documents": 1}}),
