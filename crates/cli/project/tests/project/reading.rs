@@ -122,13 +122,14 @@ fn a_project_file_that_is_not_there_or_not_toml_is_refused_as_a_file() {
 
 /// A project file that is TOML and not what project §2 states is `project_refused`, with the one violation that describes it, the first as the file is written, in the validator's words.
 ///
-/// Scenario: project files with a key that §2 does not state, a `project` of 2, of `"1"` and of 1.0, no `project`, `workers` as a text, a worker that is a number, a worker with no `command`, an empty `command`, a `command` with a number, a worker with a key beside `command`, a `command` that holds a date of TOML, and one with a bad `project` written after a bad worker.
+/// Scenario: project files with a key that §2 does not state, a `project` of 2, of `"1"` and of 1.0, no `project`, `workers` as a text, a worker that is a number, a worker with no `command`, an empty `command`, a `command` with a number, a worker with a key beside `command`, a `command` that holds a date of TOML, one with a bad `project` written after a bad worker, one with a bad `project` written after a worker with no `command`, and one with a worker with no `command` before a worker whose `command` is a number.
 ///
 /// Expected behavior:
 /// - each is refused with its project file's path and the violation at the place written, with its `expected` and `found`;
 /// - a `project` missing is said at `/project`, after every other key is read, and found `missing`;
 /// - a date of TOML is found a `string`;
-/// - of two faults, the one written first is the violation.
+/// - of two faults, the one written first is the violation;
+/// - a worker that lacks `command` is said where that worker ends, before a fault written after it.
 #[test]
 fn a_project_file_that_is_not_what_section_2_states_is_refused_with_its_violation() {
     let cases = [
@@ -194,6 +195,18 @@ fn a_project_file_that_is_not_what_section_2_states_is_refused_with_its_violatio
             "/workers/0",
             "an object",
             "number",
+        ),
+        (
+            "workers = [{}]\nproject = 2\n",
+            "/workers/0/command",
+            "this key, which is required",
+            "missing",
+        ),
+        (
+            "project = 1\nworkers = [{}, {command = 1}]\n",
+            "/workers/0/command",
+            "this key, which is required",
+            "missing",
         ),
     ];
 
