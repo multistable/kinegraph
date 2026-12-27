@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `releases plan` and `releases deploy` state: the body of `plan` or `deploy`, made from the leaf's words and the folder that they give (command line §8, API §7.2), and what the two share of their descriptions.
 //!
-//! The folder is judged first: the one given, or, where none is given and no `--revision` is, the folder in which the program was started; a file there is `invalid_argument` of `folder`, nothing there `no_file`, and the folder is taken as the system resolves it. Then what `check` of it does, through `cli_graphs`; then the evidence, the object that `--evidence` gives or else what `test` of the folder does, through `cli_rehearsals`; then `--labels`' object. The check and the rehearsals run off the leaf's task, so that its time ends them. The body holds `workflows`, the folder's documents then the revisions; `manifests`, where the documents name any; `prune`, where it is given; `labels`, where they are given; and `evidence`, where there is any.
+//! The folder is judged first: the one given, or, where none is given and no `--revision` is, the folder in which the program was started; a file there is `invalid_argument` of `folder`, nothing there `no_file`, and the folder is taken as the system resolves it. Then what `check` of it does, through `cli_graphs`; then the evidence, the object that `--evidence` gives or else what `test` of the folder does, through `cli_rehearsals`; then `--labels`' object. The check and the rehearsals run off the leaf's task, so that the leaf stops waiting for them when its time is up; the work that it started goes on until the process ends. The body holds `workflows`, the folder's documents then the revisions; `manifests`, where the documents name any; `prune`, where it is given; `labels`, where they are given; and `evidence`, where there is any.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -176,7 +176,7 @@ async fn rehearsed(folder: &Path) -> Result<Map<String, Value>, Box<Met>> {
     }
 }
 
-/// Returns what `work` gives of `folder`, run off the leaf's task, so that the leaf's time ends it.
+/// Returns what `work` gives of `folder`, run off the leaf's task, so that the leaf stops waiting for it when its time is up; the work goes on until it ends, or the process does.
 ///
 /// # Errors
 ///

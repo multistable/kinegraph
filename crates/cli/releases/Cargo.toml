@@ -18,8 +18,8 @@ workspace = true
 # what it is told; `cli-runtime` judges a path, resolves one and gives the words of a next
 # action. `output` states a leaf's description, its result and the reasons; `access` the
 # permissions that the calls need. `serde_json` holds the arguments and the body of each
-# call, and tokio runs the check and the rehearsals off the leaf's task, so that its time
-# bounds them.
+# call, and tokio runs the check and the rehearsals off the leaf's task, so that the leaf
+# stops waiting for them when its time is up.
 [dependencies]
 access.workspace = true
 cli-client.workspace = true
