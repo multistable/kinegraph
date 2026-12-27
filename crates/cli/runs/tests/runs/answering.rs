@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A server that answers its calls one after another, each where it comes within a stated time, with the answer that its test gives, a reply, a problem or none, and keeps the body that each was asked. The library's test server, `desk.rs`, judges each call by the worker's schema, and refuses a call of a leaf that asks a server, which is no worker's. The tests of the leaves of releases include it by its path.
+//! A server that answers its calls one after another, each where it comes within a stated time, with the answer that its test gives, a reply, a problem or none, and keeps the body that each was asked; and one that is to be asked nothing, and says how many connections it accepted. The library's test server, `desk.rs`, judges each call by the worker's schema, and refuses a call of a leaf that asks a server, which is no worker's. The tests of the leaves of releases include it by its path.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -78,6 +78,29 @@ impl Answering {
             Ok(Err(why)) => panic!("the server was not asked each call that it reads: {why}"),
             Err(error) => panic!("the server was asked nothing within {WAIT:?}: {error}"),
         }
+    }
+}
+
+/// A server that is to be asked nothing: it listens for as long as the test holds it, answers no call, and says how many connections it accepted, so that a call that a leaf should not make is seen.
+pub(crate) struct Unasked {
+    /// Its address, `http://` and the port of this machine that it listens on.
+    pub(crate) address: String,
+    /// What it listens with, which accepts without blocking.
+    listener: TcpListener,
+}
+
+impl Unasked {
+    /// Listens on a port of this machine that the system chooses, accepting without blocking.
+    pub(crate) fn listening() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        Self { address, listener }
+    }
+
+    /// Returns how many connections it accepted: each that the system holds for it, accepted now, without blocking, and let go.
+    pub(crate) fn accepted(&self) -> usize {
+        std::iter::from_fn(|| self.listener.accept().ok()).count()
     }
 }
 

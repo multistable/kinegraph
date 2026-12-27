@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What refuses `releases plan` and `releases deploy` before they ask, and what they carry of what the server answers (command line §2, §8): a folder that is a file or that is not there; what `check` of it refuses; what `test` of it refuses, and what it meets that no reason names; a plan that holds a refusal, which is the refusal that `deploy` of the same answers; and the forms of a revision and of a deployment's number.
+//! What refuses `releases plan` and `releases deploy` before they ask, and what they carry of what the server answers (command line §2, §8): a folder that is a file, that is not there or that holds no document; what `check` of it refuses, before the rehearsals and with `--evidence` too; what `test` of it refuses, and what it meets that no reason names; a plan that holds a refusal, which is the refusal that `deploy` of the same answers; and the forms of a revision and of a deployment's number.
 
 use std::collections::HashMap;
+use std::path::Path;
 
 use cli_client::{Asking, Fault, Files, Variables};
 use cli_runtime::{Expected, cut_path};
@@ -12,25 +13,33 @@ use releases::GivenReason;
 use serde_json::{Value, json};
 
 use crate::aids::{expecting, line_of, plain, written};
-use crate::answering::{Answer, Answering};
+use crate::answering::{Answer, Answering, Unasked};
 use crate::shared::folder;
 
-/// Returns the line of `leaf` run with `words` from `started` against a server that is asked nothing, and whether it was asked nothing.
-fn unasked(leaf: Leaf, words: &Value, started: &std::path::Path) -> (Value, bool) {
-    let answering = Answering::each(Vec::new());
-    let line = line_of(leaf, words, started, &answering.address);
-    (line, answering.asked_each().is_empty())
+/// Returns the line of `leaf` run with `words` from `started` against a server that is to be asked nothing, and how many connections that server accepted.
+fn unasked(leaf: Leaf, words: &Value, started: &Path) -> (Value, usize) {
+    let server = Unasked::listening();
+    let line = line_of(leaf, words, started, &server.address);
+    (line, server.accepted())
 }
 
-/// A folder that is a file is `invalid_argument` of `folder`, one where nothing stands is `no_file` at its path, and so is one that holds no document, as for `check`; none asks the server.
+/// Returns the details of what `check` is refused for, given `path` from the folder `started`.
+fn check_details(path: &str, started: &Path) -> Value {
+    let args = json!({"path": [path]});
+    let started = started.to_owned();
+    let ran = cli_graphs::Leaf::Check.ran(args.as_object().unwrap(), &|| Some(started.clone()));
+    Value::Object(ran.unwrap_err().details())
+}
+
+/// A folder that is a file is `invalid_argument` of `folder`, one where nothing stands is `no_file` at its path, and one that holds no document is refused as `check` of it is; none asks the server.
 ///
 /// Scenario: the folder in which the program was started holds the file `a.workflow.json` and the folder `empty`, which holds nothing; `releases deploy` is given `a.workflow.json`, then `missing`, then `empty`.
 ///
 /// Expected behavior:
 /// - the first is refused as `invalid_argument` of `folder`, expected `a folder`;
 /// - the second as `no_file` at the path of `missing` in the folder;
-/// - the third as `no_file`, as `check` of the folder is;
-/// - the server is asked nothing.
+/// - the third as `no_file`, with the details of `check empty`;
+/// - the server accepts no connection.
 #[test]
 fn a_file_in_place_of_a_folder_and_nothing_there_are_refused() {
     let started = folder("afipoafantar");
@@ -61,8 +70,46 @@ fn a_file_in_place_of_a_folder_and_nothing_there_are_refused() {
         ),
         "{missing}"
     );
-    assert_eq!(empty["error"]["reason"], json!("no_file"), "{empty}");
-    assert!(file_unasked && missing_unasked && empty_unasked);
+    assert_eq!(
+        (&empty["error"]["reason"], &empty["error"]["details"]),
+        (&json!("no_file"), &check_details("empty", &started)),
+        "{empty}"
+    );
+    assert_eq!([file_unasked, missing_unasked, empty_unasked], [0, 0, 0]);
+}
+
+/// A folder that holds no document, named as `.`, through a link or by its name, is refused as `check` of the same word is: `no_file`, with the folder's path as the system resolves it.
+///
+/// Scenario: a folder holds the folder `empty`, which holds nothing, and `linked`, a link to `empty`; `releases plan` and `releases deploy` are each given `.` from inside `empty`, then `linked` and `empty` from the first folder.
+///
+/// Expected behavior:
+/// - each line is `no_file`, with the details of `check` given the same word from the same folder, which name `empty` as the system resolves it;
+/// - the server accepts no connection.
+#[test]
+fn a_folder_that_holds_no_document_is_refused_as_check_refuses_it() {
+    let started = folder("afthndiraacri");
+    let empty = started.join("empty");
+    std::fs::create_dir(&empty).unwrap();
+    std::os::unix::fs::symlink(&empty, started.join("linked")).unwrap();
+    let asked = [(".", &empty), ("linked", &started), ("empty", &started)];
+
+    let lines = [Leaf::Plan, Leaf::Deploy].map(|leaf| {
+        asked.map(|(word, from)| (word, from, unasked(leaf, &json!({"folder": word}), from)))
+    });
+
+    let resolved = json!({"path": cut_path(&std::fs::canonicalize(&empty).unwrap())});
+    for (word, from, (line, accepted)) in lines.iter().flatten() {
+        assert_eq!(
+            (
+                &line["error"]["reason"],
+                &line["error"]["details"],
+                *accepted
+            ),
+            (&json!("no_file"), &check_details(word, from), 0),
+            "{word}: {line}"
+        );
+        assert_eq!(line["error"]["details"], resolved, "{word}");
+    }
 }
 
 /// What `check` of the folder refuses refuses the leaf as `check` would, and the server is asked nothing.
@@ -71,7 +118,7 @@ fn a_file_in_place_of_a_folder_and_nothing_there_are_refused() {
 ///
 /// Expected behavior:
 /// - the line is refused as `document_refused`, of a count of 1;
-/// - the server is asked nothing.
+/// - the server accepts no connection.
 #[test]
 fn a_document_that_the_check_refuses_asks_nothing() {
     let started = folder("adttcran");
@@ -81,14 +128,14 @@ fn a_document_that_the_check_refuses_asks_nothing() {
         plain("a").replacen('{', r#"{"colour":"red","#, 1),
     );
 
-    let (line, nothing) = unasked(Leaf::Plan, &json!({"folder": "."}), &started);
+    let (line, accepted) = unasked(Leaf::Plan, &json!({"folder": "."}), &started);
 
     assert_eq!(
         (&line["error"]["reason"], &line["error"]["details"]["count"]),
         (&json!("document_refused"), &json!(1)),
         "{line}"
     );
-    assert!(nothing);
+    assert_eq!(accepted, 0);
 }
 
 /// What `test` of the folder refuses refuses the leaf as `test` would, and the server is asked nothing.
@@ -97,7 +144,7 @@ fn a_document_that_the_check_refuses_asks_nothing() {
 ///
 /// Expected behavior:
 /// - the first is refused as `not_passed`, the second as `scenario_refused`;
-/// - the server is asked nothing.
+/// - the server accepts no connection.
 #[test]
 fn a_scenario_that_does_not_pass_or_fit_asks_nothing() {
     let failing = folder("asdnpofan-failing");
@@ -128,7 +175,52 @@ fn a_scenario_that_does_not_pass_or_fit_asks_nothing() {
         json!("scenario_refused"),
         "{unfit}"
     );
-    assert!(first && second);
+    assert_eq!([first, second], [0, 0]);
+}
+
+/// The check comes before the rehearsals, and `--evidence` does not spare the check: a folder whose document the check refuses is `document_refused`, whatever its scenarios hold, and with `--evidence` too.
+///
+/// Scenario: a folder holds a document with a field that it does not take and a scenario of it that expects its run to fail; `releases plan` and `releases deploy` are given it, then `releases deploy` with `--evidence '{}'`.
+///
+/// Expected behavior:
+/// - each line is refused as `document_refused`, of a count of 1;
+/// - the server accepts no connection.
+#[test]
+fn the_check_comes_first_and_evidence_does_not_spare_it() {
+    let started = folder("tccfaednsi");
+    written(
+        &started,
+        "a.workflow.json",
+        plain("a").replacen('{', r#"{"colour":"red","#, 1),
+    );
+    written(
+        &started,
+        "a.scenario.json",
+        expecting("a", "a.workflow.json", "failed"),
+    );
+    let folder = json!({"folder": "."});
+
+    let lines = [
+        unasked(Leaf::Plan, &folder, &started),
+        unasked(Leaf::Deploy, &folder, &started),
+        unasked(
+            Leaf::Deploy,
+            &json!({"folder": ".", "evidence": "{}"}),
+            &started,
+        ),
+    ];
+
+    for (line, accepted) in &lines {
+        assert_eq!(
+            (
+                &line["error"]["reason"],
+                &line["error"]["details"]["count"],
+                *accepted
+            ),
+            (&json!("document_refused"), &json!(1), 0),
+            "{line}"
+        );
+    }
 }
 
 /// What `test` of the folder meets that no reason names is no line: the program says it, as it says it of `test`.
@@ -137,7 +229,7 @@ fn a_scenario_that_does_not_pass_or_fit_asks_nothing() {
 ///
 /// Expected behavior:
 /// - the program makes no line, and what it says names `/arrivals/0`;
-/// - the server is asked nothing.
+/// - the server accepts no connection.
 #[test]
 fn what_no_reason_names_is_said_with_no_line() {
     let started = folder("wnrniswnl");
@@ -147,8 +239,8 @@ fn what_no_reason_names_is_said_with_no_line() {
         "a.scenario.json",
         r#"{"scenario":1,"name":"a","document":"a.workflow.json","arrivals":[{"stop":{}}]}"#,
     );
-    let answering = Answering::each(Vec::new());
-    let mut args = json!({"folder": ".", "server": answering.address, "space": "shop"});
+    let server = Unasked::listening();
+    let mut args = json!({"folder": ".", "server": server.address, "space": "shop"});
     let args = args.as_object_mut().unwrap();
     let variables = HashMap::new();
     let asking = Asking {
@@ -174,7 +266,7 @@ fn what_no_reason_names_is_said_with_no_line() {
         );
     };
     assert!(said.to_string().contains("`/arrivals/0`"), "{said}");
-    assert_eq!(answering.asked_each(), Vec::<Value>::new());
+    assert_eq!(server.accepted(), 0);
 }
 
 /// A plan that holds a refusal is the refusal that `deploy` of the same answers, `deployment_refused` with the refusal as its details.

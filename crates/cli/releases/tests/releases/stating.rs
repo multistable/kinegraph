@@ -82,12 +82,12 @@ fn a_folder_is_deployed_with_its_documents_then_its_revisions() {
 
 /// A folder that holds no scenario is planned with none passed, and the plan's next action deploys the folder as the system resolves it, quoted as a shell word, with `--prune`, where it was given neither `--labels` nor `--revision`.
 ///
-/// Scenario: a folder named `with space` holds one document that names no kind of its own, the lock file that holds the manifest of `shop.refund@1`, which it does not name, and no scenario; `releases plan` is given it with `--prune`, then given it with `--labels '{}'`.
+/// Scenario: a folder named `with space` holds one document that names no kind of its own, the lock file that holds the manifest of `shop.refund@1`, which it does not name, and no scenario; `releases plan` is given it with `--prune`, then with `--labels '{}'`, then with `--revision b@sha256:1`.
 ///
 /// Expected behavior:
 /// - the server is asked `{workflows: [the document], prune: true, evidence: {passed: 0}}`, with no `manifests`, since no document names a kind of the lock file;
 /// - the line's result is the reply, and its one next action is `kinegraph releases deploy '<the folder>' --prune`, of the same server and space;
-/// - given `--labels`, the plan has no next action.
+/// - given `--labels`, or `--revision` beside the folder, the plan has no next action.
 #[test]
 fn a_folder_with_no_scenario_is_planned_with_none_passed() {
     let started = folder("afwnsipwnp");
@@ -96,6 +96,7 @@ fn a_folder_with_no_scenario_is_planned_with_none_passed() {
     written(&spaced, "kinds.lock.json", LOCK);
     let planned = json!({"changes": []});
     let answering = Answering::each(vec![
+        Answer::Reply(planned.clone()),
         Answer::Reply(planned.clone()),
         Answer::Reply(planned.clone()),
     ]);
@@ -109,6 +110,12 @@ fn a_folder_with_no_scenario_is_planned_with_none_passed() {
     let labelled = line_of(
         Leaf::Plan,
         &json!({"folder": "with space", "labels": "{}"}),
+        &started,
+        &answering.address,
+    );
+    let revised = line_of(
+        Leaf::Plan,
+        &json!({"folder": "with space", "revision": ["b@sha256:1"]}),
         &started,
         &answering.address,
     );
@@ -130,14 +137,19 @@ fn a_folder_with_no_scenario_is_planned_with_none_passed() {
         )]
     );
     assert_eq!(commands(&labelled), Vec::<String>::new(), "{labelled}");
+    assert_eq!(
+        asked[2]["workflows"][1],
+        json!({"name": "b", "revision": "sha256:1"})
+    );
+    assert_eq!(commands(&revised), Vec::<String>::new(), "{revised}");
 }
 
-/// `--evidence` is the deployment's evidence as it is given, an empty object among them, and no scenario is read.
+/// `--evidence` is the deployment's evidence as it is given, an empty object among them, no scenario is read, and the folder's document is sent as for any deployment.
 ///
 /// Scenario: a folder holds one document and a scenario that holds no name, which `test` refuses; `releases deploy` is given the folder and `--evidence '{}'`.
 ///
 /// Expected behavior:
-/// - the server is asked once, with `evidence` `{}`;
+/// - the server is asked once, with `{workflows: [the document], evidence: {}}`;
 /// - the line is the reply.
 #[test]
 fn given_evidence_no_scenario_is_read() {
@@ -153,7 +165,10 @@ fn given_evidence_no_scenario_is_read() {
     let words = json!({"folder": ".", "evidence": "{}"});
     let line = line_of(Leaf::Deploy, &words, &started, &answering.address);
 
-    assert_eq!(answering.asked()["evidence"], json!({}));
+    assert_eq!(
+        answering.asked(),
+        json!({"workflows": [{"document": object(&plain("a"))}], "evidence": {}})
+    );
     assert_eq!(line["result"], deployed(), "{line}");
 }
 
