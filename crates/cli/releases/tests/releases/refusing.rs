@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What refuses `releases plan` and `releases deploy` before they ask, and what they carry of what the server answers (command line §2, §8): a folder that is a file, that is not there or that holds no document; what `check` of it refuses, before the rehearsals and with `--evidence` too; what `test` of it refuses, and what it meets that no reason names; a plan that holds a refusal, which is the refusal that `deploy` of the same answers; and the forms of a revision and of a deployment's number.
+//! What refuses `releases plan` and `releases deploy` before they ask, and what they carry of what the server answers (command line §2, §8): a folder that is a file, that is not there or that holds no document; a folder of links alone whose own lock file is no lock; what `check` of it refuses, before the rehearsals and with `--evidence` too; what `test` of it refuses, and what it meets that no reason names; a plan that holds a refusal, which is the refusal that `deploy` of the same answers; and the forms of a revision and of a deployment's number.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -12,7 +12,7 @@ use output::{Problem, Refusal};
 use releases::GivenReason;
 use serde_json::{Value, json};
 
-use crate::aids::{expecting, line_of, plain, written};
+use crate::aids::{LOCK, expecting, line_of, plain, refunding, written};
 use crate::answering::{Answer, Answering, Unasked};
 use crate::shared::folder;
 
@@ -109,6 +109,44 @@ fn a_folder_that_holds_no_document_is_refused_as_check_refuses_it() {
             "{word}: {line}"
         );
         assert_eq!(line["error"]["details"], resolved, "{word}");
+    }
+}
+
+/// A folder whose documents are all links to another folder's, with a lock file of its own that is no lock, is refused as `document_refused`, though `check` of it passes, since the leaves read the folder's own lock file for the manifests; the server is asked nothing.
+///
+/// Scenario: a folder `own` holds `a.workflow.json`, a link to a document of the folder `other` that names `shop.refund@1`, beside the lock file that holds its manifest, and a lock file of its own that is not JSON; `check own` is run, then `releases plan` and `releases deploy` are given `own`.
+///
+/// Expected behavior:
+/// - `check own` passes;
+/// - each leaf's line is `document_refused`, of a count of 1;
+/// - the server accepts no connection.
+#[test]
+fn a_folder_of_links_alone_whose_own_lock_file_is_no_lock_is_refused() {
+    let started = folder("afolawolfinlir");
+    let (own, other) = (started.join("own"), started.join("other"));
+    let linked = written(&other, "a.workflow.json", refunding("a"));
+    written(&other, "kinds.lock.json", LOCK);
+    std::fs::create_dir(&own).unwrap();
+    std::os::unix::fs::symlink(&linked, own.join("a.workflow.json")).unwrap();
+    written(&own, "kinds.lock.json", "no lock");
+    let args = json!({"path": ["own"]});
+    let from = started.clone();
+
+    let checked = cli_graphs::Leaf::Check.ran(args.as_object().unwrap(), &|| Some(from.clone()));
+    let lines =
+        [Leaf::Plan, Leaf::Deploy].map(|leaf| unasked(leaf, &json!({"folder": "own"}), &started));
+
+    assert!(checked.is_ok(), "{checked:?}");
+    for (line, accepted) in lines {
+        assert_eq!(
+            (
+                &line["error"]["reason"],
+                &line["error"]["details"]["count"],
+                accepted
+            ),
+            (&json!("document_refused"), &json!(1), 0),
+            "{line}"
+        );
     }
 }
 
