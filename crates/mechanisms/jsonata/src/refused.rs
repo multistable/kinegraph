@@ -10,7 +10,7 @@
 //! cannot bind; it is refused as the parse refuses it, with `S0212`. And a name of those
 //! functions bound by the first of two binds of one step, which the tree no longer holds: it
 //! is found in the text's tokens. And, as unread, a `..` that is no item of a list, which
-//! `JSONata`'s array constructor alone reads.
+//! `JSONata`'s array constructor alone reads, or that the two parsers group otherwise.
 
 use jsonata_core::ast::{AstNode, BinaryOp};
 use jsonata_core::parser::{self, Token};

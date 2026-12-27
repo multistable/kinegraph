@@ -102,7 +102,7 @@ fn an_index_into_a_value_that_is_no_list_reads_it_as_a_list_of_one() {
     assert_eq!(read("note[1]", &data), None);
 }
 
-/// `jsonata-core` gives nothing for a filter of indexes on a path that reaches nothing, where `JSONata` gives a missing value for each index that comes to 0, which `0`, a fraction below 1 and `-1` do, and JSON writes them as a list of nulls. This holds the crate's values of today; a release that gives `JSONata`'s values makes this check fail.
+/// `jsonata-core` gives nothing for a filter of indexes on a path that reaches nothing, where `JSONata` gives a missing value for each index that is at least -1 and below 1, and JSON writes them as a list of nulls: rounded down, and counted from the end of a list of one where it is below 0, such an index comes to 0. This holds the crate's values of today; a release that gives `JSONata`'s values makes this check fail.
 ///
 /// Scenario: `a.b[[0, 0]]` and `a.b[[-1, 0.5]]`, each parsed as an expression and evaluated over an object whose `a` is an empty object.
 ///
