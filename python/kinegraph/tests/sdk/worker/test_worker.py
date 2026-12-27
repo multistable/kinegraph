@@ -22,7 +22,7 @@ from schemas import schema, validate
 from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
 from kinegraph import Example, Job, NotServed, effect
-from kinegraph.sdk import serving
+from kinegraph.sdk import carried
 from kinegraph.sdk.worker import Worker
 from kinegraph.server import NotStarted
 
@@ -253,9 +253,9 @@ def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
     Expected behavior:
     - the beat's interval is 30 seconds at most, as worker §4 asks.
     """
-    stated = vars(serving)
+    stated = vars(carried)
 
-    assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
+    assert stated["BEAT_SECONDS"] <= BEAT_AT_MOST
 
 
 @effect(
