@@ -98,11 +98,12 @@ def test_a_failure_with_nothing_more_crosses_with_nothing_more() -> None:
 @pytest.mark.parametrize(
     ("wait", "delay"),
     [
-        pytest.param(0, (0, 0), id="none"),
+        pytest.param(0, (0, 0), id="zero"),
         pytest.param(MOST_WAIT, (MOST_WAIT, 0), id="the-most"),
         pytest.param(MOST_WAIT + 1, (MOST_WAIT, 0), id="past-the-most"),
         pytest.param(9_007_199_254_740_991, (MOST_WAIT, 0), id="the-most-stated"),
         pytest.param(MOST_WAIT - 0.5, (MOST_WAIT - 1, 500_000_000), id="below-the-most"),
+        pytest.param(0.9999999999, (1, 0), id="a-second-rounded"),
     ],
 )
 def test_a_wait_crosses_as_a_delay_of_temporal_s_up_to_its_most(
@@ -110,12 +111,14 @@ def test_a_wait_crosses_as_a_delay_of_temporal_s_up_to_its_most(
 ) -> None:
     """A wait crosses as a delay, and one past the most that Temporal holds as that most.
 
-    Scenario: a failure states a wait of none, of Temporal's most, of a second past it, of the
-    most that a failure states (types §2.6), and of half a second below Temporal's most.
+    Scenario: a failure states a wait of 0 seconds, of Temporal's most, of a second past it, of
+    the most that a failure states (types §2.6), of half a second below Temporal's most, and of
+    a second less a tenth of a nanosecond.
 
     Expected behavior:
-    - a wait of none crosses as a delay that is there, and of none;
-    - a wait up to the most crosses as it is, in seconds and nanoseconds;
+    - a wait of 0 seconds crosses as a delay that is there, of 0 seconds;
+    - a wait up to the most crosses as it is, in seconds and nanoseconds, a fraction that rounds
+      to a whole second as that second;
     - a wait past it crosses as the most, 315,576,000,000 seconds.
     """
     failure: dict[str, JsonValue] = {
