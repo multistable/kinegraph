@@ -120,10 +120,10 @@ fn a_program_is_found_as_the_system_finds_one_and_a_relative_path_from_the_folde
 
 /// A program's lines are each read as UTF-8 with U+FFFD for what is not, carried cut at 128 characters, the last written with no line feed among them, and the last of many kept within a refusal's bound beside the count of them all.
 ///
-/// Scenario: `/bin/sh` writes on standard error a line of 300 characters, a line holding the byte 0xFF, an empty line and `last` with no line feed; then another writes 1,000 numbered lines of 100 characters.
+/// Scenario: `/bin/sh` writes on standard error a line of 300 characters, a line of 200 `é`, each of two bytes, a line holding the byte 0xFF, an empty line and `last` with no line feed; then another writes 1,000 numbered lines of 100 characters.
 ///
 /// Expected behavior:
-/// - the first said four lines: the first 128 characters and `…`, `a�b`, the empty line and `last`;
+/// - the first said five lines: the first 128 characters and `…`, the first 128 `é` and `…`, `a�b`, the empty line and `last`;
 /// - the second said 1,000, and keeps the last lines, in order, of which the last is the 1,000th, which take no more than 4,096 bytes together, each its text and three bytes more, and the line before them would take more.
 #[test]
 fn a_program_s_lines_are_read_cut_and_the_last_kept() {
@@ -131,7 +131,11 @@ fn a_program_s_lines_are_read_cut_and_the_last_kept() {
 
     let few = shell(
         &folder,
-        &format!("printf '%s\\na\\377b\\n\\nlast' {} >&2", "x".repeat(300)),
+        &format!(
+            "printf '%s\\n%s\\na\\377b\\n\\nlast' {} {} >&2",
+            "x".repeat(300),
+            "é".repeat(200)
+        ),
     );
     let many = shell(
         &folder,
@@ -148,11 +152,12 @@ fn a_program_s_lines_are_read_cut_and_the_last_kept() {
         Said {
             lines: vec![
                 first,
+                format!("{}…", "é".repeat(128)),
                 "a\u{fffd}b".to_owned(),
                 String::new(),
                 "last".to_owned()
             ],
-            count: 4,
+            count: 5,
         }
     );
     let many = said(many);
