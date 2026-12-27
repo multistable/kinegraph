@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::developing::{Developing, END, Workers, alive, project};
+use crate::developing::{Developing, END, Workers, alive, placed, project};
 use crate::first_session::DOCUMENT;
 use crate::running::within;
 
@@ -64,14 +64,13 @@ fn what_is_live_is_what_the_folder_states() {
 
     let (developing, ready) = Developing::ready(&refunds);
     let url = ready["url"].as_str().unwrap().to_owned();
-    std::fs::write(&second, &document).unwrap();
+    placed(&second, &document);
     let added = developing.until("deployed");
     let run = started(&url, "second", &session);
-    std::fs::write(
+    placed(
         &second,
-        document.replace("Refund an order.", "Refund an order twice."),
-    )
-    .unwrap();
+        &document.replace("Refund an order.", "Refund an order twice."),
+    );
     let changed = developing.until("deployed");
     std::fs::remove_file(&second).unwrap();
     let retired = developing.until("deployed");
@@ -123,7 +122,7 @@ fn a_change_that_is_refused_changes_nothing() {
 
     let (developing, _ready) = Developing::ready(&refunds);
     let _told = (developing.until("said"), developing.until("said"));
-    std::fs::write(refunds.join("broken.workflow.json"), r#"{"kinegraph": 1}"#).unwrap();
+    placed(&refunds.join("broken.workflow.json"), r#"{"kinegraph": 1}"#);
     let found = developing.until("checked");
     std::fs::remove_file(refunds.join("broken.workflow.json")).unwrap();
     let mended = developing.until("deployed");

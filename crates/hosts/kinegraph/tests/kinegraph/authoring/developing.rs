@@ -62,6 +62,14 @@ pub(crate) fn project(name: &str, workers: Workers) -> PathBuf {
     std::fs::canonicalize(refunds).unwrap()
 }
 
+/// Puts `text` in the file at `path` whole, in one change: written under a name that opens with a dot, which `dev`'s record leaves out, then moved to `path`, so that no look finds it half written.
+pub(crate) fn placed(path: &Path, text: &str) {
+    let name = path.file_name().unwrap().to_string_lossy();
+    let part = path.with_file_name(format!(".{name}.part"));
+    std::fs::write(&part, text).unwrap();
+    std::fs::rename(&part, path).unwrap();
+}
+
 /// Returns whether a program has the process id written in the file `id`, as a signal of none finds it.
 pub(crate) fn alive(id: &Path) -> bool {
     let id = std::fs::read_to_string(id).unwrap();
