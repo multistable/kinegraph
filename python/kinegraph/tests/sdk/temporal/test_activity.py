@@ -8,6 +8,7 @@ starts a server. `test_activity_crossed.py` holds what a failure crosses as, and
 
 import asyncio
 import logging
+from collections.abc import Awaitable
 from datetime import timedelta
 from pathlib import Path
 
@@ -32,6 +33,8 @@ from temporalio.exceptions import FailureError
 
 from kinegraph import Job, effect
 from kinegraph.formats.runs.calls import EffectJob
+from kinegraph.sdk import carried
+from kinegraph.sdk.temporal import activity as temporal_activity
 from kinegraph.sdk.temporal.activity import carrying, options
 
 # Set when the work of `shop.wait@1` has started, for the attempt that the test runs last, and
@@ -89,6 +92,28 @@ class Recorded:
         """Records the job with the folder of secrets, and gives the body of a result of null."""
         self.handed.append((handed, secrets))
         return {"protocol": 1, "key": handed.key, "attempt": handed.attempt, "result": None}
+
+
+class Paced:
+    """The activity module's `asyncio`, which records the time that each wait for the work takes.
+
+    Each other name is `asyncio`'s own.
+    """
+
+    def __init__(self) -> None:
+        """Makes the module, with no wait recorded."""
+        self.timeouts: list[float | None] = []
+
+    def __getattr__(self, name: str) -> object:
+        """Returns `asyncio`'s own name."""
+        return getattr(asyncio, name)
+
+    def wait(
+        self, tasks: set[asyncio.Task[object]], *, timeout: float | None = None
+    ) -> Awaitable[tuple[set[asyncio.Task[object]], set[asyncio.Task[object]]]]:
+        """Records the wait's time, and returns `asyncio.wait`'s own wait."""
+        self.timeouts.append(timeout)
+        return asyncio.wait(tasks, timeout=timeout)
 
 
 def cancelled(made: Activity, details: ActivityCancellationDetails, *, stop: bool) -> object:
@@ -247,12 +272,16 @@ def test_the_work_sends_a_heartbeat_at_the_pace_of_a_beat(monkeypatch: pytest.Mo
     """While the work of an attempt runs, the activity sends a heartbeat at each beat's time.
 
     Scenario: a worker that carries `shop.beat@1`, whose work ends at the third heartbeat, at the
-    tests' pace of a twentieth of a second, is handed a job of it.
+    tests' pace of a twentieth of a second, is handed a job of it; each wait of the activity for
+    the work is recorded.
 
     Expected behavior:
-    - the work ends with its result, after three heartbeats at least, each with no detail.
+    - the work ends with its result, after three heartbeats at least, each with no detail;
+    - each wait for the work is the time of a beat.
     """
     made = activity(monkeypatch, "shop.beat@1")
+    paced = Paced()
+    monkeypatch.setattr(temporal_activity, "asyncio", paced)
     THIRD.append(asyncio.Event())
     recorded = made.environment.on_heartbeat
 
@@ -268,6 +297,7 @@ def test_the_work_sends_a_heartbeat_at_the_pace_of_a_beat(monkeypatch: pytest.Mo
     assert value(given) == {"slip_id": "k1o1"}
     assert len(made.beats) >= THIRD_BEAT
     assert set(made.beats) == {0}
+    assert set(paced.timeouts) == {carried.BEAT_SECONDS}
 
 
 def test_a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back(
