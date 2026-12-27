@@ -26,9 +26,9 @@ fn journaled_store(name: &str, version: u32) -> (PathBuf, Store) {
     (at, Store::Sqlite { data })
 }
 
-/// Returns the refusal of holding a store that the other runner has served.
-fn other_runner(_: &mut Connection) -> Result<Option<StoreRefused>, Fault> {
-    Ok(Some(StoreRefused::OtherRunner))
+/// Returns a check of holding that refuses each store it is handed as one that the other runner has served.
+fn other_runner() -> impl FnOnce(&mut Connection) -> Result<Option<StoreRefused>, Fault> + Copy {
+    |_| Ok(Some(StoreRefused::OtherRunner))
 }
 
 /// A store that is refused as it is held is refused before it is read, opened with its settings or moved: a store that a server in development would move, and one that a server in production would refuse as `version`, are each `other_runner`, and each folder holds what it held, the store in the rollback journal at its version.
@@ -48,7 +48,7 @@ fn a_store_refused_as_it_is_held_is_neither_read_opened_nor_moved() {
         (&development, Mode::Development),
         (&production, Mode::Production),
     ]
-    .map(|(store, mode)| served(store, &MOVES, mode, PATIENT, other_runner).map(|_| ()));
+    .map(|(store, mode)| served(store, &MOVES, mode, PATIENT, other_runner()).map(|_| ()));
 
     let other = Err(StoreRefusal::Refused(StoreRefused::OtherRunner));
     assert_eq!(refused, [other.clone(), other]);
@@ -72,7 +72,7 @@ fn holding_is_handed_no_store_that_is_newer_than_the_next_not_there_or_in_memory
     let handed = Cell::new(0);
     let counted = |connection: &mut Connection| {
         handed.set(handed.get() + 1);
-        other_runner(connection)
+        other_runner()(connection)
     };
 
     let at_next = served(&next, &MOVES, Mode::Development, PATIENT, counted).map(|_| ());
