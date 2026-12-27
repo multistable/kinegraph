@@ -97,8 +97,7 @@ pub fn written_json(value: &impl Serialize) -> Result<String, Unwritten> {
 
 /// Returns `value` as the program prints a line or an event: JSON with each character that [`is_escaped`] names written as its escape, ended by one line feed, no deeper than anything that is read and no longer than `bound`.
 pub(crate) fn printed(value: &impl Serialize, bound: usize) -> Result<String, Unwritten> {
-    let json = serde_json::to_string(value).map_err(|_| Unwritten::NotJson)?;
-    let mut text = escaped(&json);
+    let mut text = written_json(value)?;
     text.push('\n');
     if nesting::past(text.as_bytes(), nesting::DEEPEST).is_some() {
         return Err(Unwritten::TooDeep);
