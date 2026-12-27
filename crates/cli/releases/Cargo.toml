@@ -15,9 +15,9 @@ workspace = true
 # `cli-graphs` does what `check` of a folder does and gives its documents and the manifests
 # that they name, and `cli-rehearsals` what `test` of it does; `cli-client` gives each leaf
 # its client, reads the caller's files and states what a leaf that asks a server holds of
-# what it is told; `cli-runtime` judges a path, resolves one and gives the words of a next
-# action. `output` states a leaf's description, its result and the reasons; `access` the
-# permissions that the calls need. `serde_json` holds the arguments and the body of each
+# what it is told; `cli-runtime` judges a path and the one folder taken, and gives the
+# words of a next action. `output` states a leaf's description, its result and the
+# reasons; `access` the permissions that the calls need. `serde_json` holds the arguments and the body of each
 # call, and tokio runs the check and the rehearsals off the leaf's task, so that the leaf
 # stops waiting for them when its time is up.
 [dependencies]

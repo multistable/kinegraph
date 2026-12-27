@@ -3,15 +3,13 @@
 //!
 //! The folder is judged first: the one given, or, where none is given and no `--revision` is, the folder in which the program was started; a file there is `invalid_argument` of `folder`, nothing there `no_file`, and the folder is taken as the system resolves it. Then what `check` of it does, through `cli_graphs`; then the evidence, the object that `--evidence` gives or else what `test` of the folder does, through `cli_rehearsals`; then `--labels`' object. The check and the rehearsals run off the leaf's task, so that the leaf stops waiting for them when its time is up; the work that it started goes on until the process ends. The body holds `workflows`, the folder's documents then the revisions; `manifests`, where the documents name any; `prune`, where it is given; `labels`, where they are given; and `evidence`, where there is any.
 
-use std::fs;
-use std::io::ErrorKind;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use cli_client::{Files, Met, Object, Unnamed};
 use cli_rehearsals::NotTested;
-use cli_runtime::{Expected, cut_path, resolved, same_file};
-use output::{FileRefused, InvalidArgument, NoFile, ProgramReason, ProgramRefusal, Reason};
+use cli_runtime::{Expected, one_folder};
+use output::{ProgramReason, Reason};
 use serde_json::{Map, Value, json};
 
 /// How long `releases plan` and `releases deploy` may take, in whole seconds: the check of a folder, as long as `check` may take, its rehearsals, as long as `test` may, and one call, its reply waited for 60 seconds.
@@ -22,9 +20,6 @@ pub(crate) const TIMEOUT: NonZeroU32 = match NonZeroU32::new(180) {
 
 /// What a revision is to be, as the leaf takes one as a word of its own (command line §8).
 const REVISION_FORM: &str = "a revision, written `<workflow>@<digest>`";
-
-/// What `folder` is to be, where a file stands at it.
-const FOLDER_FORM: &str = "a folder";
 
 /// Returns the value of a revision that `value` writes, as the reader judges it: a word with an `@`, and text on each side of its first.
 ///
@@ -111,7 +106,7 @@ pub(crate) async fn stated(
     let folder = if named.is_none() && !revisions.is_empty() {
         None
     } else {
-        Some(folder_of(named, files.folder).map_err(program)?)
+        Some(one_folder(named.map(Path::new), files.folder).map_err(program)?)
     };
     let mut workflows = Vec::new();
     let mut manifests = Vec::new();
@@ -186,42 +181,4 @@ async fn off_task<T: Send + 'static>(folder: &Path, work: fn(&Path) -> T) -> Res
     tokio::task::spawn_blocking(move || work(&folder))
         .await
         .map_err(|lost| Box::new(Met::Unnamed(Unnamed::of(&lost))))
-}
-
-/// Returns the folder that `named` names, read from the folder that `folder` gives where it is relative, or that folder itself where none is named, as the system resolves it.
-///
-/// # Errors
-///
-/// `no_file` where nothing stands there, or the folder in which the program was started cannot be read; `invalid_argument` of `folder` where a file stands there; `read_refused` where the system refuses to say what stands there.
-fn folder_of(
-    named: Option<&str>,
-    folder: &dyn Fn() -> Option<PathBuf>,
-) -> Result<PathBuf, ProgramRefusal> {
-    let named = named.map(Path::new);
-    let path = match named {
-        Some(named) => resolved(named, folder).ok_or_else(|| no_file(named))?,
-        None => folder().ok_or_else(|| no_file(Path::new(".")))?,
-    };
-    match fs::metadata(&path) {
-        Ok(metadata) if metadata.is_dir() => Ok(same_file(&path)),
-        Ok(_) => Err(ProgramRefusal::InvalidArgument(InvalidArgument {
-            argument: "folder".to_owned(),
-            expected: FOLDER_FORM.to_owned(),
-            valid: None,
-        })),
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            Err(no_file(&path))
-        }
-        Err(error) => Err(ProgramRefusal::ReadRefused(FileRefused {
-            path: cut_path(&path),
-            why: error.to_string(),
-        })),
-    }
-}
-
-/// Returns the refusal of `path`, at which nothing stands.
-fn no_file(path: &Path) -> ProgramRefusal {
-    ProgramRefusal::NoFile(NoFile {
-        path: cut_path(path),
-    })
 }
