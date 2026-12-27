@@ -273,7 +273,7 @@ mod tests {
 
     /// The census finds each wrong planted in `describe` or in a page, and that wrong alone.
     ///
-    /// Scenario: the census judges a `describe` that drops the last sense of `check`; one that answers `usage` with `check`'s senses; one that refuses `space`; and the program's `describe` over the pages and one planted with a row of 9,000 bytes, of the word `long`.
+    /// Scenario: the census judges a `describe` that drops the last sense of `check`, which it answers beside the leaf; one that answers `usage` with `check`'s senses; one that refuses `space`; and the program's `describe` over the pages and one planted with a row of 9,000 bytes, of the word `long`.
     ///
     /// Expected behavior:
     /// - it finds `check` unlike its senses, `usage` answered, `space` refused, and `long` past the bound, each alone.
@@ -283,21 +283,25 @@ mod tests {
         let names = names(&tree, &PAGES);
         let stated = stated(&tree, &PAGES);
         let check = |names: &Names<'_>| match described(names, Some("check")) {
-            Ok(Described::Senses { senses }) => senses,
+            Ok(Described::Leaf {
+                leaf,
+                senses: Some(senses),
+            }) => (leaf, senses),
             other => panic!("{other:?}"),
         };
         let drops = |names: &Names<'_>, name: Option<&str>| match name {
             Some("check") => {
-                let mut senses = check(names).senses().to_vec();
+                let (leaf, senses) = check(names);
+                let mut senses = senses.senses().to_vec();
                 senses.pop();
-                let senses = Senses::new(senses).unwrap();
-                Ok(Described::Senses { senses })
+                let senses = Senses::new(senses);
+                Ok(Described::Leaf { leaf, senses })
             }
             _ => described(names, name),
         };
         let usage = |names: &Names<'_>, name: Option<&str>| match name {
             Some("usage") => Ok(Described::Senses {
-                senses: check(names),
+                senses: check(names).1,
             }),
             _ => described(names, name),
         };

@@ -7,7 +7,7 @@ description: "Where code goes and what it may use: the rows of the workspace, th
 
 Where a piece of code goes is a design decision, made before the code is written. This skill says how to make it, in three steps: the row, the context, the layer. The map that every step reads is [`crates/map.toml`](../../../crates/map.toml); the contexts and their words are [`docs/spec/contexts.md`](../../../docs/spec/contexts.md) and one page for each context beside it. The rules of how code is written are [`coding-style`](../coding-style/SKILL.md)'s, and of tests [`writing-tests`](../writing-tests/SKILL.md)'s.
 
-Run `cargo xtask map` after a change that adds, moves or imports. Its finding names the file and what the map refuses; the mend is to put the code where the map allows it, never to bend the map. A change to the map is a pull request of its own.
+Run `cargo xtask map` after a change that adds, moves or imports. Its finding names the file and what the map refuses; the mend is to put the code where the map allows it, never to bend the map. A change to the map is a pull request of its own, but for a line of `imports-also`, which stands with the crate that it names: `map` refuses the line with no such crate, and the crate's import with no such line.
 
 ## 1. The row
 

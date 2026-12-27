@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+//! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
+//!
+//! The folder `refunds` holds what the session's steps read: a document of the workflow `refunds`, which names one kind of its own, `refunds.refund@1`, and the lock file that holds that kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds.
+
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::{Value, json};
+
+use crate::shared::folder;
+
+/// The folder's document: a start, then a refund by the kind `refunds.refund@1`.
+const DOCUMENT: &str = r#"{
+  "kinegraph": 1,
+  "name": "refunds",
+  "description": "Refund an order.",
+  "input_schema": {
+    "type": "object",
+    "properties": {"order_id": {"type": "string"}},
+    "required": ["order_id"]
+  },
+  "nodes": [
+    {"id": "start", "kind": "on_start@1"},
+    {"id": "refund", "kind": "refunds.refund@1", "with": {"order_id": {"$expr": "input.order_id"}}}
+  ],
+  "edges": [{"from": "start", "to": "refund"}],
+  "output": {"refund_id": {"$expr": "steps.refund.output.refund_id"}}
+}
+"#;
+
+/// The folder's lock file: the manifest of `refunds.refund@1`.
+const LOCK_FILE: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"refunds.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string","description":"The order to refund.","x-takes":"expression"}},"required":["order_id"],"additionalProperties":false,"description":"What a refund takes."},"ports":{"main":{"schema":{"type":"object","properties":{"refund_id":{"type":"string","description":"The refund's id."}},"required":["refund_id"],"description":"What a refund gives."}}},"failures":{},"examples":[{"with":{"order_id":"o1"},"port":"main","output":{"refund_id":"r1"}}]}]}
+"#;
+
+/// One step of the session: the words that it gives, and what its line holds.
+struct Step {
+    /// The words after the program's name.
+    words: &'static [&'static str],
+    /// What the line holds beside `format_version`, `args` and `next_actions`: `ok`, `command`, and `result` or `error`.
+    holds: Value,
+    /// The exit.
+    exit: i32,
+}
+
+/// Returns the line that the program prints for `words`, run from `at` with no variable, and its exit, where it wrote one line and nothing on standard error.
+fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
+    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .args(words)
+        .current_dir(at)
+        .env_clear()
+        .output()
+        .unwrap();
+    let (out, err) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_eq!(
+        (out.lines().count(), err.as_ref()),
+        (1, ""),
+        "{words:?}: {out}"
+    );
+    (serde_json::from_str(&out).unwrap(), ran.status.code())
+}
+
+/// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
+///
+/// Scenario: a folder holds the folder `refunds`, with its document and its lock file; from the first folder, `check refunds` is given.
+///
+/// Expected behavior:
+/// - `check refunds` answers `ok`, `true`, of `kinegraph check`, with `documents` 1, the one document that the folder holds, and exits 0.
+#[test]
+fn an_author_s_first_session() {
+    let session = folder("an_author_s_first_session");
+    let refunds = session.join("refunds");
+    std::fs::create_dir(&refunds).unwrap();
+    std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
+    std::fs::write(refunds.join("kinds.lock.json"), LOCK_FILE).unwrap();
+    let steps = [Step {
+        words: &["check", "refunds"],
+        holds: json!({"ok": true, "command": "kinegraph check", "result": {"documents": 1}}),
+        exit: 0,
+    }];
+
+    for step in steps {
+        let (line, exit) = ran(step.words, &session);
+
+        let holds = (step.holds.as_object().unwrap().keys())
+            .map(|key| (key.clone(), line[key].clone()))
+            .collect();
+        assert_eq!(Value::Object(holds), step.holds, "{:?}: {line}", step.words);
+        assert_eq!(exit, Some(step.exit), "{:?}", step.words);
+    }
+}

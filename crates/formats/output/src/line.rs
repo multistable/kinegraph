@@ -30,8 +30,8 @@ pub use program_reason::ProgramReason;
 pub use read::NotALine;
 pub use refusal::ProgramRefusal;
 pub use result::{
-    CutRecord, CutRun, FirstWord, Group, LeafItem, LeafResult, Listing, Migrated, ReadResult,
-    Version,
+    Checked, CutRecord, CutRun, FirstWord, Group, LeafItem, LeafResult, Listing, Migrated,
+    ReadResult, Version,
 };
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use setting::{Layer, SettingRefusal};

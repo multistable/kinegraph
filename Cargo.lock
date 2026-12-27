@@ -1224,6 +1224,7 @@ dependencies = [
  "kinegraph-at-once",
  "kinegraph-check",
  "kinegraph-cli-client",
+ "kinegraph-cli-graphs",
  "kinegraph-cli-runs",
  "kinegraph-cli-runtime",
  "kinegraph-deployed-spaces",
@@ -1315,6 +1316,17 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+]
+
+[[package]]
+name = "kinegraph-cli-graphs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-check",
+ "kinegraph-cli-runtime",
+ "kinegraph-graphs",
+ "kinegraph-output",
+ "serde_json",
 ]
 
 [[package]]
