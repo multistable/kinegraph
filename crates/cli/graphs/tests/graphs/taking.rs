@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, where the system resolves them to the same file, through a link or `..` too, and each path read in its turn, in the order given, before anything is judged.
+//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, where the system resolves them to the same file, through a link or `..` too, each path read in its turn, in the order given, before anything is judged, and a folder's entry that the system refuses to say anything of in its place among the folder's files.
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
@@ -297,4 +297,39 @@ fn a_ring_of_links_under_a_document_s_name_in_a_folder_is_read_refused() {
         "{of_folder:?}"
     );
     assert_eq!(of_folder, by_itself);
+}
+/// A folder's entry that the system refuses to say anything of stands in its place among the folder's files: it does not hide an earlier file that gives no text, and a later one does not hide it.
+///
+/// Scenario: a first folder holds `a.workflow.json`, whose bytes are not UTF-8, and `ring.workflow.json`, a ring of symbolic links; a second holds a document `a.workflow.json` that the check takes, the same ring, and `z.workflow.json`, whose bytes are not UTF-8; `check` is given each folder.
+///
+/// Expected behavior:
+/// - the first is refused as `file_unreadable`, `not_utf8`, of `a.workflow.json`;
+/// - the second as `read_refused` of `ring.workflow.json`, with what the system said.
+#[test]
+fn a_refused_entry_of_a_folder_stands_in_its_place_among_its_files() {
+    let folder = folder("areisip");
+    let ring = |at: &std::path::Path| {
+        std::os::unix::fs::symlink("back", at.join("ring.workflow.json")).unwrap();
+        std::os::unix::fs::symlink("ring.workflow.json", at.join("back")).unwrap();
+        at.join("ring.workflow.json")
+    };
+    let (first, second) = (folder.join("first"), folder.join("second"));
+    let bytes = written(&first, "a.workflow.json", [0xff]);
+    ring(&first);
+    written(&second, "a.workflow.json", plain("a"));
+    let later = ring(&second);
+    written(&second, "z.workflow.json", [0xff]);
+
+    let of_first = checked(&[&first], &folder);
+    let of_second = checked(&[&second], &folder);
+
+    let unreadable = FileUnreadable::NotUtf8 { path: at(&bytes) };
+    assert_eq!(of_first, Err(ProgramRefusal::FileUnreadable(unreadable)));
+    assert!(
+        matches!(
+            &of_second,
+            Err(ProgramRefusal::ReadRefused(FileRefused { path, why })) if *path == at(&later) && !why.is_empty()
+        ),
+        "{of_second:?}"
+    );
 }
