@@ -220,7 +220,7 @@ cases = [
   "3/evaluate_jsonata/f925708f04",
   "3/evaluate_jsonata/caf7d6052a",
 ]
-why = "`$string` or `&` turns a number into text. This engine writes it as JSONata does, in JavaScript's form: a number with a fraction rounded to 15 significant digits, a whole number in full below 10 to the 21st and with an exponent from there up. The recorded answer writes up to 17 digits, a whole number with `.0` or with every digit, or an exponent in another form."
+why = "`$string` or `&` turns a number into text. This engine writes it as JSONata does, in JavaScript's form: a number with a fraction rounded to 15 significant digits, a whole number in full below 10 to the 21st and with an exponent from there up. The recorded answer writes up to 17 digits, a whole number with `.0`, every digit where this engine writes an exponent, an exponent where this engine writes every digit, or an exponent in another form."
 
 [[difference]]
 cases = [
