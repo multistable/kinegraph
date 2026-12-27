@@ -9,9 +9,8 @@
 
 use output::{
     DocumentRefused, Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction,
-    NotPassed, NotPassedScenario, Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused,
-    RefusedScenario, Said, ScenarioRefused, ServerAsked, SettingsRefused, SpaceAsked, Unmade,
-    Unwritten, written_bytes,
+    NotPassed, Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said,
+    ScenarioRefused, ServerAsked, SettingsRefused, SpaceAsked, Unmade, Unwritten, written_bytes,
 };
 use serde_json::{Map, Value};
 
@@ -71,43 +70,23 @@ pub fn refusal_line(
             })
         }
         ProgramRefusal::ScenarioRefused(refused) => {
-            let of = |scenarios: Vec<RefusedScenario>| {
+            let of = |scenarios| {
                 ProgramRefusal::ScenarioRefused(ScenarioRefused {
                     count: refused.count,
                     scenarios,
                 })
             };
-            let sizes = (refused.scenarios.iter()).map(|scenario| {
-                standing(
-                    leaf,
-                    args,
-                    written_bytes(scenario),
-                    &of(vec![scenario.clone()]),
-                )
-            });
-            fitted(leaf, args, sizes, |kept| {
-                of(refused.scenarios.iter().take(kept).cloned().collect())
-            })
+            scenarios_fitted(leaf, args, &refused.scenarios, written_bytes, of)
         }
         ProgramRefusal::NotPassed(refused) => {
-            let of = |scenarios: Vec<NotPassedScenario>| {
+            let of = |scenarios| {
                 ProgramRefusal::NotPassed(NotPassed {
                     passed: refused.passed,
                     not_passed: refused.not_passed,
                     scenarios,
                 })
             };
-            let sizes = (refused.scenarios.iter()).map(|scenario| {
-                standing(
-                    leaf,
-                    args,
-                    written_bytes(scenario),
-                    &of(vec![scenario.clone()]),
-                )
-            });
-            fitted(leaf, args, sizes, |kept| {
-                of(refused.scenarios.iter().take(kept).cloned().collect())
-            })
+            scenarios_fitted(leaf, args, &refused.scenarios, written_bytes, of)
         }
         ProgramRefusal::InvalidWord(_)
         | ProgramRefusal::UnknownLeaf(_)
@@ -145,18 +124,27 @@ fn fitted(
     made(leaf, args, &refusal(kept))
 }
 
-/// Returns `bytes`, what an entry of a scenario takes in its list, where they were counted and `alone`, the refusal whose list holds that entry alone, makes a line of `leaf`'s, run with `args`, that nests no deeper than anything read (command line §10 item 7); and otherwise the most that a `usize` holds, so that the list stops before the entry as before one that does not fit. An entry stands at one depth wherever it stands in its list, so the line of it alone judges it where it stands.
+/// Returns the line of `of(kept)`, a refusal of `test`'s own when `leaf` ran with `args`, whose list holds the first of `scenarios`, in their order, as many as fit within its bound, where `bytes` gives what each takes: as [`fitted`] makes it, but that a scenario whose line would nest deeper than anything read (command line §10 item 7), where it stands, is as one that does not fit, so that the list stops before it. A scenario stands at one depth wherever it stands in its list, so the line of the refusal whose list holds it alone judges it where it stands.
 ///
 /// Of the four lists that a refusal fits, those of `test`'s two refusals are judged so. An entry of `not_passed` holds its differences, whose `expected` is a value of the scenario's and may nest as deep as a file may, and stands several levels further down in the line; an entry of `scenario_refused` holds no such value, and is judged as the other refusal's entries are. A setting and a finding hold texts, words and pointers alone.
-fn standing(
+fn scenarios_fitted<T: Clone>(
     leaf: &LeafDescription,
     args: &Map<String, Value>,
-    bytes: Result<usize, Unwritten>,
-    alone: &ProgramRefusal,
-) -> usize {
-    let within =
-        made(leaf, args, alone).is_ok_and(|line| !matches!(line.text(), Err(Unwritten::TooDeep)));
-    bytes.ok().filter(|_| within).unwrap_or(usize::MAX)
+    scenarios: &[T],
+    bytes: impl Fn(&T) -> Result<usize, Unwritten>,
+    of: impl Fn(Vec<T>) -> ProgramRefusal,
+) -> Result<Line, Unmade> {
+    let sizes = scenarios.iter().map(|scenario| {
+        let alone = made(leaf, args, &of(vec![scenario.clone()]));
+        let within = alone.is_ok_and(|line| !matches!(line.text(), Err(Unwritten::TooDeep)));
+        bytes(scenario)
+            .ok()
+            .filter(|_| within)
+            .unwrap_or(usize::MAX)
+    });
+    fitted(leaf, args, sizes, |kept| {
+        of(scenarios.iter().take(kept).cloned().collect())
+    })
 }
 
 /// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, whole.
