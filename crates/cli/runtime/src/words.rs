@@ -17,7 +17,7 @@ use crate::Tree;
 use crate::given::cut;
 use crate::listing::command_of;
 use crate::misread::{Misread, invalid_argument, invalid_word, unknown_leaf, unknown_option};
-use crate::parameters::{Positional, Takes, options, positionals, required, word_of};
+use crate::parameters::{Gives, Positional, Takes, options, positionals, required, word_of};
 
 /// The switch that asks for a rendering in place of the line (command line §9).
 pub(crate) const HUMAN: &str = "--human";
@@ -355,7 +355,7 @@ struct Gathered<'g> {
     /// The place among `arguments` of the next that a positional word is bound to.
     next: usize,
     /// The argument that takes every positional word left, with the words that it has taken.
-    rest: Option<(&'g str, Vec<&'g str>)>,
+    rest: Option<(&'g Positional, Vec<&'g str>)>,
     /// The refusal of the first word that does not fit.
     misfit: Option<Misread>,
 }
@@ -378,8 +378,20 @@ impl<'g> Gathered<'g> {
         let argument = self.arguments.get(self.next);
         self.next += 1;
         match argument {
-            Some(argument) if argument.rest => self.rest = Some((&argument.member, vec![word])),
-            Some(argument) => match forms(self.leaf, &argument.member, word) {
+            Some(
+                argument @ Positional {
+                    member: _,
+                    gives: Gives::Joined | Gives::Listed,
+                },
+            ) => {
+                self.rest = Some((argument, vec![word]));
+            }
+            Some(
+                argument @ Positional {
+                    member: _,
+                    gives: Gives::One,
+                },
+            ) => match forms(self.leaf, &argument.member, word) {
                 Ok(value) => {
                     (self.args).insert(argument.member.clone(), value);
                 }
@@ -391,8 +403,12 @@ impl<'g> Gathered<'g> {
 
     /// Returns the arguments, or the refusal of the first word that does not fit, or, where every word fits, of the first argument that the leaf needs and was not given.
     fn bound(mut self) -> Args {
-        if let Some((member, taken)) = self.rest.take() {
-            (self.args).insert(member.to_owned(), Value::String(taken.join(" ")));
+        if let Some((argument, taken)) = self.rest.take() {
+            let value = match argument.gives {
+                Gives::Listed => Value::Array(taken.into_iter().map(Value::from).collect()),
+                Gives::One | Gives::Joined => Value::String(taken.join(" ")),
+            };
+            (self.args).insert(argument.member.clone(), value);
         }
         if let Some(misread) = self.misfit {
             return Err(misread);

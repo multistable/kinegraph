@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, and every path read before anything is judged.
+
+use output::{Checked, FileUnreadable, NoFile, ProgramRefusal};
+
+use crate::aids::{at, checked, coloured, folder, plain, written};
+
+/// A file that `check` is given is a document, whatever its name.
+///
+/// Scenario: a document is written as `notes.json`, a name that does not end in `.workflow.json`, and `check` is given that file.
+///
+/// Expected behavior:
+/// - it checked one document.
+#[test]
+fn a_file_is_checked_whatever_its_name() {
+    let folder = folder("aficwin");
+    let notes = written(&folder, "notes.json", plain("notes"));
+
+    let ran = checked(&[&notes], &folder);
+
+    assert_eq!(ran, Ok(Checked { documents: 1 }));
+}
+
+/// Of a folder, `check` takes as its documents the files whose names end in `.workflow.json`, and no other file and no folder.
+///
+/// Scenario: a folder holds two documents, `a.workflow.json` and `b.workflow.json`, beside `notes.json` and `a.scenario.json`, which are not JSON, and a folder named `c.workflow.json`; `check` is given the folder.
+///
+/// Expected behavior:
+/// - it checked two documents, and found nothing in the files that are not JSON.
+#[test]
+fn a_folder_s_documents_are_its_files_whose_names_end_in_workflow_json() {
+    let folder = folder("afsdaifwneiwj");
+    written(&folder, "a.workflow.json", plain("a"));
+    written(&folder, "b.workflow.json", plain("b"));
+    written(&folder, "notes.json", "{");
+    written(&folder, "a.scenario.json", "{");
+    std::fs::create_dir(folder.join("c.workflow.json")).unwrap();
+
+    let ran = checked(&[&folder], &folder);
+
+    assert_eq!(ran, Ok(Checked { documents: 2 }));
+}
+
+/// `check` reads no folder beneath one that it is given.
+///
+/// Scenario: a folder holds one document, and a folder beneath it holds `broken.workflow.json`, which is not JSON; `check` is given the first folder.
+///
+/// Expected behavior:
+/// - it checked one document.
+#[test]
+fn a_folder_beneath_is_not_read() {
+    let folder = folder("afbinr");
+    written(&folder, "refunds.workflow.json", plain("refunds"));
+    written(&folder, "beneath/broken.workflow.json", "{");
+
+    let ran = checked(&[&folder], &folder);
+
+    assert_eq!(ran, Ok(Checked { documents: 1 }));
+}
+
+/// A folder's documents are read in the order of their names, byte by byte, so the first of them that is refused refuses the invocation.
+///
+/// Scenario: a folder holds `b.workflow.json`, `a.workflow.json` and `B.workflow.json`, written in that order, of which `a` and `b` are not UTF-8; `check` is given the folder.
+///
+/// Expected behavior:
+/// - it is refused as `file_unreadable`, `not_utf8`, of `a.workflow.json`, since `B` comes first byte by byte and is read.
+#[test]
+fn a_folder_s_documents_are_read_in_the_order_of_their_names() {
+    let folder = folder("afsdaritootn");
+    written(&folder, "b.workflow.json", [0xff]);
+    let first = written(&folder, "a.workflow.json", [0xff]);
+    written(&folder, "B.workflow.json", plain("upper"));
+
+    let ran = checked(&[&folder], &folder);
+
+    let unreadable = FileUnreadable::NotUtf8 { path: at(&first) };
+    assert_eq!(ran, Err(ProgramRefusal::FileUnreadable(unreadable)));
+}
+
+/// `check` takes every path that it is given, and a document that two paths give is taken once.
+///
+/// Scenario: `check` is given a folder of two documents, a document of another folder, and again one of the first folder's documents, by its own path.
+///
+/// Expected behavior:
+/// - it checked three documents.
+#[test]
+fn several_paths_are_each_taken_and_a_document_that_two_give_is_taken_once() {
+    let folder = folder("spaetaadttgito");
+    let first = folder.join("first");
+    let again = written(&first, "a.workflow.json", plain("a"));
+    written(&first, "b.workflow.json", plain("b"));
+    let other = written(&folder, "second/c.workflow.json", plain("c"));
+
+    let ran = checked(&[&first, &other, &again], &folder);
+
+    assert_eq!(ran, Ok(Checked { documents: 3 }));
+}
+
+/// Given no path, `check` works on the folder in which the program was started, and reads a relative path from it.
+///
+/// Scenario: the folder in which the program was started holds two documents and a folder `refunds` with one; `check` is given no path, then the relative path `refunds`.
+///
+/// Expected behavior:
+/// - given no path, it checked two documents;
+/// - given `refunds`, it checked one.
+#[test]
+fn given_no_path_the_folder_in_which_the_program_was_started_is_checked() {
+    let folder = folder("gnptfiwtpwsic");
+    written(&folder, "a.workflow.json", plain("a"));
+    written(&folder, "b.workflow.json", plain("b"));
+    written(&folder, "refunds/refunds.workflow.json", plain("refunds"));
+
+    let none = checked(&[], &folder);
+    let relative = checked(&[std::path::Path::new("refunds")], &folder);
+
+    assert_eq!(none, Ok(Checked { documents: 2 }));
+    assert_eq!(relative, Ok(Checked { documents: 1 }));
+}
+
+/// A folder that holds no document is refused as `no_file`, with the folder's path.
+///
+/// Scenario: `check` is given a folder that holds `notes.json` alone.
+///
+/// Expected behavior:
+/// - it is refused as `no_file` of the folder's path.
+#[test]
+fn a_folder_that_holds_no_document_is_no_file_with_its_path() {
+    let folder = folder("afthndinfwip");
+    written(&folder, "notes.json", plain("notes"));
+
+    let ran = checked(&[&folder], &folder);
+
+    let no_file = NoFile { path: at(&folder) };
+    assert_eq!(ran, Err(ProgramRefusal::NoFile(no_file)));
+}
+
+/// A path where nothing stands is refused as `no_file`, with the path as the system resolves it; and every path is read before anything is judged, so it refuses the invocation wherever a document with findings stands.
+///
+/// Scenario: `check` is given the relative path `missing`, where nothing stands; then a folder whose document has a finding, and `missing` after it.
+///
+/// Expected behavior:
+/// - each is refused as `no_file` of `missing` read from the folder in which the program was started.
+#[test]
+fn a_path_where_nothing_stands_is_no_file_and_refuses_before_anything_is_judged() {
+    let folder = folder("apwnsinfarbaij");
+    let found = folder.join("found");
+    written(&found, "refunds.workflow.json", coloured("refunds"));
+    let missing = std::path::Path::new("missing");
+
+    let alone = checked(&[missing], &folder);
+    let after = checked(&[&found, missing], &folder);
+
+    let no_file = ProgramRefusal::NoFile(NoFile {
+        path: at(&folder.join("missing")),
+    });
+    assert_eq!(alone, Err(no_file.clone()));
+    assert_eq!(after, Err(no_file));
+}

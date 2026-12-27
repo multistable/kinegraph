@@ -145,6 +145,17 @@ impl LeafResult for Listing {
     const SCHEMA: &'static str = "results.v1.json#/$defs/Listing";
 }
 
+/// What `check` gives: how many documents it checked, of which the check refused none (command line §8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Checked {
+    /// How many documents it checked.
+    pub documents: u32,
+}
+
+impl LeafResult for Checked {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/Checked";
+}
+
 /// What `migrate` gives: the version that it left the store at, and the version that it found the store at (versions §3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Migrated {

@@ -11,6 +11,9 @@ mod bounds;
 #[cfg(test)]
 mod describing;
 #[cfg(test)]
+#[path = "authoring/first_session.rs"]
+mod first_session;
+#[cfg(test)]
 mod going_on;
 #[cfg(test)]
 mod in_space;
