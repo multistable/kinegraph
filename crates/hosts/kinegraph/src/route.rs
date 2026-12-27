@@ -15,7 +15,7 @@ use hyper::{Method, Request, Response};
 use listen::{Answers, Cut, Phase, Phases, read_off};
 use output::{Reason, ReasonItem, Reasons, Refusal};
 use principals::{Gate, Mode, OwnAddresses};
-use release_calls::DEPLOY;
+use release_calls::{DEPLOY, DEPLOYMENT, PLAN};
 use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
 use run_calls::{READ, START};
 use runs::ServerRunner;
@@ -96,7 +96,11 @@ fn calls(runner: ServerRunner) -> Calls<AnsweredInSpace, AnsweredOutside> {
         ]),
         ServerRunner::Temporal => {}
     }
-    in_space.push((DEPLOY, AnsweredInSpace::Deploy));
+    in_space.extend([
+        (DEPLOY, AnsweredInSpace::Deploy),
+        (PLAN, AnsweredInSpace::Plan),
+        (DEPLOYMENT, AnsweredInSpace::Deployment),
+    ]);
     Calls::new(in_space, [(WHOAMI, AnsweredOutside::Whoami)])
 }
 

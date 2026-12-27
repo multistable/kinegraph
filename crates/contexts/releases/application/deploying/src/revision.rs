@@ -9,14 +9,14 @@ use graphs::{Digest, WorkflowName};
 use kept_deployments::{KeptDeployments, NotRead};
 use releases::{RevisionBody, RevisionReply};
 
-/// Why `revision` answers no revision.
+/// Why `revision` answers no revision, or `deployment` no deployment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotAnswered {
-    /// No revision of the workflow is kept under the digest.
+    /// No revision of the workflow is kept under the digest; or, of `deployment`, no deployment is kept under the number, with a record of who made it.
     NotFound,
     /// What keeps the deployments did not serve the call.
     Unavailable,
-    /// What keeps the deployments cannot read back what it holds, or gave back texts that [`Kept::revision`] does not read: a fault of the server's own.
+    /// What keeps the deployments cannot read back what it holds, or, of `revision`, gave back texts that [`Kept::revision`] does not read: a fault of the server's own.
     Unreadable,
 }
 

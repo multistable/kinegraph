@@ -100,8 +100,12 @@ enum Going {
 impl Server {
     /// Returns a server over `runs`, a database in memory that runs' move has moved, in whose space `shop` the thin workflow is deployed, which holds `held` requests open at once, and whose task is spawned or has ended as `going` says.
     async fn over(runs: Connection, held: usize, going: Going) -> Self {
-        let deployments = releases_sqlite::Tables::new(moved(releases_sqlite::MAKE_TABLES));
-        deploying::deploy(&deployments, &shop(), &thin_deployed())
+        let deployments = releases_sqlite::Tables::new(moved(&[
+            releases_sqlite::MAKE_TABLES,
+            releases_sqlite::KEEP_DEPLOYMENTS,
+        ]));
+        let made_at = "2026-12-27T09:30:00Z".parse().unwrap();
+        deploying::deploy(&deployments, &shop(), &thin_deployed(), "dev", made_at)
             .await
             .unwrap();
         let (runs, deployments) = (
@@ -135,12 +139,12 @@ impl Server {
 
     /// Returns a server over empty tables, which holds [`HELD`] requests open at once, and whose task is spawned.
     async fn new() -> Self {
-        Self::over(moved(runs_sqlite::MAKE_TABLES), HELD, Going::Spawned).await
+        Self::over(moved(&[runs_sqlite::MAKE_TABLES]), HELD, Going::Spawned).await
     }
 
     /// Returns a server over empty tables, which holds `held` requests open at once, and whose task is spawned.
     async fn holding(held: usize) -> Self {
-        Self::over(moved(runs_sqlite::MAKE_TABLES), held, Going::Spawned).await
+        Self::over(moved(&[runs_sqlite::MAKE_TABLES]), held, Going::Spawned).await
     }
 
     /// Starts a run of the thin workflow in `shop`, with an order of 500 cents, by starting's `start`, which hands it to the runner; and returns its id once the runner is idle, its refund's first attempt open.
@@ -195,11 +199,11 @@ impl Server {
     }
 }
 
-/// Returns a database in memory with `moved`, one context's move, made in it.
+/// Returns a database in memory with `moves`, one context's moves, made in it.
 #[cfg(test)]
-fn moved(move_of: &str) -> Connection {
+fn moved(moves: &[&str]) -> Connection {
     let mut connection = memory().unwrap();
-    forward(&mut connection, &[move_of]).unwrap();
+    forward(&mut connection, moves).unwrap();
     connection
 }
 
@@ -219,6 +223,9 @@ fn thin_deployed() -> Deploy {
             document: object(case.document),
         }],
         manifests: Some(case.manifests.iter().map(|text| object(text)).collect()),
+        prune: None,
+        labels: None,
+        evidence: None,
     }
 }
 

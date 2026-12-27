@@ -75,7 +75,7 @@ fn no_file_of_a_protocol_states_a_member_as_refused() {
 
 /// A case of the line, of a problem, of a record's parts and of what a rehearsal gives takes a key that another case states: a later build may add that key to the case (API §9, scenario §6, command line §3). The members of a later build in `doctor`'s result and in a leaf's description are held by `the_checks_pass_their_schema` and by `each_leaf_description_passes_the_leaf_schema`.
 ///
-/// Scenario: a line of `scenario_refused` with a scenario refused as `document_unreadable`, with its `at` and with `findings`, which only `document_refused` states, is judged by the line's schema; the same refusal by the definition `ScenarioRefusal` of the rehearsal's schema; a `deployment_refused` problem whose `name_twice` reason holds `kind`, which only `manifest_unasked` and `manifest_refused` state, by the problem's schema; and a running run with an `ended_at`, which only a run that ended states, by the definition `Run` of the record's schema.
+/// Scenario: a line of `scenario_refused` with a scenario, by its file, refused as `document_unreadable`, with its `at` and with `findings`, which only `document_refused` states, is judged by the line's schema; the same refusal by the definition `ScenarioRefusal` of the rehearsal's schema; a `deployment_refused` problem whose `name_twice` reason holds `kind`, which only `manifest_unasked` and `manifest_refused` state, by the problem's schema; and a running run with an `ended_at`, which only a run that ended states, by the definition `Run` of the record's schema.
 ///
 /// Expected behavior:
 /// - each passes.
@@ -94,7 +94,9 @@ fn a_case_takes_a_key_that_another_case_states() {
         &scenario_refused,
         "/error/details",
         "scenarios",
-        Some(json!([unreadable])),
+        Some(
+            json!([{"file": "/srv/flows/refunds.scenario.json", "reasons": unreadable["reasons"]}]),
+        ),
     );
     let deployment = problem(Reason::DeploymentRefused).unwrap();
     let named = Some(json!("shop.refund@1"));

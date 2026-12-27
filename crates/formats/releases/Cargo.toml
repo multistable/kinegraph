@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-releases"
-description = "The published language of releases: the bodies and the replies of `deploy`, `workflows` and `revision`, with a workflow as a deployment states it, a change that a deployment makes, and the refusal of one that is not made."
+description = "The published language of releases: the bodies and the replies of `deploy`, `plan`, `deployment`, `workflows` and `revision`, with a workflow as a deployment states it, labels, a run's or a deployment's, a change that a deployment makes, and the refusal of one that is not made."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,10 +12,14 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# graphs names a workflow, a kind and a finding of the check; own-members makes each reason of
-# a stage refuse a member that another reason states and it does not.
+# access writes a label's name as a space's name; graphs names a workflow, a kind, a finding of
+# the check, an instant and a value's bound; number reads a deployment's number written with a
+# zero fraction as that number; own-members makes each reason of a stage refuse a member that
+# another reason states and it does not.
 [dependencies]
+access.workspace = true
 graphs.workspace = true
+number.workspace = true
 own-members.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }

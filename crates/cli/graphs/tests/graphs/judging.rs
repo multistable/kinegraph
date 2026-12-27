@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` judges of the documents that it took (command line §5, §8, document §7, manifest §5): every finding of every document in `document_refused`, file by file, each with its file's path as the system resolves it, and each document checked beside the lock file of its own folder, whose findings stand among them.
+//! What `check` judges of the documents that it took (command line §5, §8, document §7, manifest §5): every finding of every document in `document_refused`, file by file, each with its file's path as the system resolves it, and each document read, and checked, at its path as the system resolves it, beside the lock file of its own folder, whose findings stand among them.
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
@@ -186,6 +186,32 @@ fn a_document_that_a_link_reaches_is_checked_beside_the_lock_file_of_the_file_s_
 
     let refused = link_first.clone().unwrap_err();
     assert_eq!(found(&refused), (1, vec![(at(&document), "no_manifest")]));
+    assert_eq!(file_first, link_first);
+}
+
+/// A document that a symbolic link reaches, and whose bytes are not text, is refused at its path as the system resolves it, whichever path gives it first.
+///
+/// Scenario: a folder `a` holds `r.workflow.json`, a symbolic link to `refunds.workflow.json` of a folder `b`, whose bytes are not UTF-8; `check` is given `a` then `b`, and `b` then `a`.
+///
+/// Expected behavior:
+/// - given `a` then `b`, it is refused as `file_unreadable`, `not_utf8`, of `b`'s document's path;
+/// - given `b` then `a`, it is refused the same.
+#[test]
+fn a_document_that_a_link_reaches_and_that_is_not_text_is_refused_at_its_resolved_path() {
+    let folder = folder("adtlrintr");
+    let a = folder.join("a");
+    std::fs::create_dir(&a).unwrap();
+    let document = written(&folder, "b/refunds.workflow.json", [0xff]);
+    std::os::unix::fs::symlink(&document, a.join("r.workflow.json")).unwrap();
+    let b = folder.join("b");
+
+    let link_first = checked(&[&a, &b], &folder);
+    let file_first = checked(&[&b, &a], &folder);
+
+    let unreadable = FileUnreadable::NotUtf8 {
+        path: at(&document),
+    };
+    assert_eq!(link_first, Err(ProgramRefusal::FileUnreadable(unreadable)));
     assert_eq!(file_first, link_first);
 }
 

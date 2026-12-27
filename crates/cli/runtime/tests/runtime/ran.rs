@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a leaf that ran says: the line of its result, the line of a refusal of its own, and the `ready` of one that stays, each written as a caller reads it (command line §1, §2, §5).
 
-use graphs::{Finding, Rule};
+use std::collections::BTreeMap;
+
+use graphs::{Finding, Name, Rule};
 use kinegraph_cli_runtime::{print_event, ready_event, refusal_line, result_line};
 use output::{
-    DocumentRefused, Event, Layer, LeafDescription, Line, Migrated, ProgramRefusal, Readied,
-    ServeReady, SettingRefusal, SettingsRefused, StoreUnreachable, written_bytes,
+    DocumentRefused, Event, Layer, LeafDescription, Line, Migrated, NotPassed, NotPassedScenario,
+    ProgramRefusal, Readied, RefusedScenario, ScenarioRefused, ServeReady, SettingRefusal,
+    SettingsRefused, StoreUnreachable, written_bytes,
 };
+use rehearsals::{Difference, ExpectedToken, ScenarioName, Unfit};
 use serde_json::{Map, Value, json};
 
 use crate::planted::TREE;
@@ -15,6 +19,15 @@ use crate::streams::Gone;
 /// Returns the planted leaf of `path`.
 fn planted(path: &str) -> &'static LeafDescription {
     TREE.leaf(path).unwrap()
+}
+
+/// Returns how deep `value` nests: 0 where it is no object and no list, and otherwise one deeper than the deepest value that it holds.
+fn depth(value: &Value) -> usize {
+    match value {
+        Value::Array(items) => 1 + items.iter().map(depth).max().unwrap_or(0),
+        Value::Object(members) => 1 + members.values().map(depth).max().unwrap_or(0),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => 0,
+    }
 }
 
 /// Returns `args` as an object of arguments.
@@ -216,6 +229,122 @@ fn a_refusal_of_a_document_holds_as_many_findings_as_fit_and_the_count_of_all() 
     assert_eq!(
         details(&few),
         json!({"count": 3, "findings": serde_json::to_value(&findings[..3]).unwrap()})
+    );
+}
+
+/// A refusal of scenarios that is past a refusal's bound holds the first of its scenarios that fit, in their order, and its counts of them all: of those that do not fit, and of those that did not pass and passed.
+///
+/// Scenario: the planted `check` is refused as `scenario_refused` with 40 scenarios, each by a file of 200 characters and refused as `document_unreadable`; then as `not_passed`, of 2 that passed and 40 that did not, each by such a file and ended with no difference, each run with `path`.
+///
+/// Expected behavior:
+/// - each line is no longer than 4,096 bytes, and one more scenario would make it longer;
+/// - `scenario_refused`'s `count` is 40, and `not_passed`'s counts are 2 and 40;
+/// - each holds the first of its scenarios, in their order.
+#[test]
+fn a_refusal_of_scenarios_holds_as_many_as_fit_and_the_counts_of_all() {
+    let file = |at: usize| format!("/{at:03}{}", "s".repeat(196));
+    let refused: Vec<RefusedScenario> = (0..40)
+        .map(|at| RefusedScenario {
+            file: file(at),
+            name: Some(ScenarioName(format!("s{at}"))),
+            reasons: vec![Unfit::DocumentUnreadable {
+                at: "/document".parse().unwrap(),
+            }],
+        })
+        .collect();
+    let not_passed: Vec<NotPassedScenario> = (0..40)
+        .map(|at| NotPassedScenario::Ended {
+            file: file(at),
+            scenario: ScenarioName(format!("s{at}")),
+            differences: Vec::new(),
+        })
+        .collect();
+    let given = args(&json!({"path": ["refunds"]}));
+    let lines = [
+        ProgramRefusal::ScenarioRefused(ScenarioRefused {
+            count: 40,
+            scenarios: refused.clone(),
+        }),
+        ProgramRefusal::NotPassed(NotPassed {
+            passed: 2,
+            not_passed: 40,
+            scenarios: not_passed.clone(),
+        }),
+    ]
+    .map(|refusal| refusal_line(planted("check"), &given, &refusal).unwrap());
+    let written = [
+        serde_json::to_value(&refused).unwrap(),
+        serde_json::to_value(&not_passed).unwrap(),
+    ];
+
+    for (line, all) in lines.iter().zip(&written) {
+        let text = line.text().unwrap();
+        let said: Value = serde_json::from_str(&text).unwrap();
+        let kept = said["error"]["details"]["scenarios"].as_array().unwrap();
+        let next = serde_json::to_string(&all[kept.len()]).unwrap();
+        assert!(text.len() <= 4096, "{}", text.len());
+        assert!(text.len() + 1 + next.len() > 4096, "{}", text.len());
+        assert_eq!(&all.as_array().unwrap()[..kept.len()], &kept[..]);
+    }
+    let details = |line: &Line| {
+        let said: Value = serde_json::from_str(&line.text().unwrap()).unwrap();
+        said["error"]["details"].clone()
+    };
+    assert_eq!(details(&lines[0])["count"], 40);
+    assert_eq!(
+        (
+            details(&lines[1])["passed"].clone(),
+            details(&lines[1])["not_passed"].clone()
+        ),
+        (json!(2), json!(40))
+    );
+}
+
+/// A scenario of `not_passed` that would take the line deeper than anything read is as one that does not fit: the list stops before it, and the counts still say all.
+///
+/// Scenario: the planted `check`, run with `path`, is refused as `not_passed`, of 1 that passed and 2 that did not: the first ended with no difference, and the second with a difference of an entry of `tokens` whose `expected` nests 250 deep, which the line would hold 257 deep, and which takes far fewer bytes than the line's bound.
+///
+/// Expected behavior:
+/// - the line is written, no longer than 4,096 bytes and nesting no deeper than 256;
+/// - its `scenarios` hold the first scenario alone;
+/// - its counts are 1 passed and 2 not.
+#[test]
+fn a_scenario_that_would_nest_the_line_too_deep_is_left_out_of_not_passed() {
+    let mut deep = Value::Null;
+    for _ in 0..248 {
+        deep = Value::Array(vec![deep]);
+    }
+    let expected = ExpectedToken {
+        node: Name("pause".to_owned()),
+        port: None,
+        holds: Some(BTreeMap::from([("/x".parse().unwrap(), deep)])),
+    };
+    let shallow = NotPassedScenario::Ended {
+        file: "/s/a.scenario.json".to_owned(),
+        scenario: ScenarioName("a".to_owned()),
+        differences: Vec::new(),
+    };
+    let nested = NotPassedScenario::Ended {
+        file: "/s/b.scenario.json".to_owned(),
+        scenario: ScenarioName("b".to_owned()),
+        differences: vec![Difference::token(0, expected, None)],
+    };
+    let refusal = ProgramRefusal::NotPassed(NotPassed {
+        passed: 1,
+        not_passed: 2,
+        scenarios: vec![shallow.clone(), nested.clone()],
+    });
+    assert_eq!(depth(&serde_json::to_value(&nested).unwrap()), 253);
+
+    let line = refusal_line(planted("check"), &args(&json!({"path": ["s"]})), &refusal).unwrap();
+
+    let text = line.text().unwrap();
+    let said: Value = serde_json::from_str(&text).unwrap();
+    assert!(text.len() <= 4096, "{}", text.len());
+    assert!(depth(&said) <= 256, "{}", depth(&said));
+    assert_eq!(
+        said["error"]["details"],
+        json!({"passed": 1, "not_passed": 2, "scenarios": [serde_json::to_value(&shallow).unwrap()]})
     );
 }
 

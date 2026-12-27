@@ -1,0 +1,256 @@
+{
+  "description": "The call `deployment` of releases (API §7.2; deployments §5, §7): its body, `DeploymentBody`, and its reply, `Deployment`, the deployment whole, with its evidence, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A body holds no member that the call does not take (API §1); a reply's object takes a member that it does not state, which a client reads past (API §9).",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/DeploymentBody"
+    },
+    {
+      "$ref": "#/$defs/Deployment"
+    }
+  ],
+  "title": "DeploymentCall",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "DeploymentBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "type": "integer",
+          "description": "The deployment's number in its space, from 1 (deployments §7). One that names no deployment of the space is `not_found` (API §3).",
+          "minimum": 1,
+          "maximum": 4294967295
+        }
+      },
+      "required": [
+        "number"
+      ],
+      "description": "The body of `deployment`: the number of the deployment that is asked for."
+    },
+    "Deployment": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "description": "The deployment's number in its space: the deployments of a space are numbered in the order in which they were made, from 1 and with no gap (deployments §7).",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "made_by": {
+          "type": "string",
+          "description": "The name of the principal that made it (principals §2)."
+        },
+        "made_at": {
+          "$ref": "#/$defs/Instant",
+          "description": "When it was made: the server's clock as it took the request (deployments §5), an instant as types §2.6 writes one."
+        },
+        "prune": {
+          "type": "boolean",
+          "description": "Whether it pruned (deployments §2)."
+        },
+        "labels": {
+          "$ref": "#/$defs/Labels",
+          "description": "Its labels, as they were given (deployments §2). Left out where it has none."
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Its evidence, the value that it was given (deployments §2). Left out where none was given; an empty object that was given is written."
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "description": "The changes that it made, in the order of their workflows' names (deployments §7). A deployment that changed nothing has none."
+        }
+      },
+      "required": [
+        "number",
+        "made_by",
+        "made_at",
+        "prune",
+        "changes"
+      ],
+      "description": "A deployment that was made, as it is kept and read back whole (API §7.2, deployments §5): what `deployment` answers."
+    },
+    "Instant": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$",
+      "description": "An instant, as the engine writes it: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one; its seconds are `00` to `59` (types §2.6). It names an instant to the nanosecond."
+    },
+    "Labels": {
+      "type": "object",
+      "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text. A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+      "propertyNames": {
+        "$ref": "#/$defs/LabelName"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "LabelName": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a label, a run's or a deployment's, written as a space's name is (principals §1)."
+    },
+    "Change": {
+      "description": "One difference that a deployment makes: a workflow added or changed, with the revision that is live after it, or retired, with none (deployments §6, §7; API §7.2).",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "change": {
+              "type": "string",
+              "const": "added"
+            },
+            "workflow": {
+              "$ref": "#/$defs/WorkflowName",
+              "description": "The workflow's name."
+            },
+            "revision": {
+              "$ref": "#/$defs/Digest",
+              "description": "The digest of the revision that is live after the change."
+            }
+          },
+          "required": [
+            "change",
+            "workflow",
+            "revision"
+          ],
+          "description": "A workflow that had no live revision, and has one."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "change": {
+              "type": "string",
+              "const": "retired"
+            },
+            "workflow": {
+              "$ref": "#/$defs/WorkflowName",
+              "description": "The workflow's name."
+            }
+          },
+          "required": [
+            "change",
+            "workflow"
+          ],
+          "description": "A workflow that had a live revision, and has none: a deployment that prunes retires each live workflow that it does not state (deployments §5)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "change": {
+              "type": "string",
+              "const": "changed"
+            },
+            "workflow": {
+              "$ref": "#/$defs/WorkflowName",
+              "description": "The workflow's name."
+            },
+            "revision": {
+              "$ref": "#/$defs/Digest",
+              "description": "The digest of the revision that is live after the change."
+            },
+            "differs": {
+              "$ref": "#/$defs/Differs",
+              "description": "What differs between the revision that was live and the one that is."
+            }
+          },
+          "required": [
+            "change",
+            "workflow",
+            "revision",
+            "differs"
+          ],
+          "description": "A workflow whose live revision is another."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "change": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "added",
+                  "retired",
+                  "changed"
+                ]
+              },
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
+            },
+            "workflow": {
+              "$ref": "#/$defs/WorkflowName"
+            },
+            "revision": {
+              "$ref": "#/$defs/Digest",
+              "description": "The revision that the change names, where it names one. A reader that does not know the word by which a change says which of the three it is (§6), its `change` (API §7.2), takes what is live from the change alone: the revision that it names, and none where it names none (deployments §7)."
+            }
+          },
+          "required": [
+            "change",
+            "workflow"
+          ],
+          "title": "ChangeLater",
+          "description": "Of a case that a later build adds: the members that every case holds, and `revision` where it names one."
+        }
+      ]
+    },
+    "WorkflowName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+    },
+    "Digest": {
+      "type": "string",
+      "minLength": 71,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
+    },
+    "Differs": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Name"
+          },
+          "description": "Each node, by its id, that only one of the two documents has, and each that both have and whose objects differ."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6). It is a text until graphs' formats give a field's name a type, and then takes it."
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KindAndVersion"
+          },
+          "description": "Each kind, with its version, that only one of the two names, and each whose manifest differs."
+        }
+      },
+      "required": [
+        "nodes",
+        "fields",
+        "kinds"
+      ],
+      "description": "What differs between two revisions of a workflow, in three lists (deployments §6). Two values differ where their canonical forms do, so every difference between two revisions is in at least one of the lists."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "KindAndVersion": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
+    }
+  }
+}

@@ -9,4 +9,6 @@ pub(crate) const IN_SPACE: &[&str] = &[
     "runs/beat",
     "runs/settle",
     "releases/deploy",
+    "releases/plan",
+    "releases/deployment",
 ];

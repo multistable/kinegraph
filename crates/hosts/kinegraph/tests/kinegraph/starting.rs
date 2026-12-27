@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `serve` takes its store before it listens, as a server serves it as it starts (versions §3, its table): in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; in either it serves a store at the server's version or the next, and refuses one newer than the next. A store that it does not serve is the line of its refusal, as `migrate`'s is, followed by the descriptions of `serve` and of the program, and the start exits with its class before it listens (command line §5, §8).
 //!
-//! The program has three moves, the one that makes releases' tables, the one that makes runs' and the one that makes the table of the store's runner, so its version is 3, and a store that is older is one at version 2, as a build of the two first moves made it, at version 1, as a build of releases' move alone made it, or at version 0. A start's runner, as it is written into its store, is held in `runners`. Each start is in a folder of its own, from which the settings' relative paths are read: development's default `.kinegraph/dev.db`, and production's `production.db` in [`PRODUCTION`] and [`EVERY`].
+//! The program has four moves, the one that makes releases' tables, the one that makes runs', the one that makes the table of the store's runner and the one that makes releases' tables that keep each deployment whole, so its version is 4, and a store that is older is one at version 3, as a build of the three first moves made it, at version 2, as a build of the two first moves made it, at version 1, as a build of releases' move alone made it, or at version 0. A start's runner, as it is written into its store, is held in `runners`. Each start is in a folder of its own, from which the settings' relative paths are read: development's default `.kinegraph/dev.db`, and production's `production.db` in [`PRODUCTION`] and [`EVERY`].
 
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use access::Space;
-use at_once::at_once;
-use kept_deployments::{Deployment, KeptDeployments as _};
 use output::{ListenRefused, ListenWhy, ProgramRefusal, StoreRefused};
-use releases_sqlite::{MAKE_TABLES, Tables};
+use releases_sqlite::MAKE_TABLES;
 use serde_json::{Value, json};
 use settings::Store;
 
@@ -80,15 +77,15 @@ pub(crate) fn said_of(refusal: &ProgramRefusal, exit: i32) -> (Vec<Value>, Strin
     (vec![said("serve", refusal)], String::new(), Some(exit))
 }
 
-/// Returns the refusal of a store at `store`, or at no version, by this program, at version 3.
+/// Returns the refusal of a store at `store`, or at no version, by this program, at version 4.
 const fn unserved(store: Option<u32>) -> ProgramRefusal {
     ProgramRefusal::StoreRefused(StoreRefused::Version {
-        server_version: 3,
+        server_version: 4,
         store_version: store,
     })
 }
 
-/// Makes a store in a folder of the test `name`'s own by `migrate` followed by `settings`, writes its version as 4, starts `serve` followed by `words` over it and stops it once it listens; returns whether it ended within the tests' patience, and the version of the store in the file that `data` gives, then.
+/// Makes a store in a folder of the test `name`'s own by `migrate` followed by `settings`, writes its version as 5, starts `serve` followed by `words` over it and stops it once it listens; returns whether it ended within the tests' patience, and the version of the store in the file that `data` gives, then.
 fn at_the_next(
     name: &str,
     settings: &[&str],
@@ -97,7 +94,7 @@ fn at_the_next(
 ) -> (bool, i32) {
     let at = folder(&format!("starting-next-{name}"));
     assert!(migrated_in(&at, settings).status.success(), "{name}");
-    written(&data(&at), 4);
+    written(&data(&at), 5);
     let stopped = served_and_stopped(&at, words);
     (stopped, version(&data(&at)))
 }
@@ -108,7 +105,7 @@ fn at_the_next(
 ///
 /// Expected behavior:
 /// - it listens, and ends when it is stopped;
-/// - the store's file is made, with the folder above it, at version 3.
+/// - the store's file is made, with the folder above it, at version 4.
 #[test]
 fn a_development_server_makes_its_store_where_none_is_and_serves() {
     let at = folder("starting-made");
@@ -116,7 +113,7 @@ fn a_development_server_makes_its_store_where_none_is_and_serves() {
     let stopped = served_and_stopped(&at, &DEVELOPMENT);
 
     assert!(stopped);
-    assert_eq!(version(&development(&at)), 3);
+    assert_eq!(version(&development(&at)), 4);
 }
 
 /// A server in development moves a store that is older to the server's version, and serves.
@@ -125,7 +122,7 @@ fn a_development_server_makes_its_store_where_none_is_and_serves() {
 ///
 /// Expected behavior:
 /// - it listens, and ends when it is stopped;
-/// - the store is at version 3.
+/// - the store is at version 4.
 #[test]
 fn a_development_server_moves_an_older_store_and_serves() {
     let at = folder("starting-older");
@@ -135,16 +132,16 @@ fn a_development_server_moves_an_older_store_and_serves() {
     let stopped = served_and_stopped(&at, &DEVELOPMENT);
 
     assert!(stopped);
-    assert_eq!(version(&development(&at)), 3);
+    assert_eq!(version(&development(&at)), 4);
 }
 
 /// A server serves a store at the next version as it stands, in either mode, and moves nothing.
 ///
-/// Scenario: in each mode, `migrate` makes the store, its version is written as 4, and `serve` is started over it and stopped once it listens.
+/// Scenario: in each mode, `migrate` makes the store, its version is written as 5, and `serve` is started over it and stopped once it listens.
 ///
 /// Expected behavior:
 /// - it listens each time, and ends when it is stopped;
-/// - each store stays at version 4.
+/// - each store stays at version 5.
 #[test]
 fn a_server_in_either_mode_serves_a_store_at_the_next_version_and_moves_nothing() {
     let development = at_the_next("development", &[], &DEVELOPMENT, development);
@@ -155,23 +152,23 @@ fn a_server_in_either_mode_serves_a_store_at_the_next_version_and_moves_nothing(
         production,
     );
 
-    assert_eq!((development, production), ((true, 4), (true, 4)));
+    assert_eq!((development, production), ((true, 5), (true, 5)));
 }
 
 /// A server in production refuses a store that is missing, older or newer than the next, each as `version`, before it listens, and makes and moves nothing.
 ///
-/// Scenario: `serve` is started in production in an empty folder; then over a store that `migrate` made, its version written as 2, the version that a build of the two first moves made; then as 5.
+/// Scenario: `serve` is started in production in an empty folder; then over a store that `migrate` made, its version written as 3, the version that a build of the three first moves made; then as 6.
 ///
 /// Expected behavior:
 /// - nothing on standard error each time, and exit 4, `refused`;
-/// - standard output is the line of the refusal `version` of a server at 3: with no store's version, then with 2, then with 5;
-/// - no file is made where none was, and the store stays at 2, and at 5.
+/// - standard output is the line of the refusal `version` of a server at 4: with no store's version, then with 3, then with 6;
+/// - no file is made where none was, and the store stays at 3, and at 6.
 #[test]
 fn a_production_server_refuses_a_store_that_is_missing_older_or_newer() {
     let missing = folder("starting-production-missing");
     let older = folder("starting-production-older");
     let newer = folder("starting-production-newer");
-    for (at, store) in [(&older, 2), (&newer, 5)] {
+    for (at, store) in [(&older, 3), (&newer, 6)] {
         assert!(migrated_in(at, &["--config", PRODUCTION]).status.success());
         written(&production(at), store);
     }
@@ -184,32 +181,32 @@ fn a_production_server_refuses_a_store_that_is_missing_older_or_newer() {
 
     assert_eq!(
         refused,
-        [None, Some(2), Some(5)].map(|store| refusal(&unserved(store)))
+        [None, Some(3), Some(6)].map(|store| refusal(&unserved(store)))
     );
     assert!(!production(&missing).exists());
     assert_eq!(
         (version(&production(&older)), version(&production(&newer))),
-        (2, 5)
+        (3, 6)
     );
 }
 
 /// A server in development refuses a store newer than the next version as `version`, before it listens, and leaves it as it is.
 ///
-/// Scenario: `migrate` makes development's store, its version is written as 5, and `serve` is started over it.
+/// Scenario: `migrate` makes development's store, its version is written as 6, and `serve` is started over it.
 ///
 /// Expected behavior:
-/// - the line of the refusal `version` of a server at 3 and a store at 5, nothing on standard error, and exit 4, `refused`;
-/// - the store stays at 5.
+/// - the line of the refusal `version` of a server at 4 and a store at 6, nothing on standard error, and exit 4, `refused`;
+/// - the store stays at 6.
 #[test]
 fn a_development_server_refuses_a_store_newer_than_the_next() {
     let at = folder("starting-development-newer");
     assert!(migrated_in(&at, &[]).status.success());
-    written(&development(&at), 5);
+    written(&development(&at), 6);
 
     let refused = refused_in(&at, &DEVELOPMENT);
 
-    assert_eq!(refused, refusal(&unserved(Some(5))));
-    assert_eq!(version(&development(&at)), 5);
+    assert_eq!(refused, refusal(&unserved(Some(6))));
+    assert_eq!(version(&development(&at)), 6);
 }
 
 /// A store that is no store, or that the system does not let the server write, is refused before the server listens, by its reason.
@@ -259,7 +256,7 @@ fn a_store_that_is_no_store_or_not_admitted_is_refused_before_listening() {
 
 /// `whoami` reads from the store the spaces in which something was deployed.
 ///
-/// Scenario: releases' tables are made in production's store, at version 1, as a build of releases' move alone made it, and a deployment is kept there in `north`; `migrate` moves the store to the server's version, 3, with runs' tables and the table of the store's runner; a server in production that lists the tests' credential as an admin in every space is started over it, and asked `whoami` with that credential.
+/// Scenario: releases' tables are made in production's store, at version 1, as a build of releases' move alone made it, and a deployment is kept there in `north` as that build kept one, its number alone; `migrate` moves the store to the server's version, 4, with runs' tables, the table of the store's runner and releases' tables that keep each deployment whole; a server in production that lists the tests' credential as an admin in every space is started over it, and asked `whoami` with that credential.
 ///
 /// Expected behavior:
 /// - it is answered with the listed principal, its role in `north`, and its role in every space.
@@ -270,18 +267,11 @@ fn whoami_reads_the_deployed_spaces_from_the_store() {
         data: production(&at),
     };
     let opened = store::migrate(&store, &[MAKE_TABLES], store::BUSY).unwrap();
-    let tables = Tables::new(opened.connection);
-    let north: Space = "north".parse().unwrap();
-    let kept = at_once(tables.keep(
-        &north,
-        &Deployment {
-            after: None,
-            live: Vec::new(),
-        },
-    ))
-    .unwrap();
-    assert!(kept.is_ok());
-    drop(tables);
+    opened
+        .connection
+        .execute_batch("INSERT INTO releases_deployments (space, number) VALUES ('north', 1);")
+        .unwrap();
+    drop(opened);
     assert!(migrated_in(&at, &["--config", EVERY]).status.success());
     let (_running, address) =
         Running::ready_in(&at, &["--config", EVERY, "--listen", "127.0.0.1:0"]);
@@ -306,8 +296,8 @@ fn whoami_reads_the_deployed_spaces_from_the_store() {
 ///
 /// Expected behavior:
 /// - nothing on standard error each time, and exit 4, `refused`;
-/// - standard output is the line of the refusal `listen_refused` of the address with `in_use` in development, and of the refusal `version` of a server at 3 with no store's version in production;
-/// - development's store is made, at version 3; no file is made in production.
+/// - standard output is the line of the refusal `listen_refused` of the address with `in_use` in development, and of the refusal `version` of a server at 4 with no store's version in production;
+/// - development's store is made, at version 4; no file is made in production.
 #[test]
 fn a_server_that_cannot_listen_has_taken_its_store_first() {
     let (_running, address) = Running::ready_given(&DEVELOPMENT);
@@ -324,7 +314,7 @@ fn a_server_that_cannot_listen_has_taken_its_store_first() {
     }));
     assert_eq!(in_development, unlistened);
     assert_eq!(in_production, refusal(&unserved(None)));
-    assert_eq!(version(&development(&made)), 3);
+    assert_eq!(version(&development(&made)), 4);
     assert!(!production(&missing).exists());
 }
 

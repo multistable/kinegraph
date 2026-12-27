@@ -6,13 +6,13 @@ use serde_json::{Value, json};
 use crate::refusals::refusals;
 use crate::values::{self, FIRST, SECOND, written};
 
-/// A `deploy` writes each workflow in the way that it is stated, and leaves out the manifests that it does not give.
+/// A `deploy` writes each workflow in the way that it is stated, and leaves out what it does not give.
 ///
-/// Scenario: a `deploy` that states one workflow by its document and gives no manifest, and one that also states a workflow by its name and a revision's text and gives one manifest, are written as JSON.
+/// Scenario: a `deploy` that states one workflow by its document and gives nothing else, and one that also states a workflow by its name and a revision's text and gives one manifest, `prune`, a label and evidence, are written as JSON.
 ///
 /// Expected behavior:
-/// - the first is `workflows`, one item that holds the document under `document`, and no `manifests`;
-/// - the second holds the document's item, then `name` and `revision` with the text as it was given, though it is written as no digest is, and the manifest under `manifests`.
+/// - the first is `workflows`, one item that holds the document under `document`, and no `manifests`, `prune`, `labels` or `evidence`;
+/// - the second holds the document's item, then `name` and `revision` with the text as it was given, though it is written as no digest is, the manifest under `manifests`, `prune` true, the label under `labels` and the evidence under `evidence`.
 #[test]
 fn a_deploy_writes_each_workflow_as_it_is_stated() {
     let document = Value::Object(values::document());
@@ -29,7 +29,76 @@ fn a_deploy_writes_each_workflow_as_it_is_stated() {
                 {"name": "orders", "revision": "sha256:NOT-A-DIGEST"},
             ],
             "manifests": [Value::Object(values::manifest())],
+            "prune": true,
+            "labels": {"commit": "4fc4313"},
+            "evidence": {"scenarios": [{"name": "refund", "passed": true}]},
         })
+    );
+}
+
+/// A deployment read back is written with its number, who made it and when, whether it pruned, its labels where it has any, its evidence where it was given one, and its changes, a retired one with no revision (API §7.2).
+///
+/// Scenario: a deployment with labels, evidence and a change of each kind, one with no label, no evidence and no change, and one given evidence of no member, are written as JSON.
+///
+/// Expected behavior:
+/// - the first holds every member, its changes `added` with its revision, `retired` with its workflow alone, and `changed` with `differs`;
+/// - the second leaves out `labels` and `evidence`, and writes `prune` false and an empty list of changes;
+/// - the third writes `evidence` as an empty object.
+#[test]
+fn a_deployment_read_back_writes_what_was_kept_and_leaves_out_what_it_has_none_of() {
+    assert_eq!(
+        values::deployment().map(|deployment| written(&deployment)),
+        Some(json!({
+            "number": 3,
+            "made_by": "listed:ci",
+            "made_at": "2026-12-27T09:30:00.5Z",
+            "prune": true,
+            "labels": {"commit": "4fc4313"},
+            "evidence": {"scenarios": [{"name": "refund", "passed": true}]},
+            "changes": [
+                {"change": "added", "workflow": "invoices", "revision": FIRST},
+                {"change": "retired", "workflow": "orders"},
+                {
+                    "change": "changed",
+                    "workflow": "refunds",
+                    "revision": SECOND,
+                    "differs": {"nodes": [], "fields": ["output"], "kinds": []},
+                },
+            ],
+        }))
+    );
+    let bare = json!({
+        "number": 1,
+        "made_by": "dev",
+        "made_at": "2026-12-27T09:30:00.5Z",
+        "prune": false,
+        "changes": [],
+    });
+    assert_eq!(written(&values::bare_deployment()), bare);
+    let mut with_empty = bare;
+    with_empty["evidence"] = json!({});
+    assert_eq!(written(&values::empty_evidence_deployment()), with_empty);
+}
+
+/// A plan is answered with the changes that its deployment would make, or with the refusal that it would get, each under its one member (API §7.2).
+///
+/// Scenario: a plan whose deployment would retire one workflow, and one whose deployment would be refused at its first stage, are written as JSON.
+///
+/// Expected behavior:
+/// - the first is `changes` alone, with the retired workflow;
+/// - the second is `refusal` alone, written as the refusal writes itself.
+#[test]
+fn a_plan_writes_its_changes_or_its_refusal() {
+    assert_eq!(
+        written(&values::plan_changes()),
+        json!({"changes": [{"change": "retired", "workflow": "orders"}]})
+    );
+    let refusal = refusals().into_iter().next().unwrap();
+    assert_eq!(
+        written(&kinegraph_releases::PlanReply::Refusal {
+            refusal: refusal.clone()
+        }),
+        json!({ "refusal": written(&refusal) })
     );
 }
 

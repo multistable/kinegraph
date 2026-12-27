@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-kept-deployments"
-description = "The port by which releases keeps the deployments of each space and the revisions that they made live, as the texts that were given, and the suite that each adapter passes."
+description = "The port by which releases keeps the deployments of each space, whole, and the revisions that they made live, as the texts that were given, and the suite that each adapter passes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,9 +13,10 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space's name; `deployments` a revision as it is kept; `graphs` a
-# workflow's name and a digest; `releases` a workflow as `workflows` lists it. The suite
-# names the revisions that it keeps by `check`'s digest (deployments §1), and writes their
-# texts from `serde_json`'s values.
+# workflow's name, a digest and an instant; `releases` a workflow as `workflows` lists it, a
+# deployment's labels, its changes, and the deployment as it is read back; `serde_json` its
+# evidence. The suite names the revisions that it keeps by `check`'s digest (deployments §1),
+# and writes their texts from `serde_json`'s values.
 [dependencies]
 access.workspace = true
 check.workspace = true

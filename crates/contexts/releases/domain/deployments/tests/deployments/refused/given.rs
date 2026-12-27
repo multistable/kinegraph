@@ -3,7 +3,7 @@
 
 use check::{check_manifest, parse};
 use graphs::KindAndVersion;
-use kinegraph_deployments::Given;
+use kinegraph_deployments::{Given, Prune};
 use releases::{GivenReason, Refusal};
 use serde_json::{Value, json};
 
@@ -77,6 +77,7 @@ fn a_digest_that_names_no_kept_revision_of_its_workflow_is_digest_unknown() {
             by_digest("audit", orders.digest.as_str()),
         ],
         manifests: Vec::new(),
+        prune: Prune::Leave,
     };
 
     let refused = judged(&stated, &[orders]);

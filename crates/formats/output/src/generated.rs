@@ -8,8 +8,13 @@
 mod calls;
 pub(crate) mod most;
 
-use calls::{DEPLOY_SENT, DeployCall, ReadCall, StartCall, WORKER_SENT, WorkerCalls};
-pub use calls::{deploy_schema, read_schema, start_schema, worker_schema};
+use calls::{
+    DEPLOY_SENT, DEPLOYMENT_SENT, DeployCall, DeploymentCall, PLAN_SENT, PlanCall, ReadCall,
+    StartCall, WORKER_SENT, WorkerCalls,
+};
+pub use calls::{
+    deploy_schema, deployment_schema, plan_schema, read_schema, start_schema, worker_schema,
+};
 
 use std::borrow::Cow;
 
@@ -24,7 +29,7 @@ use serde_json::{Map, Value, json};
 use crate::open::opened;
 use crate::{
     Checked, Described, LeafDescription, Line, Listing, Migrated, NoneFailed, Problem, Program,
-    ReadResult, Reasons, RuleItem, Version,
+    ReadResult, Reasons, RuleItem, Tested, Version,
 };
 
 /// A file that is written from a type.
@@ -107,6 +112,11 @@ pub(crate) fn replies() -> Vec<Reply> {
             DEPLOY_SENT,
         ),
         reply(
+            "contracts/schemas/deployment.v1.json",
+            read_past(&schema::<DeploymentCall>(), DEPLOYMENT_SENT),
+            DEPLOYMENT_SENT,
+        ),
+        reply(
             "contracts/schemas/describe.v1.json",
             schema::<Program>(),
             &[],
@@ -125,6 +135,11 @@ pub(crate) fn replies() -> Vec<Reply> {
             "contracts/schemas/line.v1.json",
             read_past(&schema::<Line>(), &[]),
             &[],
+        ),
+        reply(
+            "contracts/schemas/plan.v1.json",
+            read_past(&schema::<PlanCall>(), PLAN_SENT),
+            PLAN_SENT,
         ),
         reply(
             "contracts/schemas/problem.v1.json",
@@ -211,11 +226,12 @@ impl JsonSchema for Results {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); and `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10). A result is judged by the definition of its own; any of them passes this one.",
+            "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Tested`, what `test` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); and `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10). A result is judged by the definition of its own; any of them passes this one.",
             "anyOf": [
                 generator.subschema_for::<Version>(),
                 generator.subschema_for::<Listing>(),
                 generator.subschema_for::<Checked>(),
+                generator.subschema_for::<Tested>(),
                 generator.subschema_for::<Migrated>(),
                 generator.subschema_for::<ReadResult>(),
             ],

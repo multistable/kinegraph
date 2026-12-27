@@ -7,7 +7,7 @@ use std::num::NonZeroU64;
 use access::Whoami;
 use kinegraph_output::{
     Checked, CutRecord, CutRun, Described, FirstWord, Group, LeafResult, Listing, Migrated,
-    NoneFailed, Program, ReadResult, Version, generated,
+    NoneFailed, Program, ReadResult, Tested, Version, generated,
 };
 use serde_json::{Value, json};
 
@@ -37,13 +37,13 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
 /// - each value passes its schema;
 /// - a cut record with no `counts`, or with a count that is a text, does not pass what `runs read` names;
-/// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, and a count of documents that is a text does not pass what `check` names, so the names are not judged by a schema that takes anything.
+/// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, and a count of documents that is a text does not pass what `check` names, nor a count of scenarios that is a text what `test` names, so the names are not judged by a schema that takes anything.
 #[test]
 fn each_leaf_result_names_a_published_schema() {
     let reply = Whoami::Development {
@@ -73,6 +73,7 @@ fn each_leaf_result_names_a_published_schema() {
             found: None,
         }),
         named(&Checked { documents: 2 }),
+        named(&Tested { passed: 2 }),
     ]
     .into_iter()
     .chain(crate::client_values::start_replies().iter().map(named))
@@ -93,6 +94,10 @@ fn each_leaf_result_names_a_published_schema() {
     );
     assert_ne!(
         complaints_of_named(Checked::SCHEMA, &json!({"documents": "2"})),
+        Ok(Vec::new())
+    );
+    assert_ne!(
+        complaints_of_named(Tested::SCHEMA, &json!({"passed": "2"})),
         Ok(Vec::new())
     );
     for unlike in [

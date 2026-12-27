@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The schemas of runs' calls `start` and `read`, of the worker's three calls, and of releases' call `deploy`: the types from which [`generated`](crate::generated) writes their files, with the definitions of each that a client sends, and each file's schema as it states it, opened as `generated` writes it, so that whatever holds a call's body to its schema holds it to exactly what its file states.
+//! The schemas of runs' calls `start` and `read`, of the worker's three calls, and of releases' calls `deploy`, `plan` and `deployment`: the types from which [`generated`](crate::generated) writes their files, with the definitions of each that a client sends, and each file's schema as it states it, opened as `generated` writes it, so that whatever holds a call's body to its schema holds it to exactly what its file states.
 
 use std::borrow::Cow;
 
-use releases::{Deploy, DeployReply};
+use releases::{Deploy, DeployReply, Deployment, DeploymentBody, PlanReply};
 use runs::{
     Beat, BeatReplyRead, Read, ReadReply, SecretNotFound, Settle, SettleReplyRead, Start,
     StartReply, Take, TakeReply, Violation,
@@ -78,6 +78,38 @@ pub fn deploy_schema() -> Value {
     published("contracts/schemas/deploy.v1.json")
 }
 
+/// Returns the schema of releases' call `plan` (API §7.2, deployments §6), as JSON: the one from which `contracts/schemas/plan.v1.json` is written, opened, its body under `$defs/Deploy`, the body of `deploy`, which is what a deployment is given, with the two ways of stating a workflow under `$defs/StatedWorkflow`, and its reply under `$defs/PlanReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::plan_schema;
+///
+/// let schema = plan_schema();
+/// assert_eq!(schema["$defs"]["Deploy"]["additionalProperties"], false);
+/// assert_eq!(schema["$defs"]["PlanReply"]["anyOf"].as_array().map(Vec::len), Some(2));
+/// ```
+#[must_use]
+pub fn plan_schema() -> Value {
+    published("contracts/schemas/plan.v1.json")
+}
+
+/// Returns the schema of releases' call `deployment` (API §7.2), as JSON: the one from which `contracts/schemas/deployment.v1.json` is written, opened, its body under `$defs/DeploymentBody` as its type gives it and its reply under `$defs/Deployment`, so that whatever holds a body to its schema holds it to exactly what the file states.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::deployment_schema;
+///
+/// let schema = deployment_schema();
+/// assert_eq!(schema["$defs"]["DeploymentBody"]["additionalProperties"], false);
+/// assert_eq!(schema["$defs"]["DeploymentBody"]["required"], serde_json::json!(["number"]));
+/// ```
+#[must_use]
+pub fn deployment_schema() -> Value {
+    published("contracts/schemas/deployment.v1.json")
+}
+
 /// Returns the schema of the reply whose file is `path`, opened as [`generated`](crate::generated) writes it, as JSON; null where no reply's file is `path`, which each caller here names.
 fn published(path: &str) -> Value {
     (replies().into_iter())
@@ -88,6 +120,12 @@ fn published(path: &str) -> Value {
 
 /// The definitions of `deploy`'s file that a client sends, which stay as they are: the body, and the two ways in which it states a workflow.
 pub(super) const DEPLOY_SENT: &[&str] = &["Deploy", "StatedWorkflow"];
+
+/// The definitions of `plan`'s file that a client sends, which stay as they are: the body, which is `deploy`'s, and the two ways in which it states a workflow.
+pub(super) const PLAN_SENT: &[&str] = &["Deploy", "StatedWorkflow"];
+
+/// The definitions of `deployment`'s file that a client sends, which stay as they are: the body.
+pub(super) const DEPLOYMENT_SENT: &[&str] = &["DeploymentBody"];
 
 /// The definitions of the worker's file that a worker sends, which stay as they are: the three bodies, each with the objects that only they hold, and the details that a library writes as a failure's, which the engine judges (errors §3.1, §4).
 pub(super) const WORKER_SENT: &[&str] = &[
@@ -162,6 +200,44 @@ impl JsonSchema for DeployCall {
             "anyOf": [
                 generator.subschema_for::<Deploy>(),
                 generator.subschema_for::<DeployReply>(),
+            ],
+        })
+    }
+}
+
+/// The call `plan` of releases (API §7.2), which one file states, as `deploy`'s file states that call: its body, which is `deploy`'s, and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+pub(super) struct PlanCall;
+
+impl JsonSchema for PlanCall {
+    fn schema_name() -> Cow<'static, str> {
+        "PlanCall".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The call `plan` of releases (API §7.2; deployments §6): its body, `Deploy`, which is what a deployment is given, as `deploy` takes it, and its reply, `PlanReply`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A body holds no member that the call does not take (API §1). A reply holds `changes`, those that the deployment would make, or `refusal`, the one that it would get, written as `deployment_refused`'s details are (`problem.v1.json`), and is told apart by which it holds.",
+            "anyOf": [
+                generator.subschema_for::<Deploy>(),
+                generator.subschema_for::<PlanReply>(),
+            ],
+        })
+    }
+}
+
+/// The call `deployment` of releases (API §7.2), which one file states: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+pub(super) struct DeploymentCall;
+
+impl JsonSchema for DeploymentCall {
+    fn schema_name() -> Cow<'static, str> {
+        "DeploymentCall".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The call `deployment` of releases (API §7.2; deployments §5, §7): its body, `DeploymentBody`, and its reply, `Deployment`, the deployment whole, with its evidence, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A body holds no member that the call does not take (API §1); a reply's object takes a member that it does not state, which a client reads past (API §9).",
+            "anyOf": [
+                generator.subschema_for::<DeploymentBody>(),
+                generator.subschema_for::<Deployment>(),
             ],
         })
     }

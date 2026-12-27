@@ -15,16 +15,14 @@ workspace = true
 # `requests` gives a call's statement, a reply, a problem, and the reader of a body that holds
 # it to its call's definition and reads it by its type; `access` a space and a permission;
 # `principals` the principal that asks; `output` the context, a refusal and the calls'
-# published schemas, of which `validator` is the type of a definition read once; `pointer`
-# and `found` say where a label's text is past its bound and what is there; `runs` the
-# bodies and a label's bound; `starting` the use cases, the map of checked graphs and the
-# waiters; `kept-runs`, `kept-deployments` and `runner` the ports that the use cases ask,
-# and the clock; `listen` the count of requests held open; hyper's types and
-# `http-body-util` a reply; `serde_json` a body, and the reply of `read` as the bytes that
+# published schemas, of which `validator` is the type of a definition read once, and the
+# details of a label's text past its bound; `runs` the bodies; `starting` the use cases,
+# the map of checked graphs and the waiters; `kept-runs`, `kept-deployments` and `runner`
+# the ports that the use cases ask, and the clock; `listen` the count of requests held
+# open; hyper's types and `http-body-util` a reply; `serde_json` a body, and the reply of `read` as the bytes that
 # it is (`raw_value`); and `log` the server's lines.
 [dependencies]
 access.workspace = true
-found.workspace = true
 http-body-util.workspace = true
 hyper = { version = "1.12.0", default-features = false }
 kept-deployments.workspace = true
@@ -32,7 +30,6 @@ kept-runs.workspace = true
 listen.workspace = true
 log.workspace = true
 output.workspace = true
-pointer.workspace = true
 principals.workspace = true
 requests.workspace = true
 runner.workspace = true

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use graphs::KindAndVersion;
 use json_strategies::{twins, values};
-use kinegraph_deployments::{Live, Revision, make};
+use kinegraph_deployments::{Live, Prune, Revision, make};
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::sample::Index;
@@ -68,7 +68,7 @@ fn a_digest_is_one_revision() {
                 let second = written(&paying("refunds", &other).to_string(), &[manifest]);
                 prop_assert_eq!(first.digest(), second.digest());
                 prop_assert!(
-                    make(&Live::new([first.clone()]), [second])
+                    make(&Live::new([first.clone()]), [second], Prune::Leave)
                         .unwrap()
                         .changes()
                         .is_empty()
@@ -76,7 +76,7 @@ fn a_digest_is_one_revision() {
                 if described != again {
                     let changed = revision(&paying("refunds", &other), &[pay(&again)]);
                     prop_assert_ne!(first.digest(), changed.digest());
-                    let made = make(&Live::new([first]), [changed]).unwrap();
+                    let made = make(&Live::new([first]), [changed], Prune::Leave).unwrap();
                     let kinds = match made.changes() {
                         [
                             Change::Changed {
@@ -90,7 +90,8 @@ fn a_digest_is_one_revision() {
                             Change::Added {
                                 workflow: _,
                                 revision: _,
-                            },
+                            }
+                            | Change::Retired { workflow: _ },
                             ..,
                         ]
                         | [
@@ -120,25 +121,27 @@ fn a_digest_is_one_revision() {
 
 /// D5, twice is once: a deployment made again over the space that it left makes no change, and leaves what is live as it was.
 ///
-/// Scenario: generated spaces of what is live, and generated deployments that each state some of the workflows `a`, `b` and `c`, among them at times a revision of the space again; a revision names no kind, one, two kinds, or two versions of one. Each deployment is made over its space, then made again over what it left, its revisions checked anew from the same documents and manifests.
+/// Scenario: generated spaces of what is live, and generated deployments that each state some of the workflows `a`, `b` and `c`, among them at times a revision of the space again, and that prune or do not; a revision names no kind, one, two kinds, or two versions of one. Each deployment is made over its space, then made again over what it left, its revisions checked anew from the same documents and manifests.
 ///
 /// Expected behavior:
 /// - made again, it makes no change and makes nothing live;
 /// - what is live after it is what was live after the first, revision by revision, by their digests;
-/// - each revision stated is live after the first, by its workflow, of the last stated of each.
+/// - each revision stated is live after the first, by its workflow, of the last stated of each;
+/// - where it prunes, nothing that it does not state is live after the first.
 #[test]
 fn twice_is_once() {
     TestRunner::default()
         .run(
-            &(specs(), specs(), vec(any::<Index>(), 0..3)),
-            |(space, mut stated, again)| {
+            &(specs(), specs(), vec(any::<Index>(), 0..3), any::<bool>()),
+            |(space, mut stated, again, prunes)| {
+                let prune = if prunes { Prune::Retire } else { Prune::Leave };
                 if !space.is_empty() {
                     for index in again {
                         stated.push(space[index.index(space.len())].clone());
                     }
                 }
-                let made = make(&Live::new(built(&space)), built(&stated)).unwrap();
-                let twice = make(made.live(), built(&stated)).unwrap();
+                let made = make(&Live::new(built(&space)), built(&stated), prune).unwrap();
+                let twice = make(made.live(), built(&stated), prune).unwrap();
                 prop_assert!(twice.changes().is_empty());
                 prop_assert!(twice.revisions().is_empty());
                 let digests = |live: &Live| -> Vec<(String, String)> {
@@ -152,6 +155,12 @@ fn twice_is_once() {
                 let last: BTreeMap<String, Revision> = (built(&stated).into_iter())
                     .map(|revision| (revision.workflow().as_str().to_owned(), revision))
                     .collect();
+                if prunes {
+                    let live: Vec<String> = (made.live().revisions())
+                        .map(|(workflow, _)| workflow.as_str().to_owned())
+                        .collect();
+                    prop_assert_eq!(live, last.keys().cloned().collect::<Vec<_>>());
+                }
                 for (name, revision) in last {
                     prop_assert_eq!(
                         made.live().digest(revision.workflow()),
