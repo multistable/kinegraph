@@ -6,11 +6,13 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use output::{Layer, ProgramRefusal, SettingRefusal, SettingsRefused};
 use serde_json::{Value, json};
 
 use crate::dev_process::{DevProcess, NAMESPACE, free_port};
 use crate::running::{END, PATIENCE, Running, posted, sent, within};
 use crate::shared::folder;
+use crate::starting::{refused_in, said_of};
 
 /// How long a held read of the tests waits for a change: a minute, past the tests' patience, so that one answered within that patience was woken.
 const A_MINUTE: u64 = 60;
@@ -306,4 +308,38 @@ fn a_server_whose_worker_of_temporal_s_is_refused_ends_and_says_why() {
         "kinegraph describe serve"
     );
     assert_eq!(ended.and_then(|status| status.code()), Some(4));
+}
+
+/// A server given an address of Temporal's of which no URL can be written does not start: its settings refuse the address, as every setting that does not pass is refused, before the store is reached (settings §4, command line §5).
+///
+/// Scenario: in a folder of its own, a server in development is given settings that name the Temporal runner reached at `999.0.0.1:7233`, whose host the URL standard reads as an IPv4 address out of range.
+///
+/// Expected behavior:
+/// - its one line is `settings_refused` of one setting, `runner.temporal.address` from the file, with the change that a host and a port need, followed by the descriptions of `serve` and of the program;
+/// - nothing on standard error, and exit 6, `invalid_input`;
+/// - the folder holds the settings' file alone: no store was made.
+///
+/// It breaks where the settings take the address, and the runner then refuses it: the server says one line on standard error and exits 1, with its store made.
+#[test]
+fn a_server_given_an_address_of_which_no_url_can_be_written_is_refused_by_its_settings() {
+    let at = folder("temporal-no-url");
+    let settings = temporal_settings(&at, "", "999.0.0.1:7233", NAMESPACE);
+
+    let refused = refused_in(&at, &["--config", settings.to_str().unwrap()]);
+
+    let change =
+        "Write `runner.temporal.address` in the file as a host and a port, as `127.0.0.1:7233`.";
+    let refusal = ProgramRefusal::SettingsRefused(SettingsRefused {
+        count: 1,
+        settings: vec![SettingRefusal::new(
+            "runner.temporal.address",
+            Layer::File,
+            change.to_owned(),
+        )],
+    });
+    assert_eq!(refused, said_of(&refusal, 6));
+    let held: Vec<_> = (fs::read_dir(&at).unwrap())
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(held, ["temporal.toml"]);
 }

@@ -138,7 +138,7 @@ impl fmt::Display for Failed {
             ),
             Self::Unrun(error) => write!(formatter, "cannot run a server: {error}"),
             Self::NotAnAddress => formatter.write_str(
-                "cannot serve runs on Temporal: no URL can be written of `runner.temporal.address`: give it a host and a port",
+                "cannot serve runs on Temporal: no URL can be written of the address that `runner.temporal.address` gives",
             ),
         }
     }
