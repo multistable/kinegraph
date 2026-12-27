@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! runs' tables: each is named for runs, and each refuses what its types, checks and keys do not admit, and nothing more; and, in `runner`, the table of the store's runner, as its move makes it and a server writes it.
+//! runs' tables: each is named for runs, and each refuses what its types, checks and keys do not admit, and nothing more; and, in `runner`, the table of the store's runner, as its move makes it and a server writes it, and in `runner_read`, as a server reads it before it opens the store with its settings.
 
 use at_once::at_once;
 use kept_runs::{Keep, KeptRuns};
@@ -10,6 +10,7 @@ use crate::files::{MOVES, in_memory};
 use crate::made::{key, orders, shop, start};
 
 mod runner;
+mod runner_read;
 
 /// An instant as a statement compares it, with nine digits of a fraction.
 const COMPARED: &str = "2026-12-23T12:00:00.000000000Z";
