@@ -66,16 +66,14 @@ impl fmt::Display for NotTested {
                 write!(
                     formatter,
                     "the scenario `{}` is not rehearsed, since it holds what this build does not carry out: ",
-                    escaped(&file.to_string_lossy())
+                    file.display()
                 )?;
                 for (index, thing) in things.iter().enumerate() {
                     if index > 0 {
                         formatter.write_str("; ")?;
                     }
                     match thing {
-                        Uncarried::Graph(thing) => {
-                            formatter.write_str(&escaped(&thing.to_string()))?;
-                        }
+                        Uncarried::Graph(thing) => write!(formatter, "{thing}")?,
                         Uncarried::Arrival { at } => write!(formatter, "the arrival at `{at}`")?,
                     }
                 }
@@ -83,27 +81,43 @@ impl fmt::Display for NotTested {
             }
             Self::Fault { file, fault } => write!(
                 formatter,
-                "the program met a fault of its own as it read or rehearsed the scenario `{}`: {fault:?}",
-                escaped(&file.to_string_lossy())
+                "the program met a fault of its own as it read or rehearsed the scenario `{}`: {}",
+                file.display(),
+                Said(fault)
             ),
         }
     }
 }
 
-impl std::error::Error for NotTested {}
+/// What the log says of a fault of the program's own: its case in fixed words, with the node that it names, and never a text that another part of the program or a library wrote (security §4).
+struct Said<'f>(&'f Fault);
 
-/// Returns `text` with each control character written as its escape, as `\n` for a line feed, so that what [`NotTested`] says stays one line whatever a scenario's file is named, and whatever a key of a document that a place in it names holds. The tree writes no other path on standard error, so it has no other way to write one.
-fn escaped(text: &str) -> String {
-    let mut said = String::with_capacity(text.len());
-    for character in text.chars() {
-        if character.is_control() {
-            said.extend(character.escape_default());
-        } else {
-            said.push(character);
+impl fmt::Display for Said<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Fault::SchemaUnread(_) => formatter.write_str("the scenario's schema was not read"),
+            Fault::NotReadByItsType(_) => {
+                formatter.write_str("a scenario that passes its schema was not read by its type")
+            }
+            Fault::NotMade(_) => formatter.write_str("an error that the engine makes was not made"),
+            Fault::NotItsRevision => {
+                formatter.write_str("the revision did not take its document's graph")
+            }
+            Fault::LeftOut => formatter.write_str("a word for a field left out was not read"),
+            Fault::NotApplied(_) => formatter.write_str("the machine did not apply an occurrence"),
+            Fault::NoAnswer { node } => {
+                write!(
+                    formatter,
+                    "the stand-in of the node `{}` holds no answer",
+                    node.0
+                )
+            }
+            Fault::NothingDue => formatter.write_str("the run is live and nothing more is due"),
         }
     }
-    said
 }
+
+impl std::error::Error for NotTested {}
 
 /// Returns what the leaf's description is made from.
 pub(crate) fn described() -> Fields {

@@ -37,6 +37,8 @@ mod kept_texts;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
+mod logging;
+#[cfg(test)]
 mod migrating;
 #[cfg(test)]
 #[path = "authoring/rehearsing.rs"]

@@ -116,11 +116,11 @@ pub(crate) enum Unserved {
     Failed(Failed),
 }
 
-/// A failure of a server to listen or to run that no reason of the command line names: it is said on standard error alone.
+/// A failure of a server to listen or to run that no reason of the command line names: it is said in the log alone, the system's error by its kind.
 #[derive(Debug)]
 pub(crate) enum Failed {
     /// The system refuses the address for a cause that `listen_refused` does not name.
-    Refused(SocketAddr, io::Error),
+    Refused(io::Error),
     /// The system does not give what a server runs on.
     Unrun(io::Error),
     /// No URL can be written of the address of Temporal's that the settings give.
@@ -135,11 +135,14 @@ const fn unrun(error: io::Error) -> Unserved {
 impl fmt::Display for Failed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Refused(address, error) => write!(
+            Self::Refused(error) => write!(
                 formatter,
-                "cannot listen on {address}: {error}: give another address with `--listen <address>:<port>`"
+                "cannot listen on the address that `listen` gives: {}: give another address with `--listen <address>:<port>`",
+                cli_log::kind_of(error)
             ),
-            Self::Unrun(error) => write!(formatter, "cannot run a server: {error}"),
+            Self::Unrun(error) => {
+                write!(formatter, "cannot run a server: {}", cli_log::kind_of(error))
+            }
             Self::NotAnAddress => formatter.write_str(
                 "cannot serve runs on Temporal: no URL can be written of the address that `runner.temporal.address` gives",
             ),
@@ -155,7 +158,7 @@ fn unlistened(address: SocketAddr, error: io::Error) -> Unserved {
         (ErrorKind::AddrNotAvailable, ListenWhy::NotAssigned),
     ];
     let Some((_, why)) = (causes.into_iter()).find(|(kind, _)| *kind == error.kind()) else {
-        return Unserved::Failed(Failed::Refused(address, error));
+        return Unserved::Failed(Failed::Refused(error));
     };
     Unserved::Listen(ProgramRefusal::ListenRefused(ListenRefused {
         listen: address.to_string(),
@@ -400,7 +403,7 @@ mod tests {
     ///
     /// Expected behavior:
     /// - the first three are `listen_refused` of `127.0.0.1:80`, with `in_use`, `not_permitted` and `not_assigned`;
-    /// - `Other` is the system's refusal of that address, with its kind.
+    /// - `Other` is the system's refusal, with its kind.
     #[test]
     fn each_cause_of_an_address_refused_is_its_word_and_any_other_the_system_s() {
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, 80));
@@ -408,9 +411,9 @@ mod tests {
             Unserved::Listen(ProgramRefusal::ListenRefused(ListenRefused { listen, why })) => {
                 Ok((listen, why))
             }
-            Unserved::Failed(Failed::Refused(refused, error)) => Err((refused, error.kind())),
+            Unserved::Failed(Failed::Refused(error)) => Err(error.kind()),
             Unserved::Listen(_) | Unserved::Failed(Failed::Unrun(_) | Failed::NotAnAddress) => {
-                Err((address, ErrorKind::Unsupported))
+                Err(ErrorKind::Unsupported)
             }
         };
 
@@ -429,7 +432,7 @@ mod tests {
                 Ok((listen.clone(), ListenWhy::InUse)),
                 Ok((listen.clone(), ListenWhy::NotPermitted)),
                 Ok((listen, ListenWhy::NotAssigned)),
-                Err((address, ErrorKind::Other)),
+                Err(ErrorKind::Other),
             ]
         );
     }
