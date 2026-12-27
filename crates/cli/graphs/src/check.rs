@@ -24,6 +24,9 @@ pub(crate) const PATH: &str = "check";
 /// How a document's name ends, by which the leaf takes it from a folder (project §1).
 const ENDING: &str = ".workflow.json";
 
+/// The kind of the trigger that takes a start by name (starts §1).
+const ON_START: &str = "on_start";
+
 /// How long the leaf may take, in whole seconds: it reads its files and checks them, and asks nothing.
 const TIMEOUT: NonZeroU32 = match NonZeroU32::new(60) {
     Some(seconds) => seconds,
@@ -111,6 +114,8 @@ pub struct CheckedFolder {
     pub documents: Vec<Map<String, Value>>,
     /// The manifests of the kinds that the documents name and that are not kinegraph's own, each once, as the folder's own lock file writes it, in the order in which the documents name them, and of one document by kind and then by version; a kind that the folder's lock file does not hold has none.
     pub manifests: Vec<Map<String, Value>>,
+    /// The name of the workflow of the first document, in the order of the files' names, that has exactly one trigger that takes a start by name, `on_start` (starts §1); none where no document's has.
+    pub started: Option<String>,
 }
 
 /// What the check of some paths made, none of which it refused.
@@ -175,6 +180,10 @@ pub fn checked_folder(folder: &Path) -> Result<CheckedFolder, ProgramRefusal> {
         manifests: (named.into_iter())
             .map(|manifest| manifest.written().clone())
             .collect(),
+        started: (graphs.iter())
+            .map(|(_, graph)| graph)
+            .find(|graph| graph.triggers().filter(|node| node.kind().0 == ON_START).count() == 1)
+            .map(|graph| graph.name().as_str().to_owned()),
     })
 }
 

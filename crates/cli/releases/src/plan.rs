@@ -65,12 +65,7 @@ pub(crate) async fn ran(
     let reply = client
         .call(Context::Releases, "plan", &stated.body, 0)
         .await?;
-    if let Some(refusal) = reply.get("refusal") {
-        return Err(refused(refusal));
-    }
-    if !reply.get("changes").is_some_and(Value::is_array) {
-        return Err(reply_unread(Some(200)));
-    }
+    let reply = planned(reply)?;
     let given = |member| words.contains_key(member);
     let next_actions = match &stated.folder {
         Some(folder) if !given("labels") && !given("revision") => {
@@ -87,6 +82,21 @@ pub(crate) async fn ran(
         result,
         next_actions,
     })
+}
+
+/// Returns `reply`, the reply of `plan`, where it holds `changes` (API §7.2).
+///
+/// # Errors
+///
+/// `deployment_refused`, as [`refused`] makes it, of a plan that holds `refusal`; and `reply_unread` of a reply that holds neither.
+pub fn planned(reply: Map<String, Value>) -> Result<Map<String, Value>, Box<Met>> {
+    if let Some(refusal) = reply.get("refusal") {
+        return Err(refused(refusal));
+    }
+    if !reply.get("changes").is_some_and(Value::is_array) {
+        return Err(reply_unread(Some(200)));
+    }
+    Ok(reply)
 }
 
 /// Returns the refusal of a plan that holds `refusal`: the problem `deployment_refused`, whose details are the refusal, as the server writes it where `deploy` of the same is refused (API §4, §7.2).

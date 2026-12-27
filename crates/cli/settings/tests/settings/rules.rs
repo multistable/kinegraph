@@ -3,7 +3,7 @@
 
 use kinegraph_settings::{Layer, Mode};
 
-use crate::given::{CREDENTIAL, SQLITE, named, refused, settings};
+use crate::given::{CREDENTIAL, SQLITE, in_development, named, refused, settings};
 
 /// A server in development listens on `127.0.0.1` or `::1` alone: on any other address, another machine would be given the development identity.
 ///
@@ -149,4 +149,40 @@ fn settings_with_several_faults_are_refused_with_every_one() {
         ]
         .map(|(setting, layer)| (setting.to_owned(), layer))
     );
+}
+
+/// A start that serves in development alone refuses `production` among every refusal that it finds, as `mode`'s, and reads the other settings as in development, since the mode that it refuses is not taken.
+///
+/// Scenario: a start that serves in development alone, as `dev` does, is given `--mode production`; then a file with a key that no setting names and `mode = "production"`, beside `KINEGRAPH_ADDRESS` with a path; then `mode = "development"` in the file.
+///
+/// Expected behavior:
+/// - the first is refused once, as `mode` from the option, with the change that it needs;
+/// - the second is refused three times, the key, `mode` from the file and `address` from the variable, and neither `store.kind` nor a want of credentials, which production would ask;
+/// - the third is read, in development.
+#[test]
+fn a_start_in_development_alone_refuses_production_among_every_refusal() {
+    let change = "Leave `mode` out, or set it to `development`: `dev` serves on this machine alone, as the development identity.";
+
+    let production = in_development(None, &[("--mode", "production")], &[]);
+    let several = in_development(
+        Some("moed = 1\nmode = \"production\""),
+        &[],
+        &[("KINEGRAPH_ADDRESS", "https://kinegraph.example.com/")],
+    );
+    let development = in_development(Some("mode = \"development\""), &[], &[]);
+
+    assert_eq!(
+        refused(production),
+        [("mode".to_owned(), Layer::Option, change.to_owned())]
+    );
+    assert_eq!(
+        named(several),
+        [
+            ("moed", Layer::File),
+            ("mode", Layer::File),
+            ("address", Layer::Variable),
+        ]
+        .map(|(setting, layer)| (setting.to_owned(), layer))
+    );
+    assert_eq!(development.unwrap().mode(), Mode::Development);
 }

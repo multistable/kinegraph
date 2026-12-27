@@ -110,6 +110,11 @@ impl Patience {
         true
     }
 
+    /// Ends the program that is running outright, as when the time is up, and starts none more: what a leaf that is told to end asks. It is heard as having not ended in its time.
+    pub fn give_up(&self) {
+        up(&self.told);
+    }
+
     /// Tells nothing more to the program that was running.
     fn ended(&self) {
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
@@ -122,6 +127,11 @@ fn waited(ended: &Receiver<()>, time: Duration, told: &Mutex<Told>) {
     if !matches!(ended.recv_timeout(time), Err(RecvTimeoutError::Timeout)) {
         return;
     }
+    up(told);
+}
+
+/// Marks the time up, and tells the program that is running.
+fn up(told: &Mutex<Told>) {
     let mut told = told.lock().unwrap_or_else(PoisonError::into_inner);
     told.up = true;
     if let Some(running) = &told.running {
@@ -154,6 +164,16 @@ pub fn heard(
 
 /// Returns the program that `command`, with `added` after its words, starts in `folder`; none where the system does not start it, or `command` is empty.
 fn started(folder: &Path, command: &[String], added: &[&str]) -> Option<Child> {
+    program(folder, command, added)?
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()
+}
+
+/// Returns what starts the program of `command`, with `added` after its words, in the project's folder `folder`: with no shell, standard input closed and the environment as it is, the system finding it by its first word, and a first word that holds a path separator and is not absolute read from `folder`; none where `command` is empty. The leaf that starts it says what becomes of its two streams.
+#[must_use]
+pub fn program(folder: &Path, command: &[String], added: &[&str]) -> Option<Command> {
     let (first, rest) = command.split_first()?;
     let program = PathBuf::from(first);
     let program = if first.chars().any(is_separator) && !program.is_absolute() {
@@ -161,15 +181,13 @@ fn started(folder: &Path, command: &[String], added: &[&str]) -> Option<Child> {
     } else {
         program
     };
-    Command::new(program)
+    let mut started = Command::new(program);
+    started
         .args(rest)
         .args(added)
         .current_dir(folder)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .ok()
+        .stdin(Stdio::null());
+    Some(started)
 }
 
 /// Returns what `child` gave, heard on `from`, to which its streams' readers and the patience send by `to`, of its standard output as far as `bound` bytes and one more.

@@ -7,6 +7,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use cli_client::{Files, Met, Object, Unnamed};
+use cli_graphs::CheckedFolder;
 use cli_rehearsals::NotTested;
 use cli_runtime::{Expected, one_folder};
 use output::{ProgramReason, Reason};
@@ -108,17 +109,21 @@ pub(crate) async fn stated(
     } else {
         Some(one_folder(named.map(Path::new), files.folder).map_err(program)?)
     };
-    let mut workflows = Vec::new();
-    let mut manifests = Vec::new();
-    if let Some(folder) = &folder {
-        let checked = off_task(folder, cli_graphs::checked_folder)
-            .await?
-            .map_err(program)?;
-        workflows
-            .extend((checked.documents.into_iter()).map(|document| json!({"document": document})));
-        manifests = checked.manifests;
+    let checked = match &folder {
+        Some(folder) => Some(
+            off_task(folder, cli_graphs::checked_folder)
+                .await?
+                .map_err(program)?,
+        ),
+        None => None,
+    };
+    let mut body = folder_body(checked);
+    if words.get("prune").and_then(Value::as_bool) == Some(true) {
+        body.insert("prune".to_owned(), Value::Bool(true));
     }
-    workflows.extend(revisions);
+    if let Some(Value::Array(workflows)) = body.get_mut("workflows") {
+        workflows.extend(revisions);
+    }
     let evidence = match (evidence, &folder) {
         (Evidence::Given(object), _) => {
             Some(object.read("evidence", files).await.map_err(program)?)
@@ -126,15 +131,6 @@ pub(crate) async fn stated(
         (Evidence::Rehearsed, Some(folder)) => Some(rehearsed(folder).await?),
         (Evidence::Rehearsed, None) => None,
     };
-    let mut body = Map::new();
-    body.insert("workflows".to_owned(), Value::Array(workflows));
-    if !manifests.is_empty() {
-        let manifests = manifests.into_iter().map(Value::Object).collect();
-        body.insert("manifests".to_owned(), Value::Array(manifests));
-    }
-    if words.get("prune").and_then(Value::as_bool) == Some(true) {
-        body.insert("prune".to_owned(), Value::Bool(true));
-    }
     if let Some(labels) = words.get("labels").and_then(Value::as_str) {
         let object = Object::of("labels", labels).map_err(program)?;
         let labels = object.read("labels", files).await.map_err(program)?;
@@ -144,6 +140,23 @@ pub(crate) async fn stated(
         body.insert("evidence".to_owned(), Value::Object(evidence));
     }
     Ok(Stated { body, folder })
+}
+
+/// Returns the body of `plan` or `deploy` of what the check of a folder gave, `checked`, where a folder was read, as `releases plan` and `releases deploy` state it before `prune` and any `--revision`, `--labels` or evidence: one item of `workflows` with `document` for each document, in the order of the files' names, and the manifests of the kinds that they name, where there are any (command line §8). `dev` deploys a folder so, with `prune` and nothing else (project §5).
+#[must_use]
+pub fn folder_body(checked: Option<CheckedFolder>) -> Map<String, Value> {
+    let (documents, manifests) =
+        checked.map_or_default(|checked| (checked.documents, checked.manifests));
+    let workflows = (documents.into_iter())
+        .map(|document| json!({"document": document}))
+        .collect();
+    let mut body = Map::new();
+    body.insert("workflows".to_owned(), Value::Array(workflows));
+    if !manifests.is_empty() {
+        let manifests = manifests.into_iter().map(Value::Object).collect();
+        body.insert("manifests".to_owned(), Value::Array(manifests));
+    }
+    body
 }
 
 /// Returns the item of `workflows` that the revision `revision`, written `<workflow>@<digest>`, states: the workflow's `name` and the `revision`'s digest, split at its first `@`, each passed on as it is written for the server to judge.

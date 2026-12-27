@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinds lock [<folder>] [--check]`: a project's lock file, written from what its workers' programs give (project §4, manifest §5).
 //!
-//! The leaf reads the project file (project §2), then starts each worker's program, in the order of the file's list and one at a time, with `--manifests` as its last word, and takes what it writes on standard output as a lock file: exactly one line, ended by a line feed, which the check takes as a lock file, of no more bytes than a body of `deploy` may hold, [`OUT_BYTES`]; a program that writes more gave no lock file. The programs share the leaf's time, counted from the first one's start; one that has not ended when it is up is ended, and the leaf is refused as `leaf_timed_out`. The first program that gives no lock file refuses the leaf as `manifests_not_given`, and no program after it is started; one that gives a kind and version that an earlier one gave with another digest is `differs`, and one that gives it with the same digest gives it once.
+//! The leaf reads the project file (project §2), then starts each worker's program, in the order of the file's list and one at a time, with `--manifests` as its last word, and takes what it writes on standard output as a lock file: exactly one line, ended by a line feed, which the check takes as a lock file, of no more bytes than a body of `deploy` may hold, [`OUT_BYTES`]; a program that writes more gave no lock file. The programs share the leaf's time, counted from the first one's start; one that has not ended when it is up is ended, and the leaf is refused as `leaf_timed_out`, or, where `dev` makes the lock file, [`made`], as `manifests_not_given` with `timed_out` (project §5). The first program that gives no lock file refuses the leaf as `manifests_not_given`, and no program after it is started; one that gives a kind and version that an earlier one gave with another digest is `differs`, and one that gives it with the same digest gives it once.
 //!
 //! The lock file that the programs give holds their manifests, by kind and then by version, each compared as text, and no other; it is written with two spaces of indentation and a line feed at its end, in place of the file that was there. It is compared with the folder's lock file by kind, version and digest; a lock file that cannot be read, or that the check does not take, is as none. Without `--check` the leaf writes the file exactly where they differ, and with it, it writes nothing and is refused as `lock_stale` there, its three lists each by kind and then by version.
 
@@ -116,13 +116,52 @@ pub fn locked(
 ) -> Result<LockedKinds, ProgramRefusal> {
     let folder = folder_of(args, folder)?;
     let checking = args.get("check").and_then(Value::as_bool) == Some(true);
-    let given = given(&project(&folder)?, time)?;
+    let timed_out = |_: &[String], _: Said| {
+        ProgramRefusal::LeafTimedOut(LeafTimedOut {
+            timeout_seconds: u32::try_from(time.as_secs()).unwrap_or(u32::MAX),
+        })
+    };
+    let given = given(&project(&folder)?, &Patience::new(time), &timed_out)?;
     let path = folder.join(LOCK_FILE);
     let stale = stale(&given, &folder);
     match stale {
         Some(stale) if checking => Err(ProgramRefusal::LockStale(Box::new(stale.refusal(&path)))),
         stale => written(&path, &given, stale.as_ref()),
     }
+}
+
+/// What `dev`'s making of a project's lock file gives (project §5): the project file as it read it, by which it starts the workers' programs, and the text of the lock file that the programs gave, which it wrote where the folder's differed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Made {
+    /// The project file, read.
+    pub project: Project,
+    /// The text of the lock file that the programs gave, as [`made`] writes it.
+    pub lock: String,
+}
+
+/// Returns the patience of the programs that make a project's lock file: the time that `kinds lock` may take in all, 600 seconds, which `dev` gives anew to each making (project §5).
+#[must_use]
+pub fn patience() -> Patience {
+    Patience::new(Duration::from_secs(u64::from(TIMEOUT.get())))
+}
+
+/// Returns what `dev`'s making of the lock file of `folder`, a project's folder as the system resolves it, gives, its programs sharing `patience`: as `kinds lock` of the folder makes and writes it, but that a program that has not ended when the time is up, or the patience is given up, is `manifests_not_given` with `timed_out` (project §5, §7).
+///
+/// # Errors
+///
+/// `kinds lock`'s refusal, in project §4's order, of the project file, `manifests_not_given` and `write_refused`.
+pub fn made(folder: &Path, patience: &Patience) -> Result<Made, ProgramRefusal> {
+    let project = project(folder)?;
+    let timed_out =
+        |command: &[String], said: Said| not_given(command, NotGivenWhy::TimedOut, said);
+    let given = given(&project, patience, &timed_out)?;
+    let path = folder.join(LOCK_FILE);
+    let stale = stale(&given, folder);
+    written(&path, &given, stale.as_ref())?;
+    Ok(Made {
+        project,
+        lock: text(&given),
+    })
 }
 
 /// Returns the result of the lock file at `path`, which holds `given`, written where it is `stale`, how it differs from them.
@@ -159,13 +198,16 @@ fn text(given: &LockFile) -> String {
     text
 }
 
-/// Returns the lock file that the workers' programs of `project` give together, each started in its order within `time`, which they share.
+/// Returns the lock file that the workers' programs of `project` give together, each started in its order within `patience`, which they share.
 ///
 /// # Errors
 ///
-/// `manifests_not_given` of the first program that gives none, and `leaf_timed_out`, with `time` in whole seconds, where the time is up before every program has ended.
-fn given(project: &Project, time: Duration) -> Result<LockFile, ProgramRefusal> {
-    let patience = Patience::new(time);
+/// `manifests_not_given` of the first program that gives none, and what `late` makes of the words and what was said of a program that had not ended when the time was up.
+fn given(
+    project: &Project,
+    patience: &Patience,
+    late: &dyn Fn(&[String], Said) -> ProgramRefusal,
+) -> Result<LockFile, ProgramRefusal> {
     let mut manifests: Vec<Manifest> = Vec::new();
     for worker in &project.workers {
         let command = worker.command();
@@ -174,16 +216,12 @@ fn given(project: &Project, time: Duration) -> Result<LockFile, ProgramRefusal> 
             &project.folder,
             &command,
             &[MANIFESTS],
-            &patience,
+            patience,
             OUT_BYTES,
         ) {
             Heard::Ended(ended) => ended,
             Heard::NotStarted => return Err(refused(NotGivenWhy::NotStarted, Said::default())),
-            Heard::TimeUp { said: _ } => {
-                return Err(ProgramRefusal::LeafTimedOut(LeafTimedOut {
-                    timeout_seconds: u32::try_from(time.as_secs()).unwrap_or(u32::MAX),
-                }));
-            }
+            Heard::TimeUp { said } => return Err(late(&command, said)),
         };
         let Ended {
             succeeded,
