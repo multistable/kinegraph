@@ -43,7 +43,7 @@ command = ["uv", "run", "python", "-m", "refunds.worker"]
 
 ## 3. `init`
 
-**`init <name> [--python] [--rust]` writes a new project,** in a new folder named `<name>`, under the folder in which the program was started. It asks no server and reaches no network. `<name>` is a workflow's name (document §1), and names the folder and the workflow alike. With `--rust` the project's kind is written in Rust. With `--python`, or with neither, it is written in Python. Both together are refused as `invalid_argument`.
+**`init <name> [--python] [--rust]` writes a new project,** in a new folder named `<name>`, under the folder in which the program was started. It asks no server and reaches no network. `<name>` is a workflow's name (document §1) that opens with a letter, and names the folder, the workflow, and the files of its document and its scenario alike. The project's kind has `<name>` for its namespace (document §2), each `-` in it written `_`, so that `init order-refunds` writes a kind of the namespace `order_refunds`. Every other name that `init` writes is the same in every project, the kind's own after its namespace and the package's in the file that builds the project among them, so that no `<name>` meets a name that the language, its tools or the library holds. With `--rust` the project's kind is written in Rust. With `--python`, or with neither, it is written in Python. Both together are refused as `invalid_argument`.
 
 It writes these, and nothing else:
 
@@ -51,18 +51,20 @@ It writes these, and nothing else:
 |---|---|
 | `kinegraph.toml` | the project file, which names the one program below |
 | `<name>.workflow.json` | a document of the workflow `<name>`, which names one kind of the project's own |
-| the code of that kind and of its worker's program | in the language asked for, written with that language's library ([worker](worker.md)), with what the language needs to build and start it |
+| the code of that kind and of its worker's program | in the language asked for, written with that language's library ([worker](worker.md)), with the file by which the language's tools build and start it. That file names the library at the program's version, exactly, and says nothing of where the library is found. With `--rust` it also holds an empty `[workspace]` table, so that Cargo builds the project wherever it stands, beneath another Cargo workspace too |
 | `kinds.lock.json` | the lock file, which holds that kind's manifest as its program gives it |
 | `<name>.scenario.json` | a scenario of the document |
 | `event.json` | an event file (§1) |
 | `.gitignore` | the folders that the language's own tools write into, so that `dev` answers no change in them (§5) |
-| `.agents/skills/` | the skills that the build carries (§6) |
+| `.agents/skills/` | the skills that the build carries (§6), where it carries any |
 
-**A project that `init` writes passes as it stands** (law W1), on a machine that has its language's tools: `check` and `test` need none of them, and `kinds lock --check` and `dev` start its worker's program. `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and `dev` deploys it, after which a run that its event file starts completes. So an author's first change is made to a project that works, and what the change breaks is the change's.
+**A project that `init` writes passes as it stands** (law W1), on a machine that has its language's tools, and whose tools take the program's own build of the library, at the program's version: `check` and `test` need none of them, and `kinds lock --check` and `dev` start its worker's program. `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and `dev` deploys it, after which a run that its event file starts completes. So an author's first change is made to a project that works, and what the change breaks is the change's.
 
-Its result holds `folder`, the new folder as the system resolves it, and `files`, the paths of the files that it wrote, each from that folder. Its next actions are `kinegraph test` and `kinegraph dev` of the folder, in that order.
+The language's tools find the library where they find any package: where the language's packages are published, or where the machine's own settings of those tools send them. A build of the library that no release publishes is found so, and what `init` writes says nothing of it.
 
-It is refused as `invalid_argument` where `<name>` is no workflow's name, or both switches are given; as `path_taken` where anything stands at the new folder's path, since it writes into no folder that is there (§7); and as `write_refused` (command line §5).
+Its result holds `folder`, the new folder as the system resolves it, and `files`, the paths of the files that it wrote, each from that folder, in the order of the table above. Its next actions are `kinegraph test` and `kinegraph dev` of the folder, in that order.
+
+It is refused as `invalid_argument` where `<name>` is no workflow's name or opens with a digit, or both switches are given; as `path_taken` where anything stands at the new folder's path, since it writes into no folder that is there (§7); and as `write_refused` (command line §5). Where a write is refused, it removes the folder that it made, where the system lets it, so that the same invocation may be given again.
 
 ## 4. The kinds of a project
 
@@ -141,7 +143,7 @@ A *skill* is a guide for one job of an author's or an operator's, such as writin
 
 **A build carries its skills,** as it carries its pages (command line §8, `docs`), and they have the program's version: each skill's block holds it as `metadata.version`, a text ([versions](versions.md) §1). A skill states no fact of its own. It gives the order of the invocations of a job, and points at `describe` and `docs` for what each takes and gives.
 
-**`init` writes the build's skills into the new project,** under `.agents/skills/` (§3), where a harness finds them by itself.
+**`init` writes the build's skills into the new project,** under `.agents/skills/` (§3), where a harness finds them by itself. Where the build carries none, it makes no such folder.
 
 **`skills install [--dir <folder>]` writes them anywhere else.** It writes each skill's folder into `.agents/skills/` under the folder in which the program was started, or into the folder that `--dir` names, and makes that folder where it is missing. It replaces each folder that has the name of one of the build's skills, whole, so that no file of an older build stays. It touches no other folder.
 
@@ -167,7 +169,7 @@ No law has its holder yet: each cell says what kind of thing will hold its law, 
 
 | | Law | Its holder, to come |
 |---|---|---|
-| W1 | **What `init` writes passes.** In a project that `init` wrote, with either switch, on a machine that has the language's tools, `check` refuses nothing, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes | cases of the census (command line §14) that run those leaves on what `init` writes, once for each language |
+| W1 | **What `init` writes passes.** In a project that `init` wrote, with either switch, on a machine that has the language's tools and whose tools take the program's own build of the library, at the program's version, `check` refuses nothing, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes | cases of the census (command line §14) that run those leaves on what `init` writes, once for each language |
 | W2 | **A lock file is written once.** `kinds lock` after `kinds lock`, of a project that has not changed between them, writes nothing, and `kinds lock --check` is refused exactly where `kinds lock` would write | cases of the census over a project whose lock file is right, one that lacks a kind, one that holds a kind too many and one whose manifest differs |
 | W3 | **What is live is what the folder states.** After each deployment that `dev` makes, the workflows that are live in the space `dev` are those of the folder's documents, each at the revision of its document and its manifests | cases of `dev` that change a document, add one and remove one, and read the space after each |
 | W4 | **A change that is refused changes nothing.** After a change that leaves a finding, after which a worker's program gives no manifests, or whose deployment's plan is a refusal, what is live in the space is what was live before it, and the workers' programs that ran before it still run | the same cases, with a change that leaves a finding, one after which a program gives no manifests, and one whose plan is a refusal |
@@ -200,7 +202,13 @@ No law has its holder yet: each cell says what kind of thing will hold its law, 
 
 **Why `init` writes a project that passes.** An author who starts from a project that fails does not know whether the first fault is the author's own. One that passes makes every later refusal the answer to a change.
 
-**Why `init` writes the lock file and asks no program for it.** `init` works on a machine that has neither language, and with no network. The build holds the manifest of the kind that it writes, and law W1 holds the two to be one.
+**Why `init` writes the lock file and asks no program for it.** `init` works on a machine that has neither language, and with no network. The build holds the manifest of the kind that it writes, one for each language, since two libraries may write one kind's schemas in two ways and no schema of a manifest is rewritten ([manifest](manifest.md) §5); the namespace is the one text in it that `<name>` gives. Law W1 holds each to be what its language's program gives.
+
+**Why `init` names the library and not where it is found.** A line that says where the library is found, a folder, an index or a revision, holds a fact of one machine or of one build, and stays in the project once the project moves and once a release publishes the library. The machine that has the library says where, to its own tools, and what `init` writes reads the same on every machine.
+
+**Why the library's version is exact.** The lock file that `init` writes holds the manifest that the build holds, which is what the library built with the program works out of the kind's code. Another version may work out another, and `kinds lock --check` would refuse a project that `init` had just written. A build that is no release shares its version with others ([versions](versions.md) §4), so the project passes with the library that was built with the program, which the version alone does not name.
+
+**Why the kind's namespace is the project's name.** Any worker that carries a kind may take any job of it in its space ([worker](worker.md) §1), so two projects that wrote one kind's name would take each other's jobs in a space that both deploy to.
 
 **Why `dev` begins only once the folder is deployed.** `ready` is the one event that a caller waits for, and what follows it is a start. Were `ready` written when the server listens, the first start would race the first deployment, and an agent's first run would be refused for a workflow that is not live.
 
