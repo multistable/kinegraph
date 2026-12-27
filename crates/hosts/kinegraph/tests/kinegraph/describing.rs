@@ -168,7 +168,7 @@ fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2] {
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
 /// - `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
 /// - `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
-/// - `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `serve`'s are those of its words, its settings, its store and its address; `migrate`'s the same but its address; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
+/// - `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
@@ -182,7 +182,9 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
         "store_refused",
         "store_unreachable",
     ];
-    let serving: Vec<&str> = STARTING.into_iter().chain(["listen_refused"]).collect();
+    let serving: Vec<&str> = (STARTING.into_iter())
+        .chain(["listen_refused", "runner_refused"])
+        .collect();
     for (path, lasting, examples, errors) in authoring().into_iter().chain([
         (
             "serve",

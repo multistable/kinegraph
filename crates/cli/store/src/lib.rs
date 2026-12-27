@@ -3,7 +3,7 @@
 //!
 //! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store newer than the moves as its version is first read is refused through a connection that is given its busy time alone, so that it stays in the journal that it was in; one that becomes newer after that reading is refused as its moves find it, after its settings are given. Any other is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left.
 //!
-//! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. A store that a server refuses as its version is first read is refused through a connection that is given its busy time alone, so that it stays in the journal that it was in; one that it serves or moves is then opened with its settings, and its version read again, and one that changed between the two readings is judged by the second, after its settings are given. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
+//! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. Before that, a `sqlite` store that is there is held and its version first read through a connection that is given its busy time alone, so that a store that a server refuses as it holds it, as the other runner's (which the host judges, since the store's runner is runs' word), or as its version is first read stays in the journal that it was in, and is neither opened with its settings nor moved; one that it serves or moves is then opened with its settings, and its version read again, and one that changed between the two readings is judged by the second, after its settings are given. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
 //!
 //! [`Opened::further`] gives a further connection to the store that either opened, for another context's adapter, since a store is one database and each adapter keeps its own connection to it: a `sqlite` store's file is opened again, and a `memory` store is a database in memory that the connections of the process share by its name ([`SharedMemory`]), made anew at each start.
 //!
@@ -17,7 +17,8 @@ use std::time::Duration;
 use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
 use settings::{Mode, Store};
 use sqlite::{
-    Connection, Fault, SharedMemory, forward, make, open, version, version_in, version_of,
+    Connection, Fault, SharedMemory, forward, make, open, open_unsettled, version, version_in,
+    version_of,
 };
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
@@ -150,16 +151,17 @@ pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, 
 /// - A store newer than the next is refused, in either mode.
 /// - A `memory` store is made anew, and moved by every move: it has no version to read, and no version is found.
 ///
-/// The version of a `sqlite` store is read first, through a connection that is given its busy time alone, so that a store refused at that reading stays in the journal that it was in. A store that is served or moved is then opened with its settings, as [`migrate`] opens it, and its version is read again, which is judged by the same table: one that changed between the two readings is judged by the second, after its settings are given. A connection to its file waits `busy` for a lock that another holds.
+/// A `sqlite` store that is there is first held, then read (command line §5, "Why a store is refused"), both through a connection that is given its busy time alone, so that a store refused at either stays in the journal that it was in, and is neither opened with its settings nor moved. *Holding* it, `holding` is handed that connection and says whether the store is refused there, as `other_runner` where the other runner has served it, or a fault of what SQLite met; it is handed none of a store newer than the next, since this build cannot read whether the other runner served such a store, so it finds nothing at holding, and reading refuses it as `version`; and none of a store that is not there, or in memory, which no runner has served. *Reading* it, its version is judged by the table above. A store that is served or moved is then opened with its settings, as [`migrate`] opens it, and its version is read again, which is judged by the same table: one that changed between the two readings is judged by the second, after its settings are given, and is held no more. A connection to its file waits `busy` for a lock that another holds.
 ///
 /// # Errors
 ///
-/// `version` where the store is at a version that the server does not serve, or where a server in production finds none, with the store's version where there is a store; and otherwise the refusal that [`refusal`] gives of what SQLite met, as [`migrate`] answers it.
+/// The refusal that `holding` gives; `version` where the store is at a version that the server does not serve, or where a server in production finds none, with the store's version where there is a store; and otherwise the refusal that [`refusal`] gives of what SQLite met, as holding it or as [`migrate`] answers it.
 pub fn served(
     store: &Store,
     moves: &[&str],
     mode: Mode,
     busy: Duration,
+    holding: impl FnOnce(&mut Connection) -> Result<Option<StoreRefused>, Fault>,
 ) -> Result<Opened, StoreRefusal> {
     let server_version = version_of(moves);
     let path = match store {
@@ -182,8 +184,16 @@ pub fn served(
             store_version,
         })
     };
-    let read = match version_in(path, busy) {
-        Ok(at) => Some(at),
+    let read = match open_unsettled(path, busy) {
+        Ok(mut unsettled) => {
+            let at = version(&unsettled).map_err(refused)?;
+            if at <= server_version.saturating_add(1)
+                && let Some(why) = holding(&mut unsettled).map_err(refused)?
+            {
+                return Err(StoreRefusal::Refused(why));
+            }
+            Some(at)
+        }
         Err(Fault::Missing) => None,
         Err(fault) => return Err(refused(fault)),
     };

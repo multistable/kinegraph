@@ -39,7 +39,7 @@ pub use line::{
     LeafResult, LeafTimedOut, Line, LineError, LineReason, ListenRefused, ListenWhy, Listing,
     Migrated, Named, NextAction, NoFile, NotALine, NotPassed, NotPassedScenario, Out,
     ProgramReason, ProgramRefusal, Ran, ReadResult, Readied, Ready, Refused, RefusedScenario,
-    ReplyUnread, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
+    ReplyUnread, RunnerRefused, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
     ServerUnverified, SettingRefusal, SettingsRefused, Source, SpaceAsked, Tested, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten, Version,
     written_bytes,

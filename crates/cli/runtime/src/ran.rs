@@ -102,6 +102,7 @@ pub fn refusal_line(
         | ProgramRefusal::StoreRefused(_)
         | ProgramRefusal::StoreUnreachable(_)
         | ProgramRefusal::ListenRefused(_)
+        | ProgramRefusal::RunnerRefused(_)
         | ProgramRefusal::ServerUnreachable(_)
         | ProgramRefusal::ServerUnverified(_)
         | ProgramRefusal::LeafTimedOut(_)

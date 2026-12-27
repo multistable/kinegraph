@@ -53,6 +53,8 @@ pub enum ProgramReason {
     StoreUnreachable,
     /// A server cannot listen where its `listen` setting says.
     ListenRefused,
+    /// A server ends, since its runner can carry out no command of its runs any longer.
+    RunnerRefused,
     /// No reply came from the server, or none that is the server's own.
     ServerUnreachable,
     /// The server's certificate is not verified.
@@ -77,7 +79,7 @@ pub enum ProgramReason {
 
 impl ProgramReason {
     /// Every reason, in the order of the page's table.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::InvalidWord,
         Self::UnknownLeaf,
         Self::UnknownOption,
@@ -93,6 +95,7 @@ impl ProgramReason {
         Self::StoreRefused,
         Self::StoreUnreachable,
         Self::ListenRefused,
+        Self::RunnerRefused,
         Self::ServerUnreachable,
         Self::ServerUnverified,
         Self::LeafTimedOut,
@@ -124,6 +127,7 @@ impl ProgramReason {
             Self::StoreRefused => "store_refused",
             Self::StoreUnreachable => "store_unreachable",
             Self::ListenRefused => "listen_refused",
+            Self::RunnerRefused => "runner_refused",
             Self::ServerUnreachable => "server_unreachable",
             Self::ServerUnverified => "server_unverified",
             Self::LeafTimedOut => "leaf_timed_out",
@@ -159,6 +163,7 @@ impl ProgramReason {
             Self::ReadRefused
             | Self::StoreRefused
             | Self::ListenRefused
+            | Self::RunnerRefused
             | Self::ServerUnverified
             | Self::UnchangedRetry
             | Self::WriteRefused => Code::Refused,
@@ -193,6 +198,7 @@ impl ProgramReason {
             | Self::StoreRefused
             | Self::StoreUnreachable
             | Self::ListenRefused
+            | Self::RunnerRefused
             | Self::ServerUnreachable
             | Self::LeafTimedOut
             | Self::NotReady
@@ -223,6 +229,7 @@ impl ProgramReason {
             Self::StoreRefused => &["why"],
             Self::StoreUnreachable => &["why", "sqlstate"],
             Self::ListenRefused => &["listen", "why"],
+            Self::RunnerRefused => &["said"],
             Self::ServerUnreachable => &["server", "why"],
             Self::ServerUnverified => &["server"],
             Self::LeafTimedOut => &["timeout_seconds"],

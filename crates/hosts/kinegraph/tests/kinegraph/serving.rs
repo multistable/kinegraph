@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A server that the built program runs serves a workflow from its deployment to its end, over HTTP alone: deployed, started, worked by a worker of the Rust library and read, each read held where it waits; `/readyz` is judged by the server's phase first; and a `take` held open does not keep a stopped server.
 //!
+//! A server of the Temporal runner is `on_temporal.rs`'s.
+//!
 //! Each server is in development, in a folder of the test's own, where it makes its store. The worker carries the kind of the library's tests, `shop.refund@1`, included by its path, and runs on a runtime of its own, on a thread of its own.
+
+pub(crate) mod on_temporal;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
