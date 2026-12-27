@@ -220,7 +220,7 @@ pub struct ListedKind {
     pub version: KindVersion,
     /// The manifest's `shape`.
     pub shape: String,
-    /// The manifest's `description`, carried as a line carries a text that the caller gave; left out where the manifest holds none that is a text, as the check holds none of a process's or a trigger's manifest beyond its shape, its kind and its version.
+    /// The manifest's `description`, carried as a line carries a text that the caller gave, whatever the manifest's shape; left out where the manifest holds none that is a text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The manifest's digest (manifest §5).

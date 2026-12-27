@@ -1238,7 +1238,7 @@
                 "type": "string"
               },
               "description": {
-                "description": "The manifest's `description`, carried as a line carries a text that the caller gave; left out where the manifest holds none that is a text, as the check holds none of a process's or a trigger's manifest beyond its shape, its kind and its version.",
+                "description": "The manifest's `description`, carried as a line carries a text that the caller gave, whatever the manifest's shape; left out where the manifest holds none that is a text.",
                 "type": "string"
               },
               "digest": {
