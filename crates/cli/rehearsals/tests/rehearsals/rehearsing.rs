@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
+//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
 
 use output::{FileUnreadable, ProgramRefusal, Tested};
 use serde_json::{Value, json};
@@ -127,6 +127,27 @@ fn a_document_is_checked_beside_the_lock_file_of_its_own_folder() {
             .is_some_and(|found| !found.is_empty()),
         "{reason}"
     );
+}
+
+/// A document's own folder is the folder of its path as the system resolves it, so a document that a symbolic link reaches is checked beside the lock file of the folder that holds the file, not the link's.
+///
+/// Scenario: the folder `docs` holds a document that names `shop.refund@1`, beside the lock file that states it; the folder `s` holds `r.workflow.json`, a symbolic link to that document, and a scenario of `r.workflow.json`, and no lock file; `test` is given `s`.
+///
+/// Expected behavior:
+/// - it rehearsed one scenario, which passed.
+#[test]
+fn a_document_that_a_link_reaches_is_checked_beside_the_lock_file_of_the_file_s_folder() {
+    let folder = folder("adtalricbtlfotfsf");
+    let docs = folder.join("docs");
+    let document = written(&docs, "r.workflow.json", refunding("r"));
+    written(&docs, "kinds.lock.json", LOCK);
+    let linked = folder.join("s");
+    written(&linked, "r.scenario.json", refunded("r", "r.workflow.json"));
+    std::os::unix::fs::symlink(&document, linked.join("r.workflow.json")).unwrap();
+
+    let ran = tested(&[&linked], &folder);
+
+    assert_eq!(ran, Ok(Tested { passed: 1 }));
 }
 
 /// A lock file beside a scenario's document that cannot be read refuses the invocation, with its path, before any scenario is said not to fit.
