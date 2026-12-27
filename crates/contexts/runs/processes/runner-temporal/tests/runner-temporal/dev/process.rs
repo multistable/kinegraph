@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The process of Temporal's development server that a test starts, naming no type of Temporal's: the pinned `temporal`, alone, in memory, on a port of `127.0.0.1`, with time skipped where an execution asks for it, stopped with the test. The runner's tests reach it through `dev_server.rs`, with a client of Temporal's; a suite that may name no library of Temporal's includes this file by its path, and finds the server ready once a connection to its port is made while its process runs.
+//! The process of Temporal's development server that a test starts, naming no type of Temporal's: the pinned `temporal`, alone, in memory, on a port of `127.0.0.1`, with time skipped where an execution asks for it, stopped with the test. The runner's tests reach it through `server.rs`, beside it, with a client of Temporal's; a suite that may name no library of Temporal's includes this file by its path, and finds the server ready once a connection to its port is made while its process runs.
 
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::channel;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -122,8 +123,13 @@ impl DevProcess {
     }
 
     /// Returns once a connection to the server's port is made while its process runs, within [`READY`], or how its process ended where it ended first.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the tests wait on a process of their own, and no clock is handed to it"
+    )]
     fn listened(&self) -> Result<(), ExitStatus> {
-        let given = Instant::now() + READY;
+        // A channel that nobody sends on paces the tries.
+        let ((_tell, pace), started) = (channel::<()>(), Instant::now());
         loop {
             if let Some(ended) = self.ended() {
                 return Err(ended);
@@ -132,11 +138,11 @@ impl DevProcess {
                 return Ok(());
             }
             assert!(
-                Instant::now() < given,
+                started.elapsed() < READY,
                 "the development server on the port {} made no connection within {READY:?}",
                 self.port
             );
-            std::thread::sleep(TRIED_AGAIN);
+            let _paced = pace.recv_timeout(TRIED_AGAIN);
         }
     }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Temporal's development server that a test starts, as `dev_process.rs` starts its process, with a client of Temporal's once it answers; started again where one ends before it answers.
+//! Temporal's development server that a test starts, as `process.rs`, beside it, starts its process, with a client of Temporal's once it answers; started again where one ends before it answers.
 
 use std::process::ExitStatus;
 
