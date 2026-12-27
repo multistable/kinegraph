@@ -17,16 +17,15 @@ pub(crate) struct Named {
 }
 
 impl Named {
-    /// Returns the name that `text` writes, with its namespace, where it is a workflow's name that opens with a letter.
+    /// Returns the name that `text` writes, with its namespace, where it is a workflow's name that opens with a letter: one whose namespace is a namespace of kinds, which opens with a letter.
     ///
     /// # Errors
     ///
     /// What the name is to be, where it is not.
     pub(crate) fn written(text: &str) -> Result<Self, Expected> {
-        let opens = text.starts_with(|first: char| first.is_ascii_lowercase());
         let namespace = text.replace('-', "_");
         match WorkflowName::written(text) {
-            Some(name) if opens && graphs::is_namespace(&namespace) => Ok(Self { name, namespace }),
+            Some(name) if graphs::is_namespace(&namespace) => Ok(Self { name, namespace }),
             Some(_) | None => Err(Expected(NAME_FORM.to_owned())),
         }
     }
