@@ -13,6 +13,7 @@
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
+mod ended;
 mod joining;
 
 use std::fmt;
@@ -46,6 +47,7 @@ use crate::migrate::MOVES;
 use crate::route::{Routes, gate};
 use crate::space::{Runner, Served};
 
+pub(crate) use self::ended::end_of;
 use self::joining::{beating, both, carried};
 
 /// The bounds that the server holds its callers to, each chosen so:

@@ -35,9 +35,7 @@ use std::process::ExitCode;
 
 use cli_client::{Asking, Files, Variables};
 use cli_runtime::{Asked, Invocation, Place, Printed, Tree};
-use output::{
-    Asks, End, Ended, Event, Heartbeat, LeafDescription, Line, PROGRAM, ProgramRefusal, Refused,
-};
+use output::{Asks, Event, Heartbeat, LeafDescription, Line, PROGRAM, ProgramRefusal, Refused};
 use serde_json::{Map, Value};
 use settings::{Given, NotRead, Settings};
 
@@ -260,17 +258,9 @@ fn serve(
     let served = listening.serve(|| {
         let _taken = teller.tell(Event::Heartbeat(Heartbeat { untrusted: false }), stderr);
     });
-    let (ended, next_actions, exit) = match served {
-        Ok(()) => (Ended::Well, Vec::new(), 0),
-        Err(refusal) => {
-            let Refused { error, fix, .. } = Refused::from(&refusal);
-            let exit = error.code().exit_class();
-            let next = vec![cli_runtime::describe_leaf(&leaf.leaf().path)];
-            (Ended::Badly { error, fix }, next, exit)
-        }
-    };
-    match End::new(ended, next_actions) {
-        Ok(end) => teller.end(Event::End(end), stderr),
+    let (end, exit) = serve::end_of(leaf, served);
+    match end {
+        Ok(end) => teller.end(end, stderr),
         Err(unmade) => {
             let _written = writeln!(stderr, "{PROGRAM}: {unmade}");
         }
