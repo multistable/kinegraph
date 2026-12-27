@@ -192,8 +192,8 @@ fn a_name_with_a_hyphen_gives_a_namespace_with_an_underscore() {
 /// Scenario: `init refunds` and `init refunds --rust` are run, each in a folder of its own.
 ///
 /// Expected behavior:
-/// - `pyproject.toml` requires `kinegraph==0.1.0a0`, the program's version `0.1.0-alpha.0` as Python spells it, and states no build system;
-/// - `Cargo.toml` requires `kinegraph-sdk = "=0.1.0-alpha.0"`;
+/// - `pyproject.toml`'s one line of dependencies requires `kinegraph==` and a version of letters, digits and dots alone, and nothing else, and it states no build system; how the program's version is spelt there is held by law W1's case in Python, and the forms of the spelling by its own test;
+/// - `Cargo.toml` requires `kinegraph-sdk = "=<the program's version>"`, the whole line;
 /// - neither holds `path`, `git`, `index`, `registry`, `source`, `find-links` or `file:`.
 #[test]
 fn the_build_file_names_the_library_at_the_programs_version_exactly_and_not_where() {
@@ -206,16 +206,23 @@ fn the_build_file_names_the_library_at_the_programs_version_exactly_and_not_wher
 
     let python = fs::read_to_string(started.join("refunds/pyproject.toml")).unwrap();
     let cargo = fs::read_to_string(rust.join("refunds/Cargo.toml")).unwrap();
-    assert_eq!(env!("CARGO_PKG_VERSION"), "0.1.0-alpha.0");
+    let dependencies: Vec<&str> = (python.lines())
+        .filter(|line| line.starts_with("dependencies"))
+        .collect();
+    let [line] = dependencies[..] else {
+        panic!("{python}");
+    };
+    let version = (line.strip_prefix("dependencies = [\"kinegraph=="))
+        .and_then(|rest| rest.strip_suffix("\"]"))
+        .unwrap_or_else(|| panic!("{line}"));
     assert!(
-        python.contains("\ndependencies = [\"kinegraph==0.1.0a0\"]\n"),
-        "{python}"
+        !version.is_empty()
+            && (version.chars()).all(|letter| letter.is_ascii_alphanumeric() || letter == '.'),
+        "{line}"
     );
     assert!(!python.contains("build-system"), "{python}");
-    assert!(
-        cargo.contains("\nkinegraph-sdk = \"=0.1.0-alpha.0\"\n"),
-        "{cargo}"
-    );
+    let pinned = format!("\nkinegraph-sdk = \"={}\"\n", env!("CARGO_PKG_VERSION"));
+    assert!(cargo.contains(&pinned), "{cargo}");
     for (file, text) in [("pyproject.toml", &python), ("Cargo.toml", &cargo)] {
         for word in [
             "path",
