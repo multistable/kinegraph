@@ -3,11 +3,12 @@
 //!
 //! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
 
+use crate::built::example;
 use crate::shared::folder;
 
 /// The folder's document: a start, then a refund by the kind `refunds.refund@1`.
@@ -72,21 +73,6 @@ fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
     (serde_json::from_str(&out).unwrap(), ran.status.code())
 }
 
-/// Returns the path of the example `refunds_worker`, which `cargo test` builds in the folder of the build's profile, among the folders that hold this test's binary.
-fn worker() -> PathBuf {
-    let binary = std::env::current_exe().unwrap();
-    let name = format!("refunds_worker{}", std::env::consts::EXE_SUFFIX);
-    let built = (binary.ancestors().skip(1))
-        .map(|folder| folder.join("examples").join(&name))
-        .find(|built| built.is_file());
-    built.unwrap_or_else(|| {
-        panic!(
-            "the example worker is in no folder above {}: `cargo test -p kinegraph` builds it, and a run narrowed to `--test kinegraph` does not",
-            binary.display()
-        )
-    })
-}
-
 /// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
 ///
 /// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`.
@@ -104,7 +90,7 @@ fn an_author_s_first_session() {
     std::fs::create_dir(&refunds).unwrap();
     let project = format!(
         "project = 1\n\n[[workers]]\ncommand = [{}]\n",
-        serde_json::to_string(&worker()).unwrap()
+        serde_json::to_string(&example("refunds_worker", "kinegraph")).unwrap()
     );
     std::fs::write(refunds.join("kinegraph.toml"), project).unwrap();
     std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();

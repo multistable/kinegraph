@@ -9,6 +9,8 @@ use kinegraph_cli_graphs::{Gave, Leaf, Listed};
 use output::{LockedKinds, ProgramRefusal, ShownKind};
 use serde_json::{Map, Value, json};
 
+use crate::built::example;
+
 /// Returns the manifest of the effect `kind` at `version`, which says `description`, as a lock file lists it.
 pub(crate) fn effect(kind: &str, version: &str, description: &str) -> String {
     format!(
@@ -36,19 +38,9 @@ pub(crate) fn written_lock(manifests: &[String]) -> String {
     text
 }
 
-/// Returns the path of the stand-in example, which `cargo test` builds in the folder of the build's profile, among the folders that hold this test's binary.
+/// Returns the path of the stand-in example.
 fn stand_in() -> PathBuf {
-    let binary = std::env::current_exe().unwrap();
-    let name = format!("stand_in{}", std::env::consts::EXE_SUFFIX);
-    let built = (binary.ancestors().skip(1))
-        .map(|folder| folder.join("examples").join(&name))
-        .find(|built| built.is_file());
-    built.unwrap_or_else(|| {
-        panic!(
-            "the stand-in is in no folder above {}: `cargo test -p kinegraph-cli-graphs` builds it, and a run narrowed to `--test graphs` does not",
-            binary.display()
-        )
-    })
+    example("stand_in", "kinegraph-cli-graphs")
 }
 
 /// Returns the words of a worker's program that writes `text` on standard output and ends with status 0, the text kept in the file `name` of `folder`, and that makes the file `mark` where one is given.

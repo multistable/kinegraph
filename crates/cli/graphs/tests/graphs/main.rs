@@ -4,6 +4,9 @@
 #[cfg(test)]
 mod aids;
 #[cfg(test)]
+#[path = "../../../../sdk/sdk/tests/sdk/aids/built.rs"]
+mod built;
+#[cfg(test)]
 mod judging;
 #[cfg(test)]
 mod kinds;
