@@ -9,7 +9,8 @@ use graphs::{Digest, WorkflowName};
 use kinegraph_output::{
     Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, Described, FirstWord,
     Group, KindFrom, LeafResult, ListedKind, ListedKinds, Listing, LockedKinds, Migrated,
-    NoneFailed, PlanResult, Program, ReadResult, ShownKind, Tested, Version, generated,
+    NoneFailed, PlanResult, Program, ReadResult, ShownKind, Tested, Version, WrittenProject,
+    generated,
 };
 use releases::{Change, DeployReply, Deployment, Labels};
 use serde_json::{Value, json};
@@ -85,13 +86,13 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, `init`'s result, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `init`'s of a folder and two files, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
 /// - each value passes its schema;
 /// - a cut record with no `counts`, or with a count that is a text, does not pass what `runs read` names, and a cut plan or deployment with no `counts`, or with a count that is a text, does not pass what any of the three leaves of releases names;
-/// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, and a count of documents that is a text does not pass what `check` names, nor a count of scenarios that is a text what `test` names, so the names are not judged by a schema that takes anything.
+/// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, and a count of documents that is a text does not pass what `check` names, nor a count of scenarios that is a text what `test` names, nor files given as one text what `init` names, so the names are not judged by a schema that takes anything.
 #[test]
 fn each_leaf_result_names_a_published_schema() {
     let reply = Whoami::Development {
@@ -122,6 +123,13 @@ fn each_leaf_result_names_a_published_schema() {
         }),
         named(&Checked { documents: 2 }),
         named(&Tested { passed: 2 }),
+        named(&WrittenProject {
+            folder: "/srv/order-refunds".to_owned(),
+            files: vec![
+                "kinegraph.toml".to_owned(),
+                "order-refunds.workflow.json".to_owned(),
+            ],
+        }),
     ]
     .into_iter()
     .chain(kinds_results())
@@ -148,6 +156,13 @@ fn each_leaf_result_names_a_published_schema() {
     );
     assert_ne!(
         complaints_of_named(Tested::SCHEMA, &json!({"passed": "2"})),
+        Ok(Vec::new())
+    );
+    assert_ne!(
+        complaints_of_named(
+            WrittenProject::SCHEMA,
+            &json!({"folder": "/srv/a", "files": "kinegraph.toml"})
+        ),
         Ok(Vec::new())
     );
     for unlike in [

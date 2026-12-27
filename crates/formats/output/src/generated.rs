@@ -30,7 +30,7 @@ use crate::open::opened;
 use crate::{
     Checked, DeployResult, DeploymentResult, Described, LeafDescription, Line, ListedKinds,
     Listing, LockedKinds, Migrated, NoneFailed, PlanResult, Problem, Program, ReadResult, Reasons,
-    RuleItem, ShownKind, Tested, Version,
+    RuleItem, ShownKind, Tested, Version, WrittenProject,
 };
 
 /// A file that is written from a type.
@@ -227,7 +227,7 @@ impl JsonSchema for Results {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Tested`, what `test` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10); `LockedKinds`, `ListedKinds` and `ShownKind`, what `kinds lock`, `kinds list` and `kinds show` give (project §4); and `PlanResult`, `DeployResult` and `DeploymentResult`, what `releases plan`, `releases deploy` and `releases deployment` give, the reply of their call whole or cut to what fits a line (command line §8, §10). A result is judged by the definition of its own; any of them passes this one.",
+            "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Tested`, what `test` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10); `LockedKinds`, `ListedKinds` and `ShownKind`, what `kinds lock`, `kinds list` and `kinds show` give (project §4); `PlanResult`, `DeployResult` and `DeploymentResult`, what `releases plan`, `releases deploy` and `releases deployment` give, the reply of their call whole or cut to what fits a line (command line §8, §10); and `WrittenProject`, what `init` gives (project §3). A result is judged by the definition of its own; any of them passes this one.",
             "anyOf": [
                 generator.subschema_for::<Version>(),
                 generator.subschema_for::<Listing>(),
@@ -241,6 +241,7 @@ impl JsonSchema for Results {
                 generator.subschema_for::<PlanResult>(),
                 generator.subschema_for::<DeployResult>(),
                 generator.subschema_for::<DeploymentResult>(),
+                generator.subschema_for::<WrittenProject>(),
             ],
         })
     }

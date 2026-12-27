@@ -252,6 +252,19 @@ impl LeafResult for LockedKinds {
     const SCHEMA: &'static str = "results.v1.json#/$defs/LockedKinds";
 }
 
+/// What `init` gives: the new project's folder, and the files that it wrote there (project §3).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct WrittenProject {
+    /// The new folder, as the system resolves it, carried as a line carries a path (command line §10 item 3).
+    pub folder: String,
+    /// The paths of the files that it wrote, each from the new folder, in the order of the table of project §3.
+    pub files: Vec<String>,
+}
+
+impl LeafResult for WrittenProject {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/WrittenProject";
+}
+
 /// What `kinds list` gives: a page of the manifests that the check holds a document of the folder to, in the order of kind and then of version, each compared as text, and where more are left, or the items asked for do not fit the line, `next`, the kind and version of the last item given, which `--after` takes (project §4).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListedKinds {

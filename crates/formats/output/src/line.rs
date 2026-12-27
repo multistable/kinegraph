@@ -35,7 +35,7 @@ pub use refusal::ProgramRefusal;
 pub use result::{
     Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, FirstWord, Group,
     KindFrom, LeafItem, LeafResult, ListedKind, ListedKinds, Listing, LockedKinds, Migrated,
-    PlanResult, ReadResult, ShownKind, Tested, Version,
+    PlanResult, ReadResult, ShownKind, Tested, Version, WrittenProject,
 };
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use scenarios::{NotPassedScenario, RefusedScenario};

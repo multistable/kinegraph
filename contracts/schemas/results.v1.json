@@ -1,5 +1,5 @@
 {
-  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Tested`, what `test` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10); `LockedKinds`, `ListedKinds` and `ShownKind`, what `kinds lock`, `kinds list` and `kinds show` give (project §4); and `PlanResult`, `DeployResult` and `DeploymentResult`, what `releases plan`, `releases deploy` and `releases deployment` give, the reply of their call whole or cut to what fits a line (command line §8, §10). A result is judged by the definition of its own; any of them passes this one.",
+  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Tested`, what `test` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); `ReadResult`, what `runs read` gives, the reply of `read` whole or the record cut to what fits a line (command line §8, §10); `LockedKinds`, `ListedKinds` and `ShownKind`, what `kinds lock`, `kinds list` and `kinds show` give (project §4); `PlanResult`, `DeployResult` and `DeploymentResult`, what `releases plan`, `releases deploy` and `releases deployment` give, the reply of their call whole or cut to what fits a line (command line §8, §10); and `WrittenProject`, what `init` gives (project §3). A result is judged by the definition of its own; any of them passes this one.",
   "anyOf": [
     {
       "$ref": "#/$defs/Version"
@@ -36,6 +36,9 @@
     },
     {
       "$ref": "#/$defs/DeploymentResult"
+    },
+    {
+      "$ref": "#/$defs/WrittenProject"
     }
   ],
   "title": "Results",
@@ -1629,6 +1632,27 @@
         "changes"
       ],
       "description": "A deployment that was made, as it is kept and read back whole (API §7.2, deployments §5): what `deployment` answers."
+    },
+    "WrittenProject": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "description": "The new folder, as the system resolves it, carried as a line carries a path (command line §10 item 3)."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The paths of the files that it wrote, each from the new folder, in the order of the table of project §3."
+        }
+      },
+      "required": [
+        "folder",
+        "files"
+      ],
+      "description": "What `init` gives: the new project's folder, and the files that it wrote there (project §3)."
     }
   }
 }
