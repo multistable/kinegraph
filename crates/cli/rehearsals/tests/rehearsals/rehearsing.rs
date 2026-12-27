@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, and of two the first taken, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
+//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, and of two the first taken, a scenario that a link reaches read and refused at its path as the system resolves it, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
 
 use output::{FileUnreadable, ProgramRefusal, Tested};
 use serde_json::{Value, json};
@@ -206,6 +206,32 @@ fn of_two_lock_files_that_cannot_be_read_the_first_taken_refuses() {
         |lock| ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path: file(lock) });
     assert_eq!(one_first, unreadable(&locks[0]));
     assert_eq!(two_first, unreadable(&locks[1]));
+}
+
+/// A scenario that a symbolic link reaches, and whose bytes are not text, is refused at its path as the system resolves it, whichever path gives it first.
+///
+/// Scenario: a folder `a` holds `r.scenario.json`, a symbolic link to `r.scenario.json` of a folder `b`, whose bytes are not UTF-8; `test` is given `a` then `b`, and `b` then `a`.
+///
+/// Expected behavior:
+/// - given `a` then `b`, it is refused as `file_unreadable`, `not_utf8`, of `b`'s scenario's path;
+/// - given `b` then `a`, it is refused the same.
+#[test]
+fn a_scenario_that_a_link_reaches_and_that_is_not_text_is_refused_at_its_resolved_path() {
+    let folder = folder("astlrintr");
+    let a = folder.join("a");
+    std::fs::create_dir(&a).unwrap();
+    let scenario = written(&folder, "b/r.scenario.json", [0xff]);
+    std::os::unix::fs::symlink(&scenario, a.join("r.scenario.json")).unwrap();
+    let b = folder.join("b");
+
+    let link_first = refusal(tested(&[&a, &b], &folder));
+    let file_first = refusal(tested(&[&b, &a], &folder));
+
+    let unreadable = FileUnreadable::NotUtf8 {
+        path: file(&scenario),
+    };
+    assert_eq!(link_first, ProgramRefusal::FileUnreadable(unreadable));
+    assert_eq!(file_first, link_first);
 }
 
 /// Where a scenario that was rehearsed does not pass, `test` is refused as `not_passed`, with how many passed and how many did not, and each that did not by its file, its name, how its rehearsal stopped and its differences, with no record.
