@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, and ends once its last write is answered.
+//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, and ends once its last write is answered, or once a write is answered as not made, of a run that the store keeps no more as live (Temporal runner §8).
 
 use std::num::NonZeroU64;
 use std::sync::Arc;
@@ -23,13 +23,13 @@ use temporalio_sdk::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::StepTold;
 use crate::begun::Begun;
 use crate::crossing::{raw, read};
 use crate::ended::outcome_of;
 use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
 use crate::untaken::Untaken;
-use crate::worker::StepTold;
 use crate::{Activity, ActivityId, Issued, Queues, issued, taken, trace_of_draw};
 
 /// The type of the program that carries a run: `kinegraph.run`.

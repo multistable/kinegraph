@@ -114,13 +114,13 @@ fn a() -> RunId {
     RunId("a".to_owned())
 }
 
-/// Returns what `tables` answers, on a database in which the run `a` was started in `shop` with the key `order-42`: the run that the key names, the record of `a`, what the start of `a` was kept with, the starts that wait, a start of `b` with the same key, and a write of `a` numbered 2 with a firing.
+/// Returns what `tables` answers, on a database in which the run `a` was started in `shop` with the key `order-42`: the run that the key names, the record of `a`, what the start of `a` was kept with, the starts of pending runs, a start of `b` with the same key, and a write of `a` numbered 2 with a firing.
 fn answers(tables: &Tables) -> [Answer; 6] {
     [
         answered(at_once(tables.named(&shop(), &orders(), &key("order-42")))),
         answered(at_once(tables.parts(&shop(), &a(), None))),
         answered(at_once(tables.written(&shop(), &a()))),
-        answered(at_once(tables.waiting())),
+        answered(at_once(tables.pending())),
         answered(at_once(
             tables.start(&shop(), &start("b", Some("order-42"))),
         )),
@@ -151,12 +151,12 @@ fn answers_after(name: &str, written: &str) -> [Answer; 6] {
 
 /// A row of a record, a key or a part that no start or write makes is answered as unreadable by each call that reads it, and by no other call.
 ///
-/// Scenario: on nine databases in which the run `a` was each started with a key, another tool writes, past the tables' checks and keys where it must: a key's run that is not UTF-8; a part's text, kind and place that are not UTF-8; a record's number of 0; a part's `changed` of 0; an ended mark of 2; a table of parts made again with no types, holding a text that is a BLOB; and a table of parts made again without its column of texts. Then the adapter is asked the run that the key names, the record of `a`, what the start of `a` was kept with, the starts that wait, a start with the same key, and a write of `a`.
+/// Scenario: on nine databases in which the run `a` was each started with a key, another tool writes, past the tables' checks and keys where it must: a key's run that is not UTF-8; a part's text, kind and place that are not UTF-8; a record's number of 0; a part's `changed` of 0; an ended mark of 2; a table of parts made again with no types, holding a text that is a BLOB; and a table of parts made again without its column of texts. Then the adapter is asked the run that the key names, the record of `a`, what the start of `a` was kept with, the starts of pending runs, a start with the same key, and a write of `a`.
 ///
 /// Expected behavior:
 /// - the key's run: the run that the key names, and the start, which reads it to answer with it, are unreadable;
 /// - each text of a part, its `changed`, and the BLOB: the record is unreadable;
-/// - the record's number: the record, the starts that wait, and the write are unreadable;
+/// - the record's number: the record, the starts of pending runs, and the write are unreadable;
 /// - the ended mark: what the start was kept with, and the write, are unreadable;
 /// - the column that is gone: the record and the write are unreadable;
 /// - every other call answers, and none panics.
@@ -222,12 +222,12 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
 
 /// A start's row that no start or write makes is answered as unreadable by each call that reads it, and by no other call.
 ///
-/// Scenario: on seven databases in which the run `a` was each started with a key, another tool writes, past the tables' checks and keys where it must: a start's `started` that is no occurrence, and one that is a `timer_fired`; a start's instant that is no instant, and one that is not UTF-8; no `started` of the live run; no record of the live run; and a run's space, in its record and its `started`, that is not written as a space is. Then the adapter is asked the run that the key names, the record of `a`, what the start of `a` was kept with, the starts that wait, a start with the same key, and a write of `a`.
+/// Scenario: on seven databases in which the run `a` was each started with a key, another tool writes, past the tables' checks and keys where it must: a start's `started` that is no occurrence, and one that is a `timer_fired`; a start's instant that is no instant, and one that is not UTF-8; no `started` of the live run; no record of the live run; and a run's space, in its record and its `started`, that is not written as a space is. Then the adapter is asked the run that the key names, the record of `a`, what the start of `a` was kept with, the starts of pending runs, a start with the same key, and a write of `a`.
 ///
 /// Expected behavior:
 /// - each `started`, and the `started` that is not there: what the start was kept with is unreadable;
-/// - each instant: what the start was kept with, and the starts that wait, are unreadable;
-/// - the record that is not there, and the space: the starts that wait are unreadable;
+/// - each instant: what the start was kept with, and the starts of pending runs, are unreadable;
+/// - the record that is not there, and the space: the starts of pending runs are unreadable;
 /// - every other call answers, and none panics.
 #[test]
 fn a_start_that_the_adapter_cannot_read_is_answered_as_unreadable() {

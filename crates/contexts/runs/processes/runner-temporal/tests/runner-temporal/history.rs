@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run's program asks Temporal for, read from the program's history on Temporal's development server, which is exact: the length of each timer, and the order and the ids of what is asked.
+//! What a run's program asks Temporal for, read from the program's history on Temporal's development server, which is exact: the length of each timer, the order and the ids of what is asked, and the attempts of a job's activity.
 
 use std::future::Future;
 use std::time::{Duration, UNIX_EPOCH};
@@ -263,5 +263,41 @@ fn the_reading_of_a_start_is_asked_first_and_once_under_its_id() {
             |asked| matches!(asked, Asked::Activity(type_name, _) if type_name == START_READ),
         );
         assert_eq!(readings.count(), 1, "{asked:?}");
+    });
+}
+
+/// An activity of a job is scheduled with one attempt of Temporal's, so that Temporal never tries an attempt again, and the machine alone decides another.
+///
+/// Scenario: the case `thin_big`, whose refund is a job, is started, with no worker of the refund's kind; its program's history is read until it schedules the refund's activity.
+///
+/// Expected behavior:
+/// - the activity is scheduled with a retry policy whose most attempts is 1.
+///
+/// It breaks where the program tells Temporal no most attempts, 0, which Temporal takes for no limit.
+#[test]
+fn an_activity_is_scheduled_with_one_attempt() {
+    carried(LIMIT, |rig| async move {
+        let case = case("thin_big").unwrap();
+        rig.deploy(&case);
+        let graphs = graphs();
+        let body = async {
+            let run = rig.start(&case, &graphs).await;
+            loop {
+                let history = rig.history(&run).await;
+                let mut jobs = (history.iter()).filter_map(|event| match &event.attributes {
+                    Some(Attributes::ActivityTaskScheduledEventAttributes(activity)) => {
+                        let type_name = &activity.activity_type.as_ref().unwrap().name;
+                        (type_name != START_READ && type_name != RECORD_WRITE).then_some(activity)
+                    }
+                    _ => None,
+                });
+                if let Some(job) = jobs.next() {
+                    return job.retry_policy.as_ref().unwrap().maximum_attempts;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        };
+        let most = rig.serving(&graphs, Box::pin(body)).await;
+        assert_eq!(most, 1);
     });
 }

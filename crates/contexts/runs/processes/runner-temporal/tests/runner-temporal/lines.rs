@@ -15,8 +15,14 @@ use crate::temporal::{Rig, carried, expected, graphs};
 /// The time within which a test's run ends.
 const LIMIT: Duration = Duration::from_secs(60);
 
-/// Starts the case `thin_small`, has `fail` set the faults with which its reading is answered, carries the run to its end with time skipped, and returns the level of each line said of it that holds `about`, in their order, once the run's record is shown to give what the runners' suite expects of the case.
+/// Returns the level of each line that [`lines`] returns, in their order.
 async fn levels(rig: Rig, fail: impl FnOnce(&Rig), about: &str) -> Vec<Level> {
+    let lines = lines(rig, fail, about).await;
+    lines.into_iter().map(|(level, _)| level).collect()
+}
+
+/// Starts the case `thin_small`, has `fail` set the faults with which its reading is answered, carries the run to its end with time skipped, and returns each line said of it that holds `about`, with its level, in their order, once the run's record is shown to give what the runners' suite expects of the case.
+async fn lines(rig: Rig, fail: impl FnOnce(&Rig), about: &str) -> Vec<(Level, String)> {
     let case = case("thin_small").unwrap();
     rig.deploy(&case);
     let run = rig.start(&case, &graphs()).await;
@@ -28,8 +34,9 @@ async fn levels(rig: Rig, fail: impl FnOnce(&Rig), about: &str) -> Vec<Level> {
     rig.serving(&graphs(), Box::pin(body)).await;
     assert_eq!(rig.observed(&run).await, expected(&case));
     let said = said_with(&run.0);
-    let about = said.iter().filter(|(_, line)| line.contains(about));
-    about.map(|(level, _)| *level).collect()
+    said.into_iter()
+        .filter(|(_, line)| line.contains(about))
+        .collect()
 }
 
 /// A revision's graph that is not given for a cause other than a call not served is said once at `error`, at the first try that meets it, after a try whose call was not served, and the run goes on once the graph is given.
@@ -37,10 +44,10 @@ async fn levels(rig: Rig, fail: impl FnOnce(&Rig), about: &str) -> Vec<Level> {
 /// Scenario: the case `thin_small` is started; the next reading of a revision is not served, and the two after it answer that what is kept cannot be read back; a worker whose map holds no graph then carries the run, with time skipped.
 ///
 /// Expected behavior:
-/// - of the four tries of the start's reading, the lines that say that the run's graph is not given are one at `warn`, then one at `error`;
+/// - of the four tries of the start's reading, the lines that say that the run's graph is not given are one at `warn`, then one at `error`, each saying, after "is not given: ", `not_given`'s words of its cause, "what keeps the deployments did not serve the call", and "its revision cannot be read back, or its texts are not the revision that they were kept as", up to the `;` that the tries' words follow;
 /// - the run ends, and its record gives what the runners' suite expects of the case.
 ///
-/// It breaks where the line is said at each try that meets it, and where it is said at the activity's first try alone.
+/// It breaks where the line is said at each try that meets it, where it is said at the activity's first try alone, and where the line says another cause than the one met.
 #[test]
 fn a_graph_that_is_not_given_is_said_once() {
     listen();
@@ -53,8 +60,14 @@ fn a_graph_that_is_not_given_is_said_once() {
             ];
             rig.deployments.fail(&faults);
         };
-        let levels = levels(rig, fail, "is not given").await;
-        assert_eq!(levels, [Level::Warn, Level::Error]);
+        let lines = lines(rig, fail, "is not given").await;
+        let levels: Vec<Level> = lines.iter().map(|(level, _)| *level).collect();
+        assert_eq!(levels, [Level::Warn, Level::Error], "{lines:?}");
+        let unserved = "what keeps the deployments did not serve the call";
+        let unreadable = "its revision cannot be read back, or its texts are not the revision that they were kept as";
+        let says = |line: &str, why: &str| line.contains(&format!("is not given: {why};"));
+        assert!(says(&lines[0].1, unserved), "{lines:?}");
+        assert!(says(&lines[1].1, unreadable), "{lines:?}");
     });
 }
 

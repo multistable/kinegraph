@@ -30,7 +30,7 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault, handed its two spaces in each order: it reads no start back; reads a start back by its run's id in whichever space keeps it; lists as waiting every start whose run has not ended; lists the starts that wait by their runs' ids; lists them by their instants' texts; judges whether a start waits by the least record's number of a start of its run's id, in whichever space; lists, of the starts that wait, those of the first start's space alone; reads a start back after the write that ended its run; lists the starts that wait at one instant by their runs' ids, then their spaces; lists them by their spaces, then their instants; compares runs' ids with each `-` left out; or compares spaces' names with each `-` left out.
+/// Scenario: the suite is run over an empty adapter for each fault, handed its two spaces in each order: it reads no start back; reads a start back by its run's id in whichever space keeps it; lists as pending every start whose run has not ended; lists the starts of pending runs by their runs' ids; lists them by their instants' texts; judges whether a start's run is pending by the least record's number of a start of its run's id, in whichever space; lists, of the starts of pending runs, those of the first start's space alone; reads a start back after the write that ended its run; lists the starts of pending runs at one instant by their runs' ids, then their spaces; lists them by their spaces, then their instants; compares runs' ids with each `-` left out; or compares spaces' names with each `-` left out.
 ///
 /// Expected behavior:
 /// - each breaks, by its answer, the clause named beside it below, in each order of the spaces.
@@ -40,11 +40,11 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
     let faults = [
         (Fault::NeverWritten, Clause::Written),
         (Fault::AnySpace, Clause::Absent),
-        (Fault::WhileLive, Clause::Waiting),
-        (Fault::ByRun, Clause::Waiting),
-        (Fault::ByText, Clause::Waiting),
-        (Fault::RecordById, Clause::Waiting),
-        (Fault::FirstSpaceAlone, Clause::Waiting),
+        (Fault::WhileLive, Clause::Pending),
+        (Fault::ByRun, Clause::Pending),
+        (Fault::ByText, Clause::Pending),
+        (Fault::RecordById, Clause::Pending),
+        (Fault::FirstSpaceAlone, Clause::Pending),
         (Fault::AfterTheEnd, Clause::Ended),
         (Fault::RunBeforeSpace, Clause::Spaces),
         (Fault::SpaceFirst, Clause::Spaces),
