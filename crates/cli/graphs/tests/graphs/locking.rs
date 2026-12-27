@@ -354,6 +354,38 @@ fn a_program_that_writes_past_a_deployment_s_body_gives_no_lock_file() {
     assert!(!folder.join("kinds.lock.json").exists());
 }
 
+/// A program that writes on standard output exactly as many bytes as a body of `deploy` may hold, 16,777,216, gives its lock file.
+///
+/// Scenario: a project's one program writes a lock file of `shop.a@1` as one line, spaced out after its first comma so that the line with its line feed is 16,777,216 bytes; `kinds lock` runs.
+///
+/// Expected behavior:
+/// - it gives the lock file's path, the count 1 and `written` true;
+/// - the project's lock file holds `shop.a@1`.
+#[test]
+fn a_program_that_writes_a_deployment_s_body_exactly_gives_its_lock_file() {
+    let folder = folder("atbound");
+    let manifest = effect("shop.a", "1", "A.");
+    let line = lock(std::slice::from_ref(&manifest));
+    let spaces = " ".repeat(16_777_216 - line.len());
+    let text = line.replacen(',', &format!(",{spaces}"), 1);
+    project(&folder, &[printing(&folder, "long.json", &text, None)]);
+
+    let wrote = locked(&folder, Checking::Write);
+
+    assert_eq!(
+        wrote,
+        Ok(LockedKinds {
+            path: resolved(&folder) + "/kinds.lock.json",
+            count: 1,
+            written: true,
+        })
+    );
+    assert_eq!(
+        fs::read_to_string(folder.join("kinds.lock.json")).unwrap(),
+        written_lock(&[manifest])
+    );
+}
+
 /// A project file with a key far longer than a line may carry is refused as `project_refused` on one line within a refusal's bound.
 ///
 /// Scenario: a project file writes a key of 5,000 characters beside `project = 1`; `kinds lock` runs, and the program's line of its refusal is made.
