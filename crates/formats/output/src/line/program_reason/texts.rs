@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two sentences of each of the program's own reasons: its message, which says what happened, and its fix, which says what to do next, as an instruction.
 //!
-//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons stand apart, as constants, which keeps the match of every fix within a function's length.
+//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons, and the two longest of the command line's, stand apart, as constants, which keeps the match of every fix within a function's length.
 
 use crate::ProgramReason;
+
+/// The fix of `credential_unusable` (command line §5).
+const CREDENTIAL_UNUSABLE: &str = "Mend what `source` names as `why` says: the variable `KINEGRAPH_CREDENTIAL`, or the file that `KINEGRAPH_CREDENTIAL_FILE` names, holds the credential alone, readable, with no white space inside and no control character, in at most 8 KiB.";
+
+/// The fix of `store_refused` (command line §5).
+const STORE_REFUSED: &str = "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does.";
 
 /// The fix of `path_taken` (project §7).
 const PATH_TAKEN: &str = "Give a name at which nothing stands, or move what stands at `path` away.";
@@ -110,9 +116,7 @@ impl ProgramReason {
             Self::NoSpace => {
                 "Name the space with `--space`, or with the variable `KINEGRAPH_SPACE`."
             }
-            Self::CredentialUnusable => {
-                "Mend what `source` names as `why` says: the variable `KINEGRAPH_CREDENTIAL`, or the file that `KINEGRAPH_CREDENTIAL_FILE` names, holds the credential alone, readable, with no white space inside and no control character, in at most 8 KiB."
-            }
+            Self::CredentialUnusable => CREDENTIAL_UNUSABLE,
             Self::NoFile => "Name a file that is there: `path` is where the system looked.",
             Self::ReadRefused => {
                 "Let the program read the file at `path`, or name another: `why` is what the system said."
@@ -123,9 +127,7 @@ impl ProgramReason {
             Self::SettingsRefused => {
                 "Make each change that `settings` lists, in the layer that it names, and give the same invocation again."
             }
-            Self::StoreRefused => {
-                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does."
-            }
+            Self::StoreRefused => STORE_REFUSED,
             Self::StoreUnreachable => {
                 "Give the same invocation again once the store that the settings name answers."
             }
