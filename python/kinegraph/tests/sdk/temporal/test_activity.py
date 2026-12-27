@@ -49,11 +49,12 @@ THIRD_BEAT = 3
 
 @effect("shop.wait@1", examples=EXAMPLES)
 async def waits(job: Job, config: Order) -> Slip:
-    """Wait until cancelled."""
+    """Wait until cancelled, and then end a twentieth of a second later."""
     WAITING[-1].set()
     try:
         await asyncio.Event().wait()
     except asyncio.CancelledError:
+        await asyncio.sleep(0.05)
         CANCELLED.append(True)
         raise
     return Slip(slip_id=job.key + config.order_id)
@@ -116,15 +117,18 @@ class Paced:
         return asyncio.wait(tasks, timeout=timeout)
 
 
-def cancelled(made: Activity, details: ActivityCancellationDetails, *, stop: bool) -> object:
+def cancelled(
+    made: Activity, details: ActivityCancellationDetails, *, stop: bool
+) -> tuple[object, list[bool]]:
     """Returns what the activity ends with where its work, of `shop.wait@1`, is cancelled.
 
-    Where `stop` holds, the worker stops first, as Temporal's library tells an activity of it
-    before it cancels it.
+    With it, what `CANCELLED` held at the instant the activity ended, which holds the work's own
+    end only where the activity waited for it. Where `stop` holds, the worker stops first, as
+    Temporal's library tells an activity of it before it cancels it.
     """
     done = carrying([waits], None)
 
-    async def run() -> object:
+    async def run() -> tuple[object, list[bool]]:
         WAITING.append(asyncio.Event())
         running = asyncio.ensure_future(
             made.environment.run(done, [argument(job("k1", "shop.wait@1"))])
@@ -133,7 +137,8 @@ def cancelled(made: Activity, details: ActivityCancellationDetails, *, stop: boo
         if stop:
             made.environment.worker_shutdown()
         made.environment.cancel(details)
-        return (await asyncio.gather(running, return_exceptions=True))[0]
+        ended = (await asyncio.gather(running, return_exceptions=True))[0]
+        return ended, list(CANCELLED)
 
     return asyncio.run(run())
 
@@ -306,10 +311,10 @@ def test_a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back(
     """A stopped worker cancels the work in hand, waits for it, and gives nothing back for it.
 
     Scenario: the worker stops while the work of `shop.wait@1` waits, and Temporal's library
-    cancels the activity for the stop.
+    cancels the activity for the stop; the work ends a twentieth of a second after its cancel.
 
     Expected behavior:
-    - the work is cancelled;
+    - the work is cancelled, and has ended when the activity ends;
     - the activity gives nothing back, through Temporal's library, so that nothing reports the
       stop as the attempt's end;
     - the worker says so, naming the attempt by its run, its node and its tag's SHA-256.
@@ -317,10 +322,10 @@ def test_a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back(
     made = activity(monkeypatch, "shop.wait@1")
     CANCELLED.clear()
 
-    ended = cancelled(made, ActivityCancellationDetails(worker_shutdown=True), stop=True)
+    ended, seen = cancelled(made, ActivityCancellationDetails(worker_shutdown=True), stop=True)
 
     assert isinstance(ended, CompletedAsyncError)
-    assert (CANCELLED, made.completed) == ([True], 1)
+    assert (seen, made.completed) == ([True], 1)
     assert [record.getMessage() for record in caplog.records] == [
         (
             f"the work of the attempt at {NAMED} is cancelled: the worker stopped, and gives "
@@ -343,19 +348,20 @@ def test_a_cancel_of_temporal_s_own_ends_the_work_and_is_raised_as_it_came(
     """A cancel of Temporal's own ends the work, and Temporal's library answers it (temporal §5).
 
     Scenario: while the work of `shop.wait@1` waits, Temporal cancels the activity as asked for,
-    as one that it no longer has, or as one past its time, which its library counts itself.
+    as one that it no longer has, or as one past its time, which its library counts itself; the
+    work ends a twentieth of a second after its cancel.
 
     Expected behavior:
-    - the work is cancelled;
+    - the work is cancelled, and has ended when the activity ends;
     - the activity ends cancelled, as it came, and gives nothing back of its own.
     """
     made = activity(monkeypatch, "shop.wait@1")
     CANCELLED.clear()
 
-    ended = cancelled(made, details, stop=False)
+    ended, seen = cancelled(made, details, stop=False)
 
     assert isinstance(ended, asyncio.CancelledError)
-    assert (CANCELLED, made.completed) == ([True], 0)
+    assert (seen, made.completed) == ([True], 0)
 
 
 def test_work_cancelled_where_nobody_asked_fails_its_attempt_as_crashed(
