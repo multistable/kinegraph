@@ -276,7 +276,9 @@ def test_the_work_sends_a_heartbeat_at_the_pace_of_a_beat(monkeypatch: pytest.Mo
 
     Expected behavior:
     - the work ends with its result, after three heartbeats at least, each with no detail;
-    - each wait for the work is the time of a beat.
+    - each wait for the work is the time of a beat;
+    - a heartbeat follows each wait that the work outlasts, and none the last, which sees the
+      work end.
     """
     made = activity(monkeypatch, "shop.beat@1")
     paced = Paced()
@@ -297,6 +299,7 @@ def test_the_work_sends_a_heartbeat_at_the_pace_of_a_beat(monkeypatch: pytest.Mo
     assert len(made.beats) >= THIRD_BEAT
     assert set(made.beats) == {0}
     assert set(paced.timeouts) == {carried.BEAT_SECONDS}
+    assert len(made.beats) == len(paced.timeouts) - 1
 
 
 def test_a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back(

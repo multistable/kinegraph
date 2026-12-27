@@ -11,6 +11,7 @@ import os
 import signal
 import subprocess
 import sys
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from types import FrameType
 
@@ -19,12 +20,13 @@ import temporalio.client
 import temporalio.worker
 from programs import environment, program
 from shop import EXAMPLES, INVENTED, ORDER, plain
+from temporalio.common import RawValue
 
 from kinegraph import effect
 from kinegraph.sdk import worker as http
 from kinegraph.sdk.carried import Carried
 from kinegraph.sdk.temporal import Worker
-from kinegraph.sdk.temporal.activity import carrying, options
+from kinegraph.sdk.temporal.activity import options
 from kinegraph.server import NotStarted
 
 # A program that loads every module of the package but `kinegraph.sdk.temporal`, as a worker over
@@ -254,15 +256,18 @@ def test_a_worker_serves_each_queue_until_a_signal_shuts_every_one_down(
     """A worker connects as it is told, serves each queue, and shuts each down at a signal.
 
     Scenario: a worker that carries kinds of `desk` and `shop`, told an address, a Temporal
-    namespace, TLS and a file of the API key by the code, with two slots, is run with Temporal's
-    client and worker stood in for; once the worker of each queue runs, the program is sent
+    namespace, TLS and a file of the API key by the code, with two slots, and a folder of
+    secrets by `KINEGRAPH_SECRETS`, is run with Temporal's client and worker stood in for, and
+    the making of its activity recorded; once the worker of each queue runs, the program is sent
     `SIGTERM`, or `SIGINT`.
 
     Expected behavior:
     - Temporal's client is connected once, with the address, the Temporal namespace, the API key
       and TLS that the worker is told;
+    - the activity is made once, of the kinds that the worker carries, by kind and version, and
+      of the folder that `KINEGRAPH_SECRETS` names;
     - one worker of Temporal's is made for each queue, with that client and the options of the
-      queue, of one activity for both;
+      queue, whose one activity is that activity, the same for both;
     - at the signal, every one is shut down, and `run()` returns.
     """
     key = tmp_path / "key"
@@ -278,7 +283,23 @@ def test_a_worker_serves_each_queue_until_a_signal_shuts_every_one_down(
     monkeypatch.setattr(temporalio.client.Client, "connect", connect)
     monkeypatch.setattr(temporalio.worker, "Worker", Stood(made, 2, stop))
     monkeypatch.setattr(sys, "argv", ["worker"])
-    monkeypatch.delenv("KINEGRAPH_SECRETS", raising=False)
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    monkeypatch.setenv("KINEGRAPH_SECRETS", str(secrets))
+    asked: list[tuple[list[Carried], Path | None]] = []
+
+    async def attempted(given: Sequence[RawValue]) -> RawValue:
+        """The activity that the worker is made with, which no job reaches in this test."""
+        return given[0]
+
+    def carrying(
+        carried: Sequence[Carried], folder: Path | None
+    ) -> Callable[[Sequence[RawValue]], Awaitable[RawValue]]:
+        """Records the kinds and the folder of secrets that the activity is made of."""
+        asked.append((list(carried), folder))
+        return attempted
+
+    monkeypatch.setattr("kinegraph.sdk.temporal.carrying", carrying)
     desk = effect("desk.order@1", examples=EXAMPLES)(plain)
     worker = Worker(
         [ORDER, desk],
@@ -301,10 +322,7 @@ def test_a_worker_serves_each_queue_until_a_signal_shuts_every_one_down(
     assert connected == [
         ("127.0.0.1:7233", {"namespace": "prod", "api_key": INVENTED, "tls": True})
     ]
-    activity = made[0].options["activities"]
-    queued = [
-        {**options(queue, carrying([], None), 2), "activities": activity}
-        for queue in ("desk", "shop")
-    ]
+    assert asked == [([desk, ORDER], secrets)]
+    queued = [options(queue, attempted, 2) for queue in ("desk", "shop")]
     assert [(each.client, each.options) for each in made] == [(client, each) for each in queued]
     assert [each.shut for each in made] == [True, True]
