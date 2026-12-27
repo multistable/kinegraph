@@ -367,14 +367,13 @@ fn an_option_that_one_given_before_it_excludes_is_refused_in_its_place() {
         };
         (args.clone().map(Value::Object)).map_err(|misread| {
             let details = misread.refusal().details();
-            (details["argument"].clone(), details["expected"].clone())
+            json!({"argument": details["argument"], "expected": details["expected"]})
         })
     };
     let refused = |argument: &str, other: &str| {
-        Err((
-            json!(argument),
-            json!(format!("not given, since `{other}` excludes it")),
-        ))
+        Err(
+            json!({"argument": argument, "expected": format!("not given, since `{other}` excludes it")}),
+        )
     };
 
     assert_eq!(
@@ -399,7 +398,7 @@ fn an_option_that_one_given_before_it_excludes_is_refused_in_its_place() {
     );
     assert_eq!(
         asked("make 1x --python --rust"),
-        Err((json!("name"), json!("a name")))
+        Err(json!({"argument": "name", "expected": "a name"}))
     );
     assert_eq!(asked("paths --a --b"), Ok(json!({"a": true, "b": true})));
 }

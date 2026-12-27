@@ -47,6 +47,17 @@ fn kinds_results() -> [(&'static str, Value); 5] {
     ]
 }
 
+/// Returns what `init` gives of a folder and two of its files.
+fn written_project() -> WrittenProject {
+    WrittenProject {
+        folder: "/srv/order-refunds".to_owned(),
+        files: vec![
+            "kinegraph.toml".to_owned(),
+            "order-refunds.workflow.json".to_owned(),
+        ],
+    }
+}
+
 /// Returns a page of `kinds list` of two items, one with a description and one without, with `next`.
 fn listed_kinds() -> ListedKinds {
     let item = |version: &str, description: Option<&str>| ListedKind {
@@ -92,7 +103,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
 /// - each value passes its schema;
 /// - a cut record with no `counts`, or with a count that is a text, does not pass what `runs read` names, and a cut plan or deployment with no `counts`, or with a count that is a text, does not pass what any of the three leaves of releases names;
-/// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, and a count of documents that is a text does not pass what `check` names, nor a count of scenarios that is a text what `test` names, nor files given as one text what `init` names, so the names are not judged by a schema that takes anything.
+/// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, and a count of documents that is a text does not pass what `check` names, nor a count of scenarios that is a text what `test` names, so the names are not judged by a schema that takes anything.
 #[test]
 fn each_leaf_result_names_a_published_schema() {
     let reply = Whoami::Development {
@@ -123,15 +134,9 @@ fn each_leaf_result_names_a_published_schema() {
         }),
         named(&Checked { documents: 2 }),
         named(&Tested { passed: 2 }),
-        named(&WrittenProject {
-            folder: "/srv/order-refunds".to_owned(),
-            files: vec![
-                "kinegraph.toml".to_owned(),
-                "order-refunds.workflow.json".to_owned(),
-            ],
-        }),
     ]
     .into_iter()
+    .chain([named(&written_project())])
     .chain(kinds_results())
     .chain(crate::client_values::start_replies().iter().map(named))
     .chain(
@@ -158,13 +163,6 @@ fn each_leaf_result_names_a_published_schema() {
         complaints_of_named(Tested::SCHEMA, &json!({"passed": "2"})),
         Ok(Vec::new())
     );
-    assert_ne!(
-        complaints_of_named(
-            WrittenProject::SCHEMA,
-            &json!({"folder": "/srv/a", "files": "kinegraph.toml"})
-        ),
-        Ok(Vec::new())
-    );
     for unlike in [
         json!({"number": 3}),
         json!({"number": 3, "counts": {"firings": "2"}}),
@@ -188,6 +186,22 @@ fn each_leaf_result_names_a_published_schema() {
             );
         }
     }
+}
+
+/// What `init` gives is judged by its own schema: its files are a list of texts.
+///
+/// Scenario: what `init` gives, with its files given as one text, is validated against the schema that it names.
+///
+/// Expected behavior:
+/// - it does not pass.
+#[test]
+fn files_of_init_given_as_one_text_do_not_pass_its_schema() {
+    let unlike = json!({"folder": "/srv/order-refunds", "files": "kinegraph.toml"});
+
+    assert_ne!(
+        complaints_of_named(WrittenProject::SCHEMA, &unlike),
+        Ok(Vec::new())
+    );
 }
 
 /// Returns what the three leaves of releases give, each by the name of its schema: a plan of an added and a retired workflow, the reply of its deployment and the deployment read back, each whole, then each cut to how many of its changes are of each `change`, the deployment's with its number.
