@@ -45,10 +45,13 @@ def test_a_space_s_name_is_groups_joined_by_single_hyphens_or_underscores(
 def test_the_form_is_the_one_that_the_schemas_state() -> None:
     """The form is the pattern and the length that the schemas state for a space's name.
 
-    Scenario: the form is read beside the definition `Space` of `worker.v1.json`.
+    Scenario: the form, and how a refusal says it, are read beside the definition `Space` of
+    `worker.v1.json`.
 
     Expected behavior:
-    - the pattern is the definition's, and the most characters its `maxLength`.
+    - the pattern is the definition's, and the most characters its `maxLength`;
+    - what a refusal says of the form, from "groups of" to "at most", stands in the definition's
+      description.
     """
     defined = schema("worker.v1.json")["$defs"]
 
@@ -56,3 +59,6 @@ def test_the_form_is_the_one_that_the_schemas_state() -> None:
     stated = defined["Space"]
     assert isinstance(stated, dict)
     assert (stated["pattern"], stated["maxLength"]) == (space.PATTERN, space.LONGEST)
+    described = stated["description"]
+    assert isinstance(described, str)
+    assert space.SAID[space.SAID.index("groups of") :] in described
