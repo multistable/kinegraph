@@ -7,7 +7,7 @@ use std::io;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use cli_runtime::{Asked, Expected, Tree, read_judged};
+use cli_runtime::{Asked, Expected, Tree, cut_path, read_judged};
 use kinegraph_cli_init::{description, judged, written_by};
 use output::{FileRefused, LeafDescription, PathTaken, ProgramRefusal};
 use serde_json::{Map, Value, json};
@@ -96,7 +96,7 @@ fn both_switches_are_refused_as_the_words_are_read() {
 /// Scenario: four start folders each hold, at `refunds`, a file; a folder with the file `keep`; a link to a path at which nothing stands; and a link to a folder that holds `keep`; `init refunds` is run in each.
 ///
 /// Expected behavior:
-/// - each is refused as `path_taken`, with the start folder's `refunds` as the system resolves the start folder;
+/// - each is refused as `path_taken`, with the start folder's `refunds` as the system resolves the start folder, carried as a line carries a path;
 /// - the file holds what it held, the folders hold `keep` alone, and each link leads where it led; nothing else stands in any start folder.
 #[test]
 fn anything_at_the_new_folders_path_is_path_taken_and_left_as_it_was() {
@@ -126,7 +126,7 @@ fn anything_at_the_new_folders_path_is_path_taken_and_left_as_it_was() {
         assert_eq!(
             refusal,
             &Err(ProgramRefusal::PathTaken(PathTaken {
-                path: path.to_string_lossy().into_owned()
+                path: cut_path(&path)
             })),
             "{}",
             start.display()
@@ -169,7 +169,7 @@ fn a_start_folder_that_may_not_be_written_is_write_refused() {
     let Err(ProgramRefusal::WriteRefused(FileRefused { path: refused, why })) = refusal else {
         panic!("not write_refused: {refusal:?}");
     };
-    assert_eq!(refused, path.to_string_lossy());
+    assert_eq!(refused, cut_path(&path));
     assert!(why.contains("Permission denied"), "{why}");
     assert_eq!(standing(&started), Vec::<String>::new());
 }
@@ -213,7 +213,7 @@ fn a_write_refused_after_the_folder_is_made_leaves_no_folder() {
 
     let refused = |file: &str| {
         Err(ProgramRefusal::WriteRefused(FileRefused {
-            path: made.join(file).to_string_lossy().into_owned(),
+            path: cut_path(&made.join(file)),
             why: "the disk is full".to_owned(),
         }))
     };
@@ -257,7 +257,7 @@ fn a_start_folder_that_cannot_be_read_is_write_refused() {
     let Err(ProgramRefusal::WriteRefused(FileRefused { path, why })) = missing else {
         panic!("not write_refused: {missing:?}");
     };
-    assert_eq!(path, gone.join("refunds").to_string_lossy());
+    assert_eq!(path, cut_path(&gone.join("refunds")));
     assert!(why.contains("No such file or directory"), "{why}");
     assert_eq!(standing(&started), Vec::<String>::new());
 }

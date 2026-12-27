@@ -46,8 +46,8 @@ fn ran(words: &[&str], at: &Path, variables: &[(OsString, OsString)]) -> (Value,
 /// Scenario: a folder `the start`, whose name holds a space, holds nothing; `init refunds` is run there; then its next action is run by `sh`, from another folder, with the program's own folder on `PATH`.
 ///
 /// Expected behavior:
-/// - `init` answers `ok`, its `command` `kinegraph init` and its `args` the name, with the folder `the start/refunds` as the system resolves it and the eight files of a project in Python, and exits 0;
-/// - its one next action is `kinegraph test` of the folder, in single quotes;
+/// - `init` answers `ok`, its `command` `kinegraph init` and its `args` the name, with the folder `the start/refunds` as the system resolves it, carried as a line carries a path, and the eight files of a project in Python, and exits 0;
+/// - its one next action is `kinegraph test` of the folder, whole and in single quotes;
 /// - run as it is written, it answers `test`'s line, `ok`, with `passed` 1, and exits 0.
 #[test]
 fn the_next_action_of_init_runs_as_it_is_written() {
@@ -59,7 +59,6 @@ fn the_next_action_of_init_runs_as_it_is_written() {
 
     assert_eq!(exit, Some(0), "{line}");
     let made = std::fs::canonicalize(start.join("refunds")).unwrap();
-    let made = made.to_str().unwrap();
     assert_eq!(
         (&line["ok"], &line["command"], &line["args"]),
         (
@@ -70,12 +69,12 @@ fn the_next_action_of_init_runs_as_it_is_written() {
     );
     assert_eq!(
         line["result"],
-        json!({"folder": made, "files": ["kinegraph.toml", "refunds.workflow.json", "worker.py", "pyproject.toml", "kinds.lock.json", "refunds.scenario.json", "event.json", ".gitignore"]})
+        json!({"folder": cli_runtime::cut_path(&made), "files": ["kinegraph.toml", "refunds.workflow.json", "worker.py", "pyproject.toml", "kinds.lock.json", "refunds.scenario.json", "event.json", ".gitignore"]})
     );
     let commands: Vec<&str> = (line["next_actions"].as_array().unwrap().iter())
         .map(|action| action["command"].as_str().unwrap())
         .collect();
-    assert_eq!(commands, [format!("kinegraph test '{made}'")]);
+    assert_eq!(commands, [format!("kinegraph test '{}'", made.display())]);
     let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
     let mut path = program.as_os_str().to_owned();
     path.push(":/usr/bin:/bin");
@@ -190,7 +189,7 @@ fn passes(case: &Path, name: &str, variables: &[(OsString, OsString)]) -> PathBu
         (vec!["test", name], json!({"passed": 1})),
         (
             vec!["kinds", "lock", name, "--check"],
-            json!({"path": lock_path.to_str().unwrap(), "count": 1, "written": false}),
+            json!({"path": cli_runtime::cut_path(&lock_path), "count": 1, "written": false}),
         ),
     ] {
         let (line, exit) = ran(&words, case, variables);
@@ -210,7 +209,7 @@ fn passes(case: &Path, name: &str, variables: &[(OsString, OsString)]) -> PathBu
 /// Expected behavior:
 /// - `init` answers `ok`;
 /// - the program prints the lock file that `init` wrote, byte for byte;
-/// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file, its one kind, and `written` false, each exiting 0;
+/// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file as a line carries its path, its one kind, and `written` false, each exiting 0;
 /// - the build file requires `kinegraph==` and the version that the release gives the wheel, from `package.py version`;
 /// - each file of the package `kinegraph` and the wheel's `METADATA`, in the project's environment, is the wheel's, byte for byte.
 #[test]
@@ -300,7 +299,7 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 /// Expected behavior:
 /// - `init` answers `ok`;
 /// - the program prints the lock file that `init` wrote, byte for byte;
-/// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file, its one kind, and `written` false, each exiting 0.
+/// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file as a line carries its path, its one kind, and `written` false, each exiting 0.
 #[test]
 fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     let case = folder("apirthiwpaas");

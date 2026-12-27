@@ -3,6 +3,7 @@
 
 use std::fs;
 
+use cli_runtime::cut_path;
 use serde_json::{Value, json};
 
 use crate::aids::{initialized, standing};
@@ -243,8 +244,8 @@ fn the_build_file_names_the_library_at_the_programs_version_exactly_and_not_wher
 /// Scenario: a folder `the start`, whose name holds a space, is reached through the link `linked`, and `init refunds` is run there.
 ///
 /// Expected behavior:
-/// - the result's `folder` is `the start/refunds` as the system resolves it, and no path through `linked`;
-/// - the next action is `kinegraph test '<folder>'`, the folder in single quotes, with its description.
+/// - the result's `folder` is `the start/refunds` as the system resolves it, and no path through `linked`, carried as a line carries a path;
+/// - the next action is `kinegraph test '<folder>'`, the folder whole and in single quotes, with its description.
 #[test]
 fn the_folder_is_the_new_folder_as_the_system_resolves_it() {
     let started = folder("tfitnfatsri");
@@ -255,8 +256,8 @@ fn the_folder_is_the_new_folder_as_the_system_resolves_it() {
     let written = initialized(&json!({"name": "refunds"}), &started.join("linked")).unwrap();
 
     let resolved = fs::canonicalize(real.join("refunds")).unwrap();
+    assert_eq!(written.project.folder, cut_path(&resolved));
     let resolved = resolved.to_str().unwrap();
-    assert_eq!(written.project.folder, resolved);
     let commands: Vec<(&str, &str)> = (written.next_actions.iter())
         .map(|action| (action.command.as_str(), action.description.as_str()))
         .collect();
