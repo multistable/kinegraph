@@ -112,8 +112,8 @@ def test_a_failure_whose_key_a_withheld_secret_changed_crosses_as_one_not_read(
     Expected behavior:
     - the activity fails with an application failure whose type is empty, which the runner reads
       as `failure.violated`, with no detail and no delay;
-    - it is to be tried again where the failure still says `retryable` as `true`, and not where
-      that key is changed;
+    - it is to be tried again where the failure's `retryable` stands whole and says `true`, and
+      not where that key is changed;
     - its message, and its text in Temporal's log, are the attempt's run, node and tag's SHA-256
       alone, and it chains no error;
     - nothing of the failure's message reaches it or a line of the log.

@@ -74,7 +74,7 @@ class Recorded:
     version = "1"
 
     def __init__(self) -> None:
-        """Holds no job yet."""
+        """Makes the kind, with no job handed."""
         self.handed: list[tuple[EffectJob, Path | None]] = []
 
     def manifest(self) -> str:
