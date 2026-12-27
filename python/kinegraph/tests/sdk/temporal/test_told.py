@@ -134,6 +134,8 @@ def test_tls_without_a_file_of_certificates_verifies_by_this_machine_s_own() -> 
         "localhost:07233",
         "localhost:65536",
         "-host:7233",
+        "a" * 64 + ":7233",
+        ".".join(["a" * 63] * 3 + ["a" * 62]) + ":7233",
         "[::1]",
         "[::g]:7233",
         "[fe80::1%eth0]:7233",
@@ -145,8 +147,9 @@ def test_a_variable_that_its_row_does_not_take_refuses_the_start(address: str) -
     """A variable that holds what its row does not take refuses the start as `invalid_variable`.
 
     Scenario: Temporal's address is told as no host and port: with no port, a port of none, with
-    a leading zero or past the last, a host that opens with a hyphen, an IPv6 address with no
-    port, that is none, or with a zone, an address with a scheme, or bytes that are not UTF-8.
+    a leading zero or past the last, a host that opens with a hyphen, a label of 64 characters, a
+    host of 254, an IPv6 address with no port, that is none, or with a zone, an address with a
+    scheme, or bytes that are not UTF-8.
 
     Expected behavior:
     - the start is refused as `invalid_variable`, naming the variable and what it takes.
@@ -162,6 +165,7 @@ def test_a_variable_that_its_row_does_not_take_refuses_the_start(address: str) -
     ("variable", "given", "takes"),
     [
         (NAMESPACE, "", "a text of one character or more"),
+        (NAMESPACE, "\udcff", "a text of one character or more"),
         (TLS, "yes", "`true` or `false`"),
         (CA, "", "a path"),
         (KEY, "", "a path"),
@@ -172,8 +176,8 @@ def test_each_other_row_refuses_a_variable_that_it_does_not_take(
 ) -> None:
     """Each row's variable is refused where it holds what the row does not take.
 
-    Scenario: the Temporal namespace is empty, TLS is neither `true` nor `false`, or a file's
-    path is empty.
+    Scenario: the Temporal namespace is empty, or of a byte that is not UTF-8, TLS is neither
+    `true` nor `false`, or a file's path is empty.
 
     Expected behavior:
     - the start is refused as `invalid_variable`, naming the variable and what its row takes.
@@ -443,6 +447,11 @@ def test_a_queue_that_holds_the_space_is_named_for_the_space_told(
             "invalid_variable",
             {"variable": "KINEGRAPH_SPACE", "expected": SPACE},
         ),
+        (
+            {"KINEGRAPH_SPACE": ""},
+            "invalid_variable",
+            {"variable": "KINEGRAPH_SPACE", "expected": SPACE},
+        ),
     ],
 )
 def test_a_queue_that_holds_the_space_needs_a_space_s_name(
@@ -451,7 +460,7 @@ def test_a_queue_that_holds_the_space_needs_a_space_s_name(
     """A worker whose queue's name holds `{space}` does not start with no space's name.
 
     Scenario: the queue of `shop` is `shop-{space}`, the code names no space, and the variable
-    holds none, a name with an upper-case letter, or one of 64 characters.
+    holds none, a name with an upper-case letter, one of 64 characters, or an empty one.
 
     Expected behavior:
     - with none, the start is refused as `no_space`;
