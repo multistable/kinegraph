@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from jobs import NAMED, job
 from pydantic import JsonValue
-from shop import EXAMPLES, ORDER, Order, Slip
+from shop import EXAMPLES, ORDER, Order, Slip, quits
 from temporal import (
     DEADLINE,
     NAMED_BY_TEMPORAL,
@@ -58,12 +58,6 @@ async def waits(job: Job, config: Order) -> Slip:
         CANCELLED.append(True)
         raise
     return Slip(slip_id=job.key + config.order_id)
-
-
-@effect("shop.quit@1", examples=EXAMPLES)
-async def quits(_job: Job, _config: Order) -> Slip:
-    """Raise `CancelledError` itself."""
-    raise asyncio.CancelledError
 
 
 @effect("shop.beat@1", examples=EXAMPLES)

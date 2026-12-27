@@ -22,7 +22,7 @@ from desk import (
 )
 from jobs import ENDING, NAMED, beat, by_call, calls, instant, job, jobs, served, take
 from pydantic import JsonValue
-from shop import EXAMPLES, ORDER, Order, Slip
+from shop import EXAMPLES, ORDER, Order, Slip, quits
 
 from kinegraph import Job, effect
 
@@ -62,12 +62,6 @@ async def pairs(job: Job, config: Order) -> Slip:
         await asyncio.sleep(0.01)
     TOGETHER.append(len(STARTED) > 1)
     return Slip(slip_id=job.key + config.order_id)
-
-
-@effect("shop.quit@1", examples=EXAMPLES)
-async def quits(_job: Job, _config: Order) -> Slip:
-    """Give up the order, as code that is cancelled from within does."""
-    raise asyncio.CancelledError
 
 
 # A key of a result that a violation's place names, which no line of the worker may hold.
