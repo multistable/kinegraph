@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What refuses `releases plan` and `releases deploy` before they ask, and what they carry of what the server answers (command line §2, §8): a folder that is a file, that is not there or that holds no document; a folder of links alone whose own lock file is no lock; what `check` of it refuses, before the rehearsals and with `--evidence` too; what `test` of it refuses, and what it meets that no reason names; a plan that holds a refusal, which is the refusal that `deploy` of the same answers; and the forms of a revision and of a deployment's number.
+//! What refuses `releases plan` and `releases deploy` before they ask, and what they carry of what the server answers (command line §2, §8): a folder that is a file, that is not there, that holds no document or that the system refuses to list; a folder of links alone whose own lock file is no lock; what `check` of it refuses, before the rehearsals and with `--evidence` too; what `test` of it refuses, and what it meets that no reason names; a plan that holds a refusal, which is the refusal that `deploy` of the same answers; and the forms of a revision and of a deployment's number.
 
 use std::collections::HashMap;
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use cli_client::{Asking, Fault, Files, Variables};
@@ -109,6 +111,50 @@ fn a_folder_that_holds_no_document_is_refused_as_check_refuses_it() {
             "{word}: {line}"
         );
         assert_eq!(line["error"]["details"], resolved, "{word}");
+    }
+}
+
+/// A folder that may be entered and not listed, named as `.`, through a link or by its name, is refused as `check` of the same word is: `read_refused`, with the folder's path as the system resolves it.
+///
+/// Scenario: a folder holds the folder `locked`, which its owner may search and not list, and `linked`, a link to `locked`; `releases plan` and `releases deploy` are each given `.` from inside `locked`, then `linked` and `locked` from the first folder. The test needs a user whom the system holds to a folder's mode, and so not root: where `locked` can be listed all the same, it fails, and says so.
+///
+/// Expected behavior:
+/// - each line is `read_refused`, with the details of `check` given the same word from the same folder, which name `locked` as the system resolves it;
+/// - the server accepts no connection.
+#[test]
+fn a_folder_that_may_be_entered_and_not_listed_is_refused_as_check_refuses_it() {
+    let started = folder("aftmbeanliraacri");
+    let locked = started.join("locked");
+    std::fs::create_dir(&locked).unwrap();
+    std::os::unix::fs::symlink(&locked, started.join("linked")).unwrap();
+    let resolved = cut_path(&std::fs::canonicalize(&locked).unwrap());
+    let asked = [(".", &locked), ("linked", &started), ("locked", &started)];
+    std::fs::set_permissions(&locked, Permissions::from_mode(0o300)).unwrap();
+
+    let listed = std::fs::read_dir(&locked).is_ok();
+    let lines = [Leaf::Plan, Leaf::Deploy].map(|leaf| {
+        asked.map(|(word, from)| {
+            let (line, accepted) = unasked(leaf, &json!({"folder": word}), from);
+            (word, line, accepted, check_details(word, from))
+        })
+    });
+    std::fs::set_permissions(&locked, Permissions::from_mode(0o700)).unwrap();
+
+    assert!(
+        !listed,
+        "the test needs a user whom the system holds to a folder's mode, and so not root"
+    );
+    for (word, line, accepted, checked) in lines.iter().flatten() {
+        assert_eq!(
+            (
+                &line["error"]["reason"],
+                &line["error"]["details"],
+                *accepted
+            ),
+            (&json!("read_refused"), checked, 0),
+            "{word}: {line}"
+        );
+        assert_eq!(line["error"]["details"]["path"], resolved, "{word}");
     }
 }
 

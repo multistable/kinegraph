@@ -3,7 +3,7 @@
 //!
 //! An empty path is refused as `invalid_argument` as its word is read, by [`path_judged`].
 //!
-//! Every path is read before anything is judged, in the order given: each file that a path gives is handed to the leaf to read before the next path is taken, so the first that is refused, in that order, refuses them all. A path is refused as `no_file` where nothing stands there, or where a path goes through a file as though it were a folder, with the path as the system resolves it, and where a folder holds none of the files that the leaf takes of it, with the folder's path as the system resolves it; as `read_refused` where the system refuses to read it, with what it said; and an entry of a folder that the system refuses to say anything of, in its place among the folder's files, is refused as its path given by itself is. A relative path, or none, where the folder that the program was started in cannot be read is `no_file` of the path as it was given, `.` for none. Each path is held as a line carries a text that the caller gave, by [`cut_path`]. [`NotText::refusal`] makes the leaf's refusal of what was not read.
+//! Every path is read before anything is judged, in the order given: each file that a path gives is handed to the leaf to read before the next path is taken, so the first that is refused, in that order, refuses them all. A path is refused as `no_file` where nothing stands there, or where a path goes through a file as though it were a folder, with the path as the system resolves it, and where a folder holds none of the files that the leaf takes of it, with the folder's path as the system resolves it; as `read_refused` where the system refuses to read it, with what it said, and, of a folder that the system refuses to list, with the folder's path as the system resolves it; and an entry of a folder that the system refuses to say anything of, in its place among the folder's files, is refused as its path given by itself is. A relative path, or none, where the folder that the program was started in cannot be read is `no_file` of the path as it was given, `.` for none. Each path is held as a line carries a text that the caller gave, by [`cut_path`]. [`NotText::refusal`] makes the leaf's refusal of what was not read.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -148,7 +148,7 @@ fn standing(path: &Path) -> Result<Option<fs::Metadata>, NotText> {
 ///
 /// # Errors
 ///
-/// [`NotText`] of `no_file`, with the folder's path as the system resolves it, where it holds none, and of `read_refused` where the system refuses to read it.
+/// [`NotText`] of `no_file`, with the folder's path as the system resolves it, where it holds none, and of `read_refused`, with that path too, where the system refuses to read it.
 fn in_folder(path: &Path, ending: &str) -> Result<Vec<Result<PathBuf, NotText>>, NotText> {
     let files = files_in(path, ending)?;
     if files.is_empty() {
@@ -163,12 +163,12 @@ fn in_folder(path: &Path, ending: &str) -> Result<Vec<Result<PathBuf, NotText>>,
 ///
 /// # Errors
 ///
-/// [`NotText`] of `read_refused` where the system refuses to read the folder.
+/// [`NotText`] of `read_refused`, with the folder's path as the system resolves it, where the system refuses to read the folder.
 fn files_in(path: &Path, ending: &str) -> Result<Vec<Result<PathBuf, NotText>>, NotText> {
-    let entries = fs::read_dir(path).map_err(|error| refused(path, &error))?;
+    let entries = fs::read_dir(path).map_err(|error| refused(&same_file(path), &error))?;
     let mut files = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|error| refused(path, &error))?;
+        let entry = entry.map_err(|error| refused(&same_file(path), &error))?;
         let name = entry.file_name();
         if !name.as_encoded_bytes().ends_with(ending.as_bytes()) {
             continue;
