@@ -212,7 +212,7 @@ fn a_program_that_does_not_end_is_ended_outright_with_its_group() {
 fn what_is_left_of_a_group_asked_to_end_is_ended_outright() {
     let project = project(
         "left-asked",
-        &["( trap '' TERM; exec /bin/sh -c 'echo $$; exec /bin/sleep 30' ) &\nwait\n"],
+        &["( trap '' TERM; exec /bin/sh -c 'echo $$; exec /bin/sleep 600' ) &\nwait\n"],
     );
 
     let mut started = Started(Vec::new());
@@ -236,8 +236,7 @@ fn what_is_left_of_a_group_asked_to_end_is_ended_outright() {
 /// Scenario: a worker's program starts a program that writes its number, writes `late` when it is asked to end and then ends; once that program has made a mark, the worker's program ends with status 0.
 ///
 /// Expected behavior:
-/// - the end of worker 1 is heard, with status 0;
-/// - `late` is heard on `out`, of worker 1, and the program is dropped;
+/// - after its number, `late` is heard on `out`, of worker 1, and then the end of worker 1, with status 0, and the program is dropped;
 /// - the program that it started no longer runs.
 #[test]
 fn what_is_left_of_a_group_whose_program_ended_is_asked_to_end() {
@@ -245,7 +244,7 @@ fn what_is_left_of_a_group_whose_program_ended_is_asked_to_end() {
         "left-ended",
         &[concat!(
             "/bin/sh -c 'trap \"echo late; exit 0\" TERM; echo $$; : > trapped; ",
-            "n=0; while [ $n -lt 600 ]; do /bin/sleep 0.05; n=$((n+1)); done' &\n",
+            "n=0; while [ $n -lt 600 ]; do /bin/sleep 0.05; n=$((n+1)); done' 2>/dev/null &\n",
             "while [ ! -e trapped ]; do /bin/sleep 0.01; done\nexit 0\n"
         )],
     );
@@ -273,7 +272,7 @@ fn what_is_left_of_a_group_whose_program_ended_is_asked_to_end() {
         worker,
         status: Some(0),
     };
-    assert!(heard.contains(&ended) && heard.contains(&late), "{heard:?}");
+    assert_eq!(heard[1..], [late, ended]);
     assert!(kill(left, None).is_err());
 }
 
