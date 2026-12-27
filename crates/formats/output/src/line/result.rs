@@ -4,10 +4,11 @@
 //! A leaf that makes one call gives the call's reply as its result, member for member, so a reply's type is a leaf's result. [`LeafResult`] is implemented here alone, for the program's own results and for each reply type that a leaf gives: this crate already imports each context's crate of the published language, so an implementation in that crate would close a cycle. A reply type stays where it is, and this crate names it as a leaf's result; where a leaf gives a reply in part, the part's type is here, beside the either-or of the two that the leaf names. Each name is a reference as a schema's `$ref` writes one: the file among the published schemas, and after it `#/$defs/<Name>` where the result is a definition in that file. That each names a published schema that the type's value passes is held by `each_leaf_result_names_a_published_schema`.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use access::Whoami;
 use graphs::{Digest, KindAndVersion, KindName, KindVersion, WorkflowName};
+use releases::{Change, DeployReply, Deployment};
 use runs::{Instant, ReadReply, RunId, StartReply};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -73,6 +74,61 @@ pub struct CutRun {
     /// The instant at which the run ended, where it has ended.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<Instant>,
+}
+
+/// What `releases plan` gives: the reply of `plan` that holds `changes` (API §7.2), whole where its line fits, and otherwise cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum PlanResult {
+    /// The reply whole.
+    Whole {
+        /// The changes that the deployment would make, in the order of their workflows' names (deployments §7).
+        changes: Vec<Change>,
+    },
+    /// The plan cut to what fits a line.
+    Cut(CutChanges),
+}
+
+impl LeafResult for PlanResult {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/PlanResult";
+}
+
+/// What `releases deploy` gives: the reply of `deploy` (API §7.2), whole where its line fits, and otherwise cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum DeployResult {
+    /// The reply whole.
+    Whole(DeployReply),
+    /// The deployment cut to what fits a line.
+    Cut(CutChanges),
+}
+
+impl LeafResult for DeployResult {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/DeployResult";
+}
+
+/// What `releases deployment` gives: the reply of `deployment` (API §7.2), whole where its line fits, and otherwise cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum DeploymentResult {
+    /// The reply whole.
+    Whole(Box<Deployment>),
+    /// The deployment cut to what fits a line.
+    Cut(CutChanges),
+}
+
+impl LeafResult for DeploymentResult {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/DeploymentResult";
+}
+
+/// A plan or a deployment cut to what fits a line (command line §8, §10): how many of its changes are of each `change`, and of a deployment, its number. The whole is had with `--out`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct CutChanges {
+    /// The deployment's number, of a deployment; left out of a plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<NonZeroU32>,
+    /// How many of its changes are of each `change`, by the word as the reply writes it.
+    pub counts: BTreeMap<String, u64>,
 }
 
 /// What `describe` gives: the program, or one leaf (command line §7).

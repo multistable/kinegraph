@@ -18,7 +18,7 @@ use output::{
 };
 use serde_json::{Map, Value};
 
-use crate::{Client, Files, Met, Options, Variables, written_out};
+use crate::{Client, Files, Met, Options, Unnamed, Variables, written_out};
 
 /// A leaf that asks a server, which the program runs once it has judged the leaf's words and what it is told.
 pub trait Leaf {
@@ -63,6 +63,8 @@ pub enum Fault {
     Runtime(std::io::Error),
     /// A leaf that stays is run as one that finishes.
     Stays,
+    /// The leaf met what no reason names.
+    Unnamed(Unnamed),
 }
 
 impl fmt::Display for Fault {
@@ -78,6 +80,7 @@ impl fmt::Display for Fault {
                 )
             }
             Self::Stays => formatter.write_str("a leaf that stays is run as one that finishes"),
+            Self::Unnamed(unnamed) => unnamed.fmt(formatter),
         }
     }
 }
@@ -129,15 +132,15 @@ pub const fn timed_out(timeout_seconds: NonZeroU32) -> ProgramRefusal {
 ///
 /// # Errors
 ///
-/// [`Fault`] where the line is not made, or the leaf stays, which is a fault of the program's.
+/// [`Fault`] where the line is not made, or the leaf stays, which is a fault of the program's; or where the leaf met what no reason names, [`Fault::Unnamed`].
 pub fn line(
     leaf: &impl Leaf,
     description: &LeafDescription,
     args: &Map<String, Value>,
     asking: Asking<'_>,
 ) -> Result<Line, Fault> {
-    let refused = |place: &Place, met: &Met| {
-        cli_runtime::refused_line(description, Some(args), place, Refused::from(met))
+    let refused = |place: &Place, refusal: &ProgramRefusal| {
+        cli_runtime::refused_line(description, Some(args), place, Refused::from(refusal))
     };
     let Lasting::Finishes {
         result: _,
@@ -148,20 +151,32 @@ pub fn line(
     };
     let (options, mut words) = match Options::taken(args) {
         Ok(taken) => taken,
-        Err(refusal) => return Ok(refused(&Place::default(), &Met::Program(refusal))?),
+        Err(refusal) => return Ok(refused(&Place::default(), &refusal)?),
     };
     let out = (words.remove("out").as_ref())
         .and_then(Value::as_str)
         .map(PathBuf::from);
     let client = match Client::told(asking.judged, options, asking.variables) {
         Ok(client) => client,
-        Err(untold) => return Ok(refused(&untold.place, &Met::Program(untold.refusal))?),
+        Err(untold) => return Ok(refused(&untold.place, &untold.refusal)?),
     };
     let place = client.place();
     let mut files = asking.files;
     let passed = match within(timeout_seconds, leaf.ran(&words, &client, &mut files))? {
-        None => return Ok(refused(place, &Met::Program(timed_out(timeout_seconds)))?),
-        Some(Err(met)) => return Ok(refused(place, &met)?),
+        None => return Ok(refused(place, &timed_out(timeout_seconds))?),
+        Some(Err(met)) => {
+            let said = match *met {
+                Met::Program(refusal) => Refused::from(&refusal),
+                Met::Problem(problem) => Refused::from(&problem),
+                Met::Unnamed(unnamed) => return Err(Fault::Unnamed(unnamed)),
+            };
+            return Ok(cli_runtime::refused_line(
+                description,
+                Some(args),
+                place,
+                said,
+            )?);
+        }
         Some(Ok(passed)) => passed,
     };
     let Some(named) = out else {
@@ -182,6 +197,6 @@ pub fn line(
             &out,
             passed.next_actions,
         )?),
-        Err(refusal) => Ok(refused(place, &Met::Program(refusal))?),
+        Err(refusal) => Ok(refused(place, &refusal)?),
     }
 }

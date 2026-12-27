@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line.
+//! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
 
 use std::path::Path;
 use std::process::Command;
@@ -9,6 +9,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use crate::built::example;
+use crate::running::{DEVELOPMENT, Running};
 use crate::shared::folder;
 
 /// The folder's document: a start, then a refund by the kind `refunds.refund@1`.
@@ -47,7 +48,9 @@ const SCENARIO: &str = r#"{
 struct Step {
     /// The words after the program's name.
     words: &'static [&'static str],
-    /// What the line holds beside `format_version`, `args` and `next_actions`: `ok`, `command`, and `result` or `error`.
+    /// Whether the step asks the session's server, with `--server` and `--space dev` after its words.
+    asks: bool,
+    /// What the line holds beside `format_version`, `args` and `next_actions`: `ok`, `command`, and `result` or `error`, or, under a key that opens with `/`, what the line holds at that pointer.
     holds: Value,
     /// The exit.
     exit: i32,
@@ -73,16 +76,73 @@ fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
     (serde_json::from_str(&out).unwrap(), ran.status.code())
 }
 
+/// Returns the session's steps, in their order, with `lock_path` the lock file's path as a line carries it.
+fn steps(lock_path: &str) -> [Step; 8] {
+    let locked = |written: bool| json!({"path": lock_path, "count": 1, "written": written});
+    [
+        Step {
+            words: &["kinds", "lock", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds lock", "result": locked(true)}),
+            exit: 0,
+        },
+        Step {
+            words: &["check", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph check", "result": {"documents": 1}}),
+            exit: 0,
+        },
+        Step {
+            words: &["test", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph test", "result": {"passed": 1}}),
+            exit: 0,
+        },
+        Step {
+            words: &["kinds", "lock", "refunds", "--check"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds lock", "result": locked(false)}),
+            exit: 0,
+        },
+        Step {
+            words: &["kinds", "list", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds list"}),
+            exit: 0,
+        },
+        Step {
+            words: &["kinds", "show", "refunds.refund@1", "refunds"],
+            asks: false,
+            holds: json!({"ok": true, "command": "kinegraph kinds show"}),
+            exit: 0,
+        },
+        Step {
+            words: &["releases", "deploy", "refunds"],
+            asks: true,
+            holds: json!({"ok": true, "command": "kinegraph releases deploy", "/result/number": 1, "/result/changes/0/change": "added", "/result/changes/0/workflow": "refunds"}),
+            exit: 0,
+        },
+        Step {
+            words: &["releases", "deployment", "1"],
+            asks: true,
+            holds: json!({"ok": true, "command": "kinegraph releases deployment", "untrusted": true, "/result/number": 1, "/result/evidence": {"passed": 1}}),
+            exit: 0,
+        },
+    ]
+}
+
 /// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
 ///
-/// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`.
+/// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario, and a server runs in development; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`.
 ///
 /// Expected behavior:
-/// - `kinds lock refunds` answers `ok`, `true`, with the lock file's path, the count 1 and `written` true, and exits 0;
+/// - `kinds lock refunds` answers `ok`, `true`, with the lock file's path as a line carries it, the count 1 and `written` true, and exits 0;
 /// - `check refunds` answers with `documents` 1, and `test refunds` with `passed` 1, each `ok` and exiting 0;
 /// - `kinds lock refunds --check` answers with the count 1 and `written` false;
 /// - `kinds list refunds` answers with one item, `refunds.refund` at `1`, an effect, `Refund an order.`, from the lock file, with no `next`;
-/// - `kinds show refunds.refund@1 refunds` answers with the manifest that the lock file holds, and the digest that the list gave.
+/// - `kinds show refunds.refund@1 refunds` answers with the manifest that the lock file holds, and the digest that the list gave;
+/// - `releases deploy refunds` answers `ok`, `true`, with the deployment numbered 1, which added `refunds`, and exits 0;
+/// - `releases deployment 1` answers `ok`, `true`, untrusted, with the deployment numbered 1 and its evidence, the one scenario passed, and exits 0.
 #[test]
 fn an_author_s_first_session() {
     let session = folder("an_author_s_first_session");
@@ -98,46 +158,26 @@ fn an_author_s_first_session() {
     let lock_file = std::fs::canonicalize(&refunds)
         .unwrap()
         .join("kinds.lock.json");
-    let locked = |written: bool| json!({"path": lock_file.to_string_lossy(), "count": 1, "written": written});
-    let steps = [
-        Step {
-            words: &["kinds", "lock", "refunds"],
-            holds: json!({"ok": true, "command": "kinegraph kinds lock", "result": locked(true)}),
-            exit: 0,
-        },
-        Step {
-            words: &["check", "refunds"],
-            holds: json!({"ok": true, "command": "kinegraph check", "result": {"documents": 1}}),
-            exit: 0,
-        },
-        Step {
-            words: &["test", "refunds"],
-            holds: json!({"ok": true, "command": "kinegraph test", "result": {"passed": 1}}),
-            exit: 0,
-        },
-        Step {
-            words: &["kinds", "lock", "refunds", "--check"],
-            holds: json!({"ok": true, "command": "kinegraph kinds lock", "result": locked(false)}),
-            exit: 0,
-        },
-        Step {
-            words: &["kinds", "list", "refunds"],
-            holds: json!({"ok": true, "command": "kinegraph kinds list"}),
-            exit: 0,
-        },
-        Step {
-            words: &["kinds", "show", "refunds.refund@1", "refunds"],
-            holds: json!({"ok": true, "command": "kinegraph kinds show"}),
-            exit: 0,
-        },
-    ];
+    std::fs::create_dir(session.join("server")).unwrap();
+    let (_running, address) = Running::ready_in(&session.join("server"), &DEVELOPMENT);
+    let server = format!("http://{address}");
+    let steps = steps(&cli_runtime::cut_path(&lock_file));
 
     let mut lines = Vec::new();
     for step in steps {
-        let (line, exit) = ran(step.words, &session);
+        let asked = ["--server", server.as_str(), "--space", "dev"];
+        let asked = if step.asks { &asked[..] } else { &[] };
+        let (line, exit) = ran(&[step.words, asked].concat(), &session);
 
         let holds = (step.holds.as_object().unwrap().keys())
-            .map(|key| (key.clone(), line[key].clone()))
+            .map(|key| {
+                let held = if key.starts_with('/') {
+                    line.pointer(key)
+                } else {
+                    line.get(key)
+                };
+                (key.clone(), held.cloned().unwrap_or_default())
+            })
             .collect();
         assert_eq!(Value::Object(holds), step.holds, "{:?}: {line}", step.words);
         assert_eq!(exit, Some(step.exit), "{:?}", step.words);

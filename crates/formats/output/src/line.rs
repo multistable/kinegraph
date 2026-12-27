@@ -33,8 +33,9 @@ pub use project::{LockStale, ManifestsNotGiven, NoKind, NotGivenWhy, PathTaken, 
 pub use read::NotALine;
 pub use refusal::ProgramRefusal;
 pub use result::{
-    Checked, CutRecord, CutRun, FirstWord, Group, KindFrom, LeafItem, LeafResult, ListedKind,
-    ListedKinds, Listing, LockedKinds, Migrated, ReadResult, ShownKind, Tested, Version,
+    Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, FirstWord, Group,
+    KindFrom, LeafItem, LeafResult, ListedKind, ListedKinds, Listing, LockedKinds, Migrated,
+    PlanResult, ReadResult, ShownKind, Tested, Version,
 };
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use scenarios::{NotPassedScenario, RefusedScenario};

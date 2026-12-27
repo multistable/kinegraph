@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! That `test` takes its paths by the rule that it shares with `check`, in the runtime, which `check`'s tests hold whole (command line §8): with `.scenario.json` as the ending of the files that it takes of a folder, a file whatever its name, the folder in which the program was started where it is given none, a scenario that two paths give once, `no_file` of a folder that holds none, and an empty path refused as its word is read.
+//! That `test` takes its paths by the rule that it shares with `check`, in the runtime, which `check`'s tests hold whole (command line §8): with `.scenario.json` as the ending of the files that it takes of a folder, a file whatever its name, the folder in which the program was started where it is given none, a scenario that two paths give once, `no_file` of a folder that holds none and `read_refused` of one that the system refuses to list, each named as the system resolves it, and an empty path refused as its word is read.
+
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 
 use cli_runtime::Expected;
 use kinegraph_cli_rehearsals::Leaf;
-use output::{NoFile, ProgramRefusal, Tested};
+use output::{FileRefused, NoFile, ProgramRefusal, Tested};
 use serde_json::Value;
 
 use crate::aids::{at, completing, plain, refusal, tested, written};
@@ -99,6 +103,64 @@ fn a_folder_that_holds_no_scenario_is_no_file_with_its_path() {
 
     let no_file = NoFile { path: at(&folder) };
     assert_eq!(refusal(ran), ProgramRefusal::NoFile(no_file));
+}
+
+/// A folder that holds no scenario, named as `.` or through a link, is refused as `no_file` with the folder's path as the system resolves it.
+///
+/// Scenario: a folder holds the folder `empty`, which holds nothing, and `linked`, a link to `empty`; `test` is given `.` from inside `empty`, then `linked` from the first folder.
+///
+/// Expected behavior:
+/// - each is refused as `no_file` of `empty`'s path as the system resolves it, with no `.` and no link.
+#[test]
+fn a_folder_named_as_dot_or_through_a_link_is_no_file_as_the_system_resolves_it() {
+    let folder = folder("afnadoatlinfatsri");
+    let empty = folder.join("empty");
+    std::fs::create_dir(&empty).unwrap();
+    std::os::unix::fs::symlink(&empty, folder.join("linked")).unwrap();
+
+    let dot = refusal(tested(&[Path::new(".")], &empty));
+    let linked = refusal(tested(&[Path::new("linked")], &folder));
+
+    let no_file = ProgramRefusal::NoFile(NoFile {
+        path: at(&std::fs::canonicalize(&empty).unwrap()),
+    });
+    assert_eq!(dot, no_file.clone());
+    assert_eq!(linked, no_file);
+}
+
+/// A folder that may be entered and not listed, named as `.` or through a link, is refused as `read_refused` with the folder's path as the system resolves it, and what the system said.
+///
+/// Scenario: a folder holds the folder `locked`, which its owner may search and not list, and `linked`, a link to `locked`; `test` is given `.` from inside `locked`, then `linked` from the first folder. The test needs a user whom the system holds to a folder's mode, and so not root: where `locked` can be listed all the same, it fails, and says so.
+///
+/// Expected behavior:
+/// - each is refused as `read_refused` of `locked`'s path as the system resolves it, with no `.` and no link, and with what the system said.
+#[test]
+fn a_folder_that_may_be_entered_and_not_listed_is_read_refused_as_the_system_resolves_it() {
+    let folder = folder("aftmbeanlirratsri");
+    let locked = folder.join("locked");
+    std::fs::create_dir(&locked).unwrap();
+    std::os::unix::fs::symlink(&locked, folder.join("linked")).unwrap();
+    let resolved = at(&std::fs::canonicalize(&locked).unwrap());
+    std::fs::set_permissions(&locked, Permissions::from_mode(0o300)).unwrap();
+
+    let listed = std::fs::read_dir(&locked).is_ok();
+    let dot = refusal(tested(&[Path::new(".")], &locked));
+    let linked = refusal(tested(&[Path::new("linked")], &folder));
+    std::fs::set_permissions(&locked, Permissions::from_mode(0o700)).unwrap();
+
+    assert!(
+        !listed,
+        "the test needs a user whom the system holds to a folder's mode, and so not root"
+    );
+    for refused in [dot, linked] {
+        assert!(
+            matches!(
+                &refused,
+                ProgramRefusal::ReadRefused(FileRefused { path, why }) if *path == resolved && !why.is_empty()
+            ),
+            "{refused:?}"
+        );
+    }
 }
 
 /// An empty path is refused as its word is read, by the rule that `test` shares with `check`, and any other path is taken as it is written.

@@ -16,7 +16,9 @@ use output::{
 use runs::WaitSeconds;
 use serde_json::{Map, Value, json};
 
-use crate::{ASKED, parameters, read, template};
+use cli_client::{ASKED, parameters, template};
+
+use crate::read;
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "runs wait";

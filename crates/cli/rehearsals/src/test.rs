@@ -9,7 +9,9 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use cli_runtime::{Expected, NotText, cut_path, file_text, path_judged, read_taken, same_file};
+use cli_runtime::{
+    Expected, NotText, cut_path, file_text, path_judged, read_in_folder, read_taken, same_file,
+};
 use output::{
     Asks, Effect, Lasting, Leaf as Fields, LeafError, NotPassed, NotPassedScenario, PROGRAM,
     ProgramReason, ProgramRefusal, RefusedScenario, ResultSchema, ScenarioRefused, Tested,
@@ -218,14 +220,33 @@ pub(crate) fn ran(
                 .collect()
         });
     let mut taken = Vec::new();
-    read_taken(&paths, ENDING, folder, &mut |given| {
-        let file = same_file(given);
-        let text = file_text(&file)?;
-        taken.push(Taken { file, text });
-        Ok(())
-    })
-    .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
+    read_taken(&paths, ENDING, folder, &mut |given| take(given, &mut taken))
+        .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
     rehearsed(fitted(taken)?)
+}
+
+/// Returns what `test` of `folder`, a folder as the system resolves it, gives, but that a folder that holds no scenario is not refused, and gives that it rehearsed none: how many scenarios it rehearsed, each of which passed (command line §8, of `releases plan` and `releases deploy`).
+///
+/// # Errors
+///
+/// What `test` of the folder would meet, but `no_file` of a folder that holds no scenario.
+pub fn folder_tested(folder: &Path) -> Result<Tested, NotTested> {
+    let mut taken = Vec::new();
+    read_in_folder(folder, ENDING, &mut |given| take(given, &mut taken))
+        .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
+    rehearsed(fitted(taken)?)
+}
+
+/// Reads the scenario's file at `given`, at its path as the system resolves it, into `taken`.
+///
+/// # Errors
+///
+/// What the file's text met, where it gives none.
+fn take(given: &Path, taken: &mut Vec<Taken>) -> Result<(), NotText> {
+    let file = same_file(given);
+    let text = file_text(&file)?;
+    taken.push(Taken { file, text });
+    Ok(())
 }
 
 /// Returns each of `taken` held to its document, in their order.
