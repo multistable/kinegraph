@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random; and where a `:=` binds no name, as `JSONata`'s parser refuses it, though a focus bind on the left is taken as a bind of its name.
+//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random; and where a `:=` binds no name, as `JSONata`'s parser refuses it, though a focus bind on the left is taken as a bind of its name; where `$$` is bound by `@` or `#`; and where a `..` is no item of a list.
 
 use kinegraph_jsonata::{Expression, Refusal, Unread};
 use serde_json::json;
@@ -227,6 +227,23 @@ fn a_bind_of_no_name_is_refused_as_jsonata_s_parser_refuses_it() {
     }
     for text in ["$x := 1", "($x := 2; $x + 1)"] {
         assert_eq!(refusal(text), None, "{text}");
+    }
+}
+
+/// A focus or an index bind of `$$`, `x@$$` or `x#$$`, is unread, with the code `S0214` and the place of `$$`: `jsonata-core`'s parser refuses each, where `JSONata` reads each as a bind of the name `$`, and binding `$$` is refused as it is by `:=`.
+///
+/// Scenario: `x@$$.a`, `x#$$.a` and `x[0]#$$.a`.
+///
+/// Expected behavior:
+/// - each is refused as unread, with the code `S0214`, at the code points of `$$`.
+#[test]
+fn a_root_bound_by_at_or_hash_is_unread() {
+    for (text, at) in [("x@$$.a", 2..4), ("x#$$.a", 2..4), ("x[0]#$$.a", 5..7)] {
+        let unread = Refusal::Unread(Unread {
+            code: Some("S0214".to_owned()),
+            at: Some(at),
+        });
+        assert_eq!(refusal(text), Some(unread), "{text}");
     }
 }
 

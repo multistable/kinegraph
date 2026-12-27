@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a path reads from a value, as `JSONata` reads it: a missing value stays missing, an index counts from either end, a step through a list is taken in each item, no read fails, and an object that holds `__tuple__: true` is read as the crate's tuple.
+//! What a path reads from a value, as `JSONata` reads it: a missing value stays missing, an index counts from either end, a step through a list is taken in each item, no read fails, and an object that holds `__tuple__: true` is read as the crate's tuple; and, of the crate's values of today, indexes on a path that reaches nothing give nothing.
 
 use json_strategies::values;
 use kinegraph_jsonata::{Expression, Path};
@@ -100,6 +100,20 @@ fn an_index_into_a_value_that_is_no_list_reads_it_as_a_list_of_one() {
     assert_eq!(read("order[1]", &data), None);
     assert_eq!(read("note[0]", &data), Some(json!("late")));
     assert_eq!(read("note[1]", &data), None);
+}
+
+/// `jsonata-core` gives nothing for a filter of indexes on a path that reaches nothing, where `JSONata` gives one missing value for each index that is 0, which JSON writes as a list of nulls. This holds the crate's values of today; a release that gives `JSONata`'s values makes this check fail.
+///
+/// Scenario: `a.b[[0, 0]]`, parsed as an expression and evaluated over an object whose `a` is an empty object.
+///
+/// Expected behavior:
+/// - it gives nothing.
+#[test]
+fn indexes_on_a_path_to_nothing_give_nothing() {
+    let expression = Expression::parse("a.b[[0, 0]]", BOUNDS).unwrap();
+
+    // `JSONata`: two missing values, which JSON writes as `[null, null]`.
+    assert_eq!(expression.evaluate(&json!({"a": {}})), Ok(None));
 }
 
 /// A key that reaches into a list is read in each of its items, and where one item alone has it, its value is given alone.
