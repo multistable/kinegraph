@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `check` judges of the documents that it took (command line §5, §8, document §7, manifest §5): every finding of every document in `document_refused`, file by file, each with its file's path as the system resolves it, and each document checked beside the lock file of its own folder, whose findings stand among them.
 
-use output::{Checked, FileUnreadable, ProgramRefusal};
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
+
+use output::{Checked, FileRefused, FileUnreadable, ProgramRefusal};
 
 use crate::aids::{LOCK, at, checked, coloured, found, plain, refunding, written};
 use crate::shared::folder;
@@ -159,5 +162,30 @@ fn a_folder_reached_two_ways_gives_its_lock_file_s_findings_once() {
     assert!(
         findings.iter().all(|(file, _)| *file == at(&lock)),
         "{findings:?}"
+    );
+}
+
+/// A lock file that the system refuses to read is refused as `read_refused`, with its path and what the system said.
+///
+/// Scenario: a folder holds a document and a lock file that no one may read; `check` is given the folder.
+///
+/// Expected behavior:
+/// - it is refused as `read_refused` of the lock file's path, with what the system said.
+#[test]
+fn a_lock_file_that_the_system_refuses_to_read_is_refused_with_its_path() {
+    let folder = folder("alfttsrtrirwip");
+    written(&folder, "refunds.workflow.json", plain("refunds"));
+    let lock = written(&folder, "kinds.lock.json", LOCK);
+    std::fs::set_permissions(&lock, Permissions::from_mode(0o000)).unwrap();
+
+    let ran = checked(&[&folder], &folder);
+    std::fs::set_permissions(&lock, Permissions::from_mode(0o600)).unwrap();
+
+    assert!(
+        matches!(
+            &ran,
+            Err(ProgramRefusal::ReadRefused(FileRefused { path, why })) if *path == at(&lock) && !why.is_empty()
+        ),
+        "{ran:?}"
     );
 }

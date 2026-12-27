@@ -202,3 +202,21 @@ fn a_document_that_two_paths_give_through_a_link_or_dot_dot_is_taken_once() {
     assert_eq!(through_up, Ok(Checked { documents: 1 }));
     assert_eq!(through_link, Ok(Checked { documents: 1 }));
 }
+
+/// A path that goes through a file, as though it were a folder, is refused as `no_file`, with that path.
+///
+/// Scenario: a folder holds one document; `check` is given the document's path followed by `/x`.
+///
+/// Expected behavior:
+/// - it is refused as `no_file` of that path.
+#[test]
+fn a_path_through_a_file_is_no_file_with_that_path() {
+    let folder = folder("aptafinfwtp");
+    let document = written(&folder, "a.workflow.json", plain("a"));
+    let through = document.join("x");
+
+    let ran = checked(&[&through], &folder);
+
+    let no_file = NoFile { path: at(&through) };
+    assert_eq!(ran, Err(ProgramRefusal::NoFile(no_file)));
+}
