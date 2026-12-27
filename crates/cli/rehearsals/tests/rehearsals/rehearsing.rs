@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, and of two the first taken, a scenario that a link reaches read and refused at its path as the system resolves it, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
 
+use kinegraph_cli_rehearsals::NotTested;
 use output::{FileUnreadable, ProgramRefusal, Tested};
+use rehearsal::Fault;
 use serde_json::{Value, json};
 
 use crate::aids::{
@@ -391,4 +393,31 @@ fn a_scenario_reached_through_a_link_names_its_document_from_where_it_stands() {
     let ran = tested(&[&links], &folder);
 
     assert_eq!(ran, Ok(Tested { passed: 1 }));
+}
+
+/// A fault of the program's own is said in fixed words, with the scenario's file: no text that another part of the program or a library wrote stands in it.
+///
+/// Scenario: the scenario `a.scenario.json` meets a scenario that passes its schema and is not read by its type, whose reading says "words of the reader"; then a run that is live with nothing more due.
+///
+/// Expected behavior:
+/// - each is said as a fault of the program's own as it read or rehearsed the scenario `a.scenario.json`, then its case in fixed words, and the reader's words stand nowhere.
+#[test]
+fn a_fault_of_the_program_s_own_is_said_in_fixed_words() {
+    let said = |fault| {
+        let file = std::path::PathBuf::from("a.scenario.json");
+        NotTested::Fault { file, fault }.to_string()
+    };
+    let opening = "the program met a fault of its own as it read or rehearsed the scenario `a.scenario.json`: ";
+
+    let unread = said(Fault::NotReadByItsType("words of the reader".to_owned()));
+    let nothing_due = said(Fault::NothingDue);
+
+    assert_eq!(
+        unread,
+        format!("{opening}a scenario that passes its schema was not read by its type")
+    );
+    assert_eq!(
+        nothing_due,
+        format!("{opening}the run is live and nothing more is due")
+    );
 }

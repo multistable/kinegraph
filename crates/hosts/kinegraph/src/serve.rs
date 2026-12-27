@@ -436,4 +436,27 @@ mod tests {
             ]
         );
     }
+
+    /// A failure to listen or to run that no reason names is said by the kind of the system's error alone: neither the address nor the system's words stand in it.
+    ///
+    /// Scenario: the system refuses the address, then a runtime, each with an error of the kind `Other`, whose words are "words of the system".
+    ///
+    /// Expected behavior:
+    /// - the first says that the server cannot listen on the address that `listen` gives, `other`, and what to give;
+    /// - the second that it cannot run a server, `other`.
+    #[test]
+    fn a_failure_that_no_reason_names_is_said_by_its_kind() {
+        let error = || io::Error::other("words of the system");
+
+        let said =
+            [Failed::Refused(error()), Failed::Unrun(error())].map(|failed| failed.to_string());
+
+        assert_eq!(
+            said,
+            [
+                "cannot listen on the address that `listen` gives: other: give another address with `--listen <address>:<port>`",
+                "cannot run a server: other",
+            ]
+        );
+    }
 }

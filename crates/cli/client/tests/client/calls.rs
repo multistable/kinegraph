@@ -3,7 +3,7 @@
 
 use std::net::TcpListener;
 
-use kinegraph_cli_client::{Met, reasons};
+use kinegraph_cli_client::{Fault, Met, reasons};
 use output::{
     Context, LeafError, ProgramReason, ProgramRefusal, Reason, ReplyUnread, ServerUnreachable,
     ServerUnverified, UnreachableWhy,
@@ -233,4 +233,19 @@ fn a_leafs_reasons_are_its_programs_then_its_calls() {
     assert!(!reasons.contains(&server(Reason::ForeignOrigin)));
     assert!(!reasons.contains(&server(Reason::UnsupportedMediaType)));
     assert!(!reasons.contains(&server(Reason::VersionUnspoken)));
+}
+
+/// A runtime that the system does not give is said by the kind of the system's error alone, never by its words.
+///
+/// Scenario: the system refuses a runtime with an error of the kind `Other`, whose words are "words of the system".
+///
+/// Expected behavior:
+/// - the fault says that no runtime runs the leaf, and `other`.
+#[test]
+fn a_runtime_that_the_system_does_not_give_is_said_by_its_kind() {
+    let error = std::io::Error::other("words of the system");
+
+    let said = Fault::Runtime(error).to_string();
+
+    assert_eq!(said, "no runtime runs the leaf: other");
 }
