@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::built::example;
 use crate::first_session::DOCUMENT;
+use crate::logged::logged;
 use crate::running::{DEVELOPMENT, PATIENCE, within};
 use crate::shared::folder;
 
@@ -170,8 +171,8 @@ impl Developing {
         assert!(sent.success());
     }
 
-    /// Returns, once the program has ended within [`PATIENCE`], the rest of its standard output, its standard error and its exit.
-    pub(crate) fn ended(&mut self) -> (Vec<String>, String, Option<i32>) {
+    /// Returns, once the program has ended within [`PATIENCE`], the rest of its standard output, the level and the text of each line of its log on standard error, and its exit.
+    pub(crate) fn ended(&mut self) -> (Vec<String>, Vec<(String, String)>, Option<i32>) {
         let mut status = None;
         assert!(within(PATIENCE, || {
             status = self.child.try_wait().unwrap();
@@ -182,7 +183,7 @@ impl Developing {
         stream.read_to_string(&mut errors).unwrap();
         (
             self.lines.iter().collect(),
-            errors,
+            logged(errors.as_bytes()),
             status.and_then(|status| status.code()),
         )
     }
@@ -223,7 +224,7 @@ fn a_folder_that_holds_no_project_is_refused_before_anything_is_made() {
         (&json!(false), &json!("kinegraph dev"), &json!("no_file")),
         "{line}"
     );
-    assert_eq!((lines.len(), errors.as_str(), exit), (1, "", Some(3)));
+    assert_eq!((lines.len(), errors, exit), (1, Vec::new(), Some(3)));
     assert_eq!(std::fs::read_dir(&empty).unwrap().count(), 0);
 }
 
@@ -264,7 +265,7 @@ fn production_is_refused_among_every_setting_that_does_not_pass() {
             .unwrap()
             .contains("`dev` serves on this machine alone")
     );
-    assert_eq!((errors.as_str(), exit), ("", Some(6)));
+    assert_eq!((errors, exit), (Vec::new(), Some(6)));
 }
 
 /// Where the check of its first pass is refused, `dev` does not begin: it writes the line of that refusal, and nothing else.
@@ -292,7 +293,7 @@ fn a_first_pass_whose_check_is_refused_is_the_line_of_that_refusal() {
         "{line}"
     );
     assert!(line["error"]["details"]["count"].as_u64().unwrap() > 0);
-    assert_eq!((lines.len(), errors.as_str(), exit), (1, "", Some(6)));
+    assert_eq!((lines.len(), errors, exit), (1, Vec::new(), Some(6)));
 }
 
 /// What a program that `dev` started to work writes, on either of its streams, is in `said` events and nowhere else, and `dev` ends the program before it writes `end` (law W5). The program is started in the project's folder, told `dev`'s server and the space `dev`, and no credential.
@@ -302,7 +303,7 @@ fn a_first_pass_whose_check_is_refused_is_the_line_of_that_refusal() {
 /// Expected behavior:
 /// - after `ready`, `said` of worker 2 holds `to out`, with `ready`'s `url`, `dev`, `none` twice and the project's folder, on `out`, and `to err` on `err`, each untrusted;
 /// - `end`, well, is its last event, and it exits 0;
-/// - its standard error holds neither line, and the shell script's wait has ended.
+/// - its standard error is its log, each line of `at`, `level` and `text`, and no text holds either line; the shell script's wait has ended.
 #[test]
 fn dev_s_two_streams_hold_its_events_and_its_log_alone() {
     let refunds = project("developing-streams", Workers::Saying);
@@ -331,9 +332,10 @@ fn dev_s_two_streams_hold_its_events_and_its_log_alone() {
         (rest.last().map(String::as_str), exit),
         (Some(END), Some(0))
     );
+    let the_worker_s = ["to out", "to err", "planted"];
     assert!(
-        !errors.contains("to out") && !errors.contains("to err") && !errors.contains("planted"),
-        "{errors}"
+        !(errors.iter()).any(|(_, text)| the_worker_s.iter().any(|said| text.contains(said))),
+        "{errors:?}"
     );
     assert!(!runs(&refunds.parent().unwrap().join("saying.sh")));
 }
@@ -376,8 +378,8 @@ fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     let (lines, errors, exit) = developing.ended();
 
     assert_eq!(
-        (lines, errors.as_str(), exit),
-        (Vec::<String>::new(), "", Some(0))
+        (lines, errors, exit),
+        (Vec::<String>::new(), Vec::new(), Some(0))
     );
     assert!(!runs(&waiting));
 }

@@ -10,6 +10,8 @@ mod comparing;
 #[cfg(test)]
 mod differing;
 #[cfg(test)]
+mod expressions;
+#[cfg(test)]
 mod folder;
 #[cfg(test)]
 mod holding;

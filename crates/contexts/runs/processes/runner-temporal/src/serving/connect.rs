@@ -2,7 +2,7 @@
 //! How the serving connects to Temporal by itself: one try after another, each reading the files of the CA and of the API key where they are named, the waits between them growing on the server's clock.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use runner::Clock;
@@ -32,8 +32,7 @@ pub(super) async fn connected(
             Ok(client) => return client,
             Err(met) => {
                 log::warn!(
-                    "Temporal is not reached at {}: {met}; it is tried again in {} s",
-                    temporal.address,
+                    "Temporal is not reached: {met}; it is tried again in {} s",
                     wait.as_secs()
                 );
                 clock.until(clock.now().later_by(wait)).await;
@@ -43,41 +42,31 @@ pub(super) async fn connected(
     }
 }
 
-/// What a try that fails met, said in the serving's line; none names a file's contents.
+/// What a try that fails met, said in the serving's line in fixed words: none names a file's contents, a path or an address that the settings give, or a text that the system or Temporal's library gave (security §4).
 #[derive(Debug)]
 enum Met {
-    /// The file at `path`, `whose` file, cannot be read.
-    Unread {
-        whose: &'static str,
-        path: PathBuf,
-        error: std::io::Error,
-    },
+    /// `whose` file, which the settings name, cannot be read.
+    Unread { whose: &'static str },
     /// The API key's file holds no text once the line's end that closes it is taken off: no key is handed over.
     NoText,
     /// The API key holds a byte that no request's header may hold: no key is handed over, since Temporal's library would ask with none.
     NoHeader,
     /// Temporal was not reached.
-    NotReached(ClientConnectError),
+    NotReached,
     /// Temporal's library made no client of the Temporal namespace. It fails so only by a plugin of its feature `experimental`, which this build leaves off; the library's type of the error is no empty one that a match could leave out.
-    NotMade(ClientNewError),
+    NotMade,
 }
 
 impl fmt::Display for Met {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unread { whose, path, error } => {
-                write!(
-                    formatter,
-                    "{whose} file {} cannot be read: {error}",
-                    path.display()
-                )
-            }
+            Self::Unread { whose } => write!(formatter, "{whose} file cannot be read"),
             Self::NoText => formatter.write_str("the API key's file holds no text"),
             Self::NoHeader => {
                 formatter.write_str("the API key is no text that a request's header may hold")
             }
-            Self::NotReached(error) => write!(formatter, "{error}"),
-            Self::NotMade(error) => write!(formatter, "{error}"),
+            Self::NotReached => formatter.write_str("no connection was made"),
+            Self::NotMade => formatter.write_str("Temporal's library made no client"),
         }
     }
 }
@@ -106,18 +95,14 @@ async fn tried(temporal: &ServerTemporal, target: &Url) -> Result<Client, Met> {
     }
     let connection = Connection::connect(options)
         .await
-        .map_err(Met::NotReached)?;
+        .map_err(|_: ClientConnectError| Met::NotReached)?;
     let options = ClientOptions::new(temporal.namespace.clone()).build();
-    Client::new(connection, options).map_err(Met::NotMade)
+    Client::new(connection, options).map_err(|_: ClientNewError| Met::NotMade)
 }
 
 /// Returns the bytes of the file at `path`, or what its reading met, naming it as `whose` file.
 fn read(path: &Path, whose: &'static str) -> Result<Vec<u8>, Met> {
-    std::fs::read(path).map_err(|error| Met::Unread {
-        whose,
-        path: path.to_owned(),
-        error,
-    })
+    std::fs::read(path).map_err(|_| Met::Unread { whose })
 }
 
 /// Returns the API key that the file's bytes, `bytes`, hold: the bytes with every `\n` and `\r` at their end taken off, and nothing else. Where none is left, it is [`Met::NoText`]; where one of them is no byte that `http`'s `HeaderValue::from_str` takes into a header, a visible ASCII character (`0x21` to `0x7E`), a space or a tab, it is [`Met::NoHeader`]. Each byte left is a character of ASCII, and the key is their text.
@@ -149,7 +134,7 @@ mod tests {
     use temporalio_client::Url;
     use tokio::sync::Notify;
 
-    use super::{Met, connected, keyed, tried_again_after};
+    use super::{Met, connected, keyed, read, tried_again_after};
 
     /// The longest that the test of the tries runs.
     const LIMIT: Duration = Duration::from_secs(30);
@@ -286,5 +271,22 @@ mod tests {
     #[test]
     fn a_key_that_holds_a_space_and_a_tab_is_handed_over_as_it_is() {
         assert_eq!(keyed(b"a b\tc\r\n").ok().as_deref(), Some("a b\tc"));
+    }
+
+    /// A file that the settings name and that cannot be read is said by whose file it is alone: neither its path nor the system's words stand in the sentence.
+    ///
+    /// Scenario: the CA's file is named at `ca.pem` in a folder that is not there, so that the system's words are "No such file or directory".
+    ///
+    /// Expected behavior:
+    /// - the try meets the CA's file unread, and says "the CA's file cannot be read", and nothing more.
+    ///
+    /// It breaks where the sentence holds the path or the system's words.
+    #[test]
+    fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
+        let path = std::env::temp_dir().join("kinegraph-no-such-folder/ca.pem");
+
+        let met = read(&path, "the CA's").err().map(|met| met.to_string());
+
+        assert_eq!(met.as_deref(), Some("the CA's file cannot be read"));
     }
 }

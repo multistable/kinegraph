@@ -223,7 +223,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
             // After a plan that passed, a deployment is refused only where the space changed between the plan and it, as no test can make without a server of its own; the programs that the pass ended are started again below.
             Err(met) => {
                 let refused = self.making.refused(&met);
-                self.unnamed(&met);
+                unnamed(&met);
                 self.queue_some(refused);
             }
         }
@@ -248,10 +248,11 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         };
         let not_started = self.programs.start(&made.project, &self.url);
         for program in not_started {
-            self.tell.warn(&format!(
+            log::warn!(
                 "the system did not start worker {}'s program: {}",
-                program.worker, program.said
-            ));
+                program.worker,
+                program.said
+            );
             let event = self.making.worker(program.worker, None);
             self.tell(event);
         }
@@ -278,26 +279,24 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
             return self.finish(finish, crate::served::Told::Now);
         }
         let refused = self.making.refused(&met);
-        self.unnamed(&met);
+        unnamed(&met);
         self.queue_some(refused);
         self.through();
     }
 
     /// Ends the pass whose step was lost, which is a fault of the program's own: of the first, `dev` does not begin; after a change, it is said in `dev`'s log.
     fn lost(&mut self, lost: &JoinError) {
-        let said = format!("a step of dev was lost: {lost}");
+        let how = if lost.is_panic() {
+            "it failed"
+        } else {
+            "it was cancelled"
+        };
+        let said = format!("a step of dev was lost: {how}");
         if self.pass.first {
             return self.finish(Ended::Failed(said), crate::served::Told::Now);
         }
-        self.tell.warn(&said);
+        log::error!("{said}");
         self.through();
-    }
-
-    /// Says in `dev`'s log what `met` holds that no reason names, where it is that.
-    fn unnamed(&mut self, met: &Met) {
-        if let Met::Unnamed(unnamed) = met {
-            self.tell.warn(&unnamed.to_string());
-        }
     }
 
     /// Puts `event` in the queue, where there is one.
@@ -318,5 +317,12 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
     fn call(&self, name: &'static str, body: Map<String, Value>) -> Call {
         let client = Rc::clone(&self.client);
         Box::pin(async move { client.call(Calls::Releases, name, &body, 0).await })
+    }
+}
+
+/// Says in `dev`'s log what `met` holds that no reason names, where it is that.
+fn unnamed(met: &Met) {
+    if let Met::Unnamed(unnamed) = met {
+        log::warn!("{unnamed}");
     }
 }

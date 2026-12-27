@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Word that a file under the project's folder changed, from the system's own watcher of files (project §5).
 //!
-//! Word only wakes `dev` to judge how the files stand: what the word says is not read. The watcher hands each word to a channel; `dev` waits for the next on a thread of the runtime's pool, then takes every word that has come with it, so that the words of one change are taken together and judged once, with no timer. A word that is the watcher's error is said at `warn` in `dev`'s log, and wakes `dev` as any word does. Once the watcher is dropped, the channel closes, and the wait ends.
+//! Word only wakes `dev` to judge how the files stand: what the word says is not read. The watcher hands each word to a channel; `dev` waits for the next on a thread of the runtime's pool, then takes every word that has come with it, so that the words of one change are taken together and judged once, with no timer. A word that is the watcher's error is said at `warn` in `dev`'s log, by its kind alone ([`kind`]), and wakes `dev` as any word does. Once the watcher is dropped, the channel closes, and the wait ends.
 
 use std::future::Future as _;
 use std::path::Path;
@@ -27,8 +27,23 @@ pub struct Watched {
 
 /// What the watcher said since `dev` last asked.
 pub(crate) struct Woken {
-    /// What each error that it gave says, in their order.
-    pub(crate) errors: Vec<String>,
+    /// The kind of each error that it gave, in their order.
+    pub(crate) errors: Vec<&'static str>,
+}
+
+/// Returns the word of the kind of the watcher's `error`: that of the system's error that it holds, as [`cli_log::kind_of`] says it, or [`cli_log::OTHER`].
+#[must_use]
+pub fn kind(error: &notify::Error) -> &'static str {
+    match &error.kind {
+        notify::ErrorKind::Io(error) => cli_log::kind_of(error),
+        notify::ErrorKind::PathNotFound => cli_log::kind_of(&std::io::ErrorKind::NotFound.into()),
+        notify::ErrorKind::Generic(_)
+        | notify::ErrorKind::WatchNotFound
+        | notify::ErrorKind::InvalidConfig(_)
+        | notify::ErrorKind::MaxFilesWatch
+        | notify::ErrorKind::WatchStartFailed
+        | _ => cli_log::OTHER,
+    }
 }
 
 /// Returns the watcher of `folder` and of all that is under it.
@@ -68,7 +83,7 @@ impl Watched {
         };
         let errors = std::iter::once(first)
             .chain(words.try_iter())
-            .filter_map(|word| word.err().map(|error| error.to_string()))
+            .filter_map(|word| word.err().map(|error| kind(&error)))
             .collect();
         self.words = Some(words);
         Poll::Ready(Woken { errors })

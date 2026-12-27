@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-log"
+description = "The program's log on standard error: its level, read from `--verbose` and `KINEGRAPH_LOG` or refused as `invalid_variable`; the logger that writes the program's own records, each as one JSON line of `at`, `level` and `text`; and the word that says the kind of an error that the system gave."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `log` is the facade through which the program's code says its records, which the
+# logger writes. `output` states the details of `invalid_variable`, and writes a line's
+# texts as the command line's line writes them; `serde_json` holds a line's three
+# members in their order.
+[dependencies]
+log.workspace = true
+output.workspace = true
+serde_json.workspace = true

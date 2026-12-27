@@ -17,6 +17,7 @@
 - `client`: what a leaf that asks a server is told, judged in the command line's order (variables before `--help`, then server, space and credential), and what its description holds of it; its one call of the API, answered with the reply as JSON, a leaf's refusal or what no reason names; the caller's files that it reads and writes; the reasons of any call in a space; and the line of a leaf that it runs (command line §5, §6, §8, §10). Its calls are held against the library's test server, read by path.
 - `dev`: `dev`, which serves a project's folder once the host has started its server: its passes, its record of the files and the workers' programs (project §5).
 - `graphs`: `check`, which checks each document of the paths given beside its folder's lock file, asking no server (command line §8, document §7, manifest §5); and `kinds lock`, `kinds list` and `kinds show`, which write or judge a project's lock file from its workers' programs and read a folder's (project §4, §7). Its example `stand_in` is a worker's program for its tests.
+- `log`: the program's log on standard error: the level that `--verbose` or `KINEGRAPH_LOG` gives, and the logger that writes the program's own records at it (command line §1, security §4).
 - `project`: the project file, read strictly into its workers, and a worker's program, started, timed, ended and heard (project §2, §4).
 - `rehearsals`: `test`, which holds each scenario of the paths given to the document that it names, checked beside that document's folder's lock file, and rehearses each that fits, asking no server (command line §8, scenario §1, §6). What this build does not carry out, and a fault of the program's own, it hands the program to say on standard error, since no reason names them.
 - `releases`: `releases plan` and `releases deploy`, which check and rehearse a folder through `graphs` and `rehearsals`, then make one call of the context `releases` (API §7.2); and `releases deployment`, which reads one.
@@ -30,6 +31,7 @@
 Owns:
 
 - **client**, of a leaf: the server, the space and the credential that a leaf that asks a server is told, once for an invocation, through which it makes its one call (`crates/cli/client`). The plain sense, any caller of a server, is the [API page](../../docs/spec/api.md)'s.
+- **kind**, of an error of the system: the one word of `cli_log::KINDS`, or `other`, by which a log line says it ([security](../../docs/spec/security.md) §4). Not a node's kind, which is [types](../../docs/spec/types.md)'s.
 - **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another: why a settings file is not read. Not another hub's unread.
 
 Reads from the [command line page](../../docs/spec/cli.md), §15:

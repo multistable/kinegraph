@@ -43,4 +43,4 @@ pub use result::{
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use scenarios::{NotPassedScenario, RefusedScenario};
 pub use setting::{Layer, SettingRefusal};
-pub use text::{Unwritten, written_bytes};
+pub use text::{Unwritten, written_bytes, written_json};

@@ -162,7 +162,7 @@ fn a_held_read_is_answered_at_a_write_of_its_run_s_record() {
 ///
 /// Expected behavior:
 /// - the runner answers that it is unavailable, and the start is answered and kept as a start of a pending run;
-/// - a try that did not reach Temporal is said at `warn` with the address;
+/// - a try that did not reach Temporal is said at `warn`, in fixed words that hold neither the address nor the library's;
 /// - the run's program ends by its end, and the serving ends at its stop, with no error.
 ///
 /// It breaks where the serving stops trying after a try that fails: the run's first step is then never written, and the test does not end within its limit.
@@ -196,11 +196,13 @@ fn a_start_taken_while_temporal_is_away_runs_once_temporal_is_back() {
         };
         let (outcome, _back) = Box::pin(join(serving.serve(), away)).await;
         outcome.unwrap();
-        let said = said_with(&format!("Temporal is not reached at {address}"));
+        let said =
+            said_with("Temporal is not reached: no connection was made; it is tried again in");
         assert!(
             said.iter().any(|(level, _)| *level == Level::Warn),
             "{said:?}"
         );
+        assert_eq!(said_with(&address), [], "{said:?}");
     });
 }
 
@@ -229,15 +231,15 @@ fn an_address_of_which_no_url_can_be_written_is_refused() {
     assert!(matches!(made, Err(NotAnAddress)));
 }
 
-/// A serving that is polled outside a runtime of tokio's says so at `error`, with the Temporal namespace, and ends, before it tries to connect; what it says as it stops names the cause, in the words that Temporal's library gave it.
+/// A serving that is polled outside a runtime of tokio's says so at `error`, in fixed words, and ends, before it tries to connect; the error that it stops with names the cause, in the words that Temporal's library gave it, and the log holds none of them.
 ///
 /// Scenario: the serving, made over `127.0.0.1:1` with no server, is polled once, by no runtime.
 ///
 /// Expected behavior:
 /// - the poll ends the serving with an error, which says that the server's worker of Temporal's was not made, since no runtime of tokio's is active on the thread, in the library's words;
-/// - the serving says at `error`, once, that it ends in the Temporal namespace `default`, since it is polled outside a runtime of tokio's, with the library's words.
+/// - the serving says at `error`, once, that it ends, since it is polled outside a runtime of tokio's, with neither the Temporal namespace nor the library's words.
 ///
-/// It breaks where the serving tries to connect before it reads the runtime: Temporal's library then panics, or the poll does not end; and where what it says as it stops is a fixed sentence that names no cause.
+/// It breaks where the serving tries to connect before it reads the runtime: Temporal's library then panics, or the poll does not end; where the error that it stops with is a fixed sentence that names no cause; and where the log holds the library's words.
 #[test]
 fn a_serving_polled_outside_a_runtime_of_tokio_s_says_so_and_ends() {
     listen();
@@ -264,25 +266,22 @@ fn a_serving_polled_outside_a_runtime_of_tokio_s_says_so_and_ends() {
         stopped.to_string(),
         format!("the server's worker of Temporal's was not made: {cause}")
     );
-    let said = said_with("the serving in the Temporal namespace default ends");
+    let said = said_with(
+        "the serving in Temporal ends: the server's worker of Temporal's is not made, since it is polled outside a runtime of tokio's",
+    );
     assert_eq!(said.len(), 1, "{said:?}");
     let (level, line) = &said[0];
     assert_eq!(*level, Level::Error);
-    assert!(
-        line.ends_with(&format!(
-            "since it is polled outside a runtime of tokio's: {cause}"
-        )),
-        "{line}"
-    );
+    assert!(!line.contains(cause), "{line}");
 }
 
-/// A worker that Temporal's library ends ends the serving, which says why at `error`, once, with the Temporal namespace.
+/// A worker that Temporal's library ends ends the serving, which says why at `error`, once, in fixed words.
 ///
 /// Scenario: on one thread, the serving is made over the development server in the Temporal namespace `nowhere`, which the server does not hold, and is served, never stopped.
 ///
 /// Expected behavior:
 /// - the serving ends with an error;
-/// - it says at `error`, once, that it ends in the Temporal namespace `nowhere`, since Temporal's library ended the server's worker.
+/// - it says at `error`, once, that it ends, since Temporal's library ended the server's worker, and nothing more: neither the Temporal namespace nor the library's words.
 ///
 /// It breaks where the serving ends with the library's error and says nothing.
 #[test]
@@ -304,15 +303,16 @@ fn a_worker_that_temporal_s_library_ends_ends_the_serving_and_says_why() {
         )
         .unwrap();
         assert!(serving.serve().await.is_err());
-        let said = said_with("the serving in the Temporal namespace nowhere");
-        assert_eq!(said.len(), 1, "{said:?}");
-        let (level, line) = &said[0];
+        let said = said_with("the serving in Temporal ends");
+        let ended: Vec<_> = (said.iter())
+            .filter(|(_, line)| line.contains("Temporal's library ended the server's worker"))
+            .collect();
+        assert_eq!(ended.len(), 1, "{said:?}");
+        let (level, line) = ended[0];
         assert_eq!(*level, Level::Error);
-        assert!(
-            line.starts_with(
-                "the serving in the Temporal namespace nowhere ends: Temporal's library ended the server's worker:"
-            ),
-            "{line}"
+        assert_eq!(
+            line,
+            "the serving in Temporal ends: Temporal's library ended the server's worker"
         );
     });
 }

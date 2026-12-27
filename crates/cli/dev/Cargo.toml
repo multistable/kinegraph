@@ -17,7 +17,8 @@ workspace = true
 # `cli-releases` states the deployment as `releases deploy` does, and judges a plan;
 # `cli-client` makes the calls of the server that `dev` started, as the development identity;
 # `cli-runtime` judges the one folder, makes the lines whose `error` and `fix` a `refused`
-# event holds, and writes the words of a next action. `output` states the description and
+# event holds, and writes the words of a next action; `cli-log` says the kind of an error
+# that the system gave, and `log` is the facade that `dev`'s log is said through. `output` states the description and
 # the events; `access` names the space `dev`; `exchange` the variables that tell a worker its
 # server and its space. `notify` gives word that a file changed, `ignore` reads the folder's
 # `.gitignore`, and `nix` signals each worker's group of programs. Of tokio, beside the
@@ -27,11 +28,13 @@ workspace = true
 access.workspace = true
 cli-client.workspace = true
 cli-graphs.workspace = true
+cli-log.workspace = true
 cli-project.workspace = true
 cli-releases.workspace = true
 cli-runtime.workspace = true
 exchange.workspace = true
 ignore.workspace = true
+log.workspace = true
 nix.workspace = true
 notify.workspace = true
 output.workspace = true

@@ -72,7 +72,13 @@ impl fmt::Display for Fault {
         match self {
             Self::Unmade(unmade) => unmade.fmt(formatter),
             Self::Unwritten(unwritten) => unwritten.fmt(formatter),
-            Self::Runtime(error) => write!(formatter, "no runtime runs the leaf: {error}"),
+            Self::Runtime(error) => {
+                write!(
+                    formatter,
+                    "no runtime runs the leaf: {}",
+                    cli_log::kind_of(error)
+                )
+            }
             Self::Stays => formatter.write_str("a leaf that stays is run as one that finishes"),
             Self::Unnamed(unnamed) => unnamed.fmt(formatter),
         }

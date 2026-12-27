@@ -188,10 +188,52 @@ async fn rehearsed(folder: &Path) -> Result<Map<String, Value>, Box<Met>> {
 ///
 /// # Errors
 ///
-/// What no reason names, where the work is lost, which is a fault of the program's own.
+/// What no reason names, where the work is lost, which is a fault of the program's own: said by its case alone, in fixed words, never by the text of the library that ran it, which may hold the message of a panic (security §4).
 async fn off_task<T: Send + 'static>(folder: &Path, work: fn(&Path) -> T) -> Result<T, Box<Met>> {
     let folder = folder.to_owned();
     tokio::task::spawn_blocking(move || work(&folder))
         .await
-        .map_err(|lost| Box::new(Met::Unnamed(Unnamed::of(&lost))))
+        .map_err(|lost| {
+            let said = if lost.is_panic() {
+                "the work ended with a panic"
+            } else {
+                "the work was cancelled"
+            };
+            Box::new(Met::Unnamed(Unnamed::of(&said)))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use cli_client::{Met, Unnamed};
+
+    use super::off_task;
+
+    /// Work that ends with a panic, whose message is known.
+    fn panics(_: &Path) {
+        panic!("words of the panic");
+    }
+
+    /// Work lost to a panic is said by its case alone: the panic's message stands nowhere in what the program says.
+    ///
+    /// Scenario: work that panics with "words of the panic" is run off the leaf's task, on a runtime of the test's own.
+    ///
+    /// Expected behavior:
+    /// - what no reason names is said as "the work ended with a panic", and nothing more.
+    #[test]
+    fn work_lost_to_a_panic_is_said_by_its_case_alone() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+
+        let lost = runtime.block_on(off_task(Path::new("."), panics));
+
+        let said = match lost.map_err(|met| *met) {
+            Err(Met::Unnamed(unnamed)) => Some(unnamed),
+            Ok(()) | Err(_) => None,
+        };
+        assert_eq!(said, Some(Unnamed::of(&"the work ended with a panic")));
+    }
 }

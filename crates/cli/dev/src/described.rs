@@ -14,8 +14,9 @@ use serde_json::{Map, Value, json};
 pub const PATH: &str = "dev";
 
 /// The program's own reasons that `dev` meets, in the order in which it meets them.
-const MEETS: [ProgramReason; 16] = [
+const MEETS: [ProgramReason; 17] = [
     ProgramReason::UnknownOption,
+    ProgramReason::InvalidVariable,
     ProgramReason::InvalidArgument,
     ProgramReason::SettingsRefused,
     ProgramReason::NoFile,

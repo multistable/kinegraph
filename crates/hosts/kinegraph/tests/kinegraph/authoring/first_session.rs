@@ -245,8 +245,8 @@ fn developed(refunds: &Path, session: &Path) {
         "{waited}"
     );
     assert_eq!(
-        (rest, errors.as_str(), exit),
-        (vec![END.to_owned()], "", Some(0))
+        (rest, errors, exit),
+        (vec![END.to_owned()], Vec::new(), Some(0))
     );
 }
 

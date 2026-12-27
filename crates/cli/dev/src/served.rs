@@ -55,9 +55,6 @@ pub trait Server {
 pub trait Tell {
     /// Returns what hands `event` to the writer of the events, waiting until it takes it, which `dev` runs on a thread of the runtime's pool; it gives whether the writer took it.
     fn handing(&mut self, event: Event) -> Box<dyn FnOnce() -> bool + Send>;
-
-    /// Says `said` in `dev`'s log, at `warn`.
-    fn warn(&mut self, said: &str);
 }
 
 /// A refusal by which `dev` does not begin: the program's own, or a server's problem.
@@ -360,9 +357,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
             return false;
         };
         for error in woken.errors {
-            self.tell.warn(&format!(
-                "the watcher of the project's folder said: {error}"
-            ));
+            log::warn!("the watcher of the project's folder failed: {error}");
         }
         self.woken = true;
         true

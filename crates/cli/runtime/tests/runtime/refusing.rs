@@ -3,11 +3,11 @@
 
 use std::ffi::OsString;
 
-use kinegraph_cli_runtime::{Asked, Lists, Names, Tree, describe, read};
-use output::Program;
+use kinegraph_cli_runtime::{Asked, Lists, Names, Tree, describe, read, variable_line};
+use output::{InvalidVariable, Program, ProgramRefusal};
 use serde_json::{Value, json};
 
-use crate::planted::{held, leaf, next, read_os, refused, words};
+use crate::planted::{TREE, held, leaf, next, read_os, refused, words};
 
 /// A word that is not text is refused as `invalid_word`, before any other reason, with its number among the words.
 ///
@@ -245,4 +245,69 @@ fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
     );
     let details = held(&format!("serve {long}")).refusal().details();
     assert_eq!(details["argument"], json!(carried));
+}
+
+/// A variable that the program reads and refuses is the line of `invalid_variable`: of the leaf that the words name, or ask for the help of, and otherwise of the words that were read, whose next action describes the program.
+///
+/// Scenario: the variable `KINEGRAPH_LOG` refused for the words `check doc.json`, `check --help`, none, `runs`, `--version`, `--help` and `--verbose=yes`.
+///
+/// Expected behavior:
+/// - each line is `invalid_variable`, with the variable and what it is to hold;
+/// - the two of `check` are its command, with the leaf's description, then the program's, as their next actions;
+/// - the others are the program's name and the words read as a path, `kinegraph runs` for `runs` and `kinegraph` for the rest, with the program's description as their one next action.
+#[test]
+fn a_refused_variable_is_the_line_of_the_leaf_or_of_the_words() {
+    let refusal = ProgramRefusal::InvalidVariable(InvalidVariable {
+        variable: "KINEGRAPH_LOG".to_owned(),
+        expected: "a level".to_owned(),
+    });
+    let said = |line: &str| {
+        let invocation = words(line).unwrap();
+        let made = variable_line(&TREE, &invocation, &refusal).unwrap();
+        let said: Value = serde_json::from_str(&made.text().unwrap()).unwrap();
+        let next: Vec<Value> = (said["next_actions"].as_array().unwrap().iter())
+            .map(|action| action["command"].clone())
+            .collect();
+        (said["command"].clone(), said["error"].clone(), next)
+    };
+    let error = json!({
+        "reason": "invalid_variable",
+        "details": {"variable": "KINEGRAPH_LOG", "expected": "a level"},
+    });
+
+    let lines = [
+        "check doc.json",
+        "check --help",
+        "",
+        "runs",
+        "--version",
+        "--help",
+        "--verbose=yes",
+    ]
+    .map(said);
+
+    let of_check = (
+        json!("kinegraph check"),
+        json!(["kinegraph describe check", "kinegraph describe"]),
+    );
+    for (command, said, next) in &lines[..2] {
+        assert_eq!((command, &json!(next)), (&of_check.0, &of_check.1));
+        assert_eq!(said["reason"], error["reason"]);
+        assert_eq!(said["details"], error["details"]);
+    }
+    let commands = [
+        "kinegraph",
+        "kinegraph runs",
+        "kinegraph",
+        "kinegraph",
+        "kinegraph",
+    ];
+    for ((command, said, next), expected) in lines[2..].iter().zip(commands) {
+        assert_eq!(
+            (command, next),
+            (&json!(expected), &vec![json!("kinegraph describe")])
+        );
+        assert_eq!(said["reason"], error["reason"]);
+        assert_eq!(said["details"], error["details"]);
+    }
 }

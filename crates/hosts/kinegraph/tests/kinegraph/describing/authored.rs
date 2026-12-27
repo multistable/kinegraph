@@ -16,6 +16,7 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -33,6 +34,7 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -52,6 +54,7 @@ pub(super) fn developing() -> (&'static str, Value, Value, Vec<&'static str>) {
         json!(["kinegraph dev", "kinegraph dev refunds"]),
         vec![
             "unknown_option",
+            "invalid_variable",
             "invalid_argument",
             "settings_refused",
             "no_file",
@@ -89,6 +92,7 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -110,6 +114,7 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",
@@ -127,6 +132,7 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             ]),
             vec![
                 "unknown_option",
+                "invalid_variable",
                 "invalid_argument",
                 "no_file",
                 "read_refused",

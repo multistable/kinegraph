@@ -3,7 +3,7 @@
 
 use kinegraph_output::{
     Line, LineReason, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said,
-    UnknownLeaf, Unwritten,
+    UnknownLeaf, Unwritten, written_json,
 };
 use serde_json::{Map, Value, json};
 
@@ -343,4 +343,28 @@ fn a_result_of_null_is_told_from_none() {
     let mut refused: Value = serde_json::from_str(&refusal("chek").text().unwrap()).unwrap();
     refused["result"] = Value::Null;
     assert_eq!(Line::read(&refused.to_string()), Err(NotALine::Malformed));
+}
+
+/// Another line of the program's writes its texts as the line does: each character that §10 names as its escape, a line feed as `\n`, and no line feed of its own.
+///
+/// Scenario: a text that holds each character of item 2 of `docs/spec/cli.md` §10, a line feed and the letter `b` is written by the writing that the line shares.
+///
+/// Expected behavior:
+/// - it is the JSON of the text, with each character of §10 written as its escape and never as itself;
+/// - it holds no line feed, and reads back as the text.
+#[test]
+fn another_line_writes_its_texts_as_the_line_does() {
+    let characters = named(CLI).unwrap();
+    let text: String = characters.iter().chain(['\n', 'b'].iter()).collect();
+
+    let written = written_json(&text).unwrap();
+
+    for character in &characters {
+        let escape = format!("\\u{:04x}", u32::from(*character));
+        assert!(written.contains(&escape), "{escape}");
+        assert!(!written.contains(*character), "{escape}");
+    }
+    assert!(written.ends_with(r#"\nb""#), "{written}");
+    assert!(!written.contains('\n'));
+    assert_eq!(serde_json::from_str::<String>(&written).unwrap(), text);
 }

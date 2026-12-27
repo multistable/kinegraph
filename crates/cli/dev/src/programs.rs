@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The workers' programs that `dev` starts to work (project §5): started, heard, and ended.
 //!
-//! Each is started as the project file gives it (project §2), in the order of its list, with no shell, in the project's folder, standard input closed, and in a group of programs of its own. It is told its server and its space as a worker is told them (worker §5), `KINEGRAPH_SERVER` the address at which `dev`'s server listens and `KINEGRAPH_SPACE` `dev`; neither `KINEGRAPH_CREDENTIAL` nor `KINEGRAPH_CREDENTIAL_FILE` reaches it, and every other variable does, as `dev` has it. A program that the system cannot start is no refusal: it is told as `worker`, with no status, and what the system said is for `dev`'s log.
+//! Each is started as the project file gives it (project §2), in the order of its list, with no shell, in the project's folder, standard input closed, and in a group of programs of its own. It is told its server and its space as a worker is told them (worker §5), `KINEGRAPH_SERVER` the address at which `dev`'s server listens and `KINEGRAPH_SPACE` `dev`; neither `KINEGRAPH_CREDENTIAL` nor `KINEGRAPH_CREDENTIAL_FILE` reaches it, and every other variable does, as `dev` has it. A program that the system cannot start is no refusal: it is told as `worker`, with no status, and the kind of the system's error is for `dev`'s log.
 //!
 //! Each of its two streams is read a line at a time, and only while `dev` has room for the line's event, so that a program which writes faster than `dev`'s events are taken waits on its own stream, and nothing that `dev` holds grows.
 //!
@@ -100,8 +100,8 @@ pub(crate) enum Heard {
 pub(crate) struct NotStarted {
     /// The program's place in the list of the project file.
     pub(crate) worker: NonZeroU32,
-    /// What the system said.
-    pub(crate) said: String,
+    /// The kind of the system's error, as [`cli_log::kind_of`] says it.
+    pub(crate) said: &'static str,
 }
 
 /// The workers' programs that run.
@@ -126,7 +126,7 @@ impl Programs {
                 }),
                 Err(said) => not_started.push(NotStarted {
                     worker: worker_place,
-                    said: said.to_string(),
+                    said: cli_log::kind_of(&said),
                 }),
             }
         }

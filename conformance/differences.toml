@@ -1,3 +1,270 @@
 # SPDX-License-Identifier: Apache-2.0
 # The differences on purpose: each case that this engine answers otherwise than the engine
 # that it replaces, and why. `conformance/AGENTS.md` says what the list is for.
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/02dce111e5",
+  "3/evaluate_jsonata/031bad606f",
+  "3/evaluate_jsonata/03ee7910af",
+  "3/evaluate_jsonata/0418f35b03",
+  "3/evaluate_jsonata/0733b22335",
+  "3/evaluate_jsonata/0f34b93140",
+  "3/evaluate_jsonata/0f4e7e8481",
+  "3/evaluate_jsonata/1132c2df13",
+  "3/evaluate_jsonata/1141aa208b",
+  "3/evaluate_jsonata/150d854f97",
+  "3/evaluate_jsonata/17ab2d7329",
+  "3/evaluate_jsonata/1832f3de5b",
+  "3/evaluate_jsonata/1ab4faca7b",
+  "3/evaluate_jsonata/1b46d93f95",
+  "3/evaluate_jsonata/2019e8339a",
+  "3/evaluate_jsonata/248aaeca65",
+  "3/evaluate_jsonata/2592876200",
+  "3/evaluate_jsonata/2caf2ded63",
+  "3/evaluate_jsonata/308e13ab24",
+  "3/evaluate_jsonata/33d98cb62f",
+  "3/evaluate_jsonata/36be870dd6",
+  "3/evaluate_jsonata/374e21ba3b",
+  "3/evaluate_jsonata/384c5fddb1",
+  "3/evaluate_jsonata/38a7c62001",
+  "3/evaluate_jsonata/396355bd10",
+  "3/evaluate_jsonata/3ad947ba91",
+  "3/evaluate_jsonata/3e230ca846",
+  "3/evaluate_jsonata/415cc01da1",
+  "3/evaluate_jsonata/4529fe7398",
+  "3/evaluate_jsonata/47d56df852",
+  "3/evaluate_jsonata/48da4dbe49",
+  "3/evaluate_jsonata/4a35087b47",
+  "3/evaluate_jsonata/4bdc2d14a8",
+  "3/evaluate_jsonata/511876bae7",
+  "3/evaluate_jsonata/5642714fdd",
+  "3/evaluate_jsonata/57cc317f44",
+  "3/evaluate_jsonata/5ba3eaa5a9",
+  "3/evaluate_jsonata/5db120f9c5",
+  "3/evaluate_jsonata/5fbfeeff8b",
+  "3/evaluate_jsonata/6345332ef0",
+  "3/evaluate_jsonata/6a50d5da69",
+  "3/evaluate_jsonata/7275e471a3",
+  "3/evaluate_jsonata/72ad610d61",
+  "3/evaluate_jsonata/74012a2f75",
+  "3/evaluate_jsonata/7a5aaaa14a",
+  "3/evaluate_jsonata/7a9ec2d722",
+  "3/evaluate_jsonata/7ec31d335c",
+  "3/evaluate_jsonata/84ce118df4",
+  "3/evaluate_jsonata/882779e413",
+  "3/evaluate_jsonata/8962f7c62f",
+  "3/evaluate_jsonata/8a79d47046",
+  "3/evaluate_jsonata/8e76bd3fdc",
+  "3/evaluate_jsonata/8ea686e525",
+  "3/evaluate_jsonata/8ff805a698",
+  "3/evaluate_jsonata/913d0a75f8",
+  "3/evaluate_jsonata/93cea4647d",
+  "3/evaluate_jsonata/989ac5e49e",
+  "3/evaluate_jsonata/9a20b88e89",
+  "3/evaluate_jsonata/9d4165a246",
+  "3/evaluate_jsonata/9f1f866248",
+  "3/evaluate_jsonata/a06361a3f6",
+  "3/evaluate_jsonata/a421814d16",
+  "3/evaluate_jsonata/aca1b1c38b",
+  "3/evaluate_jsonata/acc4e08db3",
+  "3/evaluate_jsonata/b10f64d902",
+  "3/evaluate_jsonata/b14967dd3e",
+  "3/evaluate_jsonata/b6e090cd61",
+  "3/evaluate_jsonata/b9630ca45f",
+  "3/evaluate_jsonata/bb5e2917a9",
+  "3/evaluate_jsonata/bbc584e4ec",
+  "3/evaluate_jsonata/bf13ebfe30",
+  "3/evaluate_jsonata/c1743c3554",
+  "3/evaluate_jsonata/c30b1c0a50",
+  "3/evaluate_jsonata/c43de973ba",
+  "3/evaluate_jsonata/c61e005278",
+  "3/evaluate_jsonata/c73dcb1947",
+  "3/evaluate_jsonata/c7a46856cb",
+  "3/evaluate_jsonata/caed8d4786",
+  "3/evaluate_jsonata/cb92a32c7a",
+  "3/evaluate_jsonata/cfec6d91b6",
+  "3/evaluate_jsonata/d2f0729ba1",
+  "3/evaluate_jsonata/d517a91057",
+  "3/evaluate_jsonata/d9adbd19a7",
+  "3/evaluate_jsonata/d9d10d6b68",
+  "3/evaluate_jsonata/da819371a0",
+  "3/evaluate_jsonata/db03676885",
+  "3/evaluate_jsonata/df6cb505a3",
+  "3/evaluate_jsonata/e134e484c2",
+  "3/evaluate_jsonata/e27573f8eb",
+  "3/evaluate_jsonata/e3a99a7de2",
+  "3/evaluate_jsonata/e89ee01444",
+  "3/evaluate_jsonata/e9c35a1031",
+  "3/evaluate_jsonata/ec6146452f",
+  "3/evaluate_jsonata/f183d0765b",
+  "3/evaluate_jsonata/f48c44e6a9",
+  "3/evaluate_jsonata/f95ba62bca",
+  "3/evaluate_jsonata/fb431b86d5",
+  "3/evaluate_jsonata/fc961be005",
+  "3/validate_jsonata/fa8e3a0f82",
+  "3/evaluate_jsonata/0049977857",
+  "3/evaluate_jsonata/196671c2e6",
+  "3/evaluate_jsonata/2ae230260b",
+  "3/evaluate_jsonata/3e62934fe9",
+  "3/evaluate_jsonata/42e5d7dfa2",
+  "3/evaluate_jsonata/5ede8d68ea",
+  "3/evaluate_jsonata/6f4ea6ce66",
+  "3/evaluate_jsonata/743bd4f20b",
+  "3/evaluate_jsonata/83bff19345",
+  "3/evaluate_jsonata/92efebb691",
+  "3/evaluate_jsonata/be11d723ad",
+  "3/evaluate_jsonata/c430bd7b4c",
+  "3/evaluate_jsonata/cee45d5bcd",
+  "3/evaluate_jsonata/e291c28569",
+  "3/validate_jsonata/8364712631",
+]
+why = "The expression writes `??` or `?:`, which this engine refuses: `jsonata-core` groups each otherwise than JSONata's grammar, so one text would give two values. A condition in parentheses says what either would."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/04a9cb6f65",
+  "3/evaluate_jsonata/08732c7b15",
+  "3/evaluate_jsonata/2627f842ec",
+  "3/evaluate_jsonata/3d38bcb899",
+  "3/evaluate_jsonata/52a3356dea",
+  "3/evaluate_jsonata/a09c650742",
+  "3/evaluate_jsonata/a343357c3b",
+  "3/evaluate_jsonata/c6356b233c",
+  "3/evaluate_jsonata/cf0820640b",
+  "3/evaluate_jsonata/e6ccf6195b",
+  "3/evaluate_jsonata/ecc2626bf7",
+  "3/evaluate_jsonata/f81ec0afe4",
+  "3/evaluate_jsonata/0f9ce82bc9",
+  "3/evaluate_jsonata/152668a258",
+  "3/evaluate_jsonata/1a62bfa264",
+  "3/evaluate_jsonata/1f9fc94cbb",
+  "3/evaluate_jsonata/2837db92e2",
+  "3/evaluate_jsonata/5b44113acb",
+  "3/evaluate_jsonata/644e1c454d",
+  "3/evaluate_jsonata/6dd542b3dd",
+  "3/evaluate_jsonata/724d5316c7",
+  "3/evaluate_jsonata/84e0904102",
+  "3/evaluate_jsonata/9346eeb350",
+  "3/evaluate_jsonata/96822e01c0",
+  "3/evaluate_jsonata/9cd76c06f2",
+  "3/evaluate_jsonata/bf6a0869b9",
+  "3/evaluate_jsonata/dbb89d54cf",
+  "3/evaluate_jsonata/eaecc7d83e",
+]
+why = "The expression binds `$$`, with `:=`, `@` or `#`. JSONata reads each; `jsonata-core` cannot bind it, so this engine refuses the text as unread."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/03d497f99d",
+  "3/evaluate_jsonata/1836418b65",
+  "3/evaluate_jsonata/1b3463a9f9",
+  "3/evaluate_jsonata/219b8747ef",
+  "3/evaluate_jsonata/241d39e920",
+  "3/evaluate_jsonata/347553a3e6",
+  "3/evaluate_jsonata/39393e8f57",
+  "3/evaluate_jsonata/7403f6e7a5",
+  "3/evaluate_jsonata/78ab09b73a",
+  "3/evaluate_jsonata/7f74a7d186",
+  "3/evaluate_jsonata/826b312a95",
+  "3/evaluate_jsonata/87fde31da4",
+  "3/evaluate_jsonata/91c338c2c4",
+  "3/evaluate_jsonata/9ccdfc0c0f",
+  "3/evaluate_jsonata/b0d8ed470c",
+  "3/evaluate_jsonata/c4587c4982",
+  "3/evaluate_jsonata/c6fd46adf0",
+  "3/evaluate_jsonata/d16cc1c90d",
+  "3/evaluate_jsonata/de067dfe68",
+  "3/evaluate_jsonata/df92a47e59",
+  "3/evaluate_jsonata/ec6fce3b72",
+]
+why = "A function is given JSON null. This engine takes null as a value, as JSONata's signatures do: `$count` and `$reverse` take it as a list of one, `$sum`, `$join` and a transform refuse it, and `$map` hands it to the function that it calls. The recorded answer takes null as a missing value."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/0f72f879c7",
+  "3/evaluate_jsonata/238bb483bc",
+  "3/evaluate_jsonata/78c7e3533c",
+  "3/evaluate_jsonata/c96de4ac52",
+  "3/evaluate_jsonata/ee33983c6c",
+]
+why = "The value is a whole number past 2 to the 53rd. This engine holds a number as a double and writes this one as a double, with a fraction or an exponent and no type; the recorded answer writes every digit of the same double, as an integer."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/22c33e64d6",
+]
+why = "The value is written with an exponent below zero. This engine writes `1e-7`, and the recorded answer `1e-07`: one number, in two texts."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/37c1aa9f3c",
+  "3/evaluate_jsonata/8cbc505d52",
+  "3/evaluate_jsonata/8facc8dd1e",
+  "3/evaluate_jsonata/cfa522a07e",
+  "3/evaluate_jsonata/e3ec0324ac",
+  "3/evaluate_jsonata/e591b59d35",
+]
+why = "The context writes a whole number with a fraction, `2.0`. This engine writes a whole number within 2 to the 53rd as an integer, `2`, and the recorded answer keeps the fraction: one number, in two texts."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/0a17bfb2bb",
+  "3/evaluate_jsonata/1f644f7889",
+  "3/evaluate_jsonata/21085e1802",
+  "3/evaluate_jsonata/26f1485770",
+  "3/evaluate_jsonata/2b32b63c34",
+  "3/evaluate_jsonata/2da3796917",
+  "3/evaluate_jsonata/6438a89861",
+  "3/evaluate_jsonata/8926eadfc7",
+  "3/evaluate_jsonata/f925708f04",
+  "3/evaluate_jsonata/caf7d6052a",
+]
+why = "`$string` or `&` turns a number into text. This engine writes it as JSONata does, in JavaScript's form: a number with a fraction rounded to 15 significant digits, a whole number in full below 10 to the 21st and with an exponent from there up. The recorded answer writes up to 17 digits, a whole number with `.0`, every digit where this engine writes an exponent, an exponent where this engine writes every digit, or an exponent in another form."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/5660b530bb",
+  "3/evaluate_jsonata/90fa07993c",
+  "3/evaluate_jsonata/9ee180c6e3",
+  "3/evaluate_jsonata/c866972369",
+  "3/evaluate_jsonata/ef7244571b",
+]
+why = "`%` takes an operand with a fraction. This engine gives the remainder of the two doubles, as JSONata does; the recorded answer gives a whole number."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/74e1e8be1a",
+]
+why = "`$sum` adds numbers with fractions. This engine adds them in their order as doubles, as JSONata does, which gives `0.6000000000000001`; the recorded answer gives `0.6`."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/5bd8fe9117",
+]
+why = "The expression holds a comment, `/* … */`. This engine reads past it, as JSONata's grammar does; the recorded answer refuses the text."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/6f78784b9d",
+  "3/evaluate_jsonata/d9cc83c02e",
+]
+why = "`$number` is given a text that opens with `0b` or `0o`. This engine reads it as a binary or an octal number, as JSONata does; the recorded answer fails."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/8af91757ec",
+]
+why = "A filter of two indexes stands on a path that reaches nothing. `jsonata-core` gives no value, and this engine with it; the recorded answer gives a list of two nulls, as JSONata does."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/6ef634ec22",
+]
+why = "`$length` is given one character past U+FFFF. This engine counts it as one, as JSONata counts code points; the recorded answer counts two."
+
+[[difference]]
+cases = [
+  "3/evaluate_jsonata/965eb39a4b",
+]
+why = "`$distinct` is given a list of two equal items. This engine gives a list of one, as JSONata does; the recorded answer gives the item alone."

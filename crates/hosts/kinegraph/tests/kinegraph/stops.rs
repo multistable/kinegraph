@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use crate::logged::logged;
 use crate::running::{END, PATIENCE, Running, call, opened, within};
 
 /// A server says that it is there after 15 seconds in which it wrote nothing else.
@@ -129,14 +130,14 @@ fn a_server_whose_output_is_full_serves_and_ends() {
     assert_eq!(running.rest().1, "");
 }
 
-/// Once its standard output's reader has gone, a server says so once on standard error, writes no event more, and still ends well.
+/// Once its standard output's reader has gone, a server says so once in its log, writes no event more, and still ends well.
 ///
 /// Scenario: a server is started with its standard output on a pipe that the test reads up to `ready` and then closes; `/livez` is asked; then the server is sent `SIGINT`, so that it tries to write `end`.
 ///
 /// Expected behavior:
 /// - `/livez` is answered 200;
 /// - the program ends with 0;
-/// - standard error is one line, which says that standard output refused an event and that no event is written after it.
+/// - standard error is one line of the log, at `warn`, whose text says that standard output refused an event and that no event is written after it, by the kind of the system's error, `broken_pipe`.
 #[test]
 fn a_server_whose_reader_has_gone_says_so_once_and_ends() {
     let (mut running, address, reader, filler) = Running::held();
@@ -149,11 +150,12 @@ fn a_server_whose_reader_has_gone_says_so_once_and_ends() {
     let said = running.rest().1;
     assert_eq!(livez, 200);
     assert_eq!(ended.and_then(|status| status.code()), Some(0));
-    assert_eq!(said.lines().count(), 1, "{said}");
-    assert!(
-        said.starts_with(
-            "kinegraph: standard output refused an event, and no event is written after it: "
-        ),
-        "{said}"
+    assert_eq!(
+        logged(said.as_bytes()),
+        [(
+            "warn".into(),
+            "standard output refused an event, and no event is written after it: broken_pipe"
+                .into()
+        )]
     );
 }
