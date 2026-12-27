@@ -76,39 +76,10 @@ fn ran(words: &[&str], at: &Path) -> (Value, Option<i32>) {
     (serde_json::from_str(&out).unwrap(), ran.status.code())
 }
 
-/// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
-///
-/// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario, and a server runs in development; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`.
-///
-/// Expected behavior:
-/// - `kinds lock refunds` answers `ok`, `true`, with the lock file's path as a line carries it, the count 1 and `written` true, and exits 0;
-/// - `check refunds` answers with `documents` 1, and `test refunds` with `passed` 1, each `ok` and exiting 0;
-/// - `kinds lock refunds --check` answers with the count 1 and `written` false;
-/// - `kinds list refunds` answers with one item, `refunds.refund` at `1`, an effect, `Refund an order.`, from the lock file, with no `next`;
-/// - `kinds show refunds.refund@1 refunds` answers with the manifest that the lock file holds, and the digest that the list gave.
-/// - `releases deploy refunds` answers `ok`, `true`, with the deployment numbered 1, which added `refunds`, and exits 0;
-/// - `releases deployment 1` answers `ok`, `true`, untrusted, with the deployment numbered 1 and its evidence, the one scenario passed, and exits 0.
-#[test]
-fn an_author_s_first_session() {
-    let session = folder("an_author_s_first_session");
-    let refunds = session.join("refunds");
-    std::fs::create_dir(&refunds).unwrap();
-    let project = format!(
-        "project = 1\n\n[[workers]]\ncommand = [{}]\n",
-        serde_json::to_string(&example("refunds_worker", "kinegraph")).unwrap()
-    );
-    std::fs::write(refunds.join("kinegraph.toml"), project).unwrap();
-    std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
-    std::fs::write(refunds.join("refunds.scenario.json"), SCENARIO).unwrap();
-    let lock_file = std::fs::canonicalize(&refunds)
-        .unwrap()
-        .join("kinds.lock.json");
-    let carried = cli_runtime::cut_path(&lock_file);
-    let locked = |written: bool| json!({"path": carried, "count": 1, "written": written});
-    std::fs::create_dir(session.join("server")).unwrap();
-    let (_running, address) = Running::ready_in(&session.join("server"), &DEVELOPMENT);
-    let server = format!("http://{address}");
-    let steps = [
+/// Returns the session's steps, in their order, with `lock_path` the lock file's path as a line carries it.
+fn steps(lock_path: &str) -> [Step; 8] {
+    let locked = |written: bool| json!({"path": lock_path, "count": 1, "written": written});
+    [
         Step {
             words: &["kinds", "lock", "refunds"],
             asks: false,
@@ -157,7 +128,40 @@ fn an_author_s_first_session() {
             holds: json!({"ok": true, "command": "kinegraph releases deployment", "untrusted": true, "/result/number": 1, "/result/evidence": {"passed": 1}}),
             exit: 0,
         },
-    ];
+    ]
+}
+
+/// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
+///
+/// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario, and a server runs in development; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`.
+///
+/// Expected behavior:
+/// - `kinds lock refunds` answers `ok`, `true`, with the lock file's path as a line carries it, the count 1 and `written` true, and exits 0;
+/// - `check refunds` answers with `documents` 1, and `test refunds` with `passed` 1, each `ok` and exiting 0;
+/// - `kinds lock refunds --check` answers with the count 1 and `written` false;
+/// - `kinds list refunds` answers with one item, `refunds.refund` at `1`, an effect, `Refund an order.`, from the lock file, with no `next`;
+/// - `kinds show refunds.refund@1 refunds` answers with the manifest that the lock file holds, and the digest that the list gave;
+/// - `releases deploy refunds` answers `ok`, `true`, with the deployment numbered 1, which added `refunds`, and exits 0;
+/// - `releases deployment 1` answers `ok`, `true`, untrusted, with the deployment numbered 1 and its evidence, the one scenario passed, and exits 0.
+#[test]
+fn an_author_s_first_session() {
+    let session = folder("an_author_s_first_session");
+    let refunds = session.join("refunds");
+    std::fs::create_dir(&refunds).unwrap();
+    let project = format!(
+        "project = 1\n\n[[workers]]\ncommand = [{}]\n",
+        serde_json::to_string(&example("refunds_worker", "kinegraph")).unwrap()
+    );
+    std::fs::write(refunds.join("kinegraph.toml"), project).unwrap();
+    std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
+    std::fs::write(refunds.join("refunds.scenario.json"), SCENARIO).unwrap();
+    let lock_file = std::fs::canonicalize(&refunds)
+        .unwrap()
+        .join("kinds.lock.json");
+    std::fs::create_dir(session.join("server")).unwrap();
+    let (_running, address) = Running::ready_in(&session.join("server"), &DEVELOPMENT);
+    let server = format!("http://{address}");
+    let steps = steps(&cli_runtime::cut_path(&lock_file));
 
     let mut lines = Vec::new();
     for step in steps {
