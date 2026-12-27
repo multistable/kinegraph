@@ -120,6 +120,85 @@ fn a_project_file_that_is_not_there_or_not_toml_is_refused_as_a_file() {
     );
 }
 
+/// The project files of the test of violations, each with the place, the `expected` and the `found` of its violation, in the order of its scenario.
+const VIOLATIONS: &[(&str, &str, &str, &str)] = &[
+    (
+        "project = 1\nname = \"refunds\"\n",
+        "/name",
+        "no key of this name",
+        "string",
+    ),
+    ("project = 2\n", "/project", "the value 1", "number"),
+    ("project = \"1\"\n", "/project", "the value 1", "string"),
+    ("project = 1.0\n", "/project", "the value 1", "number"),
+    (
+        "workers = []\n",
+        "/project",
+        "this key, which is required",
+        "missing",
+    ),
+    (
+        "project = 1\nworkers = \"uv\"\n",
+        "/workers",
+        "a list",
+        "string",
+    ),
+    (
+        "project = 1\nworkers = [1]\n",
+        "/workers/0",
+        "an object",
+        "number",
+    ),
+    (
+        "project = 1\n[[workers]]\n",
+        "/workers/0/command",
+        "this key, which is required",
+        "missing",
+    ),
+    (
+        "project = 1\n[[workers]]\ncommand = []\n",
+        "/workers/0/command",
+        "a list of at least 1 item",
+        "array",
+    ),
+    (
+        "project = 1\n[[workers]]\ncommand = [\"uv\", 1]\n",
+        "/workers/0/command/1",
+        "text",
+        "number",
+    ),
+    (
+        "project = 1\n[[workers]]\ncommand = [\"uv\"]\ncmd = [\"uv\"]\n",
+        "/workers/0/cmd",
+        "no key of this name",
+        "array",
+    ),
+    (
+        "project = 1\n[[workers]]\ncommand = [1979-05-27]\n",
+        "/workers/0/command/0",
+        "text",
+        "string",
+    ),
+    (
+        "workers = [1]\nproject = 2\n",
+        "/workers/0",
+        "an object",
+        "number",
+    ),
+    (
+        "workers = [{}]\nproject = 2\n",
+        "/workers/0/command",
+        "this key, which is required",
+        "missing",
+    ),
+    (
+        "project = 1\nworkers = [{}, {command = 1}]\n",
+        "/workers/0/command",
+        "this key, which is required",
+        "missing",
+    ),
+];
+
 /// A project file that is TOML and not what project §2 states is `project_refused`, with the one violation that describes it, the first as the file is written, in the validator's words.
 ///
 /// Scenario: project files with a key that §2 does not state, a `project` of 2, of `"1"` and of 1.0, no `project`, `workers` as a text, a worker that is a number, a worker with no `command`, an empty `command`, a `command` with a number, a worker with a key beside `command`, a `command` that holds a date of TOML, one with a bad `project` written after a bad worker, one with a bad `project` written after a worker with no `command`, and one with a worker with no `command` before a worker whose `command` is a number.
@@ -132,85 +211,7 @@ fn a_project_file_that_is_not_there_or_not_toml_is_refused_as_a_file() {
 /// - a worker that lacks `command` is said where that worker ends, before a fault written after it.
 #[test]
 fn a_project_file_that_is_not_what_section_2_states_is_refused_with_its_violation() {
-    let cases = [
-        (
-            "project = 1\nname = \"refunds\"\n",
-            "/name",
-            "no key of this name",
-            "string",
-        ),
-        ("project = 2\n", "/project", "the value 1", "number"),
-        ("project = \"1\"\n", "/project", "the value 1", "string"),
-        ("project = 1.0\n", "/project", "the value 1", "number"),
-        (
-            "workers = []\n",
-            "/project",
-            "this key, which is required",
-            "missing",
-        ),
-        (
-            "project = 1\nworkers = \"uv\"\n",
-            "/workers",
-            "a list",
-            "string",
-        ),
-        (
-            "project = 1\nworkers = [1]\n",
-            "/workers/0",
-            "an object",
-            "number",
-        ),
-        (
-            "project = 1\n[[workers]]\n",
-            "/workers/0/command",
-            "this key, which is required",
-            "missing",
-        ),
-        (
-            "project = 1\n[[workers]]\ncommand = []\n",
-            "/workers/0/command",
-            "a list of at least 1 item",
-            "array",
-        ),
-        (
-            "project = 1\n[[workers]]\ncommand = [\"uv\", 1]\n",
-            "/workers/0/command/1",
-            "text",
-            "number",
-        ),
-        (
-            "project = 1\n[[workers]]\ncommand = [\"uv\"]\ncmd = [\"uv\"]\n",
-            "/workers/0/cmd",
-            "no key of this name",
-            "array",
-        ),
-        (
-            "project = 1\n[[workers]]\ncommand = [1979-05-27]\n",
-            "/workers/0/command/0",
-            "text",
-            "string",
-        ),
-        (
-            "workers = [1]\nproject = 2\n",
-            "/workers/0",
-            "an object",
-            "number",
-        ),
-        (
-            "workers = [{}]\nproject = 2\n",
-            "/workers/0/command",
-            "this key, which is required",
-            "missing",
-        ),
-        (
-            "project = 1\nworkers = [{}, {command = 1}]\n",
-            "/workers/0/command",
-            "this key, which is required",
-            "missing",
-        ),
-    ];
-
-    for (text, at, expected, found) in cases {
+    for &(text, at, expected, found) in VIOLATIONS {
         assert_eq!(
             violation("violation", text),
             Some(json!({"at": at, "expected": expected, "found": found})),
