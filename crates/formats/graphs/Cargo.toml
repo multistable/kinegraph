@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-graphs"
-description = "The published language of graphs: the document, the manifest and the lock file, the schemas by which other languages read them, the digest that names a revision, a finding of the check and the rules of what it finds, and the error types that the engine makes."
+description = "The published language of graphs: the document, the manifest and the lock file, the schemas by which other languages read them, the digest that names a revision, a finding of the check and the rules of what it finds, the error types that the engine makes, and an instant."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,8 @@ workspace = true
 
 [dependencies]
 access.workspace = true
+# jiff reads an instant's date and time, so that a day that does not exist is refused.
+jiff.workspace = true
 # number reads a whole number written with a zero fraction as that number, as a version is read,
 # and writes a double as a JSON number, as the schema of a retry writes its two leasts.
 number.workspace = true

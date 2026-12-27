@@ -6,7 +6,7 @@ use deploying::{NotDeployed, deploy};
 use releases::Deploy;
 use serde_json::{Value, json};
 
-use crate::{deployed, document, on_one_thread, shop, stating, tables};
+use crate::{MADE_BY, deployed, document, made_at, on_one_thread, shop, stating, tables};
 
 /// A first deployment is replied to with its number, 1, and a change for each workflow, each added with the revision that is live after it.
 ///
@@ -59,10 +59,10 @@ fn a_deployment_that_states_what_is_live_is_numbered_next_and_changes_nothing() 
 }
 
 /// Returns the refusal that `deploy` answers `body` in `shop` over releases' tables where nothing was deployed, written as JSON; null where it answers none.
-fn refused_by_the_use_case(body: &Value) -> Value {
+pub(crate) fn refused_by_the_use_case(body: &Value) -> Value {
     let kept = tables(None);
     let body: Deploy = serde_json::from_value(body.clone()).unwrap();
-    match at_once(deploy(&kept, &shop(), &body)).unwrap() {
+    match at_once(deploy(&kept, &shop(), &body, MADE_BY, made_at())).unwrap() {
         Err(NotDeployed::Refused(refusal)) => serde_json::to_value(refusal).unwrap(),
         Ok(_) | Err(NotDeployed::Unavailable | NotDeployed::Unreadable) => Value::Null,
     }

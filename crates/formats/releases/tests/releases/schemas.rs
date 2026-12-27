@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the schemas of the calls' bodies take, and the cases of a change: what holds whether or not the generator of `contracts/` takes `null` out of a member that may be left out.
 
-use kinegraph_releases::{Deploy, DeployReply, RevisionBody, WorkflowsBody};
+use kinegraph_releases::{
+    Deploy, DeployReply, Deployment, DeploymentBody, PlanReply, RevisionBody, WorkflowsBody,
+};
 use schemars::JsonSchema;
 use serde_json::{Value, json};
 
@@ -31,24 +33,52 @@ fn properties(object: &Value) -> Vec<&str> {
 
 /// A body of each call takes the members that its call takes, and no other.
 ///
-/// Scenario: the schemas of the bodies of `deploy`, `workflows` and `revision` are generated.
+/// Scenario: the schemas of the bodies of `deploy`, which `plan` takes too, `deployment`, `workflows` and `revision` are generated.
 ///
 /// Expected behavior:
 /// - each refuses a member that it does not state;
-/// - `deploy` states `workflows`, which it needs, and `manifests`, and neither `prune`, `labels` nor `evidence`;
+/// - `deploy` states `workflows`, which it needs, and `manifests`, `prune`, a boolean, `labels`, which names `Labels`, and `evidence`, an object;
+/// - `deployment` states `number`, which it needs, an integer from 1 held in 32 bits, which the published file states as 1 to 4,294,967,295;
 /// - `workflows` states `limit` and `after`, and needs neither;
 /// - `revision` states `workflow` and `revision`, and needs both.
 #[test]
 fn a_body_takes_its_calls_members_and_no_other() {
     let deploy = schema::<Deploy>();
+    let deployment_body = schema::<DeploymentBody>();
     let workflows_body = schema::<WorkflowsBody>();
     let revision_body = schema::<RevisionBody>();
 
-    for body in [&deploy, &workflows_body, &revision_body] {
+    for body in [&deploy, &deployment_body, &workflows_body, &revision_body] {
         assert_eq!(body["additionalProperties"], json!(false));
     }
-    assert_eq!(properties(&deploy), ["workflows", "manifests"]);
+    assert_eq!(
+        properties(&deploy),
+        ["workflows", "manifests", "prune", "labels", "evidence"]
+    );
     assert_eq!(deploy["required"], json!(["workflows"]));
+    let stated = |member: &str| deploy["properties"][member].to_string();
+    assert!(
+        stated("prune").contains("\"boolean\""),
+        "{}",
+        stated("prune")
+    );
+    assert!(
+        stated("labels").contains("#/$defs/Labels"),
+        "{}",
+        stated("labels")
+    );
+    assert!(
+        stated("evidence").contains("\"object\""),
+        "{}",
+        stated("evidence")
+    );
+    assert_eq!(properties(&deployment_body), ["number"]);
+    assert_eq!(deployment_body["required"], json!(["number"]));
+    let number = &deployment_body["properties"]["number"];
+    assert_eq!(
+        (&number["type"], &number["minimum"], &number["format"]),
+        (&json!("integer"), &json!(1), &json!("uint32"))
+    );
     assert_eq!(properties(&workflows_body), ["limit", "after"]);
     assert_eq!(workflows_body.get("required"), None);
     assert_eq!(properties(&revision_body), ["workflow", "revision"]);
@@ -94,16 +124,16 @@ fn a_workflow_is_stated_in_one_of_two_closed_ways() {
     );
 }
 
-/// A change is one of two cases, told apart by `change`, and only a change of a live revision says what differs, always in its three lists.
+/// A change is one of three cases, told apart by `change`: only a change that leaves a live revision names it, and only a change of a live revision says what differs, always in its three lists.
 ///
 /// Scenario: the schema of a change is read from the schema of what `deploy` answers.
 ///
 /// Expected behavior:
-/// - it is one of two objects, whose `change` is `added` or `changed`, and no third;
-/// - each needs `change`, `workflow` and `revision`, and `changed` needs `differs` beside them, which `added` does not state;
+/// - it is one of three objects, whose `change` is `added`, `retired` or `changed`, and no fourth;
+/// - `added` needs `change`, `workflow` and `revision`; `retired` needs `change` and `workflow`, and states neither `revision` nor `differs`; `changed` needs `differs` beside the three of `added`, which `added` does not state;
 /// - `differs` needs its three lists, `nodes`, `fields` and `kinds`, empty or not.
 #[test]
-fn a_change_is_added_or_changed() {
+fn a_change_is_added_retired_or_changed() {
     let reply = schema::<DeployReply>();
     let change = defined(&reply, &reply["properties"]["changes"]["items"]["$ref"]);
     let cases = change["oneOf"].as_array().cloned().unwrap_or_default();
@@ -112,18 +142,78 @@ fn a_change_is_added_or_changed() {
         .iter()
         .map(|case| &case["properties"]["change"]["const"])
         .collect();
-    assert_eq!(named, [&json!("added"), &json!("changed")]);
+    assert_eq!(
+        named,
+        [&json!("added"), &json!("retired"), &json!("changed")]
+    );
     assert_eq!(
         cases[0]["required"],
         json!(["change", "workflow", "revision"])
     );
     assert_eq!(cases[0]["properties"].get("differs"), None);
+    assert_eq!(cases[1]["required"], json!(["change", "workflow"]));
     assert_eq!(
-        cases[1]["required"],
+        (
+            cases[1]["properties"].get("revision"),
+            cases[1]["properties"].get("differs")
+        ),
+        (None, None)
+    );
+    assert_eq!(
+        cases[2]["required"],
         json!(["change", "workflow", "revision", "differs"])
     );
-    let differs = defined(&reply, &cases[1]["properties"]["differs"]["$ref"]);
+    let differs = defined(&reply, &cases[2]["properties"]["differs"]["$ref"]);
     assert_eq!(differs["required"], json!(["nodes", "fields", "kinds"]));
+}
+
+/// A deployment read back needs every member that it always holds, and leaves `labels` and `evidence` to be there where it has them (API §7.2).
+///
+/// Scenario: the schema of what `deployment` answers is generated.
+///
+/// Expected behavior:
+/// - it needs `number`, `made_by`, `made_at`, `prune` and `changes`, and states `labels` and `evidence` without needing them;
+/// - `made_at` names the definition `Instant`.
+#[test]
+fn a_deployment_needs_what_it_always_holds() {
+    let deployment = schema::<Deployment>();
+
+    assert_eq!(
+        deployment["required"],
+        json!(["number", "made_by", "made_at", "prune", "changes"])
+    );
+    assert_eq!(
+        properties(&deployment),
+        [
+            "number", "made_by", "made_at", "prune", "labels", "evidence", "changes"
+        ]
+    );
+    assert_eq!(
+        deployment["properties"]["made_at"]["$ref"],
+        json!("#/$defs/Instant")
+    );
+}
+
+/// A plan's reply is one of two objects, each needing its one member and refusing the other.
+///
+/// Scenario: the schema of what `plan` answers is generated.
+///
+/// Expected behavior:
+/// - it is either of two objects, each refusing a member that it does not state;
+/// - the first needs `changes` alone, and the second `refusal` alone.
+#[test]
+fn a_plan_answers_changes_or_a_refusal() {
+    let reply = schema::<PlanReply>();
+    let cases = reply["anyOf"].as_array().cloned().unwrap_or_default();
+
+    assert_eq!(cases.len(), 2);
+    for case in &cases {
+        assert_eq!(case["additionalProperties"], json!(false));
+    }
+    assert_eq!(
+        (&cases[0]["required"], &cases[1]["required"]),
+        (&json!(["changes"]), &json!(["refusal"]))
+    );
 }
 
 /// A deployment's number is from 1, as the deployments of a space are numbered (deployments §7).

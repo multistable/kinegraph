@@ -7,7 +7,7 @@ extern crate rehearsals as kinegraph_rehearsals;
 extern crate runs as kinegraph_runs;
 
 #[cfg(test)]
-#[path = "../../../../../../formats/runs/tests/runs/instant_texts.rs"]
+#[path = "../../../../../../formats/graphs/tests/graphs/instants/texts.rs"]
 #[expect(
     dead_code,
     reason = "the texts are shared; the reader's tests read the given instants among them"

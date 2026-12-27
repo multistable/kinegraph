@@ -3,7 +3,7 @@
 
 use std::time::{Duration, UNIX_EPOCH};
 
-use kinegraph_runs::{GivenInstant, Instant, NotAnInstant, duration_of};
+use kinegraph_graphs::{GivenInstant, Instant, NotAnInstant, duration_of};
 use serde_json::json;
 
 use crate::instant_texts::{
@@ -45,7 +45,7 @@ fn an_instant_made_from_the_system_s_time_names_it_to_the_nanosecond() {
 
 /// An instant that is read writes the text that it was read from, as text and as JSON.
 ///
-/// Scenario: each text of `ADMITTED` in `instant_texts.rs` is read: a whole second, fractions of 1, 2 and 9 digits, a leap day, and the first and the last instants that the form can write.
+/// Scenario: each text of `ADMITTED` in `instants/texts.rs` is read: a whole second, fractions of 1, 2 and 9 digits, a leap day, and the first and the last instants that the form can write.
 ///
 /// Expected behavior:
 /// - each is read, and writes its text again, as text and as a JSON string.
@@ -97,7 +97,7 @@ fn instants_order_as_time_does() {
 
 /// A text that is not written in an instant's one form is refused for its form.
 ///
-/// Scenario: each text of `REFUSED_FOR_FORM` in `instant_texts.rs` is read: among them an offset in place of `Z`, a lower-case `z`, a fraction of 10 digits, a fraction whose last digit is `0`, and an instant with a closing line feed.
+/// Scenario: each text of `REFUSED_FOR_FORM` in `instants/texts.rs` is read: among them an offset in place of `Z`, a lower-case `z`, a fraction of 10 digits, a fraction whose last digit is `0`, and an instant with a closing line feed.
 ///
 /// Expected behavior:
 /// - each is refused with `Form`, as text, and refused as JSON.
@@ -114,7 +114,7 @@ fn a_text_not_written_as_an_instant_is_refused_for_its_form() {
 
 /// A text in an instant's form that names no instant is refused for the calendar.
 ///
-/// Scenario: each text of `REFUSED_FOR_CALENDAR` in `instant_texts.rs` is read: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, second 60 at `09:30`, and the leap second `23:59:60`.
+/// Scenario: each text of `REFUSED_FOR_CALENDAR` in `instants/texts.rs` is read: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, second 60 at `09:30`, and the leap second `23:59:60`.
 ///
 /// Expected behavior:
 /// - each is refused with `Calendar`, as text, and refused as JSON.
@@ -307,7 +307,7 @@ fn seconds_are_a_duration_to_the_nearest_nanosecond_and_the_longest_where_they_a
 
 /// A given instant is read from the engine's own text and from the two more ways that types §2.6 gives one that the engine did not write, and writes the engine's text of the instant that it names.
 ///
-/// Scenario: each text of `GIVEN` in `instant_texts.rs` is read as a given instant, as text and as JSON: the engine's own texts, a fraction that ends in `0`, one of zeros alone, `+00:00` in place of `Z`, the two together, and the first and the last instants. Then each text of `ADMITTED` is read so too.
+/// Scenario: each text of `GIVEN` in `instants/texts.rs` is read as a given instant, as text and as JSON: the engine's own texts, a fraction that ends in `0`, one of zeros alone, `+00:00` in place of `Z`, the two together, and the first and the last instants. Then each text of `ADMITTED` is read so too.
 ///
 /// Expected behavior:
 /// - each of `GIVEN` is read, and writes the engine's text beside it, as text and as a JSON string, and names the instant that the engine's text names;
@@ -333,7 +333,7 @@ fn a_given_instant_writes_the_engine_s_text_of_the_instant_that_it_names() {
 
 /// A text that no form of a given instant writes is refused for its form, and one in such a form that names no instant for the calendar.
 ///
-/// Scenario: each text of `GIVEN_REFUSED_FOR_FORM` in `instant_texts.rs` is read as a given instant: another offset, `-00:00`, a `t` and a `z` in lower case, fractions of 10 digits, both zones at once, an offset with no colon, no zone, and a closing line feed; then each of `GIVEN_REFUSED_FOR_CALENDAR`: a second of `60` under each zone, the 30th of February, hour 24, and minute 60.
+/// Scenario: each text of `GIVEN_REFUSED_FOR_FORM` in `instants/texts.rs` is read as a given instant: another offset, `-00:00`, a `t` and a `z` in lower case, fractions of 10 digits, both zones at once, an offset with no colon, no zone, and a closing line feed; then each of `GIVEN_REFUSED_FOR_CALENDAR`: a second of `60` under each zone, the 30th of February, hour 24, and minute 60.
 ///
 /// Expected behavior:
 /// - each of the first is refused with `Form`, as text, and refused as JSON;

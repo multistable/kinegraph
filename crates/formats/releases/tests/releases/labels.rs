@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's labels and a start's key, as a server reads them from a start's body, against starts §1 and §3 and bounds §1, whose bound of a value is read from the page.
+//! Labels, a run's or a deployment's, as a server reads them from a body, against starts §1 and bounds §1, whose bound of a value is read from the page.
 
 use std::collections::BTreeMap;
 
-use kinegraph_runs::{LabelName, Labels, StartKey};
+use kinegraph_releases::{LabelName, Labels};
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::literals::read;
+/// Returns `value` read as `T`, or none where it is refused.
+fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
+    serde_json::from_value(value.clone()).ok()
+}
 
 /// A label's name is read where it is written as a space's name is, and refused otherwise.
 ///
@@ -95,29 +99,8 @@ fn a_label_s_text_is_counted_as_json_writes_it() {
     assert_eq!(labels(524_288), None);
 }
 
-/// A start's key is read as its text where it holds a character, and an empty one is refused.
-///
-/// Scenario: the texts `order-42` and a key of 100,000 characters, the empty text and a number are read as a start's key.
-///
-/// Expected behavior:
-/// - the two texts are read, each as written: nothing bounds a key but a body's bound (starts §3);
-/// - the empty text and the number are refused.
-#[test]
-fn a_start_s_key_is_a_text_of_a_character_at_least() {
-    let long = "k".repeat(100_000);
-    for key in ["order-42", long.as_str()] {
-        assert_eq!(
-            read::<StartKey>(&json!(key)).as_ref().map(StartKey::as_str),
-            Some(key)
-        );
-    }
-    for refused in [json!(""), json!(42), Value::Null] {
-        assert_eq!(read::<StartKey>(&refused), None, "{refused}");
-    }
-}
-
 /// The page of the language's bounds.
-const BOUNDS: &str = include_str!("../../../../../../docs/spec/bounds.md");
+const BOUNDS: &str = include_str!("../../../../../docs/spec/bounds.md");
 
 /// The bound of a label's text is a value's bound, as bounds §1 writes it, so that the published language states it as the page does.
 ///

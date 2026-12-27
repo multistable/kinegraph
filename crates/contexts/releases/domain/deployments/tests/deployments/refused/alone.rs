@@ -3,7 +3,7 @@
 
 use check::{LockFile, check, parse};
 use graphs::WorkflowName;
-use kinegraph_deployments::{Given, Kept, Live, Revision, Stated, deploy, make};
+use kinegraph_deployments::{Given, Kept, Live, Prune, Revision, Stated, deploy, make};
 use releases::{AloneReason, Refusal};
 use serde_json::{Value, json};
 
@@ -146,6 +146,7 @@ fn a_revision_stated_by_its_digest_is_checked_again_beside_its_own_manifests() {
     let by = |kept: &Kept| Given {
         stated: vec![by_digest("refunds", kept.digest.as_str())],
         manifests: Vec::new(),
+        prune: Prune::Leave,
     };
 
     let mut beside = given(&[paying("audit", &json!(1))], &[pay("Pay an order.")]);
@@ -196,7 +197,7 @@ fn a_deployment_that_passes_makes_what_make_makes() {
 
     let made = deploy(&stated, &space, &[]);
 
-    assert_eq!(made, make(&space, revisions));
+    assert_eq!(made, make(&space, revisions, Prune::Leave));
 }
 
 /// A deployment's finding of a document has no file, line or column, though the check read the document as a file's text (types §3, deployments §2).
@@ -213,6 +214,7 @@ fn a_deployment_s_finding_of_a_document_has_no_place_in_a_file() {
     let stated = Given {
         stated: vec![Stated::Document(as_a_file.clone())],
         manifests: Vec::new(),
+        prune: Prune::Leave,
     };
 
     let refused = judged(&stated, &[]);

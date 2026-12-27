@@ -13,9 +13,11 @@ publish.workspace = true
 workspace = true
 
 # `kept-deployments` and `deployed-spaces` are the two ports that it adapts; `access` gives
-# a space's name, `deployments` a revision as it is kept, `graphs` a workflow's name and a
-# digest, and `releases` a workflow as `workflows` lists it. `sqlite` is the one crate that
-# names SQLite's library, through which it reads SQLite.
+# a space's name, `deployments` a revision as it is kept, `graphs` a workflow's name, a
+# digest, a kind and an instant, and `releases` a workflow as `workflows` lists it and a
+# deployment, its labels and its changes; `serde_json` writes a deployment's evidence as text
+# and reads it back. `sqlite` is the one crate that names SQLite's library, through which it
+# reads SQLite.
 [dependencies]
 access.workspace = true
 deployed-spaces.workspace = true
@@ -23,6 +25,7 @@ deployments.workspace = true
 graphs.workspace = true
 kept-deployments.workspace = true
 releases.workspace = true
+serde_json.workspace = true
 sqlite.workspace = true
 
 # `at-once` runs the ports' suites and the adapter's calls in its tests, with no runtime.

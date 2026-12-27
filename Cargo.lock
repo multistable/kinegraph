@@ -1429,6 +1429,7 @@ dependencies = [
 name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "jiff",
  "kinegraph-access",
  "kinegraph-number",
  "kinegraph-pointer",
@@ -1663,12 +1664,16 @@ dependencies = [
  "hyper",
  "kinegraph-access",
  "kinegraph-at-once",
+ "kinegraph-canonical",
  "kinegraph-deploying",
  "kinegraph-deployments",
+ "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-kept-deployments",
  "kinegraph-listen",
+ "kinegraph-nesting",
  "kinegraph-output",
+ "kinegraph-pointer",
  "kinegraph-principals",
  "kinegraph-releases",
  "kinegraph-releases-sqlite",
@@ -1685,7 +1690,9 @@ dependencies = [
 name = "kinegraph-releases"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
  "schemars",
@@ -1705,6 +1712,7 @@ dependencies = [
  "kinegraph-kept-deployments",
  "kinegraph-releases",
  "kinegraph-sqlite",
+ "serde_json",
 ]
 
 [[package]]
@@ -1741,13 +1749,11 @@ dependencies = [
  "kinegraph-at-once",
  "kinegraph-check",
  "kinegraph-deployments",
- "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-kept-deployments",
  "kinegraph-kept-runs",
  "kinegraph-listen",
  "kinegraph-output",
- "kinegraph-pointer",
  "kinegraph-principals",
  "kinegraph-releases",
  "kinegraph-requests",
@@ -1841,7 +1847,6 @@ dependencies = [
 name = "kinegraph-runs"
 version = "0.1.0-alpha.0"
 dependencies = [
- "jiff",
  "kinegraph-access",
  "kinegraph-found",
  "kinegraph-graphs",
@@ -1849,6 +1854,7 @@ dependencies = [
  "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
+ "kinegraph-releases",
  "proptest",
  "schemars",
  "serde",

@@ -9,7 +9,7 @@ mod given;
 mod kept;
 
 use graphs::{Finding, WorkflowName};
-use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
+use kinegraph_deployments::{Given, Kept, Live, Prune, Stated, Unmade, deploy};
 use releases::{AloneReason, GivenReason, Refusal};
 use serde_json::{Value, json};
 
@@ -23,6 +23,7 @@ fn given(documents: &[Value], manifests: &[Value]) -> Given {
             .map(|document| Stated::Document(parsed(document)))
             .collect(),
         manifests: manifests.iter().map(parsed).collect(),
+        prune: Prune::Leave,
     }
 }
 

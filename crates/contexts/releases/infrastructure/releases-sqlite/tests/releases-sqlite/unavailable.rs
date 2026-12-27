@@ -15,10 +15,10 @@ use crate::shared::{HASTY, PATIENT};
 
 /// Each call that SQLite interrupts answers that it is unavailable, and access's port that the spaces are unavailable.
 ///
-/// Scenario: on a database in which one deployment of `orders` was kept in `shop`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first step; it is asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
+/// Scenario: on a database in which one deployment of `orders` was kept in `shop`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first step; it is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces and the deployment kept, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - each of the four reads of the port answers that it is unavailable, and the keep so too;
+/// - each of the five reads of the port answers that it is unavailable, and the keep so too;
 /// - the spaces are unavailable.
 #[test]
 fn each_call_that_sqlite_interrupts_is_unavailable() {
@@ -41,6 +41,7 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
             at_once(tables.live_of(&space, &made.workflow)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(1, &[]))),
+            at_once(tables.deployment(&space, NonZeroU32::MIN)),
         ),
         (
             Some(Err(NotRead::Unavailable)),
@@ -49,6 +50,7 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
             Some(Err(NotRead::Unavailable)),
             Some(Err(deployed_spaces::NotRead::Unavailable)),
             Some(Err(NotKept::Unavailable)),
+            Some(Err(NotRead::Unavailable)),
         )
     );
 }
@@ -147,5 +149,42 @@ fn a_keep_whose_live_revision_sqlite_refuses_keeps_nothing() {
             last: None,
             revisions: Vec::new(),
         }))
+    );
+}
+
+/// A keep that SQLite refuses at one of the rows of what the deployment changed keeps nothing of it, neither its number nor who made it, though those are written first (deployments §4, law D1).
+///
+/// Scenario: on a new database, another connection makes a trigger that refuses every write of a change; the adapter is asked to keep a deployment over none in one space, which writes the deployment, who made it and its revision before its change; then it is asked what is live, and for the deployment numbered 1.
+///
+/// Expected behavior:
+/// - the keep answers that it is unavailable;
+/// - what is live has no last deployment and no revision, and no deployment numbered 1 is kept.
+#[test]
+fn a_keep_whose_changes_sqlite_refuses_keeps_nothing() {
+    let path = database("changes-refused");
+    let tables = Tables::new(connection(&path, PATIENT));
+    connection(&path, PATIENT)
+        .execute_batch(
+            "CREATE TRIGGER refused BEFORE INSERT ON releases_changes \
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+        )
+        .unwrap();
+    let space: Space = "shop".parse().unwrap();
+
+    let kept = at_once(tables.keep(&space, &over(0, &[&revision("orders", 1, "{}", &[])])));
+
+    assert_eq!(kept, Some(Err(NotKept::Unavailable)));
+    assert_eq!(
+        (
+            at_once(tables.live(&space)),
+            at_once(tables.deployment(&space, NonZeroU32::MIN)),
+        ),
+        (
+            Some(Ok(LiveKept {
+                last: None,
+                revisions: Vec::new(),
+            })),
+            Some(Ok(None)),
+        )
     );
 }

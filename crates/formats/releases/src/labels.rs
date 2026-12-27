@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's labels (starts §1): names, each with a text for its value, which a start may carry and runs keeps with the run's record.
+//! Labels: names, each with a text for its value, in the form of a run's labels (starts §1), which a start may carry and runs keeps with the run's record, and which a deployment may carry and releases keeps with it (deployments §2): a run's label is runs' word, and a deployment's label releases', and one type states the form of both. It stands in releases' format, the lower of the two, and runs' format exports it again.
 //!
-//! A label's name is written as a space's name is (principals §1), and its text is held to a value's bound (bounds §1): no more than 1,048,576 bytes, counted as JSON writes the text, with its quotes. Nothing else bounds a run's labels, neither how many a run has nor a length of their own (bounds §4). A [`LabelName`] and [`Labels`] are each made only within those forms, and read only within them, so a body that holds another is refused, as the server refuses it (`malformed`, API §4). The machine never reads a label (starts §1).
+//! A label's name is written as a space's name is (principals §1), and its text is held to a value's bound (bounds §1): no more than 1,048,576 bytes, counted as JSON writes the text, with its quotes. Nothing else bounds them, neither how many there are nor a length of their own (bounds §4). A [`LabelName`] and [`Labels`] are each made only within those forms, and read only within them, so a body that holds another is refused, as the server refuses it (`malformed`, API §4). The machine never reads a run's label (starts §1), and releases reads no deployment's (deployments §2).
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -14,7 +14,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use access::Space;
 
-/// The name of a run's label: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most, as a space's name is written (principals §1).
+/// The name of a label, a run's or a deployment's: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most, as a space's name is written (principals §1).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct LabelName(String);
@@ -25,12 +25,12 @@ impl LabelName {
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_runs::LabelName;
+    /// use kinegraph_releases::LabelName;
     ///
     /// let name: LabelName = "team-a_2".parse()?;
     /// assert_eq!(name.as_str(), "team-a_2");
     /// assert!("Team".parse::<LabelName>().is_err());
-    /// # Ok::<(), kinegraph_runs::NotALabelName>(())
+    /// # Ok::<(), kinegraph_releases::NotALabelName>(())
     /// ```
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -69,7 +69,7 @@ impl JsonSchema for LabelName {
         let mut schema = Space::json_schema(generator);
         schema.insert(
             "description".to_owned(),
-            "The name of a run's label, written as a space's name is (principals §1).".into(),
+            "The name of a label, a run's or a deployment's, written as a space's name is (principals §1).".into(),
         );
         schema
     }
@@ -79,14 +79,14 @@ impl JsonSchema for LabelName {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotALabelName;
 
-/// A run's labels: each name with its text, in the order of the names, compared byte by byte (starts §1).
+/// Labels, a run's or a deployment's: each name with its text, in the order of the names, compared byte by byte (starts §1, deployments §2).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
 pub struct Labels(BTreeMap<LabelName, String>);
 
 impl Labels {
     /// The most bytes that a label's text may take, counted as JSON writes the text, with its quotes: a value's bound (bounds §1).
-    pub const MOST_TEXT_BYTES: usize = crate::VALUE_MOST_BYTES;
+    pub const MOST_TEXT_BYTES: usize = graphs::VALUE_MOST_BYTES;
 
     /// Returns the labels of `labels`, or none where a text is past [`Labels::MOST_TEXT_BYTES`].
     ///
@@ -95,11 +95,11 @@ impl Labels {
     /// ```
     /// use std::collections::BTreeMap;
     ///
-    /// use kinegraph_runs::Labels;
+    /// use kinegraph_releases::Labels;
     ///
     /// let labels = Labels::new(BTreeMap::from([("team".parse()?, "billing".to_owned())]));
     /// assert_eq!(labels.map(|labels| labels.as_map().len()), Some(1));
-    /// # Ok::<(), kinegraph_runs::NotALabelName>(())
+    /// # Ok::<(), kinegraph_releases::NotALabelName>(())
     /// ```
     #[must_use]
     pub fn new(labels: BTreeMap<LabelName, String>) -> Option<Self> {
@@ -165,7 +165,7 @@ impl JsonSchema for Labels {
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "object",
-            "description": "A run's labels: each name with its text (starts §1). A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+            "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text. A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
             "propertyNames": generator.subschema_for::<LabelName>(),
             "additionalProperties": {"type": "string"},
         })
