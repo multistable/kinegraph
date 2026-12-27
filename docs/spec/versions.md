@@ -13,6 +13,7 @@ Every promise on this page holds from the first release on. Before that release 
 | a document | `kinegraph` | [document](document.md) §1 |
 | a manifest | `manifest` | [manifest](manifest.md) §1 |
 | a lock file | `lock` | manifest §5 |
+| a project file | `project` | [project](project.md) §2 |
 | a scenario | `scenario` | [scenario](scenario.md) §1 |
 | a script | `script` | [agent](agent.md) §3 |
 | a kind | in its name, as `shop.refund@1` | manifest §6 |
@@ -20,8 +21,9 @@ Every promise on this page holds from the first release on. Before that release 
 | the store | the *store's version*, in the store | §3 |
 | the line that the command line prints | `format_version` | [command line](cli.md) §3 |
 | the program | its own, which `kinegraph describe` says | §4 |
+| the skills that a build carries | `metadata.version`, in each skill's `SKILL.md` | [project](project.md) §6 |
 
-Each is `1` today, apart from a kind's version, which is its author's; the program's; and the store's, which is its build's (§3).
+Each is `1` today, apart from a kind's version, which is its author's; the program's, which is its skills' too; and the store's, which is its build's (§3).
 
 Two things carry none. A revision is named by the digest of what was deployed ([deployments](deployments.md) §1). The file of [settings](settings.md) is read strictly, so a key that a build does not know is refused (§1 there).
 
@@ -29,7 +31,7 @@ Two things carry none. A revision is named by the digest of what was deployed ([
 
 **What was right stays right.** Every version here promises that, and three pages say it of their own: the API changes by adding alone (API §9), a kind's version keeps what a document relies on (manifest §6), and a kind's types keep fitting ([types](types.md) §2.7). This section says it of the rest.
 
-**A file that was right is read the same by every later build.** A document, a manifest, a lock file, a scenario and a script are files that an author keeps, and a revision keeps a document with its manifests as they were deployed (deployments §1). Each build that starts a run from a revision reads them again. So a file that a release took as right, each later build takes as right, with the same meaning, and a document and a manifest with the same digest (document §1, manifest §5). Under one version of a format, a build adds only what a file may leave out. An older build refuses a file that uses what was added, as a field that it does not take (document §7), and never reads past it. A format takes a new version where a file of the old one would otherwise be read differently, and a build goes on reading every version before its newest.
+**A file that was right is read the same by every later build.** A document, a manifest, a lock file, a scenario, a script and a project file are files that an author keeps, and a revision keeps a document with its manifests as they were deployed (deployments §1). Each build that starts a run from a revision reads them again. So a file that a release took as right, each later build takes as right, with the same meaning, and a document and a manifest with the same digest (document §1, manifest §5). Under one version of a format, a build adds only what a file may leave out. An older build refuses a file that uses what was added, as a field that it does not take (document §7), and never reads past it. A format takes a new version where a file of the old one would otherwise be read differently, and a build goes on reading every version before its newest.
 
 **A protocol's version says what a call means.** A protocol takes a new version where a call would otherwise mean something else. Under one version, what crosses changes by adding alone: a member that either side may leave out; a word that a member of what a worker or a provider sends may take; and, in what a server writes, a word of a set that its page does not call closed (below). A worker or a provider reads past a member that it does not know in what a server writes, and a server refuses one that it does not take in what they send ([API](api.md) §1). A server speaks every version that a release before it spoke, and a worker or a provider speaks one. So a worker goes on working with each later server. One that is newer than its server may carry a version that the server does not speak, and is refused with `version_unspoken` and the versions that it does (API §4). What a worker is handed over a runner's own queues is no call and carries no `protocol` (worker §5), so it changes by adding alone.
 
