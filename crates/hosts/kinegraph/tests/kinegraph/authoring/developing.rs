@@ -60,6 +60,15 @@ pub(crate) fn project(name: &str, workers: Workers) -> PathBuf {
     std::fs::canonicalize(refunds).unwrap()
 }
 
+/// Returns whether a program runs whose command names `script`, as `ps` lists it.
+pub(crate) fn runs(script: &Path) -> bool {
+    let listed = Command::new("/bin/ps")
+        .args(["-ax", "-o", "command"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&listed.stdout).contains(&*script.to_string_lossy())
+}
+
 /// `kinegraph dev`, as the built program runs it.
 pub(crate) struct Developing {
     /// The program's process.
@@ -122,14 +131,19 @@ impl Developing {
         serde_json::from_str(&line).unwrap()
     }
 
-    /// Returns the events up to the first that `last` names, that one among them.
+    /// Returns the events up to the first that `last` names, that one among them; fails at a `heartbeat`, which says that nothing came for 15 seconds.
     pub(crate) fn until(&self, last: &str) -> Vec<Value> {
         let mut events = Vec::new();
         while events
             .last()
             .is_none_or(|event: &Value| event["event"] != last)
         {
-            events.push(self.event());
+            let event = self.event();
+            assert_ne!(
+                event["event"], "heartbeat",
+                "{last} did not come: {events:?}"
+            );
+            events.push(event);
         }
         events
     }
@@ -162,9 +176,17 @@ impl Developing {
     }
 }
 
+/// A `dev` that a test leaves is told to end, so that it ends the workers' programs that it started; one that has not ended within [`PATIENCE`] is ended outright.
 impl Drop for Developing {
     fn drop(&mut self) {
-        let _killed = self.child.kill();
+        let _told = Command::new("/bin/kill")
+            .args(["-TERM", &self.child.id().to_string()])
+            .status();
+        if !within(PATIENCE, || {
+            self.child.try_wait().is_ok_and(|status| status.is_some())
+        }) {
+            let _killed = self.child.kill();
+        }
         let _waited = self.child.wait();
     }
 }
@@ -280,10 +302,7 @@ fn dev_s_two_streams_hold_its_events_and_its_log_alone() {
     let (mut developing, ready) = Developing::ready_with(&refunds, &planted);
     let mut said = Vec::new();
     while said.len() < 2 {
-        let event = developing.event();
-        if event["event"] == "said" {
-            said.push(event);
-        }
+        said.push(developing.until("said").pop().unwrap());
     }
     developing.signal("TERM");
     let (rest, errors, exit) = developing.ended();
@@ -304,12 +323,7 @@ fn dev_s_two_streams_hold_its_events_and_its_log_alone() {
         !errors.contains("to out") && !errors.contains("to err") && !errors.contains("planted"),
         "{errors}"
     );
-    let waits = Command::new("/bin/ps")
-        .args(["-ax", "-o", "command"])
-        .output()
-        .unwrap();
-    let saying = refunds.parent().unwrap().join("saying.sh");
-    assert!(!String::from_utf8_lossy(&waits.stdout).contains(&*saying.to_string_lossy()));
+    assert!(!runs(&refunds.parent().unwrap().join("saying.sh")));
 }
 
 /// Told to end before it has begun, `dev` ends outright the program that it asked for its manifests, stops its server, and writes no event; its exit is 0.

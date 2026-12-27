@@ -5,11 +5,13 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::developing::{Developing, END, Workers, project};
+use crate::developing::{Developing, END, Workers, project, runs};
 use crate::first_session::DOCUMENT;
+use crate::running::within;
 
 /// Returns the names of `events`, in their order.
 fn names(events: &[Value]) -> Vec<&str> {
@@ -112,7 +114,7 @@ fn what_is_live_is_what_the_folder_states() {
 /// - the document with no name gives `checked` with its findings, and no deployment;
 /// - its removal gives `checked` with none, then `deployed`;
 /// - `broken.flag` gives `refused` with `manifests_not_given`, and no deployment;
-/// - until then, no program ended and none wrote again; its removal gives `deployed`, then `reloaded` with 2 programs, which write their lines again.
+/// - until then, no program ended and none wrote again, and the second worker's program still runs a second after the refusal; its removal gives `deployed`, then `reloaded` with 2 programs, which write their lines again.
 #[test]
 fn a_change_that_is_refused_changes_nothing() {
     let refunds = project("changing-refused", Workers::Saying);
@@ -126,6 +128,8 @@ fn a_change_that_is_refused_changes_nothing() {
     let mended = developing.until("deployed");
     std::fs::write(&flag, "").unwrap();
     let not_given = developing.until("refused");
+    let saying = refunds.parent().unwrap().join("saying.sh");
+    let went_on = runs(&saying) && !within(Duration::from_secs(1), || !runs(&saying));
     std::fs::remove_file(&flag).unwrap();
     let reloaded = developing.until("reloaded");
     let told = developing.until("said");
@@ -136,6 +140,10 @@ fn a_change_that_is_refused_changes_nothing() {
     assert_eq!(names(&mended), ["checked", "deployed"], "{mended:?}");
     assert_eq!(names(&not_given), ["refused"], "{not_given:?}");
     assert_eq!(not_given[0]["error"]["reason"], "manifests_not_given");
+    assert!(
+        went_on,
+        "the second worker's program ended after the refusal"
+    );
     assert_eq!(
         names(&reloaded)[reloaded.len() - 2..],
         ["deployed", "reloaded"]
