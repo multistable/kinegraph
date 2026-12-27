@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::libraries::{Wheel, checkout, patched, succeeded, variables, wheel};
+use crate::libraries::{Wheel, checkout, patched, succeeded, variables, wheel, with_uv};
 use crate::ran::ran;
 use crate::shared::folder;
 
@@ -200,7 +200,7 @@ fn a_project_in_python_that_init_writes_passes_as_it_stands() {
         python,
     } = wheel();
     let case = folder("apipthiwpaas");
-    let mut variables = variables();
+    let mut variables = with_uv();
     variables.push(("UV_FIND_LINKS".into(), wheels.into()));
     variables.push(("UV_CACHE_DIR".into(), case.join("uv-cache").into()));
 

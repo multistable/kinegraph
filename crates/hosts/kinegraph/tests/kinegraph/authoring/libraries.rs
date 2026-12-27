@@ -17,7 +17,7 @@ pub(crate) fn checkout() -> PathBuf {
 }
 
 /// Returns the `PATH` of the test's own, with the checkout's pinned tools before it, after it holds that `uv` stands among them.
-pub(crate) fn tools_path() -> OsString {
+fn tools_path() -> OsString {
     let tools = checkout().join("target/tools/bin");
     assert!(
         tools.join("uv").is_file(),
@@ -30,14 +30,24 @@ pub(crate) fn tools_path() -> OsString {
     path
 }
 
-/// Returns the variables that a program that a case starts runs with: `PATH`, with the checkout's pinned tools first, and those of the test's own by which the language's tools find their homes and toolchains.
-pub(crate) fn variables() -> Vec<(OsString, OsString)> {
+/// Returns the variables that a program that a case starts runs with: those of the test's own by which the language's tools find their homes and toolchains, and `path` as `PATH`.
+fn kept(path: OsString) -> Vec<(OsString, OsString)> {
     let kept = ["HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "CARGO_HOME"];
     let mut variables: Vec<(OsString, OsString)> = (kept.into_iter())
         .filter_map(|name| std::env::var_os(name).map(|value| (name.into(), value)))
         .collect();
-    variables.push(("PATH".into(), tools_path()));
+    variables.push(("PATH".into(), path));
     variables
+}
+
+/// Returns the variables that a program that the Rust case starts runs with: the test's own homes and toolchains, and its own `PATH`, which gives cargo.
+pub(crate) fn variables() -> Vec<(OsString, OsString)> {
+    kept(std::env::var_os("PATH").unwrap_or_default())
+}
+
+/// Returns the variables that a program that uv builds or runs starts with: the test's own homes and toolchains, and `PATH` with the checkout's pinned tools first, after it holds that `uv` stands among them.
+pub(crate) fn with_uv() -> Vec<(OsString, OsString)> {
+    kept(tools_path())
 }
 
 /// The library's wheel, which [`wheel`] builds once in a run of the tests.
@@ -76,7 +86,7 @@ pub(crate) fn wheel() -> &'static Wheel {
             let ran = command
                 .current_dir(&checkout)
                 .env_clear()
-                .envs(variables())
+                .envs(with_uv())
                 .output()
                 .unwrap_or_else(|error| panic!("{what} did not start: {error}\n{fix}"));
             succeeded(what, &ran, fix)
