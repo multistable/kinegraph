@@ -6,13 +6,59 @@ use std::num::NonZeroU64;
 
 use access::Whoami;
 use kinegraph_output::{
-    Checked, CutRecord, CutRun, Described, FirstWord, Group, LeafResult, Listing, Migrated,
-    NoneFailed, Program, ReadResult, Tested, Version, generated,
+    Checked, CutRecord, CutRun, Described, FirstWord, Group, KindFrom, LeafResult, ListedKind,
+    ListedKinds, Listing, LockedKinds, Migrated, NoneFailed, Program, ReadResult, ShownKind,
+    Tested, Version, generated,
 };
 use serde_json::{Value, json};
 
 use crate::doctor::checks::none_failed;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at};
+
+/// Returns the results of `kinds lock`, `kinds list` and `kinds show`, each beside the name of its schema: `kinds lock`'s that wrote a file, `kinds list`'s of two items with `next` and of none, and `kinds show`'s with its manifest and with none.
+fn kinds_results() -> [(&'static str, Value); 5] {
+    let digest = || format!("sha256:{}", "0".repeat(64)).parse().unwrap();
+    [
+        named(&LockedKinds {
+            path: "/srv/refunds/kinds.lock.json".to_owned(),
+            count: 1,
+            written: true,
+        }),
+        named(&listed_kinds()),
+        named(&ListedKinds {
+            kinds: Vec::new(),
+            next: None,
+        }),
+        named(&ShownKind {
+            manifest: json!({"manifest": 1, "kind": "shop.refund"})
+                .as_object()
+                .cloned(),
+            digest: digest(),
+            from: KindFrom::Lock,
+        }),
+        named(&ShownKind {
+            manifest: None,
+            digest: digest(),
+            from: KindFrom::Build,
+        }),
+    ]
+}
+
+/// Returns a page of `kinds list` of two items, one with a description and one without, with `next`.
+fn listed_kinds() -> ListedKinds {
+    let item = |version: &str, description: Option<&str>| ListedKind {
+        kind: graphs::KindName("shop.refund".to_owned()),
+        version: graphs::KindVersion(version.to_owned()),
+        shape: "effect".to_owned(),
+        description: description.map(str::to_owned),
+        digest: format!("sha256:{}", "a".repeat(64)).parse().unwrap(),
+        from: KindFrom::Lock,
+    };
+    ListedKinds {
+        kinds: vec![item("1", Some("Refund an order.")), item("2", None)],
+        next: graphs::KindAndVersion::written("shop.refund@2"),
+    }
+}
 
 /// Returns the complaints of the schema that `name` names, a file among the published schemas and after it, where it has one, `#/$defs/<Name>`, about `value`.
 fn complaints_of_named(name: &str, value: &Value) -> Result<Vec<String>, String> {
@@ -37,7 +83,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
@@ -76,6 +122,7 @@ fn each_leaf_result_names_a_published_schema() {
         named(&Tested { passed: 2 }),
     ]
     .into_iter()
+    .chain(kinds_results())
     .chain(crate::client_values::start_replies().iter().map(named))
     .chain(
         (crate::client_values::read_replies().into_iter())

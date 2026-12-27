@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-graphs"
-description = "The leaves of graphs, which ask no server: `check`, which takes each document of the files and folders that it is given to the check, beside the lock file of the document's own folder, with its description, and gives how many it checked, or the check's findings."
+description = "The leaves of graphs, which ask no server: `check`, which takes each document of the files and folders that it is given to the check, beside the lock file of the document's own folder, and gives how many it checked, or the check's findings; and `kinds lock`, which writes a project's lock file from what its workers' programs give, `kinds list` and `kinds show`, which read the manifests that the check holds a folder's documents to; each with its description."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,11 +13,14 @@ publish.workspace = true
 workspace = true
 
 # `check` parses each document and lock file and checks the one beside the other, and
-# `graphs` gives the findings that it makes. `cli-runtime` takes the files of the paths
-# that the leaf is given and reads each as text. `output` states the leaf's description,
-# its result and the program's reasons. `serde_json` holds the leaf's arguments.
+# `graphs` gives the findings that it makes and the names of kinds. `cli-runtime` takes
+# the files of the paths that the leaf is given and reads each as text. `cli-project`
+# reads the project file and starts, times, ends and hears each worker's program.
+# `output` states the leaf's description, its result and the program's reasons.
+# `serde_json` holds the leaf's arguments and writes the lock file.
 [dependencies]
 check.workspace = true
+cli-project.workspace = true
 cli-runtime.workspace = true
 graphs.workspace = true
 output.workspace = true

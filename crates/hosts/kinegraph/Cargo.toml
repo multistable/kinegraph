@@ -84,7 +84,8 @@ deployments.workspace = true
 jsonschema = { version = "0.65.0", default-features = false }
 kept-deployments.workspace = true
 kept-runs.workspace = true
-# The proof over HTTP works its run with a worker of the Rust library, `sdk`, whose kind
+# The proof over HTTP works its run with a worker of the Rust library, `sdk`, and the
+# example `refunds_worker` is the worker's program of the first session; each kind
 # states what it takes and gives by types that derive their schemas and their reading
 # (`schemars` and `serde`, as the library takes them).
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }

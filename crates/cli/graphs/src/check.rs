@@ -15,14 +15,13 @@ use output::{
 };
 use serde_json::{Map, Value, json};
 
+use crate::lock_file::{LOCK_FILE, lock_text};
+
 /// The leaf's path.
 pub(crate) const PATH: &str = "check";
 
 /// How a document's name ends, by which the leaf takes it from a folder (project §1).
 const ENDING: &str = ".workflow.json";
-
-/// The name of the lock file in a document's own folder (manifest §5).
-const LOCK_FILE: &str = "kinds.lock.json";
 
 /// How long the leaf may take, in whole seconds: it reads its files and checks them, and asks nothing.
 const TIMEOUT: NonZeroU32 = match NonZeroU32::new(60) {
@@ -158,11 +157,7 @@ fn lock_of(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, NotText> {
         return Ok(place);
     }
     let path = folder.join(LOCK_FILE);
-    let text = match file_text(&path) {
-        Ok(text) => Some(text),
-        Err(NotText::NoFile(_)) => None,
-        Err(not_text @ (NotText::ReadRefused(_) | NotText::Unreadable(_))) => return Err(not_text),
-    };
+    let text = lock_text(&folder)?;
     locks.push(Lock { folder, path, text });
     Ok(locks.len().saturating_sub(1))
 }

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
 use access::Whoami;
-use graphs::{Digest, WorkflowName};
+use graphs::{Digest, KindAndVersion, KindName, KindVersion, WorkflowName};
 use runs::{Instant, ReadReply, RunId, StartReply};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -179,4 +179,79 @@ pub struct Migrated {
 
 impl LeafResult for Migrated {
     const SCHEMA: &'static str = "results.v1.json#/$defs/Migrated";
+}
+
+/// What `kinds lock` gives: the lock file, how many manifests it holds, and whether this invocation wrote it (project §4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct LockedKinds {
+    /// The lock file, as the system resolves it, carried as a line carries a path (command line §10 item 3).
+    pub path: String,
+    /// How many manifests the lock file holds.
+    pub count: u32,
+    /// Whether this invocation wrote the lock file: it writes it exactly where `--check` would be refused as `lock_stale`.
+    pub written: bool,
+}
+
+impl LeafResult for LockedKinds {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/LockedKinds";
+}
+
+/// What `kinds list` gives: a page of the manifests that the check holds a document of the folder to, in the order of kind and then of version, each compared as text, and where more are left, or the items asked for do not fit the line, `next`, the kind and version of the last item given, which `--after` takes (project §4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ListedKinds {
+    /// The manifests of the page.
+    pub kinds: Vec<ListedKind>,
+    /// The kind and version of the last item given, where more are left or the items asked for did not fit the line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next: Option<KindAndVersion>,
+}
+
+impl LeafResult for ListedKinds {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/ListedKinds";
+}
+
+/// An item of `kinds list`: what a manifest says of itself, its digest and where it comes from (project §4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(inline)]
+pub struct ListedKind {
+    /// The manifest's `kind`.
+    pub kind: KindName,
+    /// The manifest's `version`.
+    pub version: KindVersion,
+    /// The manifest's `shape`.
+    pub shape: String,
+    /// The manifest's `description`, carried as a line carries a text that the caller gave, whatever the manifest's shape; left out where the manifest holds none that is a text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The manifest's digest (manifest §5).
+    pub digest: Digest,
+    /// Where the manifest comes from.
+    pub from: KindFrom,
+}
+
+/// Where a manifest that the check holds a document of a folder to comes from: the build, or the folder's lock file (project §4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(inline)]
+pub enum KindFrom {
+    /// The build carries it.
+    Build,
+    /// The folder's lock file holds it.
+    Lock,
+}
+
+/// What `kinds show` gives: the manifest whole, and beside it its digest and where it comes from; where the manifest does not fit the line, the digest and where it comes from alone, with `result_cut` (project §4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ShownKind {
+    /// The manifest whole, as the check reads it; left out where it does not fit the line, and `--out` gives it whole.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub manifest: Option<serde_json::Map<String, serde_json::Value>>,
+    /// The manifest's digest (manifest §5).
+    pub digest: Digest,
+    /// Where the manifest comes from.
+    pub from: KindFrom,
+}
+
+impl LeafResult for ShownKind {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/ShownKind";
 }

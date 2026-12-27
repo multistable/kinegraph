@@ -82,7 +82,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `check`, `test`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -109,6 +109,9 @@ fn describe_prints_its_line_with_the_programs_description() {
         [
             "kinegraph describe check",
             "kinegraph describe test",
+            "kinegraph describe kinds lock",
+            "kinegraph describe kinds list",
+            "kinegraph describe kinds show",
             "kinegraph describe runs start",
             "kinegraph describe runs read",
             "kinegraph describe runs wait",
@@ -119,7 +122,7 @@ fn describe_prints_its_line_with_the_programs_description() {
     );
 }
 
-/// What `describe` gives of each leaf of an author in a folder, `check` and `test`: its path, how it lasts and what it gives, its examples and its reasons, in their order.
+/// What `describe` gives of each leaf of an author in a folder that judges, `check` and `test`: its path, how it lasts and what it gives, its examples and its reasons, in their order.
 fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2] {
     [
         (
@@ -160,15 +163,78 @@ fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2] {
     ]
 }
 
+/// What `describe` gives of each leaf of `kinds`, `kinds lock`, `kinds list` and `kinds show`, as `authoring` gives it of the leaves that judge.
+fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
+    [
+        (
+            "kinds lock",
+            json!({"effect": "write", "server": false, "stays": false, "timeout_seconds": 600, "result": "results.v1.json#/$defs/LockedKinds"}),
+            json!([
+                "kinegraph kinds lock",
+                "kinegraph kinds lock refunds",
+                "kinegraph kinds lock refunds --check"
+            ]),
+            vec![
+                "unknown_option",
+                "invalid_argument",
+                "no_file",
+                "read_refused",
+                "file_unreadable",
+                "project_refused",
+                "manifests_not_given",
+                "leaf_timed_out",
+                "lock_stale",
+                "write_refused",
+            ],
+        ),
+        (
+            "kinds list",
+            json!({"effect": "read", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/ListedKinds"}),
+            json!([
+                "kinegraph kinds list",
+                "kinegraph kinds list refunds --limit 10",
+                "kinegraph kinds list refunds --after shop.refund@1"
+            ]),
+            vec![
+                "unknown_option",
+                "invalid_argument",
+                "no_file",
+                "read_refused",
+                "file_unreadable",
+                "document_refused",
+            ],
+        ),
+        (
+            "kinds show",
+            json!({"effect": "read", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/ShownKind"}),
+            json!([
+                "kinegraph kinds show shop.refund@1",
+                "kinegraph kinds show shop.refund@1 refunds",
+                "kinegraph kinds show shop.refund@1 refunds --out manifest.json"
+            ]),
+            vec![
+                "unknown_option",
+                "invalid_argument",
+                "no_file",
+                "read_refused",
+                "file_unreadable",
+                "document_refused",
+                "no_kind",
+                "write_refused",
+            ],
+        ),
+    ]
+}
+
 /// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
 ///
-/// Scenario: the program is run with `describe check`, `check --help`, `describe test`, `test --help`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
+/// Scenario: the program is run with `describe check`, `check --help`, `describe test`, `test --help`, `describe` and `--help` of each leaf of `kinds`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
-/// - `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
-/// - `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
-/// - `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
+/// - `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `kinds lock` writes, finishes within 600 seconds, and states `LockedKinds`; `kinds list` and `kinds show` read within 60, stating `ListedKinds` and `ShownKind`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
+/// - `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
+/// - `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
@@ -185,7 +251,7 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
     let serving: Vec<&str> = (STARTING.into_iter())
         .chain(["listen_refused", "runner_refused"])
         .collect();
-    for (path, lasting, examples, errors) in authoring().into_iter().chain([
+    for (path, lasting, examples, errors) in authoring().into_iter().chain(kinds()).chain([
         (
             "serve",
             json!({"effect": "write", "stays": true, "events": ["ready", "heartbeat", "end"]}),
@@ -210,7 +276,8 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
         ),
     ]) {
         let (described, exit) = line(&["describe", path]);
-        let (helped, helped_exit) = line(&[path, "--help"]);
+        let words: Vec<&str> = path.split(' ').chain(["--help"]).collect();
+        let (helped, helped_exit) = line(&words);
 
         assert_eq!((exit, helped_exit), (Some(0), Some(0)), "{path}");
         assert_eq!(described, helped, "{path}");
@@ -295,7 +362,7 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph`, its `args` `{}`, and it exits 0;
-/// - its result holds four groups: `check` and `test`, of an author in a folder; `runs`, of whoever asks a server, with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
+/// - its result holds four groups: `check`, `test` and `kinds`, of an author in a folder, `kinds` with the description of its first word; `runs`, of whoever asks a server, with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
 /// - its next actions describe `check`, the first item, then the program;
 /// - the two lines are the same.
 #[test]
@@ -314,7 +381,11 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
     assert_eq!(
         listed["result"],
         json!({"groups": [
-            {"first_words": [word("check"), word("test")]},
+            {"first_words": [
+                word("check"),
+                word("test"),
+                {"word": "kinds", "description": "Write a project's lock file, and read the manifests that a folder's documents are checked against."}
+            ]},
             {"first_words": [{"word": "runs", "description": "Start the runs of a space, and read their records."}]},
             {"first_words": [word("serve"), word("migrate")]},
             {"first_words": [word("describe")]},

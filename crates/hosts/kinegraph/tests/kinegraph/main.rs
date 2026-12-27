@@ -9,6 +9,9 @@ mod asking;
 #[cfg(test)]
 mod bounds;
 #[cfg(test)]
+#[path = "../../../../sdk/sdk/tests/sdk/aids/built.rs"]
+mod built;
+#[cfg(test)]
 mod describing;
 #[cfg(test)]
 #[path = "../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/dev/process.rs"]
