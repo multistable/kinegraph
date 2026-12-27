@@ -101,6 +101,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | key | access | an identity provider's key, which signs a credential |
 | label | graphs | a node's `label`: a short name for people (document §2) |
 | label | runs | **a run's label**, said whole where both stand: a name with a text, which a run carries and by which runs are found (starts §1) |
+| label | releases | **a deployment's label**, said whole where both stand: a name with a text, in the form of a run's, which a deployment carries for a reader (deployments §2) |
 | layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
 | layer | the program, on the [settings](settings.md) page | one of the five places that a setting's value comes from |
 | live | releases | of a revision: the one that a new run of its workflow starts from |

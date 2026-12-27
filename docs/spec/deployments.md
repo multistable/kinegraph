@@ -19,7 +19,7 @@ A deployment is one act on one space. It is given:
 - **The workflows that it states.** Each is stated in one of two ways: by a document, or by a workflow's name with the digest of a revision that the workflow already has. No two are of one name.
 - **The manifests of the kinds that its documents name:** one for each kind and version that is not kinegraph's own, and no other. A revision that is stated by its digest has its own, and none is given for it.
 - **Whether it prunes.** A deployment that *prunes* retires every workflow that is live in the space and that it does not state. One that does not prune leaves those as they are. A deployment prunes only where it says so.
-- **Labels and evidence.** Labels are as a start's (starts §1). *Evidence* is one JSON object that whoever deploys attaches for a reader, such as the results of the scenarios that it ran. releases keeps both with the deployment as they were given, and reads neither.
+- **Labels and evidence.** Labels are as a start's (starts §1). *Evidence* is one JSON object that whoever deploys attaches for a reader, such as the results of the scenarios that it ran, and it is held to a value's bound ([bounds](bounds.md) §1). releases keeps both with the deployment as the values that they were given, and reads neither.
 
 *What a deployment would leave* is the set of revisions that would be live in the space once it is made: the ones that it states, and, where it does not prune, the live revision of each workflow that it does not state.
 
@@ -56,7 +56,7 @@ A deployment is made whole or not at all. One that is refused changes nothing, a
 - For each workflow that it states, the revision stated becomes the live one, and is kept first where it is new. Where it is the live one already, nothing changes for that workflow.
 - Where it prunes, each live workflow that it does not state is retired.
 - Each workflow whose live revision is another than before, or none, is one change (§6).
-- The deployment itself is kept, under its number in the space (§7): who made it and when, its labels and its evidence, and its changes.
+- The deployment itself is kept, under its number in the space (§7): who made it; when, which is the server's clock as it took the request; whether it pruned; its labels and its evidence; and its changes.
 
 The deployments of one space are made one after another, each judged against the space as the one before it left it.
 
