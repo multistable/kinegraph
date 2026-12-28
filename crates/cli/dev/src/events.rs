@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The events that `dev` makes of what it met, each within an event's bound (project §5, command line §10).
 //!
-//! `checked` holds `document_refused`'s count and as many of its findings as the line of that refusal holds, and `refused` the `error` and the `fix` of the line of its refusal, each as the one function that makes that line bounds it. `deployed` past the bound holds `counts` in place of `changes`, as `releases deploy` cuts a deployment, and `read`, the invocation that reads it whole. A `said` event past the bound holds as many of the line's first characters as let it fit, with `text_cut`, and no ellipsis, since `dev` keeps no line.
+//! `checked` holds `document_refused`'s count and as many of its findings as the line of that refusal holds, and `refused` the `error` and the `fix` of the line of its refusal, each as the one function that makes that line bounds it. `deployed` past the bound holds `counts` in place of `changes`, as `releases deploy` cuts a deployment, and `read`, the invocation that reads it whole. A `said` event past the bound holds as many of the line's first characters as let it fit, as `cli_runtime::fitting_start` cuts a text, with `text_cut`, and no ellipsis, since `dev` keeps no line.
 
 use std::num::NonZeroU32;
 
@@ -145,23 +145,10 @@ impl Making<'_> {
                 return whole;
             }
         }
-        let ends: Vec<usize> = (text.char_indices().map(|(at, _)| at))
-            .chain([text.len()])
-            .collect();
-        let first = |count: usize| {
-            text.get(..ends.get(count).copied().unwrap_or(0))
-                .unwrap_or_default()
-        };
-        let (mut fitting, mut past) = (0, ends.len());
-        while past - fitting > 1 {
-            let middle = fitting + (past - fitting) / 2;
-            if fits(&made(first(middle), true)) {
-                fitting = middle;
-            } else {
-                past = middle;
-            }
-        }
-        made(first(fitting), true)
+        made(
+            cli_runtime::fitting_start(&text, |start| fits(&made(start, true))),
+            true,
+        )
     }
 
     /// Returns `heartbeat`.
