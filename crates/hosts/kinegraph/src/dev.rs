@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinegraph dev`, as the program runs it (project §5): its settings, its folder, its watcher, its server, and its events and log.
 //!
-//! It reads `dev`'s settings, which refuse `production`, then its folder, through `cli_dev`, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said in the log at `error`, by the kind of the system's error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it when `dev` asks; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT`, `SIGHUP` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone. Its log is the program's (security §4): a fault of the program's own at `error`, and a write that the system refuses at `warn`, each error that the system gave by its kind alone.
+//! It resolves its folder, through `cli_dev`, then reads `dev`'s settings, which refuse `production` and, where none names the store's file, keep it in the project's folder, then reads the folder, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said in the log at `error`, by the kind of the system's error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it when `dev` asks; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT`, `SIGHUP` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone. Its log is the program's (security §4): a fault of the program's own at `error`, and a write that the system refuses at `warn`, each error that the system gave by its kind alone.
 
 use std::future::Future as _;
 use std::io::Write;
@@ -104,11 +104,18 @@ pub(crate) fn dev(
     mut stdout: impl Write + Send + 'static,
 ) -> ExitCode {
     let refused = |refusal: ProgramRefusal| cli_runtime::refusal_line(leaf, args, &refusal);
-    let settings = match read_with(options, settings::read_in_development) {
+    let folder = cli_dev::folder(args, &|| std::env::current_dir().ok());
+    let settings = match &folder {
+        Ok(project) => read_with(options, |given| settings::read_in_project(given, project)),
+        // A folder that `dev` refuses is said once its settings are read, so that a refusal of
+        // theirs comes first; with no project's folder, their default is read as every path is.
+        Err(_) => read_with(options, settings::read_in_development),
+    };
+    let settings = match settings {
         Ok(settings) => settings,
         Err(not_read) => return printed(refused(not_read.into()), &mut stdout),
     };
-    let read = match cli_dev::read(args, &|| std::env::current_dir().ok()) {
+    let read = match folder.and_then(cli_dev::read) {
         Ok(read) => read,
         Err(refusal) => return printed(refused(refusal), &mut stdout),
     };

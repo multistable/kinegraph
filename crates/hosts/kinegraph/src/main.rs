@@ -399,7 +399,7 @@ fn read(options: &[(&'static str, String)]) -> Result<Settings, NotRead> {
 /// Returns the server's settings that `options` give, with the process's variables, a relative path read from the folder that the program was started in, which is asked for only then, read by `reading`: `serve`'s and `migrate`'s, or `dev`'s, which refuses `production`.
 fn read_with(
     options: &[(&'static str, String)],
-    reading: fn(&Given<'_>) -> Result<Settings, NotRead>,
+    reading: impl FnOnce(&Given<'_>) -> Result<Settings, NotRead>,
 ) -> Result<Settings, NotRead> {
     let config = (options.iter()).find_map(|(name, path)| (*name == CONFIG).then_some(path));
     let others: Vec<(&str, &str)> = (options.iter())

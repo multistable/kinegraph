@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `dev` reads of the folder before it makes anything (project §5): the one folder that it takes, the project file, and whether the folder holds a document, so that a folder that is no project is refused with nothing made for it.
+//! What `dev` reads of the folder before it makes anything (project §5): the one folder that it takes, which it resolves before it reads its settings, since its store's file lies there where no setting names it; then the project file, and whether the folder holds a document, so that a folder that is no project is refused with nothing made for it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,17 +16,25 @@ pub struct Read {
     pub folder: PathBuf,
 }
 
-/// Returns the folder that `args` name, a relative path read from the folder that `started` gives, or that folder where they name none, once it is read as `dev` reads it before it makes anything.
+/// Returns the folder that `args` name, a relative path read from the folder that `started` gives, or that folder where they name none, as the system resolves it: the project's folder, in which `dev` keeps its store where no setting names its file, and which it reads once it has read its settings.
 ///
 /// # Errors
 ///
-/// What the one folder is refused as (command line §8); what the project file is refused as (project §2); and `no_file`, with the folder's path, where it holds no document.
-pub fn read(
+/// What the one folder is refused as (command line §8).
+pub fn folder(
     args: &Map<String, Value>,
     started: &dyn Fn() -> Option<PathBuf>,
-) -> Result<Read, ProgramRefusal> {
+) -> Result<PathBuf, ProgramRefusal> {
     let named = args.get("folder").and_then(Value::as_str).map(Path::new);
-    let folder = one_folder(named, started)?;
+    one_folder(named, started)
+}
+
+/// Returns `folder`, the project's folder as [`folder`] gives it, once it is read as `dev` reads it before it makes anything.
+///
+/// # Errors
+///
+/// What the project file is refused as (project §2); and `no_file`, with the folder's path, where it holds no document.
+pub fn read(folder: PathBuf) -> Result<Read, ProgramRefusal> {
     cli_project::project(&folder)?;
     if !holds_a_document(&folder) {
         return Err(ProgramRefusal::NoFile(NoFile {
