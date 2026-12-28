@@ -94,12 +94,13 @@ fn commands(line: &Value) -> Vec<String> {
 
 /// `runs start` starts a run and gives its id, its next actions wait for the run and read its record, the second as it is written, and a start of the same key names the same run.
 ///
-/// Scenario: a server holds the thin workflow; `runs start thin` is run with an event, a key, `--server` and `--space shop`; its second next action is run as it is written; then the start is run again.
+/// Scenario: a server holds the thin workflow; `runs start thin` is run with an event, a key, `--server` and `--space shop`; its second next action is run as it is written; then the start is run again, with the same key.
 ///
 /// Expected behavior:
 /// - the start exits 0, its result `started` with the run's id, its line naming the server from its option and the space from its option;
 /// - its next actions are `kinegraph runs wait <run> --server <server> --space shop`, then `kinegraph runs read` of the same; the second exits 0 with the run's record, untrusted, whose run is the one started;
-/// - the second start's result is `duplicate`, with the same run.
+/// - the second start's result is `duplicate`, with the same run;
+/// - the second start's next actions are the first's, in their order.
 #[test]
 fn runs_start_starts_a_run_and_its_next_action_reads_it() {
     let (_running, address, at) = deployed("asking-start");
@@ -143,6 +144,7 @@ fn runs_start_starts_a_run_and_its_next_action_reads_it() {
         (&again["result"]["verdict"], &again["result"]["run"]),
         (&json!("duplicate"), &json!(run))
     );
+    assert_eq!(commands(&again), commands(&started));
 }
 
 /// `runs start --event @-` reads its event from standard input, and the run carries it.

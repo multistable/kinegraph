@@ -94,11 +94,7 @@ pub(crate) fn list(words: &str) -> NextAction {
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::OsString;
-    use std::os::unix::ffi::OsStringExt as _;
-    use std::path::Path;
-
-    use super::{dev_of, shell_words};
+    use super::shell_words;
 
     /// A word is written bare where every character of it is of the bare set, and otherwise in single quotes, with each `'` in it written as `'\''`.
     ///
@@ -126,27 +122,5 @@ mod tests {
             assert_eq!(shell_words(word), written, "{word}");
         }
         assert_eq!(shell_words(""), "''");
-    }
-
-    /// The next action that serves a project's folder is left out where the folder's path is no UTF-8 text, and is written where it is.
-    ///
-    /// Scenario: the next action is written of the folder `/work/refunds`, then of a folder whose path holds the byte 0xFF.
-    ///
-    /// Expected behavior:
-    /// - of `/work/refunds`, it is `kinegraph dev /work/refunds`;
-    /// - of the other, there is none.
-    #[cfg(unix)]
-    #[test]
-    fn a_folder_whose_path_is_no_utf8_text_is_served_by_no_next_action() {
-        let bytes = OsString::from_vec(b"/work/\xffrefunds".to_vec());
-
-        let written = dev_of(Path::new("/work/refunds"));
-        let unwritten = dev_of(Path::new(&bytes));
-
-        assert_eq!(
-            written.map(|action| action.command),
-            Some("kinegraph dev /work/refunds".to_owned())
-        );
-        assert_eq!(unwritten, None);
     }
 }

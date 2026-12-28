@@ -10,6 +10,8 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::developing::{DOCUMENT, Developing, END, Workers, alive, placed, project};
+use crate::kept_texts::named;
+use crate::ran::add_worker;
 use crate::running::within;
 
 /// Returns the names of `events`, in their order.
@@ -27,19 +29,100 @@ fn rewritten(path: &Path) {
     std::io::Write::write_all(&mut file, &text).unwrap();
 }
 
-/// Returns the line of `runs start <workflow>` of the server at `url`, in the space `dev`, of an order `o1`, whose event file stands in `session`.
-fn started(url: &str, workflow: &str, session: &Path) -> Value {
-    let event = session.join("order.json");
-    std::fs::write(&event, r#"{"order_id": "o1"}"#).unwrap();
+/// The document of the workflow `second`, which [`noting`] gives the kind of: a start, then a note by the kind `refunds.note@1`.
+const SECOND: &str = r#"{
+  "kinegraph": 1,
+  "name": "second",
+  "description": "Note an order.",
+  "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "note", "kind": "refunds.note@1"}],
+  "edges": [{"from": "start", "to": "note"}]
+}
+"#;
+
+/// The shell script of a worker's program that gives the manifest of `refunds.note@1`, described as `Note an order twice.` where the folder holds `twice.flag` and as `Note an order.` otherwise, and that otherwise waits as long as a test.
+const NOTING: &str = r#"for word in "$@"; do last=$word; done
+if [ "$last" = --manifests ]; then
+  described='Note an order.'
+  if [ -e twice.flag ]; then described='Note an order twice.'; fi
+  printf '{"lock":1,"kinds":[{"manifest":1,"kind":"refunds.note","version":"1","shape":"effect","description":"%s","config":{"type":"object","additionalProperties":false},"ports":{"main":{"schema":{"type":"object"}}}}]}\n' "$described"
+  exit 0
+fi
+exec /bin/sleep 600
+"#;
+
+/// Adds [`NOTING`] to the project file of the folder `refunds`, as the program of a worker after its others.
+fn noting(refunds: &Path) {
+    let script = refunds.parent().unwrap().join("noting.sh");
+    std::fs::write(&script, NOTING).unwrap();
+    add_worker(refunds, &json!(["/bin/sh", script]));
+}
+
+/// Returns the line of `kinegraph` run with `words`, then the words that ask the server at `url` about the space `dev`, with no variable, from the folder `at`.
+fn asked(url: &str, at: &Path, words: &[&str]) -> Value {
     let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
-        .args([
-            "runs", "start", workflow, "--server", url, "--space", "dev", "--event",
-        ])
-        .arg(format!("@{}", event.display()))
+        .args(words)
+        .args(["--server", url, "--space", "dev"])
         .env_clear()
+        .current_dir(at)
         .output()
         .unwrap();
     serde_json::from_slice(&ran.stdout).unwrap()
+}
+
+/// Returns the line of `runs start <workflow>` of the server at `url`, in the space `dev`, of an order `o1`, whose event file stands in `session`.
+fn started(url: &str, workflow: &str, session: &Path) -> Value {
+    std::fs::write(session.join("order.json"), r#"{"order_id": "o1"}"#).unwrap();
+    asked(
+        url,
+        session,
+        &["runs", "start", workflow, "--event", "@order.json"],
+    )
+}
+
+/// Returns the digest of the revision of the document at `path` beside the manifests that the lock file of its folder holds of the kinds that it names, as deployments §1 forms it, worked out apart from the program.
+fn revision_of(path: &Path) -> String {
+    let read = |path: &Path| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let (document, lock) = (read(path), read(&path.with_file_name("kinds.lock.json")));
+    let names: Vec<&Value> = (document["nodes"].as_array().unwrap().iter())
+        .map(|node| &node["kind"])
+        .collect();
+    let manifests: Vec<Value> = (lock["kinds"].as_array().unwrap().iter())
+        .filter(|manifest| {
+            let text = |member: &str| manifest[member].as_str().unwrap().to_owned();
+            names.contains(&&json!(format!("{}@{}", text("kind"), text("version"))))
+        })
+        .cloned()
+        .collect();
+    named(&document, &manifests).as_str().to_owned()
+}
+
+/// Returns what is live in the space `dev` of the server at `url`, as the leaves read it beside the folder `refunds`: of each of its documents, in the order of their files' names, its workflow, the revision that a run of it starts from, as `runs read` gives it, and the revision of the document; and the changes of `releases plan` of the folder, pruning, which are none where the space holds those revisions live, and no other workflow.
+fn live(url: &str, refunds: &Path) -> (Vec<(String, Value, String)>, Value) {
+    let session = refunds.parent().unwrap();
+    let mut documents: Vec<_> = (std::fs::read_dir(refunds).unwrap())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.to_string_lossy().ends_with(".workflow.json"))
+        .collect();
+    documents.sort();
+    let revisions = (documents.iter())
+        .map(|path| {
+            let document: Value =
+                serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let workflow = document["name"].as_str().unwrap().to_owned();
+            let run = started(url, &workflow, session)["result"]["run"].clone();
+            let read = asked(url, session, &["runs", "read", run.as_str().unwrap()]);
+            (
+                workflow,
+                read["result"]["run"]["revision"].clone(),
+                revision_of(path),
+            )
+        })
+        .collect();
+    let folder = refunds.to_str().unwrap();
+    let planned = asked(url, session, &["releases", "plan", folder, "--prune"]);
+    (revisions, planned["result"]["changes"].clone())
 }
 
 /// Returns the changes of `deployed`, each as its workflow and what changed of it.
@@ -52,54 +135,64 @@ fn changes(deployed: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-/// After each deployment that `dev` makes, the workflows that are live in the space `dev` are those of the folder's documents, each at its document's revision (law W3).
+/// After each deployment that `dev` makes, the workflows that are live in the space `dev` are those of the folder's documents, each at the revision of its document and its manifests (law W3).
 ///
-/// Scenario: once `dev` is ready over `refunds`, a document of the workflow `second` is added to the folder, then its description is changed, then it is removed; after each deployment, a run of `second` is asked for.
+/// Scenario: once `dev` is ready over `refunds`, with a worker's program that gives the manifest of `refunds.note@1`, a document of the workflow `second`, which names that kind, is added to the folder; then its description is changed; then `twice.flag` is added, so that the program gives the manifest with another description, and the document stays as it is; then the document is removed. After each deployment, a run of each workflow of the folder is started and read, and `releases plan` of the folder, pruning, is asked for.
 ///
 /// Expected behavior:
-/// - after the addition, `checked` with no finding and `deployed` with `second` `added`, and a run of `second` starts;
-/// - after the change, `deployed` with `second` `changed`;
-/// - after the removal, `deployed` with `second` `retired`, and a run of `second` is refused as `start_refused`, at the step `workflow`;
-/// - no pass ends the workers' programs: `end` follows, and nothing else.
+/// - the deployments change `second` alone: `added`, `changed`, `changed` and `retired`, in that order;
+/// - the third differs in the kind `refunds.note@1` alone, and in no node or field;
+/// - after each, each run of a workflow of the folder starts from the revision of its document beside the folder's lock file, and the change of that workflow names the same revision, where there is one;
+/// - after each, the plan of the folder, pruning, holds no change: no other workflow is live;
+/// - after the removal, a run of `second` is refused as `start_refused`, at the step `workflow`;
+/// - told to end, `dev` writes `end`, and no other event but `heartbeat`, and exits 0.
 #[test]
 fn what_is_live_is_what_the_folder_states() {
     let refunds = project("changing-live", Workers::Refunds);
+    noting(&refunds);
     let session = refunds.parent().unwrap().to_owned();
     let second = refunds.join("second.workflow.json");
-    let document = DOCUMENT.replace("\"refunds\"", "\"second\"");
+    let twice = SECOND.replace("Note an order.", "Note an order twice.");
 
     let (developing, ready) = Developing::ready(&refunds);
     let url = ready["url"].as_str().unwrap().to_owned();
-    placed(&second, &document);
-    let added = developing.until("deployed");
-    let run = started(&url, "second", &session);
-    placed(
-        &second,
-        &document.replace("Refund an order.", "Refund an order twice."),
-    );
-    let changed = developing.until("deployed");
-    std::fs::remove_file(&second).unwrap();
-    let retired = developing.until("deployed");
+    let steps: [&dyn Fn(); 4] = [
+        &|| placed(&second, SECOND),
+        &|| placed(&second, &twice),
+        &|| placed(&refunds.join("twice.flag"), ""),
+        &|| std::fs::remove_file(&second).unwrap(),
+    ];
+    let mut passes = Vec::new();
+    for step in steps {
+        step();
+        let deployed = developing.until("deployed").pop().unwrap();
+        passes.push((deployed, live(&url, &refunds)));
+    }
     let refused = started(&url, "second", &session);
-    developing.signal("TERM");
-    let mut developing = developing;
-    let (rest, _errors, exit) = developing.ended();
+    let (rest, exit) = developing.told_to_end("TERM");
 
-    assert_eq!(names(&added), ["checked", "deployed"], "{added:?}");
-    assert_eq!(added[0]["count"], 0);
+    let second_s = |change: &str| vec![("second".to_owned(), change.to_owned())];
+    let made: Vec<_> = passes
+        .iter()
+        .map(|(deployed, _)| changes(deployed))
+        .collect();
+    let all = ["added", "changed", "changed", "retired"].map(second_s);
+    assert_eq!(made, all);
     assert_eq!(
-        changes(&added[1]),
-        [("second".to_owned(), "added".to_owned())]
+        passes[2].0["changes"][0]["differs"],
+        json!({"nodes": [], "fields": [], "kinds": ["refunds.note@1"]})
     );
-    assert_eq!(run["result"]["verdict"], "started", "{run}");
-    assert_eq!(
-        changes(changed.last().unwrap()),
-        [("second".to_owned(), "changed".to_owned())]
-    );
-    assert_eq!(
-        changes(retired.last().unwrap()),
-        [("second".to_owned(), "retired".to_owned())]
-    );
+    for (deployed, (revisions, planned)) in &passes {
+        assert_eq!(planned, &json!([]), "{deployed}");
+        for (workflow, run, document) in revisions {
+            assert_eq!(run, &json!(document), "{workflow} after {deployed}");
+            let told = (deployed["changes"].as_array().unwrap().iter())
+                .filter(|change| change["workflow"] == json!(workflow));
+            for change in told {
+                assert_eq!(change["revision"], json!(document), "{deployed}");
+            }
+        }
+    }
     assert_eq!(
         (
             &refused["error"]["reason"],
@@ -211,9 +304,7 @@ fn what_dev_answers_no_change_to_starts_no_pass_of_all_four() {
     std::fs::write(&named, "after, and longer").unwrap();
     rewritten(&refunds.join("refunds.workflow.json"));
     let passed = developing.until("deployed");
-    developing.signal("TERM");
-    let mut developing = developing;
-    let (rest, _errors, _exit) = developing.ended();
+    let (rest, _exit) = developing.told_to_end("TERM");
 
     assert_eq!(names(&passed), ["checked", "deployed"], "{passed:?}");
     assert_eq!(passed[0]["count"], 0);
@@ -248,9 +339,7 @@ fn a_lock_file_in_another_spacing_is_the_one_beside_which_the_programs_run() {
         &DOCUMENT.replace("Refund an order.", "Refund an order twice."),
     );
     let second = developing.until("deployed");
-    developing.signal("TERM");
-    let mut developing = developing;
-    let (rest, _errors, _exit) = developing.ended();
+    let (rest, _exit) = developing.told_to_end("TERM");
 
     assert_eq!(
         (names(&first), names(&second)),
