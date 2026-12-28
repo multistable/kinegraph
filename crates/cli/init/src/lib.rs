@@ -76,8 +76,8 @@ pub fn description() -> Result<LeafDescription, NotALeaf> {
         template: format!("{PROGRAM} {PATH} <name> [--python] [--rust]"),
         parameters: parameters.as_object().cloned().unwrap_or_default(),
         examples: vec![
-            format!("{PROGRAM} {PATH} order-refunds"),
-            format!("{PROGRAM} {PATH} order-refunds --rust"),
+            format!("{PROGRAM} {PATH} refunds"),
+            format!("{PROGRAM} {PATH} refunds --rust"),
         ],
         effect: Effect::Write,
         untrusted: false,

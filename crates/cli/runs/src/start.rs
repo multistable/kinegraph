@@ -51,9 +51,9 @@ pub(crate) fn described() -> Fields {
         examples: vec![
             format!("{PROGRAM} {PATH} refunds{ASKED}"),
             format!(
-                "{PROGRAM} {PATH} refunds --event '{{\"order\":\"A-1\",\"cents\":500}}' --key order-a-1{ASKED}"
+                "{PROGRAM} {PATH} refunds --event '{{\"name\":\"Ada\"}}' --key greet-ada{ASKED}"
             ),
-            format!("{PROGRAM} {PATH} refunds --event @event.json{ASKED}"),
+            format!("{PROGRAM} {PATH} refunds --event @refunds/event.json{ASKED}"),
         ],
         effect: Effect::Write,
         untrusted: false,

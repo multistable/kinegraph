@@ -61,7 +61,7 @@ pub(crate) fn described() -> Fields {
         examples: vec![
             format!("{PROGRAM} {PATH}"),
             format!("{PROGRAM} {PATH} refunds --limit 10"),
-            format!("{PROGRAM} {PATH} refunds --after shop.refund@1"),
+            format!("{PROGRAM} {PATH} refunds --after refunds.greet@1"),
         ],
         effect: Effect::Read,
         untrusted: false,

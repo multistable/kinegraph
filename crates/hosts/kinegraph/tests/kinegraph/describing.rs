@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the built program answers from its tree and its names, each as one line on standard output with nothing on standard error: `describe`, `--help`, the listing, `--version`, and the refusals of its words (command line §1, §5, §7); in `authored`, what `describe` gives of each leaf of an author in a folder.
+//! What the built program answers from its tree and its names, each as one line on standard output with nothing on standard error: `describe`, `--help`, the listing, `--version`, and the refusals of its words (command line §1, §5, §7); in `authored`, what `describe` gives of each leaf of an author in a folder; in `examples`, that the tree's examples are one walk, the first session's.
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::run;
 
 mod authored;
+mod examples;
 
 use authored::{authoring, developing, kinds};
 
@@ -172,7 +173,7 @@ fn every_leaf_lists_the_refusal_of_its_variable() {
 /// Expected behavior:
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
 /// - `init` writes, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/WrittenProject` as its result; `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `dev` writes, stays, states `untrusted`, and writes `ready`, `heartbeat`, its own six and `end`; `kinds lock` writes, finishes within 600 seconds, and states `LockedKinds`; `kinds list` and `kinds show` read within 60, stating `ListedKinds` and `ShownKind`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
-/// - `init`'s examples are `kinegraph init order-refunds`, and the same with `--rust`; `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `dev`'s `kinegraph dev`, and of a folder; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
+/// - `init`'s examples are `kinegraph init refunds`, and the same with `--rust`; `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `dev`'s `kinegraph dev`, and of a folder; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
 /// - `init`'s reasons are those of its words, `path_taken` and `write_refused`; `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `dev`'s those of its words, its settings, its folder and project file, its store and address, `kinds lock`'s, `check`'s and its calls', its runner's, then those that its server answers; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order, with `invalid_variable`, of `KINEGRAPH_LOG`, after `unknown_option`;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
