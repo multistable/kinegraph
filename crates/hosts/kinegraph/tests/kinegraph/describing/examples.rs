@@ -31,9 +31,8 @@ fn shell_read(text: &str) -> Vec<String> {
         .output()
         .unwrap();
     assert!(ran.status.success(), "{text}");
-    (String::from_utf8(ran.stdout).unwrap().split_terminator('\0'))
-        .map(str::to_owned)
-        .collect()
+    let words = String::from_utf8(ran.stdout).unwrap();
+    words.split_terminator('\0').map(str::to_owned).collect()
 }
 
 /// Returns the names of the positional arguments of `template`, in their order, the last with `...` where it takes every positional word left.
