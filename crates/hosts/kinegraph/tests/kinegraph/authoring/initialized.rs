@@ -21,16 +21,16 @@ use crate::shared::folder;
 /// How long a case gives the project's worker's program to build and give its manifests.
 const BUILDING: Duration = Duration::from_secs(600);
 
-/// `init`'s line names the new folder as the system resolves it and the files that it wrote, and its next action runs as it is written.
+/// `init`'s line names the new folder as the system resolves it and the files that it wrote; its next actions are `test`, then `dev`, of that folder, and the first runs as it is written. The second runs as it is written in each case of law W1, below.
 ///
-/// Scenario: a folder `the start`, whose name holds a space, holds nothing; `init refunds` is run there; then its next action is run by `sh`, from another folder, with the program's own folder on `PATH`.
+/// Scenario: a folder `the start`, whose name holds a space, holds nothing; `init refunds` is run there; then its first next action is run by `sh`, from another folder, with the program's own folder on `PATH`.
 ///
 /// Expected behavior:
 /// - `init` answers `ok`, its `command` `kinegraph init` and its `args` the name, with the folder `the start/refunds` as the system resolves it, carried as a line carries a path, and the eight files of a project in Python, and exits 0;
-/// - its one next action is `kinegraph test` of the folder, whole and in single quotes;
-/// - run as it is written, it answers `test`'s line, `ok`, with `passed` 1, and exits 0.
+/// - its next actions are `kinegraph test`, then `kinegraph dev`, of the folder, whole and in single quotes;
+/// - the first, run as it is written, answers `test`'s line, `ok`, with `passed` 1, and exits 0.
 #[test]
-fn the_next_action_of_init_runs_as_it_is_written() {
+fn the_next_actions_of_init_name_its_folder_and_the_first_runs_as_it_is_written() {
     let started = folder("tnaoirawi");
     let start = started.join("the start");
     std::fs::create_dir(&start).unwrap();
@@ -54,7 +54,13 @@ fn the_next_action_of_init_runs_as_it_is_written() {
     let commands: Vec<&str> = (line["next_actions"].as_array().unwrap().iter())
         .map(|action| action["command"].as_str().unwrap())
         .collect();
-    assert_eq!(commands, [format!("kinegraph test '{}'", made.display())]);
+    assert_eq!(
+        commands,
+        [
+            format!("kinegraph test '{}'", made.display()),
+            format!("kinegraph dev '{}'", made.display())
+        ]
+    );
     let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
     let mut path = program.as_os_str().to_owned();
     path.push(":/usr/bin:/bin");

@@ -5,7 +5,7 @@
 //!
 //! The leaf writes the project file, the document, the kind's code with the file by which the language's tools build and start it, the lock file that the code gives for `--manifests`, the scenario, the event file and `.gitignore`, and nothing else: this build carries no skills (project §6). The build file names the library at the program's version, exactly, and says nothing of where it is found. Each language's lock file is held in the build, with the namespace as its one variable text, since two libraries may write one kind's schemas in two ways.
 //!
-//! Its result is the new folder, as the system resolves it, and the paths of the files, each from that folder, in the order of the table of project §3; its next action is `kinegraph test` of the folder, left out where the folder's path is no UTF-8 text, since a next action runs as it is written. It is refused as `path_taken` where anything stands at the folder's path, and as `write_refused` where the system refuses a write, after which no folder of its own is left where the system lets it be removed. A leaf gives its result or its refusal, and the program makes the line of it: it builds no line and prints nothing.
+//! Its result is the new folder, as the system resolves it, and the paths of the files, each from that folder, in the order of the table of project §3; its next actions are `kinegraph test` and `kinegraph dev` of the folder, in that order, both left out where the folder's path is no UTF-8 text, since a next action runs as it is written. It is refused as `path_taken` where anything stands at the folder's path, and as `write_refused` where the system refuses a write, after which no folder of its own is left where the system lets it be removed. A leaf gives its result or its refusal, and the program makes the line of it: it builds no line and prints nothing.
 
 mod files;
 mod name;
@@ -42,7 +42,7 @@ const TIMEOUT: NonZeroU32 = match NonZeroU32::new(60) {
 pub struct Written {
     /// The result: the new folder, as a line carries it, and the files that the leaf wrote.
     pub project: WrittenProject,
-    /// The next actions: `kinegraph test` of the new folder, or none where its path is no UTF-8 text.
+    /// The next actions: `kinegraph test`, then `kinegraph dev`, of the new folder; or none where its path is no UTF-8 text.
     pub next_actions: Vec<NextAction>,
 }
 
@@ -127,7 +127,7 @@ pub fn ran(
     let files = files(&named, language);
     let write = &mut |path: &Path, bytes: &[u8]| std::fs::write(path, bytes);
     let made = written::written(folder(), named.name(), &files, write)?;
-    let next_actions = rehearse(&made).into_iter().collect();
+    let next_actions = test_and_dev(&made).map_or_else(Vec::new, Vec::from);
     Ok(Written {
         project: WrittenProject {
             folder: cut_path(&made),
@@ -137,12 +137,20 @@ pub fn ran(
     })
 }
 
-/// Returns the next action that rehearses the new project: `kinegraph test` of `folder`, as the system resolves it; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2).
-fn rehearse(folder: &Path) -> Option<NextAction> {
-    Some(NextAction {
-        command: format!("{PROGRAM} test {}", shell_word(folder.to_str()?)),
-        description: "Rehearse the project's scenario against its document.".to_owned(),
-    })
+/// Returns the next actions of the new project, in their order: `kinegraph test` of `folder`, as the system resolves it, which rehearses its scenario, then `kinegraph dev` of it, which serves it; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2).
+fn test_and_dev(folder: &Path) -> Option<[NextAction; 2]> {
+    let folder = shell_word(folder.to_str()?);
+    Some([
+        NextAction {
+            command: format!("{PROGRAM} test {folder}"),
+            description: "Rehearse the project's scenario against its document.".to_owned(),
+        },
+        NextAction {
+            command: format!("{PROGRAM} dev {folder}"),
+            description: "Serve the project's folder on this machine while its author works on it."
+                .to_owned(),
+        },
+    ])
 }
 
 #[cfg(test)]
@@ -151,26 +159,29 @@ mod tests {
     use std::os::unix::ffi::OsStringExt as _;
     use std::path::Path;
 
-    use super::rehearse;
+    use super::test_and_dev;
 
-    /// The leaf's next action is left out where the new folder's path is no UTF-8 text, and is written where it is.
+    /// The leaf's next actions are left out where the new folder's path is no UTF-8 text, and are written where it is.
     ///
-    /// Scenario: the next action is written of the folder `/work/refunds`, then of a folder whose path holds the byte 0xFF.
+    /// Scenario: the next actions are written of the folder `/work/refunds`, then of a folder whose path holds the byte 0xFF.
     ///
     /// Expected behavior:
-    /// - of `/work/refunds`, it is `kinegraph test /work/refunds`;
-    /// - of the other, there is none.
+    /// - of `/work/refunds`, they are `kinegraph test /work/refunds`, then `kinegraph dev /work/refunds`;
+    /// - of the other, there are none.
     #[cfg(unix)]
     #[test]
     fn a_folder_whose_path_is_no_utf8_text_has_no_next_action() {
         let bytes = OsString::from_vec(b"/work/\xffrefunds".to_vec());
 
-        let written = rehearse(Path::new("/work/refunds"));
-        let unwritten = rehearse(Path::new(&bytes));
+        let written = test_and_dev(Path::new("/work/refunds"));
+        let unwritten = test_and_dev(Path::new(&bytes));
 
         assert_eq!(
-            written.map(|action| action.command),
-            Some("kinegraph test /work/refunds".to_owned())
+            written.map(|actions| actions.map(|action| action.command)),
+            Some([
+                "kinegraph test /work/refunds".to_owned(),
+                "kinegraph dev /work/refunds".to_owned()
+            ])
         );
         assert_eq!(unwritten, None);
     }

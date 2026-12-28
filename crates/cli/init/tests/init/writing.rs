@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `init` writes (project §3): the files of each language and nothing else, the names that `<name>` gives, the package's among them, what the build file names of the library, the lock file of the kind's namespace, and the result with its next action.
+//! What `init` writes (project §3): the files of each language and nothing else, the names that `<name>` gives, the package's among them, what the build file names of the library, the lock file of the kind's namespace, and the result with its next actions.
 
 use std::fs;
 
@@ -273,13 +273,13 @@ fn the_build_file_names_its_package_after_the_project() {
     }
 }
 
-/// The result's folder is the new folder as the system resolves it, though the start folder is reached through a link, and its one next action is `kinegraph test` of that folder, as one shell word.
+/// The result's folder is the new folder as the system resolves it, though the start folder is reached through a link, and its next actions are `kinegraph test`, then `kinegraph dev`, of that folder, as one shell word.
 ///
 /// Scenario: a folder `the start`, whose name holds a space, is reached through the link `linked`, and `init refunds` is run there.
 ///
 /// Expected behavior:
 /// - the result's `folder` is `the start/refunds` as the system resolves it, and no path through `linked`, carried as a line carries a path;
-/// - the next action is `kinegraph test '<folder>'`, the folder whole and in single quotes, with its description.
+/// - the next actions are `kinegraph test '<folder>'`, then `kinegraph dev '<folder>'`, the folder whole and in single quotes, each with its description.
 #[test]
 fn the_folder_is_the_new_folder_as_the_system_resolves_it() {
     let started = folder("tfitnfatsri");
@@ -297,9 +297,15 @@ fn the_folder_is_the_new_folder_as_the_system_resolves_it() {
         .collect();
     assert_eq!(
         commands,
-        [(
-            format!("kinegraph test '{resolved}'").as_str(),
-            "Rehearse the project's scenario against its document."
-        )]
+        [
+            (
+                format!("kinegraph test '{resolved}'").as_str(),
+                "Rehearse the project's scenario against its document."
+            ),
+            (
+                format!("kinegraph dev '{resolved}'").as_str(),
+                "Serve the project's folder on this machine while its author works on it."
+            )
+        ]
     );
 }
