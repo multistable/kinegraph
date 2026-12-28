@@ -72,7 +72,7 @@ pub struct Fitted {
     pub trigger: Name,
 }
 
-/// Holds `scenario` to its document, as `beside` hands it with its project's lock file (scenario §6, items 2 to 5), and returns the scenario with the revision that its document and the manifests of the kinds that it names make (deployments §1) and the trigger that its run starts from, or the refusal of the first item that it does not meet: item 2's one reason, or each thing that items 3 to 5 find.
+/// Holds `scenario` to its document, as `beside` hands it with the lock file of the document's own folder (scenario §6, items 2 to 5), and returns the scenario with the revision that its document and the manifests of the kinds that it names make (deployments §1) and the trigger that its run starts from, or the refusal of the first item that it does not meet: item 2's one reason, or each thing that items 3 to 5 find.
 ///
 /// # Errors
 ///

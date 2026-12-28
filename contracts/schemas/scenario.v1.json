@@ -17,7 +17,7 @@
     },
     "document": {
       "type": "string",
-      "description": "The path of the document that is rehearsed, from the scenario's own folder. It is checked beside its project's lock file (manifest §5)."
+      "description": "The path of the document that is rehearsed, from the scenario's own folder. It is checked beside the lock file of the document's own folder (manifest §5)."
     },
     "space": {
       "description": "The name that the source `space` reads (document §4). It is `rehearsal` where left out.",

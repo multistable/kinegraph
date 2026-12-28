@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The check of a workflow's files: a file's text parsed into one JSON value, with where each
-//! value in it is written, a document checked into its graph beside a project's lock file, and
-//! the lock file into its manifests; or refused with findings.
+//! value in it is written, a document checked into its graph beside the lock file of its own
+//! folder, and the lock file into its manifests; or refused with findings.
 //!
 //! The text is JSON as RFC 8259 writes it, and no more: no comment, no comma after the last
 //! item, no text in single quotes, no number in hexadecimal or with a plus sign, no control

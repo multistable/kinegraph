@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check of a document beside its project's lock file: its fields and their forms
+//! The check of a document beside the lock file of its own folder: its fields and their forms
 //! (document §7, 1), its kinds, and its structure, into a graph or refused with findings.
 
 use std::collections::BTreeMap;
