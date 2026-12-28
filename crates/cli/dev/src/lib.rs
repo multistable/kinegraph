@@ -20,5 +20,5 @@ mod watched;
 
 pub use described::{PATH, described, form};
 pub use read::{Read, folder, read};
-pub use served::{Developing, Ended, Refusal, Server, ServerEnded, Tell, Told, served};
+pub use served::{Developing, Ended, Refusal, Server, ServerEnded, Tell, served};
 pub use watched::{Watched, kind, unwatched, watched};

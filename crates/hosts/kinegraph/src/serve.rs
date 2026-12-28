@@ -73,7 +73,7 @@ pub(crate) const BOUNDS: Bounds = Bounds {
 pub(crate) const HELD: usize = 500;
 
 /// How long a server stopped by `SIGTERM` serves on while `/readyz` fails, so that whoever sends it calls learns to stop. With the bound on a drain's time, a stop ends within 15 s, half of what Kubernetes gives by default.
-pub(crate) const SERVING_ON: Duration = Duration::from_secs(5);
+const SERVING_ON: Duration = Duration::from_secs(5);
 
 /// A server that listens, and serves once it is asked to.
 pub(crate) struct Listening {

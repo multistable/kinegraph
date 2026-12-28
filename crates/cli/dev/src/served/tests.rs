@@ -20,7 +20,7 @@ use output::{Event, HEARTBEAT, LeafDescription, NoFile, ProgramRefusal};
 use serde_json::{Map, Value};
 use tokio::time::{sleep, timeout};
 
-use super::{Again, Dev, Ended, Pass, Server, ServerEnded, Step, Tell, Told, UNSAID};
+use super::{Again, Dev, Ended, Pass, Server, ServerEnded, Step, Tell, UNSAID};
 use crate::events::Making;
 use crate::programs::{GRACE, Programs, SPACE};
 use crate::record::tests::folder;
@@ -44,7 +44,7 @@ struct StandIn {
 }
 
 impl Server for StandIn {
-    fn stop(&mut self, _told: Told) {
+    fn stop(&mut self) {
         self.stopped = true;
         if let Some(waker) = self.waker.take() {
             waker.wake();

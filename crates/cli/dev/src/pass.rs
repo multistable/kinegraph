@@ -21,7 +21,7 @@ use std::task::{Context, Poll};
 use crate::programs::GRACE;
 use crate::ready::readied;
 use crate::record::{NoLook, Record, is_document, record};
-use crate::served::{Again, Call, Dev, Ended, Pass, Refusal, Server, Step, Tell, Told};
+use crate::served::{Again, Call, Dev, Ended, Pass, Refusal, Server, Step, Tell};
 
 impl<S: Server, T: Tell> Dev<'_, S, T> {
     /// Begins the first pass: all four, from how the files stand now. Where this first look cannot read the folder, the pass begins knowing nothing of how the files stood, so that the first look that reads the folder finds every file new: where that is the look after the making, the lock file is made once more, and where it is a later look, one more pass is made.
@@ -285,7 +285,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
                 Met::Problem(problem) => Ended::NotBegun(Refusal::Problem(problem)),
                 Met::Unnamed(unnamed) => Ended::Failed(unnamed.to_string()),
             };
-            return self.finish(finish, Told::Now);
+            return self.finish(finish);
         }
         let refused = self.making.refused(&met);
         unnamed(&met);
@@ -302,7 +302,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         };
         let said = format!("a step of dev was lost: {how}");
         if self.pass.first {
-            return self.finish(Ended::Failed(said), Told::Now);
+            return self.finish(Ended::Failed(said));
         }
         log::error!("{said}");
         self.through();
@@ -332,7 +332,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         } else {
             Ended::NotBegun(Refusal::Program(refusal))
         };
-        self.finish(finish, Told::Draining);
+        self.finish(finish);
     }
 
     /// Returns how the files under the folder stand; or why this look gives none: where the folder is no longer there, `dev` ends; where it was not read, that is said in `dev`'s log at `warn`, by the kind of the system's error alone, and the caller judges no change by this look and keeps how the files stood.
