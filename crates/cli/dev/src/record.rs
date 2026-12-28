@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
@@ -37,9 +37,14 @@ pub(crate) struct Record {
     files: BTreeMap<PathBuf, Stamp>,
 }
 
-/// That the project's folder is no longer there.
+/// Why a look at the project's folder gives no record, by which no change is judged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Gone;
+pub(crate) enum NoLook {
+    /// The folder is no longer there.
+    Gone,
+    /// The folder is there, and was not read, for the kind of the system's error that this holds, as [`cli_log::kind_of`] says it.
+    NotRead(&'static str),
+}
 
 /// What a look at the folder leaves out beside what every look does: the files of `dev`'s own store, by their paths as the system resolves them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,25 +95,29 @@ pub(crate) fn is_document(path: &Path) -> bool {
 
 /// Returns how the files under `folder`, a project's folder as the system resolves it, stand, but what `kept` and every look leave out.
 ///
+/// A folder under it that cannot be read is left out, with all that is under it, as is an entry whose own stamp cannot be read. One that stands so at two looks reads as no change between them; one that comes to stand so reads as its files deleted, and they come back once it is read again. Either way the documents are not touched, since a document stands in the project's folder itself ([`is_document`]): a pass that such a look begins deploys the documents that the folder holds.
+///
 /// # Errors
 ///
-/// [`Gone`] where the folder is no longer there.
-pub(crate) fn record(folder: &Path, kept: &Kept) -> Result<Record, Gone> {
+/// [`NoLook::Gone`] where the folder is no longer there; [`NoLook::NotRead`] where the folder itself, or the list of what it holds, cannot be read for any other cause, since every file would otherwise read as deleted.
+pub(crate) fn record(folder: &Path, kept: &Kept) -> Result<Record, NoLook> {
+    let not_read = |error: &io::Error| {
+        if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) {
+            NoLook::Gone
+        } else {
+            NoLook::NotRead(cli_log::kind_of(error))
+        }
+    };
     match fs::metadata(folder) {
         Ok(metadata) if metadata.is_dir() => {}
-        Ok(_) => return Err(Gone),
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            return Err(Gone);
-        }
-        Err(_) => return Ok(Record::default()),
+        Ok(_) => return Err(NoLook::Gone),
+        Err(error) => return Err(not_read(&error)),
     }
+    let mut listing = Some(fs::read_dir(folder).map_err(|error| not_read(&error))?);
     let ignored = ignored(folder);
     let mut files = BTreeMap::new();
-    let mut folders = vec![folder.to_owned()];
-    while let Some(within) = folders.pop() {
-        let Ok(entries) = fs::read_dir(&within) else {
-            continue;
-        };
+    let mut folders = Vec::new();
+    while let Some(entries) = listing.take() {
         for entry in entries.flatten() {
             let path = entry.path();
             let Ok(under) = path.strip_prefix(folder) else {
@@ -127,6 +136,7 @@ pub(crate) fn record(folder: &Path, kept: &Kept) -> Result<Record, Gone> {
                 files.insert(under.to_owned(), stamp(&metadata));
             }
         }
+        listing = std::iter::from_fn(|| folders.pop()).find_map(|within| fs::read_dir(within).ok());
     }
     Ok(Record { files })
 }
@@ -164,3 +174,6 @@ fn stamp(metadata: &fs::Metadata) -> Stamp {
         length: metadata.size(),
     }
 }
+
+#[cfg(test)]
+mod tests;
