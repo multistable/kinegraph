@@ -21,14 +21,14 @@ fn reasons(leaf: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Each leaf of releases states its effect, its permission, its trust, its time, its result and its reasons, and each of its examples asks the server in development about the space `shop`.
+/// Each leaf of releases states its effect, its permission, its trust, its time, its result and its reasons, and each of its examples asks the server in development about the space `dev`, which `dev` deploys to.
 ///
 /// Scenario: the description of each of `releases plan`, `releases deploy` and `releases deployment` is written as `describe` writes it.
 ///
 /// Expected behavior:
 /// - `releases plan` reads, needs `plan`, states no trust of its own, so its result is trusted, finishes within 180 seconds and states `results.v1.json#/$defs/PlanResult`; `releases deploy` writes, needs `deploy`, and the same but `DeployResult`; `releases deployment` reads, needs `read`, is untrusted, finishes within 90 and states `DeploymentResult`;
 /// - the reasons of `releases plan` and `releases deploy` end with `no_file`, `read_refused`, `file_unreadable`, `document_refused`, `scenario_refused`, `not_passed`, `write_refused`, then the server's, `deployment_refused` among them; those of `releases deployment` hold none of the six of the folder and no `deployment_refused`;
-/// - every example ends with `--server http://127.0.0.1:5463 --space shop`.
+/// - every example ends with `--server http://127.0.0.1:5463 --space dev`.
 #[test]
 fn each_leaf_states_what_it_does_and_needs() {
     let described =
@@ -97,7 +97,7 @@ fn each_leaf_states_what_it_does_and_needs() {
         for example in leaf["examples"].as_array().unwrap() {
             let example = example.as_str().unwrap();
             assert!(
-                example.ends_with(" --server http://127.0.0.1:5463 --space shop"),
+                example.ends_with(" --server http://127.0.0.1:5463 --space dev"),
                 "{example}"
             );
         }

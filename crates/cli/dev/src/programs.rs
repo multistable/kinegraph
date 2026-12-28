@@ -31,8 +31,8 @@ use crate::lines::{Line, Lines};
 /// How long `dev` waits for a program that it asked to end before it ends it outright (project §5).
 pub(crate) const GRACE: Duration = Duration::from_secs(10);
 
-/// The space that `dev` deploys to, and that its workers work in (project §5).
-pub(crate) const SPACE: &str = "dev";
+/// The space that `dev` deploys to, and that its workers work in (project §5): the space of development, of which the examples of a leaf that asks a server ask too.
+pub(crate) const SPACE: &str = cli_client::DEVELOPMENT_SPACE;
 
 /// What a program, once it is begun, ends as.
 type Exit = Pin<Box<dyn Future<Output = io::Result<ExitStatus>>>>;

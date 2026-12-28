@@ -15,17 +15,16 @@ workspace = true
 # `cli-project` reads the project file and builds what starts a worker's program; `cli-graphs`
 # makes the lock file as `kinds lock` does and checks the folder as `check` does;
 # `cli-releases` states the deployment as `releases deploy` does, and judges a plan;
-# `cli-client` makes the calls of the server that `dev` started, as the development identity;
+# `cli-client` makes the calls of the server that `dev` started, as the development identity,
+# and names the space `dev`;
 # `cli-runtime` judges the one folder, makes the lines whose `error` and `fix` a `refused`
 # event holds, and writes the words of a next action; `cli-log` says the kind of an error
 # that the system gave, and `log` is the facade that `dev`'s log is said through. `output` states the description and
-# the events; `access` names the space `dev`; `exchange` the variables that tell a worker its
-# server and its space. `notify` gives word that a file changed, `ignore` reads the folder's
+# the events; `exchange` the variables that tell a worker its server and its space. `notify` gives word that a file changed, `ignore` reads the folder's
 # `.gitignore`, and `nix` signals each worker's group of programs. Of tokio, beside the
 # workspace's: `process`, which starts and awaits the workers' programs, and `io-util`, which
 # reads their lines.
 [dependencies]
-access.workspace = true
 cli-client.workspace = true
 cli-graphs.workspace = true
 cli-log.workspace = true

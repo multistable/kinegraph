@@ -1410,7 +1410,6 @@ name = "kinegraph-cli-dev"
 version = "0.1.0-alpha.0"
 dependencies = [
  "ignore",
- "kinegraph-access",
  "kinegraph-cli-client",
  "kinegraph-cli-graphs",
  "kinegraph-cli-log",

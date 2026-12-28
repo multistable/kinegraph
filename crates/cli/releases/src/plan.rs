@@ -147,7 +147,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_folder_whose_path_is_no_utf8_text_has_no_next_action() {
-        let asking = " --server http://127.0.0.1:5463 --space shop";
+        let asking = " --server http://127.0.0.1:5463 --space dev";
         let bytes = OsString::from_vec(b"/work/\xffrefunds".to_vec());
 
         let written = deploy(Path::new("/work/refunds"), " --prune", asking);
