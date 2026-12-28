@@ -34,7 +34,7 @@ pub(crate) struct Woken {
 /// The word of the watcher's error that the system's limit on what one user watches is reached: `dev`'s own, in the form of [`cli_log::KINDS`]' words, which name the system's own kinds alone. The watcher gives it as it watches the folder, where the folder and those under it are more than the limit lets it watch, and later as a word's error, where a folder that comes past the limit cannot be watched.
 const WATCH_LIMIT: &str = "watch_limit_reached";
 
-/// Returns the word of the kind of the watcher's `error`: [`WATCH_LIMIT`] where the system's limit on what one user watches is reached; otherwise that of the system's error that it holds, as [`cli_log::kind_of`] says it, or [`cli_log::OTHER`].
+/// Returns the word of the kind of the watcher's `error`: `watch_limit_reached` where the system's limit on what one user watches is reached; otherwise that of the system's error that it holds, as [`cli_log::kind_of`] says it, or [`cli_log::OTHER`].
 #[must_use]
 pub fn kind(error: &notify::Error) -> &'static str {
     match &error.kind {
