@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The one activity of a worker for the Temporal runner: each job of its queues, done (temporal §5).
+"""The activities of a worker for the Temporal runner: each kind's jobs, done (temporal §5).
 
-Temporal's library hands the activity every job of the queues that the worker asks on, whatever its
-type, and the activity looks the kind up itself, by the type, which is the kind as a node writes
-it. Its one argument is the job as worker §2 writes it, without `deadline`, which the activity
-reads from Temporal: the instant at which the attempt started, and its `timeout_seconds`. What
-the work gives crosses as temporal §5 writes it: a result as the activity's result, and a
-failure as an application failure of Temporal's, written whole by this module.
+The worker names to Temporal's library one activity for each kind and version that it carries,
+whose type is the kind as a node writes it, such as `shop.refund@1`, and none that takes any
+type: Temporal's library fails at once a job of any other type that reaches the worker, as an
+application failure of the type `NotFoundError`, which the runner settles as `attempt.no_worker`.
+An activity's one argument is the job as worker §2 writes it, without `deadline`, which the
+activity reads from Temporal: the instant at which the attempt started, and its
+`timeout_seconds`. Every argument reaches the activity as it crossed, however many there are,
+since the worker's client hands Temporal's library no value read (`RAW`). What the work gives
+crosses as temporal §5 writes it: a result as the activity's result, and a failure as an
+application failure of Temporal's, written whole by this module.
 """
 
 import asyncio
@@ -23,11 +27,12 @@ from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationEr
 from temporalio.api.common.v1 import Payload
 from temporalio.api.failure.v1 import ApplicationFailureInfo, Failure
 from temporalio.common import RawValue
+from temporalio.converter import DataConverter, DefaultPayloadConverter
 from temporalio.exceptions import FailureError
 
 from kinegraph.formats.runs.calls import EffectJob, SettleFailure
 from kinegraph.sdk import carried as kinds
-from kinegraph.sdk.carried import Carried, named, not_carried
+from kinegraph.sdk.carried import Carried, named
 from kinegraph.sdk.secret import NotInForm
 
 # What the worker says of a job that it cannot read, and of work that a stop cancels.
@@ -88,18 +93,43 @@ _SETTLED = TypeAdapter(_Result | _Failed)
 _OBJECT = TypeAdapter(dict[str, JsonValue])
 
 
-def options(
-    queue: str, activity: Callable[[Sequence[RawValue]], Awaitable[RawValue]], max_jobs: int
-) -> "Options":
+class _Raw(DefaultPayloadConverter):
+    """Temporal's own payload converter, but that it hands each value that it is handed raw."""
+
+    def from_payloads(
+        self,
+        payloads: Sequence[Payload],
+        type_hints: list[type] | None = None,  # noqa: ARG002 -- every payload is handed raw
+    ) -> list[RawValue]:
+        """Returns each payload as it crossed, whatever type it is hinted as, and reads none."""
+        return [RawValue(payload) for payload in payloads]
+
+
+RAW = DataConverter(payload_converter_class=_Raw)
+"""What the worker's client is connected with, so that Temporal's library reads no value.
+
+An activity takes its arguments as they crossed, however many there are, and the worker reads its
+job itself (temporal §5, §10): Temporal's library, left to its own converter, reads the arguments
+of an activity that names its type, and fails one whose arguments it cannot read, or whose count
+its parameters do not take, before the activity starts. What the worker gives back is a
+`RawValue`, which Temporal's own converter writes as it is.
+"""
+
+# An activity of the worker: it takes the job's arguments as they crossed, and gives a value.
+Activity = Callable[..., Awaitable[RawValue]]
+
+
+def options(queue: str, activities: Sequence[Activity], max_jobs: int) -> "Options":
     """Returns what Temporal's worker for one queue is made with, beside its client.
 
-    It holds `max_jobs` attempts at once, sends a heartbeat as often as the worker beats, and
-    cancels the work of each attempt at once where it stops, as a worker over HTTP does.
+    It names the activities given, holds `max_jobs` attempts at once, sends a heartbeat as often
+    as the worker beats, and cancels the work of each attempt at once where it stops, as a worker
+    over HTTP does.
     """
     beat = timedelta(seconds=kinds.BEAT_SECONDS)
     return Options(
         task_queue=queue,
-        activities=[activity],
+        activities=activities,
         max_concurrent_activities=max_jobs,
         max_heartbeat_throttle_interval=beat,
         default_heartbeat_throttle_interval=beat,
@@ -111,33 +141,36 @@ class Options(TypedDict):
     """What Temporal's worker for one queue is made with, beside its client, by `options`."""
 
     task_queue: str
-    activities: Sequence[Callable[[Sequence[RawValue]], Awaitable[RawValue]]]
+    activities: Sequence[Activity]
     max_concurrent_activities: int
     max_heartbeat_throttle_interval: timedelta
     default_heartbeat_throttle_interval: timedelta
     graceful_shutdown_timeout: timedelta
 
 
-def carrying(
-    carried: Sequence[Carried], secrets: Path | None
-) -> Callable[[Sequence[RawValue]], Awaitable[RawValue]]:
-    """Returns the activity that does each job of the kinds carried, with the folder of secrets.
+def carrying(carried: Sequence[Carried], secrets: Path | None) -> list[Activity]:
+    """Returns an activity for each kind and version carried, in their order, with the secrets.
 
-    A job of a kind that it does not carry, and one that it cannot read, is said in its log by
-    the ids of Temporal's that name its attempt, and is given nothing back, with no heartbeat:
-    the attempt ends as one that nobody settles ends (worker §4), and the worker goes on.
+    Each is named to Temporal's library as a node writes its kind, such as `shop.refund@1`, and
+    does the jobs of that type alone; none takes any other type (temporal §5). A job that an
+    activity cannot read is said in its log by the ids of Temporal's that name its attempt, and
+    is given nothing back, with no heartbeat: the attempt ends as one that nobody settles ends
+    (worker §4), and the worker goes on.
     """
-    by_kind = {f"{handler.kind}@{handler.version}": handler for handler in carried}
+    return [_activity(handler, secrets) for handler in carried]
 
-    @temporalio.activity.defn(dynamic=True)
-    async def attempted(given: Sequence[RawValue]) -> RawValue:
-        """Does one attempt at a job of a kind carried, and gives what crosses of it."""
+
+def _activity(handler: Carried, secrets: Path | None) -> Activity:
+    """Returns the activity that does the jobs of one kind and version, named as a node writes it.
+
+    Its type is the kind and version as a node writes them, such as `shop.refund@1`.
+    """
+
+    @temporalio.activity.defn(name=f"{handler.kind}@{handler.version}")
+    async def attempted(*given: RawValue) -> RawValue:
+        """Does one attempt at a job of the kind, and gives what crosses of it."""
         info = temporalio.activity.info()
         attempt = f"activity `{info.activity_id}`, program `{info.workflow_id}`"
-        handler = by_kind.get(info.activity_type)
-        if handler is None:
-            not_carried(attempt)
-            temporalio.activity.raise_complete_async()
         job = _job(given, info)
         if job is None:
             _unread(attempt)

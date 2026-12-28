@@ -35,7 +35,7 @@ engine_error_types! {
     AttemptLost = "attempt.lost",
     /// The attempt had not ended by its deadline (errors §3.1).
     AttemptTimedOut = "attempt.timed_out",
-    /// No worker was handed the attempt in its `timeout_seconds` (errors §3.1).
+    /// No worker that carries its kind and version was handed the attempt in its `timeout_seconds`; or, under the Temporal runner, a worker that does not carry them was handed it, and Temporal's library failed it (errors §3.1).
     AttemptNoWorker = "attempt.no_worker",
     /// The kind is mounted under a runner that is not the server's (errors §3.1).
     AttemptNoRunner = "attempt.no_runner",

@@ -232,7 +232,7 @@ fn a_made_failure_is_read_through_the_one_function_that_judges_it() {
 
 /// Each failure past a limit is the engine's, of its error type, with its message, no details, and another attempt allowed.
 ///
-/// Scenario: the failures that the engine makes of an attempt that no worker was handed, that went 90 seconds with no beat, and that had not ended by its deadline.
+/// Scenario: the failures that the engine makes of an attempt that no worker that carries its kind and version was handed, that went 90 seconds with no beat, and that had not ended by its deadline.
 ///
 /// Expected behavior:
 /// - they are of `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`;
@@ -245,7 +245,7 @@ fn each_failure_past_a_limit_is_the_engine_s_of_its_error_type() {
         (
             LimitFailure::NoWorker,
             "attempt.no_worker",
-            "No worker was handed the attempt in its `timeout_seconds`.",
+            "No worker that carries the attempt's kind and version was handed it.",
         ),
         (
             LimitFailure::Lost,

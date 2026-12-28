@@ -19,23 +19,24 @@ from shop import EXAMPLES, ORDER, Order, Slip, quits
 from temporal import (
     DEADLINE,
     NAMED_BY_TEMPORAL,
-    Activity,
+    Attempt,
     CompletedAsyncError,
     activity,
     argument,
     attempted,
+    named,
     value,
 )
 from temporalio.activity import ActivityCancellationDetails
 from temporalio.api.common.v1 import Payload
 from temporalio.common import RawValue
-from temporalio.exceptions import FailureError
+from temporalio.exceptions import ApplicationError, FailureError
 
 from kinegraph import Job, effect
 from kinegraph.formats.runs.calls import EffectJob
 from kinegraph.sdk import carried
 from kinegraph.sdk.temporal import activity as temporal_activity
-from kinegraph.sdk.temporal.activity import carrying, options
+from kinegraph.sdk.temporal.activity import RAW, carrying, options
 
 # Set when the work of `shop.wait@1` has started, for the attempt that the test runs last, and
 # each time that work is cancelled.
@@ -65,6 +66,19 @@ async def beats(job: Job, config: Order) -> Slip:
     """End at the third heartbeat."""
     await THIRD[-1].wait()
     return Slip(slip_id=job.key + config.order_id)
+
+
+@effect("shop.beat@2", examples=EXAMPLES)
+async def beats_again(job: Job, config: Order) -> Slip:
+    """End at once, as the second version of `shop.beat`."""
+    return Slip(slip_id=job.key + config.order_id)
+
+
+@effect("shop.lost@1", examples=EXAMPLES)
+async def lost(job: Job, config: Order) -> Slip:
+    """Raise Temporal's own error of the type with which its library fails an unnamed type."""
+    why = f"{job.key}{config.order_id} is not registered on this worker"
+    raise ApplicationError(why, type="NotFoundError")
 
 
 class Recorded:
@@ -112,7 +126,7 @@ class Paced:
 
 
 def cancelled(
-    made: Activity, details: ActivityCancellationDetails, *, stop: bool
+    made: Attempt, details: ActivityCancellationDetails, *, stop: bool
 ) -> tuple[object, list[bool]]:
     """Returns what the activity ends with where its work, of `shop.wait@1`, is cancelled.
 
@@ -120,12 +134,12 @@ def cancelled(
     end only where the activity waited for it. Where `stop` holds, the worker stops first, as
     Temporal's library tells an activity of it before it cancels it.
     """
-    done = carrying([waits], None)
+    [done] = carrying([waits], None)
 
     async def run() -> tuple[object, list[bool]]:
         WAITING.append(asyncio.Event())
         running = asyncio.ensure_future(
-            made.environment.run(done, [argument(job("k1", "shop.wait@1"))])
+            made.environment.run(done, argument(job("k1", "shop.wait@1")))
         )
         await WAITING[-1].wait()
         if stop:
@@ -177,31 +191,58 @@ def test_the_job_is_read_with_the_deadline_that_temporal_keeps(
     assert recorded.handed == [(handed, None)]
 
 
-@pytest.mark.parametrize("kind", ["shop.other@1", "shop.order@2"])
-def test_a_job_of_a_kind_not_carried_is_given_nothing_back_and_said(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, kind: str
-) -> None:
-    """A job of a kind that the worker does not carry is given nothing back for, and said.
+def test_the_worker_names_one_type_for_each_kind_and_version_that_it_carries() -> None:
+    """The worker names to Temporal's library one type for each kind and version carried.
 
-    Scenario: a worker that carries `shop.order@1` is handed a job of another kind, or of
-    another version of its kind.
+    Scenario: the activities of a worker that carries `shop.beat@1`, `shop.beat@2`, `shop.order@1`
+    and `shop.wait@1` are made, and the type that Temporal's library names each by is read.
 
     Expected behavior:
-    - the activity gives nothing back, through Temporal's library, and sends no heartbeat;
-    - it says so, naming the attempt by Temporal's ids alone.
+    - there is one activity for each kind and version, in their order, each named as a node
+      writes the kind, and none that takes any type (temporal §5).
     """
-    made = activity(monkeypatch, kind)
+    activities = carrying([beats, beats_again, ORDER, waits], None)
 
-    with pytest.raises(CompletedAsyncError):
-        attempted(made, [ORDER], argument(job("k1", kind)))
-
-    assert (made.beats, made.completed) == ([], 1)
-    assert [record.getMessage() for record in caplog.records] == [
-        (
-            f"the job of the attempt at {NAMED_BY_TEMPORAL} is of a kind that the worker does "
-            "not carry: it gives nothing back for the attempt"
-        )
+    assert [named(each) for each in activities] == [
+        "shop.beat@1",
+        "shop.beat@2",
+        "shop.order@1",
+        "shop.wait@1",
     ]
+
+
+@pytest.mark.parametrize(
+    ("given", "hints"),
+    [
+        pytest.param((), None, id="none"),
+        pytest.param((b"json/plain", b"{"), None, id="cut"),
+        pytest.param((b"binary/plain", b"1"), None, id="binary"),
+        pytest.param((b"json/plain", b'{"a": 1, "a": 2}'), [RawValue], id="hinted"),
+        pytest.param((b"json/plain", b"{}", b"json/plain", b"[]"), None, id="two"),
+    ],
+)
+def test_the_worker_s_client_hands_every_argument_as_it_crossed(
+    given: tuple[bytes, ...], hints: list[type] | None
+) -> None:
+    """The client that the worker connects with hands each argument raw, however many there are.
+
+    Scenario: Temporal's library decodes, with the worker's converter, as it decodes the
+    arguments of an activity whose parameters name no type: no argument, one that is cut, one of
+    another encoding, and two; and one that names a key twice, hinted as raw.
+
+    Expected behavior:
+    - each argument comes as it crossed, as a raw value of its payload, in its order, and none
+      is read, so that the activity reads its job itself (temporal §5, §10).
+    """
+    payloads = [
+        Payload(metadata={"encoding": encoding}, data=data)
+        for encoding, data in zip(given[::2], given[1::2], strict=True)
+    ]
+
+    decoded = asyncio.run(RAW.decode(payloads, type_hints=hints))
+
+    assert [each.payload for each in decoded] == payloads
+    assert all(isinstance(each, RawValue) for each in decoded)
 
 
 @pytest.mark.parametrize(
@@ -227,7 +268,7 @@ def test_a_job_that_cannot_be_read_is_given_nothing_back_and_the_worker_goes_on(
     given: tuple[RawValue, ...],
     timeout: float | None,
 ) -> None:
-    """A job that the worker cannot read is to it one of a kind not carried (temporal §5).
+    """A job that cannot be read is said, given nothing back, and the worker goes on (temporal §5).
 
     Scenario: a worker that carries `shop.order@1` is handed what is no job of worker §2: no
     argument or two, one of another encoding, text that is no JSON or no object, an object
@@ -241,14 +282,12 @@ def test_a_job_that_cannot_be_read_is_given_nothing_back_and_the_worker_goes_on(
     - it gives the second its result.
     """
     made = activity(monkeypatch, timeout=timeout)
-    done = carrying([ORDER], None)
+    [done] = carrying([ORDER], None)
 
     async def run() -> tuple[object, RawValue]:
-        first = await asyncio.gather(
-            made.environment.run(done, list(given)), return_exceptions=True
-        )
+        first = await asyncio.gather(made.environment.run(done, *given), return_exceptions=True)
         made.environment.info = activity(monkeypatch).environment.info
-        return first[0], await made.environment.run(done, [argument(job("k2"))])
+        return first[0], await made.environment.run(done, argument(job("k2")))
 
     first, second = asyncio.run(run())
 
@@ -387,25 +426,51 @@ def test_work_cancelled_where_nobody_asked_fails_its_attempt_as_crashed(
     assert not proto.application_failure_info.non_retryable
 
 
+def test_a_handler_that_raises_temporal_s_not_found_error_crashes_its_attempt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A handler that raises a failure of the type `NotFoundError` crashes its attempt.
+
+    Scenario: a worker that carries `shop.lost@1`, whose handler raises Temporal's own
+    `ApplicationError` of the type `NotFoundError`, with which Temporal's library fails a type
+    that its worker does not name, is handed a job of it.
+
+    Expected behavior:
+    - the activity fails as `attempt.crashed`, which another attempt may mend, written whole by
+      the worker, and Temporal's error does not cross as it was raised (temporal §5).
+    """
+    made = activity(monkeypatch, "shop.lost@1")
+
+    with pytest.raises(FailureError) as failed:
+        attempted(made, [lost], argument(job("k1", "shop.lost@1")))
+
+    assert not isinstance(failed.value, ApplicationError)
+    proto = failed.value.failure
+    assert proto is not None
+    assert proto.application_failure_info.type == "attempt.crashed"
+    assert not proto.application_failure_info.non_retryable
+
+
 def test_temporal_s_worker_is_made_at_the_pace_of_a_beat_and_with_no_grace() -> None:
     """Temporal's worker for a queue holds the slots, beats at the worker's pace, and waits not.
 
-    Scenario: the options of Temporal's worker are read for a queue and three slots.
+    Scenario: the options of Temporal's worker are read for a queue, the activities of a worker
+    that carries `shop.order@1` and `shop.wait@1`, and three slots.
 
     Expected behavior:
-    - it asks on the queue, with the one activity and three slots at once;
+    - it asks on the queue, with those activities and three slots at once;
     - its library sends a heartbeat at least as often as the worker beats, where the activity
       has a heartbeat's time and where it has none;
     - at a stop it cancels the work of each attempt at once.
     """
-    done = carrying([ORDER], None)
+    done = carrying([ORDER, waits], None)
 
     made = options("shop", done, 3)
 
     pace = timedelta(seconds=10)
     assert made == {
         "task_queue": "shop",
-        "activities": [done],
+        "activities": done,
         "max_concurrent_activities": 3,
         "max_heartbeat_throttle_interval": pace,
         "default_heartbeat_throttle_interval": pace,
