@@ -8,6 +8,8 @@ mod file;
 #[cfg(test)]
 mod given;
 #[cfg(test)]
+mod in_project;
+#[cfg(test)]
 mod layers;
 #[cfg(test)]
 mod rules;
