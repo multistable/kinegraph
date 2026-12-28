@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `init` writes (project §3): the files of each language and nothing else, the names that `<name>` gives, what the build file names of the library, the lock file of the kind's namespace, and the result with its next action.
+//! What `init` writes (project §3): the files of each language and nothing else, the names that `<name>` gives, the package's among them, what the build file names of the library, the lock file of the kind's namespace, and the result with its next action.
 
 use std::fs;
 
@@ -236,6 +236,40 @@ fn the_build_file_names_the_library_at_the_programs_version_exactly_and_not_wher
         ] {
             assert!(!text.contains(word), "{file} {word}");
         }
+    }
+}
+
+/// The build file names its package after the project, `<name>-worker`, in each language, so that two projects that one machine builds into one folder are two packages.
+///
+/// Scenario: `init refunds` and `init order-refunds` are run, each in Python and in Rust, each in a folder of its own.
+///
+/// Expected behavior:
+/// - `pyproject.toml` opens `[project]` with `name = "refunds-worker"`, and `name = "order-refunds-worker"`, as the name was written;
+/// - `Cargo.toml` opens `[package]` with the same two names.
+#[test]
+fn the_build_file_names_its_package_after_the_project() {
+    let started = folder("tbfnipatp");
+
+    for name in ["refunds", "order-refunds"] {
+        let named = |language: &str| {
+            let at = started.join(language).join(name);
+            fs::create_dir_all(&at).unwrap();
+            let rust = language == "rust";
+            initialized(&json!({"name": name, "rust": rust}), &at).unwrap();
+            at.join(name)
+        };
+        let python = fs::read_to_string(named("python").join("pyproject.toml")).unwrap();
+        let cargo = fs::read_to_string(named("rust").join("Cargo.toml")).unwrap();
+
+        let package = format!("name = \"{name}-worker\"\n");
+        assert!(
+            python.starts_with(&format!("[project]\n{package}")),
+            "{python}"
+        );
+        assert!(
+            cargo.starts_with(&format!("[package]\n{package}")),
+            "{cargo}"
+        );
     }
 }
 

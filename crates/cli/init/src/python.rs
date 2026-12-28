@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `init` writes of a project in Python (project §3): the project file, the worker's program, the file by which uv builds and starts it, the lock file that the program gives, and `.gitignore`. Each text holds `<namespace>`, the kind's namespace, and `<version>`, the program's version as Python spells it, where it names them.
+//! What `init` writes of a project in Python (project §3): the project file, the worker's program, the file by which uv builds and starts it, the lock file that the program gives, and `.gitignore`. Each text holds `<name>`, the name that `init` was given, `<namespace>`, the kind's namespace, and `<version>`, the program's version as Python spells it, where it names them.
 
 /// The project file: uv starts the worker's program, and hands it every word after its own.
 pub(crate) const PROJECT_FILE: &str = r#"project = 1
@@ -49,9 +49,9 @@ if __name__ == "__main__":
     Worker([greet]).run()
 "#;
 
-/// The file by which uv builds and starts the program: it names the library at the program's version, exactly, and says nothing of where it is found. It states no build system, so uv builds no package of the project.
+/// The file by which uv builds and starts the program: it names its project `<name>-worker`, as the build file of a project in Rust names its package; it names the library at the program's version, exactly, and says nothing of where it is found. It states no build system, so uv builds no package of the project.
 pub(crate) const BUILD_FILE: &str = r#"[project]
-name = "worker"
+name = "<name>-worker"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["kinegraph==<version>"]

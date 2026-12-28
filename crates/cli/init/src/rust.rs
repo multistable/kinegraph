@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `init` writes of a project in Rust (project §3): the project file, the worker's program, the file by which Cargo builds and starts it, the lock file that the program gives, and `.gitignore`. Each text holds `<namespace>`, the kind's namespace, and `<version>`, the program's version, where it names them.
+//! What `init` writes of a project in Rust (project §3): the project file, the worker's program, the file by which Cargo builds and starts it, the lock file that the program gives, and `.gitignore`. Each text holds `<name>`, the name that `init` was given, `<namespace>`, the kind's namespace, and `<version>`, the program's version, where it names them.
 
 /// The project file: Cargo starts the worker's program, and hands it every word after `--`.
 pub(crate) const PROJECT_FILE: &str = r#"project = 1
@@ -61,9 +61,9 @@ async fn main() -> ExitCode {
 }
 "#;
 
-/// The file by which Cargo builds and starts the program: it names the library at the program's version, exactly, and says nothing of where it is found; the other libraries by their major version, with the features that the code uses.
+/// The file by which Cargo builds and starts the program: it names its package `<name>-worker`, so that Cargo keeps two projects apart where it builds both into one folder; it names the library at the program's version, exactly, and says nothing of where it is found; the other libraries by their major version, with the features that the code uses.
 pub(crate) const BUILD_FILE: &str = r#"[package]
-name = "worker"
+name = "<name>-worker"
 version = "0.1.0"
 edition = "2024"
 
