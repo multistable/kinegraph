@@ -32,7 +32,7 @@ impl LeafResult for StartReply {
     const SCHEMA: &'static str = "start.v1.json#/$defs/StartReply";
 }
 
-/// What `runs read` gives: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`, not by their members, since a later build's reply may hold `counts` too.
+/// What `runs read` and `runs wait` give: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`, not by their members, since a later build's reply may hold `counts` too.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum ReadResult {
