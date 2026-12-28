@@ -84,6 +84,9 @@ mod walked;
 #[cfg(test)]
 #[path = "authoring/words.rs"]
 mod words;
+#[cfg(test)]
+#[path = "authoring/workers_programs.rs"]
+mod workers_programs;
 
 use std::process::{Command, Output};
 
