@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 /// The leaf's path.
 pub const PATH: &str = "dev";
 
-/// The program's own reasons that `dev` meets, in the order in which it meets them.
+/// The program's own reasons that `dev` meets.
 const MEETS: [ProgramReason; 17] = [
     ProgramReason::UnknownOption,
     ProgramReason::InvalidVariable,
