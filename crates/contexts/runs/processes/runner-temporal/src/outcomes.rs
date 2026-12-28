@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the runner takes of Temporal's outcome of an activity (Temporal runner §5, §10, worker §3), as the runner's own plain values: how the attempt settled, as `attempt_settled` carries it. A result or a failure is what the worker gave, which the machine judges; a limit of Temporal's that ran out is a failure that the engine made; and an outcome that the runner cannot read is the failure that the engine makes of its attempt, a result as `result.violated` and a failure as `failure.violated`, each with the violation that says what was not read ([`taken`]).
+//! What the runner takes of Temporal's outcome of an activity (Temporal runner §5, §10, worker §3), as the runner's own plain values: how the attempt settled, as `attempt_settled` carries it. A result or a failure is what the worker gave, which the machine judges; the failure with which Temporal's library fails a job of a type that its worker does not name is `attempt.no_worker`, which the engine makes; a limit of Temporal's that ran out is a failure that the engine made; and an outcome that the runner cannot read is the failure that the engine makes of its attempt, a result as `result.violated` and a failure as `failure.violated`, each with the violation that says what was not read ([`taken`]).
 
 use std::time::Duration;
 
@@ -101,7 +101,10 @@ impl Timeout {
     }
 }
 
-/// Returns what is read of Temporal's outcome of an activity, `outcome`, as how its attempt settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; and of a limit that ran out, the failure that the engine makes.
+/// The type of the application failure with which Temporal's library fails at once an activity whose type its worker does not name, in Rust and in Python alike. It is no error type (errors §2), so no kind's code gives it, and the runner settles the attempt as `attempt.no_worker`, by the type alone (Temporal runner §5).
+const NOT_NAMED: &str = "NotFoundError";
+
+/// Returns what is read of Temporal's outcome of an activity, `outcome`, as how its attempt settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; of an application failure whose type is exactly the one with which Temporal's library fails a job of a type that its worker does not name, whatever its message, its details and its mark, the failure that the engine makes where no worker that carries the kind and version was handed the attempt, `attempt.no_worker`; and of a limit that ran out, the failure that the engine makes.
 ///
 /// # Errors
 ///
@@ -109,6 +112,9 @@ impl Timeout {
 pub fn read(outcome: &Outcome) -> Result<Settled, Unread> {
     Ok(match outcome {
         Outcome::Completed(result) => Settled::Given(Settlement::Result(one_value(result)?)),
+        Outcome::Failed(failure) if failure.failure_type == NOT_NAMED => {
+            Settled::Made(LimitFailure::NoWorker.made())
+        }
         Outcome::Failed(failure) => Settled::Given(Settlement::Failure(failure.failure()?)),
         Outcome::TimedOut(timeout) => Settled::Made(timeout.failure().made()),
     })
