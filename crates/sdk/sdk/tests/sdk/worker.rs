@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::aids::built::example;
-use crate::aids::desk::{Desk, PROBLEM, answered, raw, unavailable};
+use crate::aids::desk::{Desk, PROBLEM, answered, problem, unavailable};
 use crate::aids::given::{NAMED, job};
 use crate::aids::held::locks;
 
@@ -217,17 +217,21 @@ fn a_signal_stops_the_worker_which_cancels_its_work_and_settles_nothing() {
 
 /// A stop that arrives while a refused `take` waits to be asked again ends the wait.
 ///
-/// Scenario: the example program's `take` gets no reply, and the program is sent `SIGTERM` once it has said that it waits a second to ask again.
+/// Scenario: the example program's `take` is refused as `keys_unavailable`, with a `Retry-After` of an hour, far longer than the test waits for the program to end, and the program is sent `SIGTERM` once it has said that it waits that hour to ask again.
 ///
 /// Expected behavior:
-/// - the program ends with status 0;
-/// - the `take` is not asked again, and the worker says that it waits.
+/// - the program ends with status 0, within the test's wait, so the stop ended the wait and the program did not sleep it out;
+/// - the `take` is not asked again, and the worker says that it waits the hour.
 #[test]
 fn a_signal_stops_a_worker_whose_take_waits_to_be_asked_again() {
     let desk = Desk::serving(None);
-    desk.reply_to("take", raw(b""));
+    let keys = problem(503, "transient", "keys_unavailable", &json!({})).unwrap();
+    desk.reply_to(
+        "take",
+        answered(503, &keys, &[PROBLEM, ("Retry-After", "3600")]),
+    );
 
-    let waits = "`take` is refused as `server_unreachable`: asking again after 1.0 seconds, and again until it is answered";
+    let waits = "`take` is refused as `keys_unavailable`: asking again after 3600 seconds, and again until it is answered";
 
     let gave = stopped(&desk, "TERM", 1, Some(waits));
 
