@@ -265,11 +265,41 @@
         },
         {
           "type": "string",
+          "const": "checked",
+          "description": "Of `dev`: the check of a change is done."
+        },
+        {
+          "type": "string",
+          "const": "deployed",
+          "description": "Of `dev`: a deployment is made."
+        },
+        {
+          "type": "string",
+          "const": "reloaded",
+          "description": "Of `dev`: the workers' programs that a change ended are started."
+        },
+        {
+          "type": "string",
+          "const": "refused",
+          "description": "Of `dev`: a step of a change is refused, otherwise than for a finding."
+        },
+        {
+          "type": "string",
+          "const": "worker",
+          "description": "Of `dev`: a worker's program ended by itself, or could not be started."
+        },
+        {
+          "type": "string",
+          "const": "said",
+          "description": "Of `dev`: a worker's program wrote a line."
+        },
+        {
+          "type": "string",
           "const": "end",
           "description": "The last event: how the leaf ended."
         }
       ],
-      "description": "The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the page lists the events: `ready`, `heartbeat`, `end`."
+      "description": "The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the pages list the events: `ready`, `heartbeat`, then `dev`'s in the order of project §5's table, then `end`."
     },
     "LeafError": {
       "type": "object",

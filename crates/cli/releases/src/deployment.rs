@@ -94,6 +94,13 @@ pub(crate) async fn ran(words: &Map<String, Value>, client: &Client) -> Result<P
 
 /// Returns a plan or a deployment cut to what fits a line: of a deployment, `number`, and how many of its `changes` are of each `change`, by the word as the reply writes it.
 pub(crate) fn cut(reply: &Value, number: Option<NonZeroU32>) -> Value {
+    let counts = counted(reply);
+    serde_json::to_value(CutChanges { number, counts }).unwrap_or_default()
+}
+
+/// Returns how many of the `changes` of `reply`, a plan or a deployment, are of each `change`, by the word as the reply writes it: the counts of a cut (command line §8), which `dev`'s `deployed` holds past an event's bound (project §5).
+#[must_use]
+pub fn counted(reply: &Value) -> BTreeMap<String, u64> {
     let mut counts: BTreeMap<String, u64> = BTreeMap::new();
     let changes = (reply.get("changes").and_then(Value::as_array))
         .into_iter()
@@ -101,5 +108,5 @@ pub(crate) fn cut(reply: &Value, number: Option<NonZeroU32>) -> Value {
     for change in changes.filter_map(|change| change.get("change")?.as_str()) {
         *counts.entry(change.to_owned()).or_default() += 1;
     }
-    serde_json::to_value(CutChanges { number, counts }).unwrap_or_default()
+    counts
 }

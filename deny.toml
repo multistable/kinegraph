@@ -44,7 +44,7 @@ include-dev = true
 # So the list stays the list of what is in fact carried.
 unused-allowed-license = "deny"
 # ar_archive_writer, a build dependency of psm, under stacker.
-exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer" }]
+exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer" }, { allow = ["CC0-1.0"], crate = "notify" }, { allow = ["BSL-1.0"], crate = "xxhash-rust" }]
 
 [bans]
 multiple-versions = "allow"

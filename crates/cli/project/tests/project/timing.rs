@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The time that the programs a leaf starts share: a program that has not ended when it is up is ended, whether or not its streams are open; one that has ended, while a program that it started holds its streams, is heard as ended when it is up; and a program is not started once it is up.
+//! The time that the programs a leaf starts share: a program that has not ended when it is up is ended, whether or not its streams are open; one that has ended, while a program that it started holds its streams, is heard as ended when it is up; a program is not started once it is up; and a patience that is given up is up.
 
+use std::sync::Arc;
+use std::sync::mpsc::channel;
+use std::thread;
 use std::time::Duration;
 
 use kinegraph_cli_project::{Ended, Heard, OUT_BYTES, Patience, Said, heard};
@@ -117,5 +120,42 @@ fn a_program_that_ended_while_its_child_holds_its_streams_is_heard_as_ended() {
             out: b"given\n".to_vec(),
             said: Said::default(),
         })
+    );
+}
+
+/// A patience that the leaf gives up, as one that is told to end does, ends the program that is running outright, as the end of its time does, and starts none more.
+///
+/// Scenario: one patience of ten minutes times `/bin/sh` that waits a minute, and another thread gives it up a fifth of a second after the program is begun; then a second program, which would end at once.
+///
+/// Expected behavior:
+/// - the first is `TimeUp`, and does not wait the minute: the time of the leaf is the test's own limit, so a program that is waited for to its end fails it;
+/// - the second is `TimeUp` with nothing said: it was not started.
+#[test]
+fn a_patience_given_up_ends_the_program_that_runs_and_starts_none_more() {
+    let folder = folder("given-up");
+    let patience = Arc::new(Patience::new(Duration::from_secs(600)));
+    let giving = Arc::clone(&patience);
+    let (_paced, pace) = channel::<()>();
+    let giver = thread::spawn(move || {
+        let _waited = pace.recv_timeout(Duration::from_millis(200));
+        giving.give_up();
+    });
+
+    let first = heard(&folder, &shell("exec sleep 60"), &[], &patience, OUT_BYTES);
+    let second = heard(
+        &folder,
+        &shell("echo started >&2"),
+        &[],
+        &patience,
+        OUT_BYTES,
+    );
+
+    giver.join().unwrap();
+    assert!(matches!(first, Heard::TimeUp { said: _ }), "{first:?}");
+    assert_eq!(
+        second,
+        Heard::TimeUp {
+            said: Said::default(),
+        }
     );
 }

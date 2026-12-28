@@ -423,14 +423,14 @@ fn written(line: &Line) -> usize {
     }
 }
 
-/// Returns the `ready` of `leaf`, a leaf that stays, with `readied`, what a caller needs to go on: it asked no server and no space, and its events hold no carried content.
+/// Returns the `ready` of `leaf`, a leaf that stays, with `readied`, what a caller needs to go on: it asked no server and no space, and it holds `untrusted` where the leaf's description states it (command line §11).
 #[must_use]
 pub fn ready_event(leaf: &LeafDescription, readied: Readied) -> Event {
     Event::Ready(Ready {
         command: command(leaf),
         server: None,
         space: None,
-        untrusted: false,
+        untrusted: leaf.leaf().untrusted,
         readied,
     })
 }

@@ -103,10 +103,10 @@ fn a_refused_write_of_the_line_is_one_line_at_warn_at_the_level_given() {
 
 /// A value of `KINEGRAPH_LOG` outside the four is refused as `invalid_variable` whatever the words ask, after the words are read and before `--help` and the variables of a leaf that asks a server; `--verbose` reads no variable.
 ///
-/// Scenario: with `KINEGRAPH_LOG` holding `WARN`, `check`, `--version`, no word, `check --help` and `serve` are run; then `--version --verbose`; then `chek`; then `runs read r1` with `KINEGRAPH_SERVER` holding no address too; then `describe check` with no variable.
+/// Scenario: with `KINEGRAPH_LOG` holding `WARN`, `check`, `--version`, no word, `check --help`, `serve` and `dev` are run; then `--version --verbose`; then `chek`; then `runs read r1` with `KINEGRAPH_SERVER` holding no address too; then `describe check` with no variable.
 ///
 /// Expected behavior:
-/// - the first five are `invalid_variable` of `KINEGRAPH_LOG`, with what it is to hold, and exit 2;
+/// - the first six are `invalid_variable` of `KINEGRAPH_LOG`, with what it is to hold, and exit 2;
 /// - `describe check` lists `invalid_variable` among `check`'s reasons;
 /// - `--version --verbose` is the version, and exits 0;
 /// - `chek` is `unknown_leaf`;
@@ -127,12 +127,13 @@ fn a_value_outside_the_four_is_refused_in_the_command_line_s_order() {
         "details": {"variable": "KINEGRAPH_LOG", "expected": cli_log::EXPECTED},
     });
 
-    let words: [&[&str]; 5] = [
+    let words: [&[&str]; 6] = [
         &["check"],
         &["--version"],
         &[],
         &["check", "--help"],
         &["serve"],
+        &["dev"],
     ];
     for words in words {
         let (error, exit) = refused(words, &bad);
@@ -210,4 +211,24 @@ fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
     );
     assert!(!all.contains("kinegraph-taken-folder"), "{all}");
     assert!(!all.contains("No such file"), "{all}");
+}
+
+/// `dev`'s refusal whose write the system refuses is said as any leaf's is: one line of the log at `warn`, and the program exits with the refusal's class.
+///
+/// Scenario: `dev` is run in a folder that holds no project file, with its standard output on a pipe whose reader has gone.
+///
+/// Expected behavior:
+/// - standard error is one line, at `warn`, which says that the line was not written, by the kind of the system's error, `broken_pipe`;
+/// - it exits 3.
+#[test]
+fn dev_s_refusal_that_is_not_written_is_one_line_at_warn() {
+    let at = folder("logging-dev");
+
+    let ran = unread(&at, &["dev"], &[]);
+
+    let logged = (logged(&ran.stderr), ran.status.code());
+    assert_eq!(
+        logged,
+        (vec![("warn".to_owned(), REFUSED.to_owned())], Some(3))
+    );
 }

@@ -26,7 +26,10 @@ pub use details::{
     ServerUnverified, SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
     UnreachableWhy,
 };
-pub use event::{End, Ended, Event, EventName, Heartbeat, Readied, Ready, ServeReady};
+pub use event::{
+    CheckedEvent, Deployed, DeployedEvent, DevReady, End, Ended, Event, EventName, Heartbeat,
+    Readied, Ready, RefusedEvent, ReloadedEvent, SaidEvent, SaidStream, ServeReady, WorkerEvent,
+};
 pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;
 pub use project::{LockStale, ManifestsNotGiven, NoKind, NotGivenWhy, PathTaken, ProjectRefused};

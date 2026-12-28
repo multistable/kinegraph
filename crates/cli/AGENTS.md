@@ -15,6 +15,7 @@
 ## Map
 
 - `client`: what a leaf that asks a server is told, judged in the command line's order (variables before `--help`, then server, space and credential), and what its description holds of it; its one call of the API, answered with the reply as JSON, a leaf's refusal or what no reason names; the caller's files that it reads and writes; the reasons of any call in a space; and the line of a leaf that it runs (command line §5, §6, §8, §10). Its calls are held against the library's test server, read by path.
+- `dev`: `dev`, which serves a project's folder once the host has started its server: its passes, its record of the files and the workers' programs (project §5).
 - `graphs`: `check`, which checks each document of the paths given beside its folder's lock file, asking no server (command line §8, document §7, manifest §5); and `kinds lock`, `kinds list` and `kinds show`, which write or judge a project's lock file from its workers' programs and read a folder's (project §4, §7). Its example `stand_in` is a worker's program for its tests.
 - `log`: the program's log on standard error: the level that `--verbose` or `KINEGRAPH_LOG` gives, and the logger that writes the program's own records at it (command line §1, security §4).
 - `project`: the project file, read strictly into its workers, and a worker's program, started, timed, ended and heard (project §2, §4).

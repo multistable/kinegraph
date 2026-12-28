@@ -2,7 +2,6 @@
 //! A worker's program, started with no shell in the project's folder, and heard: what it wrote on standard output, as far as the bound that the leaf gives and one byte more, the last lines that it wrote on standard error, and how it ended.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::Duration;
 
@@ -89,7 +88,7 @@ fn a_program_that_fails_says_its_status_or_none() {
 
 /// A program that the system does not start is `NotStarted`; a first word that holds a separator and is not absolute is read from the project's folder.
 ///
-/// Scenario: a program named `no-such-program-of-kinegraph` is started; then `./worker`, a script in the project's folder that the test starts from another folder, which writes `here`.
+/// Scenario: a program named `no-such-program-of-kinegraph` is started; then `./worker -c 'printf here'`, from another folder, where `worker` is a link in the project's folder to `/bin/sh`, a program that no process opens to write.
 ///
 /// Expected behavior:
 /// - the first is `NotStarted`;
@@ -98,8 +97,7 @@ fn a_program_that_fails_says_its_status_or_none() {
 fn a_program_is_found_as_the_system_finds_one_and_a_relative_path_from_the_folder() {
     let folder = folder("found");
     let worker = folder.join("worker");
-    fs::write(&worker, "#!/bin/sh\nprintf here\n").unwrap();
-    fs::set_permissions(&worker, fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink("/bin/sh", &worker).unwrap();
     let patience = Patience::new(PATIENT);
 
     let missing = heard(
@@ -109,7 +107,13 @@ fn a_program_is_found_as_the_system_finds_one_and_a_relative_path_from_the_folde
         &patience,
         OUT_BYTES,
     );
-    let relative = heard(&folder, &texts(&["./worker"]), &[], &patience, OUT_BYTES);
+    let relative = heard(
+        &folder,
+        &texts(&["./worker", "-c", "printf here"]),
+        &[],
+        &patience,
+        OUT_BYTES,
+    );
 
     assert_eq!(missing, Heard::NotStarted);
     let Heard::Ended(ended) = relative else {
