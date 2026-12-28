@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `init`, run as an author runs it: its line and its next actions, each run as it is written, the second also on a machine without the language's tools; the refusal of its words in their order; and law W1, a project that it writes passing as it stands, once for each language (project §3, §8).
 //!
-//! A case of W1 runs `init`, then starts the project's own worker's program with `--manifests`, in the project's folder and within a time of the case's own, and holds that what it prints is the lock file that `init` wrote: that proves the lock file that the build holds, and builds the program before any leaf starts it, so that no leaf spends its own time on a first build. Then `check`, `test` and `kinds lock --check` are each given the project's folder; then `dev` is started by `test`'s next action as it is written, which is `init`'s second, and the run that its `ready`'s `start` starts is read, by [`developed`](crate::developed::developed), as in the first session. The language's tools take the program's own build of the library at the program's version, as [`libraries`](crate::libraries) gives it: Python from a wheel built once in the run, in a folder that uv is told of, and a cache of the case's own, since uv caches a wheel of that folder by its name and every build of this tree gives one name; Rust patched in from this checkout by a cargo configuration above the project, offline. Neither case is skipped: where a tool is missing, it fails and says what to run.
+//! A case of W1 runs `init`, then starts the project's own worker's program with `--manifests`, in the project's folder and within a time of the case's own, and holds that what it prints is the lock file that `init` wrote: that proves the lock file that the build holds, and builds the program before any leaf starts it, so that no leaf spends its own time on a first build. Then `check` and `kinds lock --check` are each given the project's folder, between them `test` is run by `init`'s first next action; then `dev` is started by `test`'s next action, which is `init`'s second, and the run that its `ready`'s `start` starts is waited for and read by `runs start`'s next actions, by [`developed`](crate::developed::developed), as in the first session: the five steps of the walk, `init`, `test`, `dev`, `runs start` and `runs wait`, each after the first the line that the step before gave, run as it is written. The language's tools take the program's own build of the library at the program's version, as [`libraries`](crate::libraries) gives it: Python from a wheel built once in the run, in a folder that uv is told of, and a cache of the case's own, since uv caches a wheel of that folder by its name and every build of this tree gives one name; Rust patched in from this checkout by a cargo configuration above the project, offline. Neither case is skipped: where a tool is missing, it fails and says what to run.
 //!
 //! uv's own lock file, which the Python project gains as uv first runs, names the folder of wheels of this machine; that is so only of a build of the library that no release publishes, and so the case holds the installed library to the wheel by its files, and not by what that lock file says.
 
@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::developed::developed;
 use crate::libraries::{Wheel, checkout, patched, succeeded, variables, wheel, with_uv};
 use crate::logged::logged;
-use crate::ran::{ended_within, ran};
+use crate::ran::{ended_within, ran, ran_as_written};
 use crate::running::PATIENCE;
 use crate::shared::folder;
 
@@ -222,7 +222,7 @@ fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
     ran.stdout
 }
 
-/// Runs `check`, `test` and `kinds lock --check` of the project `name` in `case`, after it holds that its worker's program gives the lock file that `init` wrote, each with `variables` alone; and returns the project's folder, and `test`'s one next action as it is written, which it holds to be `init`'s second, of `init`'s line `initialized`.
+/// Runs `check` of the project `name` in `case`, `test` by `init`'s first next action in its line `initialized`, as it is written, and `kinds lock --check`, after it holds that its worker's program gives the lock file that `init` wrote, each with `variables` alone; and returns the project's folder, and `test`'s one next action as it is written, which it holds to be `init`'s second.
 fn passes(
     case: &Path,
     name: &str,
@@ -239,44 +239,47 @@ fn passes(
     );
     let resolved = project.canonicalize().unwrap();
     let lock_path = resolved.join("kinds.lock.json");
-    let mut dev = String::new();
-    for (words, result) in [
-        (vec!["check", name], json!({"documents": 1})),
-        (vec!["test", name], json!({"passed": 1})),
-        (
-            vec!["kinds", "lock", name, "--check"],
-            json!({"path": cli_runtime::cut_path(&lock_path), "count": 1, "written": false}),
-        ),
-    ] {
-        let (line, exit) = ran(&words, case, variables);
+    let test = initialized["next_actions"][0]["command"].as_str().unwrap();
+    let lines = [
+        ran(&["check", name], case, variables),
+        ran_as_written(test, case, variables),
+        ran(&["kinds", "lock", name, "--check"], case, variables),
+    ];
+    let results = [
+        json!({"documents": 1}),
+        json!({"passed": 1}),
+        json!({"path": cli_runtime::cut_path(&lock_path), "count": 1, "written": false}),
+    ];
+    for ((line, exit), result) in lines.iter().zip(&results) {
         assert_eq!(
-            (&line["ok"], &line["result"], exit),
-            (&json!(true), &result, Some(0)),
-            "{words:?}: {line}"
+            (&line["ok"], &line["result"], *exit),
+            (&json!(true), result, Some(0)),
+            "{line}"
         );
-        if words[0] == "test" {
-            assert_eq!(
-                line["next_actions"],
-                json!([initialized["next_actions"][1]])
-            );
-            dev = line["next_actions"][0]["command"]
-                .as_str()
-                .unwrap()
-                .to_owned();
-        }
     }
-    (resolved, dev)
+    let tested = &lines[1].0;
+    assert_eq!(
+        (&tested["command"], &tested["next_actions"]),
+        (
+            &json!("kinegraph test"),
+            &json!([initialized["next_actions"][1]])
+        ),
+        "{tested}"
+    );
+    let dev = tested["next_actions"][0]["command"].as_str().unwrap();
+    (resolved, dev.to_owned())
 }
 
 /// A project in Python that `init` writes passes as it stands, where uv takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes; and what its environment holds is that very build.
 ///
-/// Scenario: the library's wheel is built with the release's commands; `init order-refunds` is run in a folder of the case's own, then the project's command with `--manifests`, then `check`, `test` and `kinds lock --check` of the project, then `dev` by `test`'s next action as it is written, a run by the `start` of its `ready`, and that run's record, each with uv told the wheel's folder and a cache of the case's own. The case needs `uv` in the checkout's `target/tools/bin`, `python3`, and the network for the build's packages and for pydantic; where they are not there, it fails and says what to run.
+/// Scenario: the library's wheel is built with the release's commands; `init order-refunds` is run in a folder of the case's own, then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each with uv told the wheel's folder and a cache of the case's own. The case needs `uv` in the checkout's `target/tools/bin`, `python3`, and the network for the build's packages and for pydantic; where they are not there, it fails and says what to run.
 ///
 /// Expected behavior:
 /// - `init` answers `ok`;
 /// - the program prints the lock file that `init` wrote, byte for byte;
 /// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file as a line carries its path, its one kind, and `written` false, each exiting 0;
-/// - `test`'s one next action is `init`'s second;
+/// - `test`, run by `init`'s first next action, names one next action, `init`'s second;
+/// - `runs start`'s next actions are `runs wait`, then `runs read`, of the run, on `dev`'s server in the space `dev`;
 /// - the run that `dev`'s `start` starts completes, greeting Ada, and `dev`, told to end, ends well, and no program that it started runs;
 /// - the build file requires `kinegraph==` and the version that the release gives the wheel, from `package.py version`;
 /// - each file of the package `kinegraph` and the wheel's `METADATA`, in the project's environment, is the wheel's, byte for byte.
@@ -363,13 +366,14 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 
 /// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes.
 ///
-/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check`, `test` and `kinds lock --check` of the project, then `dev` by `test`'s next action as it is written, a run by the `start` of its `ready`, and that run's record, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those.
+/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those.
 ///
 /// Expected behavior:
 /// - `init` answers `ok`;
 /// - the program prints the lock file that `init` wrote, byte for byte;
 /// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file as a line carries its path, its one kind, and `written` false, each exiting 0;
-/// - `test`'s one next action is `init`'s second;
+/// - `test`, run by `init`'s first next action, names one next action, `init`'s second;
+/// - `runs start`'s next actions are `runs wait`, then `runs read`, of the run, on `dev`'s server in the space `dev`;
 /// - the run that `dev`'s `start` starts completes, greeting Ada, and `dev`, told to end, ends well, and no program that it started runs.
 #[test]
 fn a_project_in_rust_that_init_writes_passes_as_it_stands() {

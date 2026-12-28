@@ -98,7 +98,7 @@ pub(crate) fn judged(member: &str, value: &str, input: &mut bool) -> Result<Valu
     }
 }
 
-/// Returns what the leaf passes back when it runs with `words`, its arguments but `--server` and `--space`, through `client`, with the caller's `files`, from which the objects that `--event` and `--labels` name are read: the reply, whole and as it is cut, and the next action that reads the run that it names; or what it met.
+/// Returns what the leaf passes back when it runs with `words`, its arguments but `--server` and `--space`, through `client`, with the caller's `files`, from which the objects that `--event` and `--labels` name are read: the reply, whole and as it is cut, and the next actions that wait for the run that it names to end and read it, in that order; or what it met.
 ///
 /// # Errors
 ///
@@ -123,14 +123,19 @@ pub(crate) async fn ran(
     let Some(run) = reply.get("run").and_then(Value::as_str) else {
         return Err(reply_unread(Some(200)));
     };
+    let run = shell_word(run);
+    let wait = NextAction {
+        command: format!("{PROGRAM} runs wait {run}{}", client.asking()),
+        description: "Wait for the run to end, and give its whole record.".to_owned(),
+    };
     let read = NextAction {
-        command: format!("{PROGRAM} runs read {}{}", shell_word(run), client.asking()),
+        command: format!("{PROGRAM} runs read {run}{}", client.asking()),
         description: "Read the run's record.".to_owned(),
     };
     let result = Value::Object(reply);
     Ok(Passed {
         cut: result.clone(),
         result,
-        next_actions: vec![read],
+        next_actions: vec![wait, read],
     })
 }

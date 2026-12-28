@@ -92,13 +92,13 @@ fn commands(line: &Value) -> Vec<String> {
         .collect()
 }
 
-/// `runs start` starts a run and gives its id, its next action reads the run's record as it is written, and a start of the same key names the same run.
+/// `runs start` starts a run and gives its id, its next actions wait for the run and read its record, the second as it is written, and a start of the same key names the same run.
 ///
-/// Scenario: a server holds the thin workflow; `runs start thin` is run with an event, a key, `--server` and `--space shop`; its first next action is run as it is written; then the start is run again.
+/// Scenario: a server holds the thin workflow; `runs start thin` is run with an event, a key, `--server` and `--space shop`; its second next action is run as it is written; then the start is run again.
 ///
 /// Expected behavior:
 /// - the start exits 0, its result `started` with the run's id, its line naming the server from its option and the space from its option;
-/// - its first next action is `kinegraph runs read <run> --server <server> --space shop`, which exits 0 with the run's record, untrusted, whose run is the one started;
+/// - its next actions are `kinegraph runs wait <run> --server <server> --space shop`, then `kinegraph runs read` of the same; the second exits 0 with the run's record, untrusted, whose run is the one started;
 /// - the second start's result is `duplicate`, with the same run.
 #[test]
 fn runs_start_starts_a_run_and_its_next_action_reads_it() {
@@ -120,6 +120,7 @@ fn runs_start_starts_a_run_and_its_next_action_reads_it() {
 
     let (started, exit) = ran(&at, &start, &[]);
     let run = started["result"]["run"].as_str().unwrap().to_owned();
+    let wait = format!("kinegraph runs wait {run} --server {server} --space shop");
     let read = format!("kinegraph runs read {run} --server {server} --space shop");
     let words: Vec<&str> = read.split(' ').skip(1).collect();
     let (record, read_exit) = ran(&at, &words, &[]);
@@ -134,7 +135,7 @@ fn runs_start_starts_a_run_and_its_next_action_reads_it() {
             &json!({"value": "shop", "source": "option"})
         )
     );
-    assert_eq!(commands(&started)[0], read);
+    assert_eq!(commands(&started), [wait, read]);
     assert_eq!(read_exit, Some(0));
     assert_eq!(record["untrusted"], true);
     assert_eq!(record["result"]["run"]["run"], json!(run));
