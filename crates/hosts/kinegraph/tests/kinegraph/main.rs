@@ -63,6 +63,9 @@ mod making_the_lock;
 #[cfg(test)]
 mod migrating;
 #[cfg(test)]
+#[path = "authoring/ordered.rs"]
+mod ordered;
+#[cfg(test)]
 #[path = "authoring/ran.rs"]
 mod ran;
 #[cfg(test)]
