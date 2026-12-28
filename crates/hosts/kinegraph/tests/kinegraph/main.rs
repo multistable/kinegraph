@@ -24,6 +24,9 @@ mod describing;
 )]
 mod dev_process;
 #[cfg(test)]
+#[path = "authoring/developed.rs"]
+mod developed;
+#[cfg(test)]
 #[path = "authoring/developing.rs"]
 mod developing;
 #[cfg(test)]
@@ -34,12 +37,18 @@ mod going_on;
 #[cfg(test)]
 mod in_space;
 #[cfg(test)]
+#[path = "authoring/initialized.rs"]
+mod initialized;
+#[cfg(test)]
 #[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
     dead_code,
     reason = "the file is shared; the program's tests keep one revision, by `kept` alone"
 )]
 mod kept_texts;
+#[cfg(test)]
+#[path = "authoring/libraries.rs"]
+mod libraries;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
@@ -53,6 +62,9 @@ mod logging;
 mod making_the_lock;
 #[cfg(test)]
 mod migrating;
+#[cfg(test)]
+#[path = "authoring/ran.rs"]
+mod ran;
 #[cfg(test)]
 #[path = "authoring/rehearsing.rs"]
 mod rehearsing;

@@ -1,11 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `describe` gives of each leaf of an author in a folder: `check` and `test`, `dev`, and the leaves of `kinds`.
+//! What `describe` gives of each leaf of an author in a folder: `init`, `check` and `test`, `dev`, and the leaves of `kinds`.
 
 use serde_json::{Value, json};
 
-/// What `describe` gives of each leaf of an author in a folder that judges, `check` and `test`: its path, how it lasts and what it gives, its examples and its reasons, in their order.
-pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2] {
+/// What `describe` gives of `init`, and of each leaf of an author in a folder that judges, `check` and `test`: its path, how it lasts and what it gives, its examples and its reasons, in their order.
+pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
     [
+        (
+            "init",
+            json!({"effect": "write", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/WrittenProject"}),
+            json!([
+                "kinegraph init order-refunds",
+                "kinegraph init order-refunds --rust"
+            ]),
+            vec![
+                "unknown_option",
+                "invalid_variable",
+                "invalid_argument",
+                "path_taken",
+                "write_refused",
+            ],
+        ),
         (
             "check",
             json!({"effect": "read", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/Checked"}),

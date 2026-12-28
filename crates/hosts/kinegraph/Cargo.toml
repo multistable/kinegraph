@@ -14,7 +14,7 @@ workspace = true
 
 # `cli-runtime` reads the words against the program's tree, and makes and writes the
 # lines of what the tree answers itself. `cli-log` judges the level of the program's log
-# and writes it, through the facade `log` that the program's code says its records with. `cli-graphs` describes and runs `check`, and `cli-rehearsals` `test`; `cli-dev` describes `dev`, and serves a folder once the program has started its server. `cli-runs` describes and runs the leaves of
+# and writes it, through the facade `log` that the program's code says its records with. `cli-init` describes and runs `init`, `cli-graphs` `check`, and `cli-rehearsals` `test`; `cli-dev` describes `dev`, and serves a folder once the program has started its server. `cli-runs` describes and runs the leaves of
 # runs, and `cli-releases` those of releases, each told its server by `cli-client`, which judges the variables that a leaf
 # that asks a server reads before `--help` is answered. `store` reaches the store that the settings
 # name and moves it, as `migrate` does and as `serve` does as it starts, by the moves
@@ -42,6 +42,7 @@ access.workspace = true
 cli-client.workspace = true
 cli-dev.workspace = true
 cli-graphs.workspace = true
+cli-init.workspace = true
 cli-log.workspace = true
 cli-rehearsals.workspace = true
 cli-releases.workspace = true

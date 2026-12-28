@@ -9,8 +9,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::developing::{Developing, END, Workers, alive, placed, project};
-use crate::first_session::DOCUMENT;
+use crate::developing::{DOCUMENT, Developing, END, Workers, alive, placed, project};
 use crate::running::within;
 
 /// Returns the names of `events`, in their order.

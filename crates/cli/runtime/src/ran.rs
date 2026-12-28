@@ -37,8 +37,22 @@ pub fn result_line<T: LeafResult>(
     args: &Map<String, Value>,
     result: &T,
 ) -> Result<Line, Unwritten> {
+    result_line_then(leaf, args, result, Vec::new())
+}
+
+/// Returns the line of `result`, which `leaf` gave when it ran with `args`, followed by `next_actions`.
+///
+/// # Errors
+///
+/// [`Unwritten::NotJson`] where the result cannot be written as JSON, which would be a fault of the program.
+pub fn result_line_then<T: LeafResult>(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    result: &T,
+    next_actions: Vec<NextAction>,
+) -> Result<Line, Unwritten> {
     let ran = Ran::of(carried(args), result)?;
-    Ok(Line::of_result(command(leaf), ran, Vec::new()))
+    Ok(Line::of_result(command(leaf), ran, next_actions))
 }
 
 /// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, followed by the description of the leaf and then by the program's. Where `refusal` is `settings_refused`, `document_refused`, `scenario_refused` or `not_passed`, the line holds the first of its settings, its findings or its scenarios, in their order, as many as fit within its bound, and its counts stay those of them all (command line §10 item 4); of `scenario_refused` and `not_passed`, a scenario that would take the line deeper than anything read does not fit (item 7).

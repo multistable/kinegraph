@@ -9,7 +9,8 @@ use graphs::{Digest, WorkflowName};
 use kinegraph_output::{
     Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, Described, FirstWord,
     Group, KindFrom, LeafResult, ListedKind, ListedKinds, Listing, LockedKinds, Migrated,
-    NoneFailed, PlanResult, Program, ReadResult, ShownKind, Tested, Version, generated,
+    NoneFailed, PlanResult, Program, ReadResult, ShownKind, Tested, Version, WrittenProject,
+    generated,
 };
 use releases::{Change, DeployReply, Deployment, Labels};
 use serde_json::{Value, json};
@@ -44,6 +45,17 @@ fn kinds_results() -> [(&'static str, Value); 5] {
             from: KindFrom::Build,
         }),
     ]
+}
+
+/// Returns what `init` gives of a folder and two of its files.
+fn written_project() -> WrittenProject {
+    WrittenProject {
+        folder: "/srv/order-refunds".to_owned(),
+        files: vec![
+            "kinegraph.toml".to_owned(),
+            "order-refunds.workflow.json".to_owned(),
+        ],
+    }
 }
 
 /// Returns a page of `kinds list` of two items, one with a description and one without, with `next`.
@@ -85,7 +97,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, `init`'s result, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `init`'s of a folder and two files, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
@@ -124,6 +136,7 @@ fn each_leaf_result_names_a_published_schema() {
         named(&Tested { passed: 2 }),
     ]
     .into_iter()
+    .chain([named(&written_project())])
     .chain(kinds_results())
     .chain(crate::client_values::start_replies().iter().map(named))
     .chain(
@@ -173,6 +186,22 @@ fn each_leaf_result_names_a_published_schema() {
             );
         }
     }
+}
+
+/// What `init` gives is judged by its own schema: its files are a list of texts.
+///
+/// Scenario: what `init` gives, with its files given as one text, is validated against the schema that it names.
+///
+/// Expected behavior:
+/// - it does not pass.
+#[test]
+fn files_of_init_given_as_one_text_do_not_pass_its_schema() {
+    let unlike = json!({"folder": "/srv/order-refunds", "files": "kinegraph.toml"});
+
+    assert_ne!(
+        complaints_of_named(WrittenProject::SCHEMA, &unlike),
+        Ok(Vec::new())
+    );
 }
 
 /// Returns what the three leaves of releases give, each by the name of its schema: a plan of an added and a retired workflow, the reply of its deployment and the deployment read back, each whole, then each cut to how many of its changes are of each `change`, the deployment's with its number.

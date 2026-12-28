@@ -8,6 +8,7 @@ members = [
     "crates/cli/client",
     "crates/cli/dev",
     "crates/cli/graphs",
+    "crates/cli/init",
     "crates/cli/log",
     "crates/cli/project",
     "crates/cli/rehearsals",
@@ -99,6 +100,7 @@ check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/che
 cli-client = { package = "kinegraph-cli-client", path = "crates/cli/client" }
 cli-dev = { package = "kinegraph-cli-dev", path = "crates/cli/dev" }
 cli-graphs = { package = "kinegraph-cli-graphs", path = "crates/cli/graphs" }
+cli-init = { package = "kinegraph-cli-init", path = "crates/cli/init" }
 cli-log = { package = "kinegraph-cli-log", path = "crates/cli/log" }
 cli-project = { package = "kinegraph-cli-project", path = "crates/cli/project" }
 cli-rehearsals = { package = "kinegraph-cli-rehearsals", path = "crates/cli/rehearsals" }
