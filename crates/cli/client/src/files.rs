@@ -10,6 +10,9 @@ use output::{FileRefused, FileUnreadable, InvalidArgument, NoFile, Out, ProgramR
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
+/// What the description of an option that takes an object says of what it takes, as the sentence that ends the option's own: the same three forms that [`OBJECT`] says in a refusal.
+pub const OBJECT_DESCRIBED: &str = "An object: its JSON text, `@` and the path of a file that holds it, or `@-` to read it from standard input.";
+
 /// What an option that takes an object is to be, said in each refusal of one.
 const OBJECT: &str = "a JSON object: its JSON text, `@` and the path of a file that holds it, or `@-` to read it from standard input";
 
