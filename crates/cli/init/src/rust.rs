@@ -61,7 +61,7 @@ async fn main() -> ExitCode {
 }
 "#;
 
-/// The file by which Cargo builds and starts the program: it names its package `<name>-worker`, so that Cargo keeps two projects apart where it builds both into one folder; it names the library at the program's version, exactly, and says nothing of where it is found; the other libraries by their major version, with the features that the code uses.
+/// The file by which Cargo builds and starts the program: it names its package `<name>-worker`, so that Cargo keeps two projects of two names apart where it builds both into one folder; it names the library at the program's version, exactly, and says nothing of where it is found; the other libraries by their major version, with the features that the code uses.
 pub(crate) const BUILD_FILE: &str = r#"[package]
 name = "<name>-worker"
 version = "0.1.0"

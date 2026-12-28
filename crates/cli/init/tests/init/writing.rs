@@ -239,7 +239,7 @@ fn the_build_file_names_the_library_at_the_programs_version_exactly_and_not_wher
     }
 }
 
-/// The build file names its package after the project, `<name>-worker`, in each language, so that two projects that one machine builds into one folder are two packages.
+/// The build file names its package after the project, `<name>-worker`, in each language, so that two projects of two names that one machine builds into one folder are two packages.
 ///
 /// Scenario: `init refunds` and `init order-refunds` are run, each in Python and in Rust, each in a folder of its own.
 ///
