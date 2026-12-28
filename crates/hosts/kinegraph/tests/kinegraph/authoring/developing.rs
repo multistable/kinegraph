@@ -393,11 +393,11 @@ fn a_first_pass_whose_check_is_refused_is_the_line_of_that_refusal() {
 
 /// Told to end before it has begun, `dev` ends outright the program that it asked for its manifests, stops its server, and writes no event; its exit is 0.
 ///
-/// Scenario: a project's second worker's program, asked for its manifests, makes a mark outside the folder and then waits; once the mark is there, `dev` is sent `SIGTERM`.
+/// Scenario: a project's second worker's program, asked for its manifests, makes a mark outside the folder, which holds its process id, and then waits; once the mark is there, `dev` is sent `SIGTERM`.
 ///
 /// Expected behavior:
 /// - it ends, with nothing on standard output and on standard error, and exits 0;
-/// - the program that it asked for its manifests no longer runs.
+/// - the program that it asked for its manifests no longer runs, asked by its id.
 #[test]
 fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     let refunds = project("developing-not-begun", Workers::Refunds);
@@ -407,7 +407,7 @@ fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     std::fs::write(
         &waiting,
         format!(
-            "/usr/bin/touch {}\nwhile :; do /bin/sleep 1; done\n",
+            "echo $$ > {0}.part\n/bin/mv {0}.part {0}\nwhile :; do /bin/sleep 1; done\n",
             mark.display()
         ),
     )
@@ -432,7 +432,7 @@ fn told_to_end_before_it_has_begun_dev_writes_no_event() {
         (lines, errors, exit),
         (Vec::<String>::new(), Vec::new(), Some(0))
     );
-    assert!(!runs(&waiting));
+    assert!(!alive(&mark));
 }
 
 /// Where the project's folder is no longer there, `dev` ends as it does when it is told to, and its `end` holds `no_file` with the folder's path.

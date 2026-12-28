@@ -9,6 +9,9 @@
 
 mod described;
 mod events;
+#[cfg(test)]
+#[path = "../tests/dev/folders.rs"]
+mod folders;
 mod lines;
 mod pass;
 mod programs;
@@ -20,5 +23,5 @@ mod watched;
 
 pub use described::{PATH, described, form};
 pub use read::{Read, folder, read};
-pub use served::{Developing, Ended, Refusal, Server, ServerEnded, Tell, Told, served};
+pub use served::{Developing, Ended, Refusal, Server, ServerEnded, Tell, served};
 pub use watched::{Watched, kind, unwatched, watched};

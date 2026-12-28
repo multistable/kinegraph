@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 
 use crate::developing::{DOCUMENT, Developing, END, Workers, alive, placed, project};
 use crate::kept_texts::named;
+use crate::making_the_lock::holding;
 use crate::ran::add_worker;
-use crate::running::within;
+use crate::running::{PATIENCE, within};
 
 /// Returns the names of `events`, in their order.
 fn names(events: &[Value]) -> Vec<&str> {
@@ -452,20 +453,23 @@ fn dev_writes_a_heartbeat_after_15_seconds_of_nothing() {
 
 /// A deployment that would take `deployed` past an event's bound holds `counts` in place of `changes`, and `read`, the invocation that reads it whole, of `dev`'s server and the space `dev`.
 ///
-/// Scenario: once `dev` is ready over `refunds`, 200 documents of workflows of their own are written into the folder.
+/// Scenario: once `dev` is ready over a project, `hold.flag` is added, so that its second worker's program holds the making of the pass; once it has made its mark, 200 documents of workflows of their own are written into the folder, and then the program is given its word. They are written while the making is held so that one deployment answers them all.
 ///
 /// Expected behavior:
 /// - a `deployed` comes that holds `counts` with `added`, no `changes`, and `read`, whose command is `releases deployment` of its number with `--server` of `ready`'s `url` and `--space dev`.
 #[test]
 fn a_deployment_past_an_event_s_bound_is_told_by_its_counts() {
-    let refunds = project("changing-counts", Workers::Refunds);
+    let (refunds, mark, word) = holding("changing-counts");
 
     let (developing, ready) = Developing::ready(&refunds);
+    placed(&refunds.join("hold.flag"), "");
+    assert!(within(PATIENCE, || mark.exists()));
     for at in 0..200 {
         let name = format!("w{at:03}");
         let document = DOCUMENT.replace("\"refunds\"", &format!("\"{name}\""));
         placed(&refunds.join(format!("{name}.workflow.json")), &document);
     }
+    std::fs::write(&word, "").unwrap();
     let mut cut = developing.until("deployed");
     while cut.last().unwrap().get("counts").is_none() {
         cut = developing.until("deployed");

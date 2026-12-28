@@ -18,7 +18,7 @@ workspace = true
 # `cli-releases` states the deployment as `releases deploy` does, and judges a plan;
 # `cli-client` makes the calls of the server that `dev` started, as the development identity,
 # and names the space `dev`;
-# `cli-runtime` judges the one folder, makes the lines whose `error` and `fix` a `refused`
+# `cli-runtime` judges the one folder, takes its documents as `check` takes a folder's, makes the lines whose `error` and `fix` a `refused`
 # event holds, and writes the words of a next action; `cli-log` says the kind of an error
 # that the system gave, and `log` is the facade that `dev`'s log is said through. `output` states the description and
 # the events; `exchange` the variables that tell a worker its server and its space. `notify` gives word that a file changed, `ignore` reads the folder's
