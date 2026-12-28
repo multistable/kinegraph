@@ -227,20 +227,17 @@ impl Developing {
 
     /// Returns the events up to the first that `last` names, that one among them; fails at a `heartbeat`, which says that nothing came for 15 seconds.
     pub(crate) fn until(&self, last: &str) -> Vec<Value> {
-        self.until_within(|event| event["event"] == last, 0)
-    }
-
-    /// Returns the events up to the first that `done` takes, that one among them, and none of the `heartbeat`s before it: it passes by `beats` of them, and fails at the one after, so that it waits for as long as `beats` times 15 seconds in which `dev` wrote nothing. A wait for what comes at once is [`Developing::until`]'s, which is right to fail at the first `heartbeat`; this one is for what may take longer than one, as a deployment of 200 documents may.
-    pub(crate) fn until_within(&self, done: impl Fn(&Value) -> bool, beats: usize) -> Vec<Value> {
-        let (mut events, mut passed) = (Vec::new(), 0);
-        while events.last().is_none_or(|event| !done(event)) {
+        let mut events = Vec::new();
+        while events
+            .last()
+            .is_none_or(|event: &Value| event["event"] != last)
+        {
             let event = self.event();
-            if event["event"] == "heartbeat" {
-                passed += 1;
-                assert!(passed <= beats, "past {beats} heartbeats: {events:?}");
-            } else {
-                events.push(event);
-            }
+            assert_ne!(
+                event["event"], "heartbeat",
+                "{last} did not come: {events:?}"
+            );
+            events.push(event);
         }
         events
     }
