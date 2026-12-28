@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinegraph dev`, as the program runs it (project §5): its settings, its folder, its watcher, its server, and its events and log.
 //!
-//! It takes its folder, through `cli_dev`, and is refused at once where it cannot; then it reads `dev`'s settings, which refuse `production` and, where none names the store's file, keep it in the project's folder; then the project file and the folder's documents, through `cli_dev`, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said in the log at `error`, by the kind of the system's error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it when `dev` asks; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT`, `SIGHUP` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone. Its log is the program's (security §4): a fault of the program's own at `error`, and a write that the system refuses at `warn`, each error that the system gave by its kind alone.
+//! It takes its folder, through `cli_dev`, and is refused at once where it cannot; then it reads `dev`'s settings, which refuse `production` and, where none names the store's file, keep it in the project's folder; then the project file and the folder's documents, through `cli_dev`, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said in the log at `error`, by the kind of the system's error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it when `dev` asks, and says how it ended: a thread that ended with no word of how is a fault of the program's own; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT`, `SIGHUP` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone. Its log is the program's (security §4): a fault of the program's own at `error`, and a write that the system refuses at `warn`, each error that the system gave by its kind alone.
 
 use std::future::Future as _;
 use std::io::Write;
@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use std::sync::mpsc::{SyncSender, channel};
 use std::task::{Context, Poll};
 
-use cli_dev::{Developing, Ended, Refusal, Server, Tell, Told};
+use cli_dev::{Developing, Ended, Refusal, Server, ServerEnded, Tell, Told};
 use listen::Stop;
 use output::{Event, LeafDescription, ProgramRefusal};
 use serde_json::{Map, Value};
@@ -26,7 +26,7 @@ use crate::{faulted, printed, read_with};
 struct Served {
     /// What asks it to stop, until `dev` has.
     stop: Option<oneshot::Sender<Stop>>,
-    /// What says how it ended.
+    /// What says how it ended: closed with no word where its thread ended without saying.
     ended: oneshot::Receiver<Result<(), ProgramRefusal>>,
 }
 
@@ -42,11 +42,14 @@ impl Server for Served {
         }
     }
 
-    fn poll_ended(&mut self, context: &mut Context<'_>) -> Poll<Result<(), ProgramRefusal>> {
-        // A server whose thread ended with no word ended as one that stopped.
+    fn poll_ended(&mut self, context: &mut Context<'_>) -> Poll<ServerEnded> {
         Pin::new(&mut self.ended)
             .poll(context)
-            .map(|ended| ended.unwrap_or(Ok(())))
+            .map(|ended| match ended {
+                Ok(Ok(())) => ServerEnded::Well,
+                Ok(Err(refusal)) => ServerEnded::Refused(refusal),
+                Err(_closed) => ServerEnded::Unsaid,
+            })
     }
 }
 
@@ -118,10 +121,7 @@ pub(crate) fn dev(
     };
     let watched = match cli_dev::watched(&read.folder) {
         Ok(watched) => watched,
-        Err(error) => {
-            let kind = cli_dev::kind(&error);
-            return faulted(format!("cannot watch the project's folder: {kind}"));
-        }
+        Err(error) => return faulted(cli_dev::unwatched(&error)),
     };
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -191,7 +191,7 @@ fn signals(runtime: &tokio::runtime::Runtime) -> std::io::Result<(Signal, Signal
     ))
 }
 
-/// Returns the exit that `dev` ends with, once it has ended as `ended`: its `end`, which `teller` writes; the line of the refusal by which it did not begin, on `out`; nothing, where it was told to end before it began; or one line of the log, at `error`.
+/// Returns the exit that `dev` ends with, once it has ended as `ended`: its `end`, which `teller` writes; the line of the refusal by which it did not begin, on `out`; nothing, where it was told to end before it began; or one line of the log, at `error`, once `teller`, where it was started, has written what it took and is closed with no `end`, since no reason names what ended `dev`.
 fn ended_as<W: Write + Send + 'static>(
     leaf: &LeafDescription,
     args: &Map<String, Value>,
@@ -201,7 +201,12 @@ fn ended_as<W: Write + Send + 'static>(
 ) -> ExitCode {
     match ended {
         Ended::Quiet => ExitCode::SUCCESS,
-        Ended::Failed(failed) => faulted(failed),
+        Ended::Failed(failed) => {
+            if let Some(teller) = teller {
+                teller.close(warned);
+            }
+            faulted(failed)
+        }
         Ended::NotBegun(refusal) => {
             let line = match refusal {
                 Refusal::Program(refusal) => cli_runtime::refusal_line(leaf, args, &refusal),
@@ -271,5 +276,51 @@ fn started(settings: Settings) -> Begun<(Served, String)> {
         Ok(Begun::Refused(refusal)) => Begun::Refused(refusal),
         Ok(Begun::Failed(failed)) => Begun::Failed(failed),
         Err(_) => Begun::Failed("the server ended before it listened".to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::task::{Context, Poll, Waker};
+
+    use cli_dev::{Server as _, ServerEnded};
+    use output::{ProgramRefusal, RunnerRefused};
+    use tokio::sync::oneshot;
+
+    use super::Served;
+
+    /// `Served` reads how its server's thread said it ended: well, or with its refusal; and where the thread ended and said nothing, so that the channel of its end is closed, as an end with no word of how, and never as one that stopped well.
+    ///
+    /// Scenario: of three servers, the thread of the first says that it stopped well, the second's that it ended with `runner_refused`, and the third's ends with no word, dropping what it would say it with; each is asked how it ended.
+    ///
+    /// Expected behavior:
+    /// - the first ended well;
+    /// - the second with `runner_refused`, as its thread said it;
+    /// - the third with no word of how.
+    #[test]
+    fn a_server_whose_thread_said_nothing_ended_with_no_word() {
+        let refusal = ProgramRefusal::RunnerRefused(RunnerRefused {
+            said: "the runner stopped".to_owned(),
+        });
+        let said = [Some(Ok(())), Some(Err(refusal.clone())), None];
+
+        let ended = said.map(|said| {
+            let (end, ended) = oneshot::channel();
+            match said {
+                Some(said) => drop(end.send(said)),
+                None => drop(end),
+            }
+            let mut served = Served { stop: None, ended };
+            served.poll_ended(&mut Context::from_waker(Waker::noop()))
+        });
+
+        assert_eq!(
+            ended,
+            [
+                Poll::Ready(ServerEnded::Well),
+                Poll::Ready(ServerEnded::Refused(refusal)),
+                Poll::Ready(ServerEnded::Unsaid),
+            ]
+        );
     }
 }

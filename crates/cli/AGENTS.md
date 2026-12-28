@@ -27,7 +27,7 @@
 Owns:
 
 - **client**, of a leaf: the server, the space and the credential that a leaf that asks a server is told, once for an invocation, through which it makes its one call (`crates/cli/client`). The plain sense, any caller of a server, is the [API page](../../docs/spec/api.md)'s.
-- **kind**, of an error of the system: the one word of `cli_log::KINDS`, or `other`, by which a log line says it ([security](../../docs/spec/security.md) §4). Not a node's kind, which is [types](../../docs/spec/types.md)'s.
+- **kind**, of an error of the system: the one word of `cli_log::KINDS`, or `other`, by which a log line says it ([security](../../docs/spec/security.md) §4); of `dev`'s watcher, also `watch_limit_reached`, its own. Not a node's kind, which is [types](../../docs/spec/types.md)'s.
 - **record**, of `dev`: what `dev` keeps of how the files under a project's folder stand between two looks, by which it judges whether a change came (project §5). Not a run's record, which is [record](../../docs/spec/record.md)'s.
 - **pass**, of `dev`: one making of the lock file, check, deployment and start of the workers' programs, or of the check and the deployment alone where a change asks for no more (project §5). Not a scenario's pass, which is [scenario](../../docs/spec/scenario.md)'s, nor a value's, which is [types](../../docs/spec/types.md)'.
 - **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another: why a settings file is not read. Not another hub's unread.

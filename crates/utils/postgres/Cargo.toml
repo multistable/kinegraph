@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-postgres"
+description = "The one crate that names Postgres's library: where a database is, as typed values; a pool of its connections, each verified where it is encrypted, the password read from its file at each; the version of a store in a schema and the moves that take it forward; and its transactions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Postgres's driver, its pool and its TLS, which `deny.toml` lets this crate alone name; rustls,
+# rustls-native-certs and tokio as the workspace's manifest says of each. The caller gives the
+# runtime.
+[dependencies]
+deadpool-postgres.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+tokio-postgres-rustls.workspace = true

@@ -16,15 +16,18 @@ use std::task::{Context, Poll};
 use cli_client::{Client, Met};
 use cli_graphs::Made;
 use cli_project::Patience;
-use output::{ENDING, Event, HEARTBEAT, LeafDescription, NoFile, ProblemRead, ProgramRefusal};
+use output::{ENDING, Event, HEARTBEAT, LeafDescription, ProblemRead, ProgramRefusal};
 use serde_json::{Map, Value};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{Instant, Sleep, sleep};
 
 use crate::events::Making;
 use crate::programs::{GRACE, Heard, Programs, Room, SPACE};
-use crate::record::{Gone, Kept, Record, record};
+use crate::record::{Kept, Record};
 use crate::watched::Watched;
+
+/// What `dev` says, as a fault of the program's own, where its server ended with no word of how.
+const UNSAID: &str = "dev's server ended, and said nothing of how";
 
 /// How `dev` is told to end, as `serve` is: at once, as `SIGINT` asks, or draining, as `SIGTERM` asks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,8 +43,19 @@ pub trait Server {
     /// Asks the server to stop, as `told` says.
     fn stop(&mut self, told: Told);
 
-    /// Returns how the server ended, once it has: well, or with `runner_refused` where its runner's serving ended by itself.
-    fn poll_ended(&mut self, context: &mut Context<'_>) -> Poll<Result<(), ProgramRefusal>>;
+    /// Returns how the server ended, once it has.
+    fn poll_ended(&mut self, context: &mut Context<'_>) -> Poll<ServerEnded>;
+}
+
+/// How the server that `dev` started ended.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ServerEnded {
+    /// Well: it stopped as it was asked.
+    Well,
+    /// With the refusal that it gave, `runner_refused` where its runner's serving ended by itself.
+    Refused(ProgramRefusal),
+    /// With no word of how: a fault of the program's own, which no reason names.
+    Unsaid,
 }
 
 /// Where `dev`'s events and its log go, as its program writes them.
@@ -120,7 +134,7 @@ pub(crate) enum Step {
         /// The call of `plan`.
         call: Call,
     },
-    /// The end of the programs that ran, before the third.
+    /// The end of the programs that ran, then a look at the folder, before the third.
     Ending,
     /// The third.
     Deploying {
@@ -186,7 +200,7 @@ pub(crate) struct Dev<'d, S, T> {
     /// Its server.
     server: S,
     /// How its server ended, once it has.
-    server_ended: Option<Result<(), ProgramRefusal>>,
+    server_ended: Option<ServerEnded>,
     /// What says that it is told to end, until it is.
     told: Option<Pin<Box<dyn Future<Output = Told> + 'd>>>,
     /// The watcher of the folder.
@@ -311,7 +325,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         true
     }
 
-    /// Ends with how the server ended, where it ended by itself.
+    /// Ends with how the server ended, where it ended by itself: with no word of how, as a fault, before it began and after alike.
     fn poll_server(&mut self, context: &mut Context<'_>) -> bool {
         if self.server_ended.is_some() {
             return false;
@@ -321,9 +335,11 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         };
         self.server_ended = Some(ended.clone());
         let finish = match ended {
-            ended if self.begun => Ended::End(ended),
-            Ok(()) => Ended::Quiet,
-            Err(refusal) => Ended::NotBegun(Refusal::Program(refusal)),
+            ServerEnded::Unsaid => Ended::Failed(UNSAID.to_owned()),
+            ServerEnded::Well if self.begun => Ended::End(Ok(())),
+            ServerEnded::Refused(refusal) if self.begun => Ended::End(Err(refusal)),
+            ServerEnded::Well => Ended::Quiet,
+            ServerEnded::Refused(refusal) => Ended::NotBegun(Refusal::Program(refusal)),
         };
         self.finish(finish, Told::Now);
         true
@@ -462,28 +478,11 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         (flushed || flushing.as_mut().poll(context).is_ready()).then(|| finishing.finish.clone())
     }
 
-    /// Ends as it does when it is told to, with `no_file` of the folder, which is no longer there; or, before it began, is refused so.
-    pub(crate) fn gone(&mut self) {
-        let refusal = ProgramRefusal::NoFile(NoFile {
-            path: cli_runtime::cut_path(&self.folder),
-        });
-        let finish = if self.begun {
-            Ended::End(Err(refusal))
-        } else {
-            Ended::NotBegun(Refusal::Program(refusal))
-        };
-        self.finish(finish, Told::Draining);
-    }
-
-    /// Returns how the files under the folder stand; or ends, where the folder is no longer there.
-    pub(crate) fn looked(&mut self) -> Option<Record> {
-        record(&self.folder, &self.kept)
-            .map_err(|Gone| self.gone())
-            .ok()
-    }
-
     /// Returns the project's folder.
     pub(crate) fn folder(&self) -> &Path {
         &self.folder
     }
 }
+
+#[cfg(test)]
+mod tests;
