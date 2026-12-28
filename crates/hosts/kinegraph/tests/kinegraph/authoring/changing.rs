@@ -29,6 +29,9 @@ fn rewritten(path: &Path) {
     std::io::Write::write_all(&mut file, &text).unwrap();
 }
 
+/// How many `heartbeat`s the wait for a deployment of 200 documents passes by, a minute in which `dev` writes nothing: such a deployment may take longer than one `heartbeat`.
+const DEPLOYING: usize = 4;
+
 /// The document of the workflow `second`, which [`noting`] gives the kind of: a start, then a note by the kind `refunds.note@1`.
 const SECOND: &str = r#"{
   "kinegraph": 1,
@@ -452,7 +455,7 @@ fn dev_writes_a_heartbeat_after_15_seconds_of_nothing() {
 
 /// A deployment that would take `deployed` past an event's bound holds `counts` in place of `changes`, and `read`, the invocation that reads it whole, of `dev`'s server and the space `dev`.
 ///
-/// Scenario: once `dev` is ready over `refunds`, 200 documents of workflows of their own are written into the folder.
+/// Scenario: once `dev` is ready over `refunds`, 200 documents of workflows of their own are written into the folder, and a `deployed` that holds `counts` is waited for past [`DEPLOYING`] `heartbeat`s.
 ///
 /// Expected behavior:
 /// - a `deployed` comes that holds `counts` with `added`, no `changes`, and `read`, whose command is `releases deployment` of its number with `--server` of `ready`'s `url` and `--space dev`.
@@ -466,10 +469,8 @@ fn a_deployment_past_an_event_s_bound_is_told_by_its_counts() {
         let document = DOCUMENT.replace("\"refunds\"", &format!("\"{name}\""));
         placed(&refunds.join(format!("{name}.workflow.json")), &document);
     }
-    let mut cut = developing.until("deployed");
-    while cut.last().unwrap().get("counts").is_none() {
-        cut = developing.until("deployed");
-    }
+    let counted = |event: &Value| event["event"] == "deployed" && event.get("counts").is_some();
+    let cut = developing.until_within(counted, DEPLOYING);
 
     let deployed = cut.last().unwrap();
     let read = format!(

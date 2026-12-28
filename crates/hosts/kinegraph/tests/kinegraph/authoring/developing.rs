@@ -242,6 +242,24 @@ impl Developing {
         events
     }
 
+    /// Returns the events up to the first that `done` takes, that one among them, and none of the `heartbeat`s before it: it passes by `beats` of them, and fails at the one after, so that it waits for as long as `beats` times 15 seconds in which `dev` wrote nothing. A wait for what comes at once is [`Developing::until`]'s, which is right to fail at the first `heartbeat`; this one is for what may take longer than one, as a deployment of 200 documents may.
+    pub(crate) fn until_within(&self, done: impl Fn(&Value) -> bool, beats: usize) -> Vec<Value> {
+        let (mut events, mut passed) = (Vec::new(), 0);
+        while events.last().is_none_or(|event| !done(event)) {
+            let event = self.event();
+            if event["event"] == "heartbeat" {
+                passed += 1;
+                assert!(
+                    passed <= beats,
+                    "it did not come within {beats} heartbeats: {events:?}"
+                );
+            } else {
+                events.push(event);
+            }
+        }
+        events
+    }
+
     /// Sends the program the signal `name`, as `kill -<name>` does.
     pub(crate) fn signal(&self, name: &str) {
         let sent = Command::new("/bin/kill")
