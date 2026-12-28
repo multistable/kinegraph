@@ -18,8 +18,8 @@ fn with_second(name: &str, command: &Value) -> PathBuf {
     refunds
 }
 
-/// Returns the project `refunds` of the test `name`, whose second worker's program, asked for its manifests while the folder holds `hold.flag`, makes the mark `first.mark` beside the folder and waits for the word `go` there before it gives them; asked for them otherwise, it gives them at once; and run as a worker, it waits as long as a test.
-fn holding(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+/// Returns the project `refunds` of the test `name`, whose second worker's program, asked for its manifests while the folder holds `hold.flag`, makes the mark `first.mark` beside the folder and waits for the word `go` there before it gives them; asked for them otherwise, it gives them at once; and run as a worker, it waits as long as a test. The mark and the word are given after the project's folder.
+pub(crate) fn holding(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let session = crate::shared::folder(name);
     let (mark, word) = (session.join("first.mark"), session.join("go"));
     let script = format!(
