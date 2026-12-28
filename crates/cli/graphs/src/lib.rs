@@ -5,13 +5,12 @@
 //!
 //! [`checked_folder`] does what `check` of one folder does, and gives a leaf that deploys the folder each document as the check read it and the manifests of the kinds that the documents name, each once, as the folder's lock file holds it (command line §8), and the workflow of the first document that a run is started of by name alone, which `dev`'s `ready` names (project §5).
 //!
-//! A folder's lock file is read as text in one place, [`lock_text`], which `check` and the leaves of `kinds` share; [`locked`] is `kinds lock` run within the time that it is given, as the leaf runs it with its own, 600 seconds; and [`made`] is `dev`'s making of the lock file, within a [`patience`] of that time that `dev` may give up (project §5).
+//! A folder's lock file is read as text in one place, `cli_project::lock_text`, which `check` and the leaves of `kinds` share, and `check` reads that of a document's own folder once for each folder, through `cli_project::lock_beside`, as `test` does; [`locked`] is `kinds lock` run within the time that it is given, as the leaf runs it with its own, 600 seconds; and [`made`] is `dev`'s making of the lock file, within a [`patience`] of that time that `dev` may give up (project §5).
 //!
 //! A leaf gives its result or its refusal, and the program makes the line of it: it builds no line and prints nothing. Of `kinds list` it gives the items that a page may hold, [`Listed`], from which the program takes as many as fit the line; and of `kinds show` the manifest whole, which the program cuts where it does not fit, or writes to the file of `--out`.
 
 mod check;
 mod kinds;
-mod lock_file;
 
 pub use check::{CheckedFolder, checked_folder};
 
@@ -23,7 +22,6 @@ use serde_json::{Map, Value};
 pub use kinds::FIRST_WORD;
 pub use kinds::list::Listed;
 pub use kinds::lock::{Locked, Made, locked, made, patience};
-pub use lock_file::lock_text;
 
 /// A leaf of graphs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

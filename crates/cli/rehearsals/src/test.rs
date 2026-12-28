@@ -11,7 +11,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use cli_project::{LOCK_FILE, PROJECT_FILE, SCENARIO_ENDING};
+use cli_project::{Lock, PROJECT_FILE, SCENARIO_ENDING, lock_beside};
 use cli_runtime::{
     Expected, NotText, cut_path, dev_of, file_text, path_judged, read_in_folder, read_taken,
     resolved, same_file,
@@ -194,14 +194,6 @@ struct Taken {
     text: String,
 }
 
-/// The lock file of a document's own folder, read once.
-struct Lock {
-    /// The folder, as the system resolves it.
-    folder: PathBuf,
-    /// Its text, or none where the folder holds no lock file.
-    text: Option<String>,
-}
-
 /// A scenario that fits its document, by its file.
 struct Fits {
     /// The scenario's file, as the system resolves it.
@@ -302,7 +294,10 @@ fn fitted(taken: Vec<Taken>) -> Result<Vec<Fits>, NotTested> {
         let document = own_folder(&file).join(&scenario.document);
         let document_text = file_text(&document).ok();
         let lock = match document_text {
-            Some(_) => Some(lock_beside(&document, &mut locks).map_err(NotTested::Refused)?),
+            Some(_) => Some(
+                lock_beside(&document, &mut locks)
+                    .map_err(|not_text| NotTested::Refused(not_text.refusal()))?,
+            ),
             None => None,
         };
         let beside = Beside {
@@ -382,28 +377,6 @@ fn passes(rehearsed: &Rehearsed) -> bool {
 /// Returns the folder of `file`, a path as the system resolves it: its own folder.
 fn own_folder(file: &Path) -> &Path {
     file.parent().unwrap_or(file)
-}
-
-/// Returns the place, among `locks`, of the lock file of `document`'s own folder, the folder of its path as the system resolves it, read where no document before it is of that folder.
-///
-/// # Errors
-///
-/// `read_refused` or `file_unreadable` of a lock file that stands there and is not read as text.
-fn lock_beside(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, ProgramRefusal> {
-    let resolved = same_file(document);
-    let folder = own_folder(&resolved).to_owned();
-    if let Some(place) = locks.iter().position(|lock| lock.folder == folder) {
-        return Ok(place);
-    }
-    let text = match file_text(&folder.join(LOCK_FILE)) {
-        Ok(text) => Some(text),
-        Err(NotText::NoFile(_)) => None,
-        Err(not_text @ (NotText::ReadRefused(_) | NotText::Unreadable(_))) => {
-            return Err(not_text.refusal());
-        }
-    };
-    locks.push(Lock { folder, text });
-    Ok(locks.len().saturating_sub(1))
 }
 
 /// Returns the entry of `scenario_refused` of the scenario of `file`, named `name` where one was read, refused for `refusal`'s reasons.
