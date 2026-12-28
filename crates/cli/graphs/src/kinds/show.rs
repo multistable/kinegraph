@@ -55,9 +55,9 @@ pub(crate) fn described() -> Fields {
         template: format!("{PROGRAM} {PATH} <kind> [<folder>] [--out <out>]"),
         parameters: parameters.as_object().cloned().unwrap_or_default(),
         examples: vec![
-            format!("{PROGRAM} {PATH} shop.refund@1"),
-            format!("{PROGRAM} {PATH} shop.refund@1 refunds"),
-            format!("{PROGRAM} {PATH} shop.refund@1 refunds --out manifest.json"),
+            format!("{PROGRAM} {PATH} refunds.greet@1"),
+            format!("{PROGRAM} {PATH} refunds.greet@1 refunds"),
+            format!("{PROGRAM} {PATH} refunds.greet@1 refunds --out manifest.json"),
         ],
         effect: Effect::Read,
         untrusted: false,

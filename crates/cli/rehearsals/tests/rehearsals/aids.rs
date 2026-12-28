@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of `test` share: the files written into a folder of each test's own, whose name is the initials of the test's name so that the paths that the leaf gives stay short, the texts of documents, of a lock file and of scenarios, and the leaf run over paths as the program runs it.
+//! What the tests of `test` share: the files written into a folder of each test's own, whose name is the initials of the test's name so that the paths that the leaf gives stay short, the texts of documents, of a lock file and of scenarios, and the leaf run over paths as the program runs it, with its next actions or without.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use kinegraph_cli_rehearsals::{Leaf, NotTested};
+use kinegraph_cli_rehearsals::{Leaf, NotTested, Passed};
 use output::{ProgramRefusal, Tested};
 use serde_json::{Map, Value, json};
 
@@ -56,8 +56,13 @@ pub(crate) fn refunded(name: &str, document: &str) -> String {
     .to_string()
 }
 
-/// Returns what `test` gives over `paths`, each as a path is given, with `started` as the folder in which the program was started.
+/// Returns the result that `test` gives over `paths`, each as a path is given, with `started` as the folder in which the program was started.
 pub(crate) fn tested(paths: &[&Path], started: &Path) -> Result<Tested, NotTested> {
+    passed(paths, started).map(|passed| passed.result)
+}
+
+/// Returns what `test` gives over `paths`, each as a path is given, with `started` as the folder in which the program was started: its result with its next actions.
+pub(crate) fn passed(paths: &[&Path], started: &Path) -> Result<Passed, NotTested> {
     let mut args = Map::new();
     if !paths.is_empty() {
         let paths = (paths.iter()).map(|path| Value::from(path.to_string_lossy().into_owned()));

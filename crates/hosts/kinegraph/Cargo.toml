@@ -34,8 +34,9 @@ workspace = true
 # `graphs` lists the rules that a finding names,
 # whose names `describe` answers. The calls in a space are answered by their routes:
 # runs' `start` and `read` (`run-calls`), the worker's `take`, `beat` and `settle`
-# (`worker-calls`) and releases' `deploy` (`release-calls`); `/readyz` asks releases'
-# tables for the spaces in which something was deployed, through `deployed-spaces`;
+# (`worker-calls`) and releases' `deploy`, `plan` and `deployment` (`release-calls`);
+# `/readyz` asks releases' tables for the spaces in which something was deployed, through
+# `deployed-spaces`;
 # `access` names the space that each is handed, and the tests' permissions and roles.
 [dependencies]
 access.workspace = true

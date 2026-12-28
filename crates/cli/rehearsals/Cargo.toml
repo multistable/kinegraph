@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-rehearsals"
-description = "The leaves of rehearsals, which ask no server: `test`, which takes each scenario of the files and folders that it is given, holds it to the document that it names, checked beside the lock file of the document's own folder, rehearses each that fits, with its description, and gives how many passed, or the scenarios that do not fit or do not pass."
+description = "The leaves of rehearsals, which ask no server: `test`, which takes each scenario of the files and folders that it is given, holds it to the document that it names, checked beside the lock file of the document's own folder, rehearses each that fits, with its description, and gives how many passed, with `dev` of the folder that its one path names, or, given no path, that it was started in, where that folder is a project, or the scenarios that do not fit or do not pass."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,12 +12,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `cli-runtime` takes the files of the paths that the leaf is given and reads each as text.
+# `cli-project` names the project file, by which the folder that the leaf worked on is
+# known to be a project. `cli-runtime` takes the files of the paths that the leaf is given
+# and reads each as text, and writes the folder of its next action as one shell word.
 # `output` states the leaf's description, its result and the program's reasons. `rehearsal`
 # reads each scenario, holds it to its document beside the lock file, and rehearses it;
 # `rehearsals` gives what a rehearsal gives and a scenario's refusal. `serde_json` holds the
 # leaf's arguments.
 [dependencies]
+cli-project.workspace = true
 cli-runtime.workspace = true
 output.workspace = true
 rehearsal.workspace = true

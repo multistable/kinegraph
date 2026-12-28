@@ -9,10 +9,7 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 3
         (
             "init",
             json!({"effect": "write", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/WrittenProject"}),
-            json!([
-                "kinegraph init order-refunds",
-                "kinegraph init order-refunds --rust"
-            ]),
+            json!(["kinegraph init refunds", "kinegraph init refunds --rust"]),
             vec![
                 "unknown_option",
                 "invalid_variable",
@@ -125,7 +122,7 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             json!([
                 "kinegraph kinds list",
                 "kinegraph kinds list refunds --limit 10",
-                "kinegraph kinds list refunds --after shop.refund@1"
+                "kinegraph kinds list refunds --after refunds.greet@1"
             ]),
             vec![
                 "unknown_option",
@@ -141,9 +138,9 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             "kinds show",
             json!({"effect": "read", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/ShownKind"}),
             json!([
-                "kinegraph kinds show shop.refund@1",
-                "kinegraph kinds show shop.refund@1 refunds",
-                "kinegraph kinds show shop.refund@1 refunds --out manifest.json"
+                "kinegraph kinds show refunds.greet@1",
+                "kinegraph kinds show refunds.greet@1 refunds",
+                "kinegraph kinds show refunds.greet@1 refunds --out manifest.json"
             ]),
             vec![
                 "unknown_option",
