@@ -58,7 +58,12 @@ multiple-versions = "allow"
 deny = [
     { crate = "rusqlite", wrappers = ["kinegraph-sqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone" },
     { crate = "libsqlite3-sys", wrappers = ["rusqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone, through `rusqlite`" },
-    { crate = "tokio-postgres", reason = "No crate may name Postgres's library yet; the change that adds its adapter names it here as the wrapper" },
+    { crate = "tokio-postgres", wrappers = ["kinegraph-postgres", "deadpool-postgres", "tokio-postgres-rustls"], reason = "Postgres's library is named by `kinegraph-postgres` alone, and through its pool and its TLS" },
+    { crate = "postgres-protocol", wrappers = ["tokio-postgres", "postgres-types"], reason = "Postgres's library is named by `kinegraph-postgres` alone, through `tokio-postgres`" },
+    { crate = "postgres-types", wrappers = ["tokio-postgres"], reason = "Postgres's library is named by `kinegraph-postgres` alone, through `tokio-postgres`" },
+    { crate = "deadpool-postgres", wrappers = ["kinegraph-postgres"], reason = "The pool of Postgres's connections is named by `kinegraph-postgres` alone" },
+    { crate = "deadpool", wrappers = ["deadpool-postgres"], reason = "The pool is named by `kinegraph-postgres` alone, through `deadpool-postgres`" },
+    { crate = "tokio-postgres-rustls", wrappers = ["kinegraph-postgres"], reason = "Postgres's TLS is named by `kinegraph-postgres` alone" },
     { crate = "temporalio-sdk", wrappers = ["kinegraph-runner-temporal"], reason = "Temporal's library is named by `kinegraph-runner-temporal` alone" },
     { crate = "temporalio-client", wrappers = ["kinegraph-runner-temporal", "temporalio-sdk", "temporalio-sdk-core"], reason = "Temporal's client is named by `kinegraph-runner-temporal` alone, and through Temporal's library" },
     { crate = "temporalio-workflow", wrappers = ["kinegraph-runner-temporal", "temporalio-sdk"], reason = "Temporal's library is named by `kinegraph-runner-temporal` alone, and through `temporalio-sdk`" },
