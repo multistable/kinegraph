@@ -260,6 +260,44 @@ async fn ending_the_waiter(lock: Transaction, gate: &str) -> bool {
     !answers[2].is_empty() && answers[2].iter().all(|row| row.get(0))
 }
 
+/// A first move that the database refuses leaves what stood before it: the schema and the table of the version that its transaction made are rolled back with it.
+///
+/// Scenario: an empty schema is moved forward by one move that raises an error, and what stands is read; the schema is dropped, moved forward by the same move, and what stands is read.
+///
+/// Expected behavior:
+/// - each move is `Unmoved` at 0, with `P0001`;
+/// - the empty schema is then `Empty`, and the dropped one `NoSchema`, and neither is a store at 0.
+#[test]
+fn a_refused_first_move_leaves_what_stood_before_it() {
+    let Some(tests) = database("firstrefused") else {
+        return;
+    };
+    let schema = &tests.schema;
+    let raising = "DO $$ BEGIN RAISE EXCEPTION 'raised' USING ERRCODE = 'P0001'; END $$";
+
+    let (empty, none) = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        let empty = (
+            moving(&pool, schema, &[raising]).await,
+            stands(&pool, schema).await,
+        );
+        said_to(&pool, &[&format!("DROP SCHEMA {} CASCADE", schema.quoted())]).await;
+        let none = (
+            moving(&pool, schema, &[raising]).await,
+            stands(&pool, schema).await,
+        );
+        (empty, none)
+    });
+
+    let unmoved = Err(Fault::Unmoved {
+        at: 0,
+        sqlstate: "P0001".to_owned(),
+        said: "raised".to_owned(),
+    });
+    assert_eq!(empty, (unmoved.clone(), Ok(Found::Empty)));
+    assert_eq!(none, (unmoved, Ok(Found::NoSchema)));
+}
+
 /// A version past the moves given, which a later list wrote, is refused, and the store is left as it is.
 ///
 /// Scenario: an empty schema is moved forward by the three moves, then by the first two alone.
