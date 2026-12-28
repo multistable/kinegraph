@@ -130,7 +130,7 @@ impl std::error::Error for NotTested {}
 pub struct Passed {
     /// The result: how many scenarios it rehearsed, each of which passed.
     pub result: Tested,
-    /// The next actions: `kinegraph dev` of the one folder that the leaf worked on, where that folder is a project; or none.
+    /// The next actions: `kinegraph dev` of the folder that the leaf's one path names, or, given no path, of the folder in which the program was started, where that folder is a project; or none.
     pub next_actions: Vec<NextAction>,
 }
 
@@ -216,7 +216,7 @@ struct Fits {
     fitted: Fitted,
 }
 
-/// Returns what the leaf gives when it runs with `args`, a relative path read from the folder that `folder` gives: how many scenarios it rehearsed, each of which passed, with `kinegraph dev` of the one folder that it worked on as its next action, where that folder is a project.
+/// Returns what the leaf gives when it runs with `args`, a relative path read from the folder that `folder` gives: how many scenarios it rehearsed, each of which passed, with `kinegraph dev` as its next action of the folder that its one path names, or, given no path, of the folder in which the program was started, where that folder is a project.
 ///
 /// # Errors
 ///

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! When `test` names `kinegraph dev` as its next action (command line §8): where every scenario passed, and it worked on one folder, the one that it was given or, given no path, the one in which the program was started, and that folder holds the project file (project §1); the folder as the system resolves it, as one shell word. A folder that is no project, a file, or two paths give none.
+//! When `test` names `kinegraph dev` as its next action (command line §8): where every scenario passed, and it was given one path, or none, which stands for the folder in which the program was started, and that path names a folder that holds the project file (project §1); the folder as the system resolves it, as one shell word. A folder that is no project, a file, or two paths give none.
 
 use std::path::Path;
 
