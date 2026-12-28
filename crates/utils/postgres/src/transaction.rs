@@ -79,6 +79,8 @@ impl Drop for Connection {
 }
 
 /// One statement: its text, which names each table with its schema ([`Schema::table`](crate::Schema::table)), and its parameters, each with its type, so that the driver sends it with no statement prepared.
+///
+/// A column or a parameter whose type is not one of Postgres's own, an enumeration or a domain that a store makes, has the driver prepare a statement of its own and ask the database for that type, at round trips more, once on each connection, which keeps the type; a store keeps to Postgres's own types to send nothing prepared.
 #[derive(Clone, Copy, Debug)]
 pub struct Statement<'a> {
     /// The text.
@@ -158,6 +160,8 @@ impl Transaction<'_> {
     /// # Errors
     ///
     /// The fault of the first statement that failed, or of the commit, as [`fault`] sorts it: the transaction is then rolled back by the database.
+    ///
+    /// A commit whose call is given up, or whose connection is lost, after it was sent may be committed by the database all the same: the connection is taken out of the pool, and what the call wrote is to be read again before it is called unwritten.
     pub async fn commit(mut self, statements: &[Statement<'_>]) -> Result<Vec<Vec<Row>>, Fault> {
         let parts: Vec<Part<'_>> = statements.iter().copied().map(Part::Asked).collect();
         self.call(&parts, Ending::Commit)
