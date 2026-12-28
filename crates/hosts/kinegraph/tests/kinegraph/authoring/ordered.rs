@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinegraph dev`, the order in which it does what it does (project §5, command line §1): it reads the folder before it makes anything, so that a folder with a project file and no document is refused with nothing made for it; it writes `end` once the workers' programs have ended; it makes the lock file once more after a change during a making, and no more; it deploys after a change once the programs that ran have ended, and starts the new ones after; and it writes no `heartbeat` before `ready`.
 //!
-//! Each case judges an order by a mark that a program leaves, never by a length of time. The projects are those of `developing.rs`, each with a second worker's program of its own, a shell script that keeps its marks in the folder above the project's, where `dev` looks at nothing.
+//! Each case runs the built program over a project of its own, and judges what `dev` does by the events that it writes and the marks that its programs leave beside the project's folder, where `dev` looks at nothing. What each leans on beside: the cases of an ending and of a deployment see their order because their program takes longer to end than `dev` takes to end or to deploy; the case of a making once more has its program write inside the folder too, so that each making changes it; the case of no `heartbeat` waits twice the heartbeat's bound for an event that does not come; and the case of no document has a project with one worker, where every other project is `developing.rs`'s with a second worker's program, a shell script.
 
 use std::path::Path;
 
+use output::HEARTBEAT;
 use serde_json::{Value, json};
 
 use crate::developing::{Developing, END, Workers, placed, project};
@@ -131,12 +132,12 @@ fn dev_deploys_once_the_programs_that_ran_have_ended() {
     assert_eq!(next["text"], json!("begun after an end"));
 }
 
-/// Before it has begun, `dev` writes no `heartbeat`, since `ready` is its first event: told to end while it makes the lock file, past the heartbeat's 15 seconds, it writes no event at all. The test waits 30 seconds for an event that does not come.
+/// Before it has begun, `dev` writes no `heartbeat`, since `ready` is its first event: told to end while it makes the lock file, past the heartbeat's bound, it writes no event at all. The test waits twice the heartbeat's bound for an event that does not come.
 ///
-/// Scenario: a project's second worker's program, asked for its manifests, makes a mark outside the folder and then waits; `dev` is run over the project, and once the mark is there and no event has come for 30 seconds, `dev` is sent `SIGTERM`.
+/// Scenario: a project's second worker's program, asked for its manifests, makes a mark outside the folder and then waits; `dev` is run over the project, and once the mark is there and no event has come for twice the heartbeat's bound, `dev` is sent `SIGTERM`.
 ///
 /// Expected behavior:
-/// - no event comes in those 30 seconds;
+/// - no event comes in that time;
 /// - it ends with nothing on standard output and on standard error, and exits 0.
 #[test]
 fn dev_writes_no_heartbeat_before_it_has_begun() {
@@ -151,7 +152,7 @@ fn dev_writes_no_heartbeat_before_it_has_begun() {
 
     let mut developing = Developing::start(&session, &[&["refunds"][..], &DEVELOPMENT].concat());
     assert!(within(PATIENCE, || mark.exists()));
-    let early = developing.event_within(PATIENCE);
+    let early = developing.event_within(HEARTBEAT * 2);
     developing.signal("TERM");
     let (lines, errors, exit) = developing.ended();
 
