@@ -34,14 +34,6 @@ fn given(folder: &Path, mode: u32) {
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
 }
 
-/// Returns the paths that the record of `folder` holds, in their order.
-fn paths(folder: &Path) -> Vec<String> {
-    let record = record(folder, &Kept::default()).unwrap();
-    (record.files.keys())
-        .map(|path| path.to_string_lossy().into_owned())
-        .collect()
-}
-
 /// A look at a project's folder that the system does not let it list, or reach, is no look: it says that the folder was not read, by the kind of the system's error, and never that it holds no file.
 ///
 /// Scenario: a project's folder holds `kinegraph.toml`; it is made a folder that its owner may write and enter but not list, and looked at; it is made listable again, and the folder above it is made one that its owner may not enter, and the project's folder is looked at once more.
@@ -96,9 +88,12 @@ fn a_folder_under_the_project_s_that_cannot_be_read_is_left_out() {
 
     given(&notes, 0o300);
     let held = fs::read_dir(&notes).is_err();
-    let paths = paths(&project);
+    let looked = record(&project, &Kept::default());
     given(&notes, 0o755);
 
+    let paths: Vec<String> = (looked.unwrap().files.keys())
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
     if held {
         assert_eq!(paths, ["kinegraph.toml"]);
     } else {
