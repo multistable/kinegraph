@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The fit of a list to the room that a line leaves it: a list of a refusal's `details` holds its first items, in their order, as many as fit, and a count beside it says how many there are (command line §10 item 4); a list of `args` so too, ended by the item `…` where it was cut (item 3).
+//! The fit of a list to the room that a line leaves it: a list of a refusal's `details` holds its first items, in their order, as many as fit, and a count beside it says how many there are (command line §10 item 4); a server's problem so holds its first members that fit whole, and the first items of the list that is the first member not to fit whole, with `details_cut` and no count (item 4); a list of `args` so too, ended by the item `…` where it was cut (item 3).
 //!
 //! No item is passed over to reach a later one, so a reader of the line knows which items it was not given: those after the last one shown. Where the first alone does not fit, the list is empty. Each item is measured once, so the time grows with the number of items. A list that holds its last items, as `manifests_not_given`'s `said` does (project §7), is fitted the same way from its end: [`last_fitting`].
 //!
