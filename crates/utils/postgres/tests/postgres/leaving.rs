@@ -94,7 +94,7 @@ fn a_call_that_its_caller_gives_up_is_not_handed_on() {
     assert_eq!(rows, 0);
 }
 
-/// A call whose statement the database refuses rolls its transaction back before it answers, so the connection is clean and goes back to the pool.
+/// A `send` whose statement the database refuses rolls its transaction back before it answers, so the connection is clean and goes back to the pool.
 ///
 /// Scenario: a pool of one connection makes a table, takes its connection, begins a write that writes a row, and sends a statement that divides by zero; a connection is taken, and its process read; it commits a second row, and the table's rows are counted.
 ///

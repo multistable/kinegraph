@@ -9,7 +9,7 @@ use deadpool_postgres::Object;
 use tokio_postgres::types::{ToSql, Type};
 use tokio_postgres::{Client, Error, Row};
 
-use crate::fault::{Fault, fault, lost};
+use crate::fault::{Fault, fault, lost, words};
 
 /// What a write transaction begins with: Postgres's default isolation, stated, so that no setting of the database's changes it.
 const WRITE: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ WRITE";
@@ -22,6 +22,8 @@ const READ: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ ONLY";
 /// It is not clean where a call on it failed because the connection is lost, or is in a state that this crate cannot know, or where a transaction was begun on it and not ended: a caller that went away in the middle of one, such as a request whose client left. Then it never goes back: it is taken out of the pool and closed, and the database rolls back what it held open. This crate never sends a statement a second time, on this connection or another.
 ///
 /// A transaction takes its connection, and gives it back only where it ends well, committed or rolled back, so no value of a connection stands on which a transaction is open: nothing can begin a second transaction on a connection whose first is open, and the types hold it.
+///
+/// Clean is no more than that: a connection that goes back to the pool has no open transaction, and the pool resets nothing else of its session, so what a statement set for the session stays for the next caller; this crate's own statements set nothing for the session, the movers' lock being the transaction's, and a caller's must set nothing either.
 pub struct Connection {
     /// What the pool lent, until the connection is dropped.
     object: Option<Object>,
@@ -95,7 +97,7 @@ pub struct Statement<'a> {
 
 /// A transaction on a connection, which it holds until it ends. Each call sends its statements together, `BEGIN` before them on the first and `COMMIT` after them on [`Transaction::commit`], and reads their answers together: one round trip for each call.
 ///
-/// A call that fails ends the transaction, and the connection with it: a statement that the database refuses aborts the transaction, and the call rolls it back before it answers, so the connection goes back to the pool clean; one that the driver fails on this side, before it is sent, is sent with nothing after it, and its connection, as one that is lost, is taken out of the pool, so the database rolls back what the call began. A transaction that is dropped before it ends, its connection with it, is never handed to another caller open.
+/// A call that fails ends the transaction, and the connection with it: a statement that the database refuses aborts the transaction, which ends before the call answers, so the connection goes back to the pool clean (a [`Transaction::send`] sends `ROLLBACK` after the refusal, and a [`Transaction::commit`]'s own `COMMIT`, sent with its statements, ends the aborted transaction, which the database rolls back); one that the driver fails on this side, before it is sent, is sent with nothing after it, and its connection, as one that is lost, is taken out of the pool, so the database rolls back what the call began. A transaction that is dropped before it ends, its connection with it, is never handed to another caller open.
 pub struct Transaction {
     /// The connection.
     connection: Connection,
@@ -141,7 +143,7 @@ impl Refusal {
             },
             Some(error) if self.unsent && !error.is_closed() => Fault::Failed {
                 sqlstate: None,
-                said: error.to_string(),
+                said: words(error),
             },
             Some(error) => judge(error),
         }

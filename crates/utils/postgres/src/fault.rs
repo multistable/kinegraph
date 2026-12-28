@@ -46,7 +46,7 @@ const NOT_A_REFUSED_MOVE: [&str; 3] = ["25006", "25P03", "42501"];
 pub enum Fault {
     /// The database cannot be reached, or the connection to it was lost: no answer, a refused or broken connection, or a session that the database ended.
     Unreachable {
-        /// What the driver or the system said.
+        /// What was said: where the driver met the system's failure, the system's words, such as that a connection was refused; where the database ended the session, the database's; otherwise the driver's own.
         said: String,
     },
     /// The database answers that it cannot serve for now: it is starting or stopping (`57P03`), or has as many connections as it takes (`53300`).
@@ -109,7 +109,7 @@ pub enum Fault {
     Failed {
         /// The database's code, where it gave one.
         sqlstate: Option<String>,
-        /// What the database or the driver said.
+        /// What the database said, in its words, where it gave a code; with no code, what was said: the system's words where the driver met the system's failure, and otherwise the driver's own, which say what kind of failure it met and never a value.
         said: String,
     },
 }
@@ -144,13 +144,11 @@ pub fn fault(error: &Error) -> Fault {
     let Some(database) = error.as_db_error() else {
         return if error.is_closed() || (io_error(error).is_some() && error.to_string() != UNENCODED)
         {
-            Fault::Unreachable {
-                said: error.to_string(),
-            }
+            Fault::Unreachable { said: words(error) }
         } else {
             Fault::Failed {
                 sqlstate: None,
-                said: error.to_string(),
+                said: words(error),
             }
         };
     };
@@ -256,6 +254,11 @@ fn unverified(error: &Error) -> Option<Unverified> {
             }
         },
     )
+}
+
+/// Returns what a driver's error that carries no database's code said, in the words of the one who said it: where its cause is the system's error, which is how the driver carries the system's failures, rustls's refusals, a message that it could not encode and an answer that it could not read, that error's words; otherwise the driver's own, which name the kind of failure alone. A cause of another type, the conversion of a value to or from a column's type among them, is not said: a caller's own type may write its value in its words.
+pub(crate) fn words(error: &Error) -> String {
+    io_error(error).map_or_else(|| error.to_string(), ToString::to_string)
 }
 
 /// Returns the system's error that `error` carries, where it carries one.

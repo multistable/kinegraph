@@ -195,6 +195,28 @@ fn a_take_that_makes_a_connection_that_is_not_answered_waits_its_time_and_is_ref
     assert!(silent.join().unwrap().is_ok());
 }
 
+/// A pool is made outside any runtime, and needs none until it is taken from: making it opens no connection and asks for no runtime.
+///
+/// Scenario: a pool is made on the test's thread, where no runtime runs; a runtime is then started, and a connection is taken from the pool on it and its process read.
+///
+/// Expected behavior:
+/// - the pool is made;
+/// - the take, on the runtime, answers.
+#[test]
+fn a_pool_made_outside_any_runtime_is_taken_from_on_one() {
+    let Some(tests) = database("noruntime") else {
+        return;
+    };
+
+    let pool = Pool::new(&tests).unwrap();
+    let served = run(async {
+        let (_, served) = process(pool.take().await.unwrap()).await;
+        served
+    });
+
+    assert!(served > 0);
+}
+
 /// Ends the database's process `process` from a connection of `pool`, waiting up to ten seconds for it to end, and returns whether it ended.
 async fn end(pool: &Pool, process: i32) -> bool {
     let wait: i64 = 10_000;

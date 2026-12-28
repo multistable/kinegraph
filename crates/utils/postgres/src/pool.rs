@@ -27,6 +27,8 @@ tokio::task_local! {
 }
 
 /// A pool of a database's connections, by the settings of a [`Database`].
+///
+/// A connection lives on the runtime that first took it, which drives it, so a pool is taken from one runtime: where that runtime ends, its connections are found closed, and others are made in their place.
 pub struct Pool {
     /// The pool's package's pool.
     connections: deadpool_postgres::Pool,

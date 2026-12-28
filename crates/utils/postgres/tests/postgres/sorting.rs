@@ -222,12 +222,12 @@ fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
     }
 }
 
-/// A database that nothing answers for is `Unreachable`, and one that answers that the database is not there is `Refused` with its code, each as the connection is made.
+/// A database that nothing answers for is `Unreachable`, in the system's words, and one that answers that the database is not there is `Refused` with its code, each as the connection is made.
 ///
 /// Scenario: a connection is taken from where nothing listens, a port that the test held and let go; and one to the tests' server, naming a database that is not there.
 ///
 /// Expected behavior:
-/// - the first is `Unreachable`;
+/// - the first is `Unreachable`, and says what the system said, that the connection was refused, and not the driver's name for the kind of failure;
 /// - the second is `Refused`, with `3D000`.
 #[test]
 fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
@@ -256,7 +256,7 @@ fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
     });
 
     assert!(
-        matches!(unreached, Err(Fault::Unreachable { said: _ })),
+        matches!(&unreached, Err(Fault::Unreachable { said }) if said.starts_with("Connection refused (os error ")),
         "{unreached:?}"
     );
     assert!(
