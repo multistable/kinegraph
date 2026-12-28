@@ -231,6 +231,33 @@ fn what_is_left_of_a_group_asked_to_end_is_ended_outright() {
     assert!(kill(left, None).is_err());
 }
 
+/// A program that `dev` lets go of while it holds it has what is left of its group ended outright at once, by whatever road it is let go of, so that no program of the group outlives `dev`.
+///
+/// Scenario: a worker's program starts a program that takes no `SIGTERM` and writes its number, and waits for it; once the number is heard, the programs are dropped with no ask to end, as an unwind of `dev` drops them.
+///
+/// Expected behavior:
+/// - the program that it started no longer runs.
+#[test]
+fn what_is_left_of_a_group_that_dev_lets_go_of_is_ended_outright() {
+    let project = project(
+        "let-go",
+        &["( trap '' TERM; exec /bin/sh -c 'echo $$; exec /bin/sleep 600' ) &\nwait\n"],
+    );
+
+    let mut started = Started(Vec::new());
+    let left = runtime().block_on(async {
+        let mut programs = Programs::default();
+        assert!(programs.start(&project, "http://127.0.0.1:1").is_empty());
+        let left = id_of(&next(&mut programs).await);
+        started.0.push(left);
+        drop(programs);
+        gone(left).await;
+        left
+    });
+
+    assert!(kill(left, None).is_err());
+}
+
 /// What is left of a group whose program ended by itself is asked to end as the program is heard as ended, and what it writes as it ends is heard.
 ///
 /// Scenario: a worker's program starts a program that writes its number, writes `late` when it is asked to end and then ends; once that program has made a mark, the worker's program ends with status 0.

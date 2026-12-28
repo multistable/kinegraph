@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Word that a file under the project's folder changed, from the system's own watcher of files (project §5).
 //!
-//! Word only wakes `dev` to judge how the files stand: what the word says is not read. The watcher hands each word to a channel; `dev` waits for the next on a thread of the runtime's pool, then takes every word that has come with it, so that the words of one change are taken together and judged once, with no timer. A word that is the watcher's error is said at `warn` in `dev`'s log, by its kind alone ([`kind`]), and wakes `dev` as any word does. Once the watcher is dropped, the channel closes, and the wait ends.
+//! Word only wakes `dev` to judge how the files stand: what the word says is not read. The watcher hands each word to a channel; `dev` waits for the next on a thread of the runtime's pool, then takes every word that has come with it, so that the words of one change are taken together and judged once, with no timer. The watcher is asked for the words that tell of a change, and for none of an open, which `dev`'s own look makes; and it follows no link. A word that is the watcher's error is said at `warn` in `dev`'s log, by its kind alone ([`kind`]), and wakes `dev` as any word does. Once the watcher is dropped, the channel closes, and the wait ends.
 
 use std::future::Future as _;
 use std::path::Path;
 use std::pin::Pin;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::task::{Context, Poll};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
@@ -53,13 +53,21 @@ pub fn kind(error: &notify::Error) -> &'static str {
 /// What the system said, where it makes no watcher of the folder.
 pub fn watched(folder: &Path) -> Result<Watched, notify::Error> {
     let (word, words) = channel();
-    let mut watcher = notify::recommended_watcher(word)?;
-    watcher.watch(folder, RecursiveMode::Recursive)?;
     Ok(Watched {
-        watcher: Some(watcher),
+        watcher: Some(watcher(folder, word)?),
         words: Some(words),
         waiting: None,
     })
+}
+
+/// Returns the system's watcher of `folder` and of all that is under it, which hands each of its words to `word`. It is asked for the kinds of word that tell of a change alone, so that `dev`'s own look at the folder, which opens it, does not wake it; and it follows no link, as `dev` answers none of what a link names (project §5).
+fn watcher(folder: &Path, word: Sender<Word>) -> notify::Result<RecommendedWatcher> {
+    let asked = notify::Config::default()
+        .with_event_kinds(notify::EventKindMask::CORE)
+        .with_follow_symlinks(false);
+    let mut watcher = RecommendedWatcher::new(word, asked)?;
+    watcher.watch(folder, RecursiveMode::Recursive)?;
+    Ok(watcher)
 }
 
 impl Watched {
@@ -94,3 +102,6 @@ impl Watched {
         self.watcher = None;
     }
 }
+
+#[cfg(test)]
+mod tests;
