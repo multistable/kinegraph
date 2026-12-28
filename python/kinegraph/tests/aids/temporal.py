@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""How the tests of the worker for the Temporal runner hand its activity a job, and read it.
+"""How the tests of the worker for the Temporal runner hand its activities a job, and read them.
 
-The activity runs in Temporal's own test environment, `ActivityEnvironment`, which starts no
+An activity runs in Temporal's own test environment, `ActivityEnvironment`, which starts no
 server: it gives the activity the attempt's info that a test sets, records each heartbeat, and
 cancels the activity as Temporal's library would. Where the activity gives nothing back, it calls
-Temporal's `raise_complete_async`, which a test replaces with one that records the call.
+Temporal's `raise_complete_async`, which a test replaces with one that records the call. The type
+that Temporal's library names an activity by is read from its definition, as the library reads it
+when its worker is made (`named`).
 """
 
 import asyncio
@@ -24,7 +26,7 @@ from temporalio.common import RawValue
 from temporalio.testing import ActivityEnvironment
 
 from kinegraph.sdk.carried import Carried
-from kinegraph.sdk.temporal.activity import carrying
+from kinegraph.sdk.temporal.activity import Activity, carrying
 
 # The instant at which the tests' attempts start, as Temporal keeps it, and the job's deadline
 # then, half a minute later, as the engine writes it.
@@ -47,7 +49,7 @@ def argument(handed: dict[str, JsonValue], encoding: bytes = b"json/plain") -> R
 
 
 @dataclass
-class Activity:
+class Attempt:
     """Temporal's test environment for one attempt, and what the activity did in it."""
 
     environment: ActivityEnvironment
@@ -59,7 +61,7 @@ class Activity:
 
 def activity(
     monkeypatch: pytest.MonkeyPatch, kind: str = "shop.order@1", timeout: float | None = 30
-) -> Activity:
+) -> Attempt:
     """Returns the environment of an attempt at a job of a kind, with its time in seconds.
 
     The attempt started at `STARTED`, and Temporal keeps no time for it where `timeout` is none.
@@ -73,7 +75,7 @@ def activity(
         started_time=STARTED,
         start_to_close_timeout=None if timeout is None else timedelta(seconds=timeout),
     )
-    made = Activity(environment)
+    made = Attempt(environment)
 
     def beat(*details: object) -> None:
         made.beats.append(len(details))
@@ -88,18 +90,31 @@ def activity(
 
 
 def attempted(
-    made: Activity, carried: Sequence[Carried], *given: RawValue, secrets: Path | None = None
+    made: Attempt, carried: Sequence[Carried], *given: RawValue, secrets: Path | None = None
 ) -> RawValue:
-    """Runs the activity of a worker that carries the kinds given, with the arguments given.
+    """Runs the activity of the attempt's type, of a worker that carries the kinds given.
 
-    The worker finds its secrets under the folder given, or under none.
+    The activity is handed the arguments given, and the worker finds its secrets under the
+    folder given, or under none.
     """
-    done = carrying(carried, secrets)
+    done = typed(carrying(carried, secrets), made.environment.info.activity_type)
 
     async def run() -> RawValue:
-        return await made.environment.run(done, list(given))
+        return await made.environment.run(done, *given)
 
     return asyncio.run(run())
+
+
+def named(activity: Activity) -> str | None:
+    """Returns the type that Temporal's library names an activity by, or none where it takes any."""
+    definition = temporalio.activity._Definition.must_from_callable(activity)  # noqa: SLF001 # pyright: ignore[reportPrivateUsage, reportUnknownMemberType] -- the library's own reading of an activity's type, which no public name gives
+    return definition.name
+
+
+def typed(activities: Sequence[Activity], activity_type: str) -> Activity:
+    """Returns the one activity that Temporal's library names by the type given."""
+    [found] = [activity for activity in activities if named(activity) == activity_type]
+    return found
 
 
 def value(raw: RawValue) -> JsonValue:
