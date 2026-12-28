@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Item 2 of scenario §6: the scenario's document, checked beside its project's lock file (scenario §1, manifest §5).
+//! Item 2 of scenario §6: the scenario's document, checked beside the lock file of its own folder (scenario §1, manifest §5).
 
 use check::{Graph, LockFile, Parsed, check, check_lock_file, parse};
 use deployments::{NotItsDocument, Revision};
@@ -7,12 +7,12 @@ use graphs::Finding;
 use pointer::Pointer;
 use rehearsals::Unfit;
 
-/// What a scenario is held to beside it, as the rehearsal is handed it: the text of the document that its `document` names, and its project's lock file.
+/// What a scenario is held to beside it, as the rehearsal is handed it: the text of the document that its `document` names, and the lock file of the document's own folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Beside<'t> {
     /// The document's text, or none where the file that `document` names cannot be read.
     pub document: Option<&'t str>,
-    /// The text of the project's lock file, `kinds.lock.json`, or none where the project keeps none, and so names no kind's manifest.
+    /// The text of the lock file of the document's own folder, `kinds.lock.json`, or none where that folder holds none, and so names no kind's manifest.
     pub lock_file: Option<&'t str>,
 }
 

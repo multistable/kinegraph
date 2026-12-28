@@ -90,7 +90,12 @@ fn a_document_is_checked_beside_the_lock_file_of_its_own_folder() {
     let beside = checked(&[&locked], &folder);
     let refused = checked(&[&folder.join("bare")], &folder).unwrap_err();
 
-    assert_eq!(beside, Ok(Checked { documents: 1 }));
+    assert_eq!(
+        beside,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(1).unwrap()
+        })
+    );
     assert_eq!(found(&refused), (1, vec![(at(&bare), "no_manifest")]));
 }
 

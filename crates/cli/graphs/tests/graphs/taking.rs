@@ -23,7 +23,12 @@ fn a_file_is_checked_whatever_its_name() {
 
     let ran = checked(&[&notes], &folder);
 
-    assert_eq!(ran, Ok(Checked { documents: 1 }));
+    assert_eq!(
+        ran,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(1).unwrap()
+        })
+    );
 }
 
 /// Of a folder, `check` takes as its documents the files whose names end in `.workflow.json`, and no other file and no folder.
@@ -43,7 +48,12 @@ fn a_folder_s_documents_are_its_files_whose_names_end_in_workflow_json() {
 
     let ran = checked(&[&folder], &folder);
 
-    assert_eq!(ran, Ok(Checked { documents: 2 }));
+    assert_eq!(
+        ran,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(2).unwrap()
+        })
+    );
 }
 
 /// `check` reads no folder beneath one that it is given.
@@ -60,7 +70,12 @@ fn a_folder_beneath_is_not_read() {
 
     let ran = checked(&[&folder], &folder);
 
-    assert_eq!(ran, Ok(Checked { documents: 1 }));
+    assert_eq!(
+        ran,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(1).unwrap()
+        })
+    );
 }
 
 /// A folder's documents are read in the order of their names, byte by byte, so the first of them that is refused refuses the invocation.
@@ -98,7 +113,12 @@ fn several_paths_are_each_taken_and_a_document_that_two_give_is_taken_once() {
 
     let ran = checked(&[&first, &other, &again], &folder);
 
-    assert_eq!(ran, Ok(Checked { documents: 3 }));
+    assert_eq!(
+        ran,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(3).unwrap()
+        })
+    );
 }
 
 /// Given no path, `check` works on the folder in which the program was started, and reads a relative path from it.
@@ -118,8 +138,18 @@ fn given_no_path_the_folder_in_which_the_program_was_started_is_checked() {
     let none = checked(&[], &folder);
     let relative = checked(&[std::path::Path::new("refunds")], &folder);
 
-    assert_eq!(none, Ok(Checked { documents: 2 }));
-    assert_eq!(relative, Ok(Checked { documents: 1 }));
+    assert_eq!(
+        none,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(2).unwrap()
+        })
+    );
+    assert_eq!(
+        relative,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(1).unwrap()
+        })
+    );
 }
 
 /// A folder that holds no document is refused as `no_file`, with the folder's path.
@@ -281,8 +311,18 @@ fn a_document_that_two_paths_give_through_a_link_or_dot_dot_is_taken_once() {
     let through_up = checked(&[&document, &up], &folder);
     let through_link = checked(&[&document, &linked], &folder);
 
-    assert_eq!(through_up, Ok(Checked { documents: 1 }));
-    assert_eq!(through_link, Ok(Checked { documents: 1 }));
+    assert_eq!(
+        through_up,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(1).unwrap()
+        })
+    );
+    assert_eq!(
+        through_link,
+        Ok(Checked {
+            documents: std::num::NonZeroU32::new(1).unwrap()
+        })
+    );
 }
 
 /// A path that goes through a file, as though it were a folder, is refused as `no_file`, with that path.

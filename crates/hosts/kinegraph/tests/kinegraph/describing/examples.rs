@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! That the examples of the tree are one walk, the first session's, each read as `/bin/sh` reads its words: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, and gives `--event` of its own: as a file only as `@refunds/event.json`, the event file that `init refunds` writes, and as JSON text only as the event that that file holds, `{"name": "Ada"}`, compared as values.
+//! That the examples of the tree are one walk, the first session's, each read as `/bin/sh` reads its words: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, and gives `--event` of its own: as a file only as `@refunds/event.json`, the event file that `init refunds` writes, and as JSON text only as the event that that file holds, `{"name": "Ada"}`, compared as values; and that each template writes a positional argument whose member is a list as `<name>...`, and only one whose member is a list or a text.
 
 use std::process::Command;
 
@@ -35,8 +35,8 @@ fn shell_read(text: &str) -> Vec<String> {
     words.split_terminator('\0').map(str::to_owned).collect()
 }
 
-/// Returns the names of the positional arguments of `template`, in their order, the last with `...` where it takes every positional word left.
-fn positional(template: &str) -> Vec<&str> {
+/// Returns the names of the positional arguments of `template`, in their order, each with whether it is written `<name>...`, which takes every positional word left.
+fn positional(template: &str) -> Vec<(&str, bool)> {
     let mut names = Vec::new();
     let mut words = (template.split(' '))
         .map(|word| word.trim_matches(['[', ']']))
@@ -45,7 +45,8 @@ fn positional(template: &str) -> Vec<&str> {
         if word.starts_with("--") {
             let _value = words.next_if(|value| value.starts_with('<'));
         } else if let Some(name) = word.strip_prefix('<') {
-            names.push(name.trim_end_matches('>').trim_end_matches(">..."));
+            let rest = name.strip_suffix(">...");
+            names.push((rest.unwrap_or(name.trim_end_matches('>')), rest.is_some()));
         }
     }
     names
@@ -80,7 +81,9 @@ fn every_example_is_a_step_of_the_first_session() {
         let path = described.strip_prefix("kinegraph describe ").unwrap();
         let (described, _) = line(&["describe", path]);
         let leaf = &described["result"]["leaf"];
-        let names = positional(leaf["template"].as_str().unwrap());
+        let names: Vec<&str> = (positional(leaf["template"].as_str().unwrap()).into_iter())
+            .map(|(name, _)| name)
+            .collect();
         for example in leaf["examples"].as_array().unwrap() {
             let example = example.as_str().unwrap();
             let read = shell_read(example.strip_prefix(&format!("kinegraph {path}")).unwrap());
@@ -148,4 +151,34 @@ fn every_example_is_a_step_of_the_first_session() {
         let read: Option<Value> = serde_json::from_str(event).ok();
         assert_eq!(read, Some(session_event()), "{example}");
     }
+}
+
+/// A positional argument whose member is a list is written `<name>...` in its leaf's template, and one written so has a member that is a list, or a text that its words are joined into (command line §7).
+///
+/// Scenario: each leaf of the tree is described, as the next actions of the program's description name them, and each positional argument of its template is laid beside the schema of its member in the leaf's `parameters`.
+///
+/// Expected behavior:
+/// - no positional argument whose member's schema is an array is written `<name>`;
+/// - each written `<name>...` has a member whose schema is an array or a text;
+/// - some leaf has an argument written `<name>...`.
+#[test]
+fn a_positional_list_is_written_with_its_dots() {
+    let (program, _) = line(&["describe"]);
+    let (mut misread, mut rests) = (Vec::new(), 0);
+    for described in commands(&program) {
+        let path = described.strip_prefix("kinegraph describe ").unwrap();
+        let (described, _) = line(&["describe", path]);
+        let leaf = &described["result"]["leaf"];
+        for (name, rest) in positional(leaf["template"].as_str().unwrap()) {
+            let member = leaf["parameters"]["properties"][name.replace('-', "_")]["type"].clone();
+            let list = member == "array";
+            rests += usize::from(rest);
+            if list != rest && !(rest && member == "string") {
+                misread.push(format!("<{name}> of `{path}`, of the type {member}"));
+            }
+        }
+    }
+
+    assert_eq!(misread, Vec::<String>::new());
+    assert_ne!(rests, 0);
 }

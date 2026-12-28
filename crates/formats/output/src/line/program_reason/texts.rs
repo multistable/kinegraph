@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two sentences of each of the program's own reasons: its message, which says what happened, and its fix, which says what to do next, as an instruction.
 //!
-//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons, and the two longest of the command line's, stand apart, as constants, which keeps the match of every fix within a function's length.
+//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons, and the three longest of the command line's, stand apart, as constants, which keeps the match of every fix within a function's length.
 
 use crate::ProgramReason;
 
@@ -21,7 +21,10 @@ const PROJECT_REFUSED: &str = "Mend the project file at `path` where `violation`
 const MANIFESTS_NOT_GIVEN: &str = "Make the program that `command` names write its lock file on one line, and end with status 0, when it is started with `--manifests`: `why` says what it did, and `said` holds the last lines that it wrote on standard error.";
 
 /// The fix of `lock_stale` (project §7).
-const LOCK_STALE: &str = "Write the lock file by giving the same invocation without `--check`: `added`, `changed` and `removed` say how it differs.";
+const LOCK_STALE: &str = "Write the lock file by giving the same invocation without `--check`: `added`, `changed` and `removed` say how it differs, and, where the three are empty, the folder holds no lock file that can be read as one.";
+
+/// The fix of `not_passed` (command line §5).
+const NOT_PASSED: &str = "Read each scenario's differences, and mend the document or the scenario that is wrong; where what differs is the output of an effect or a process given no stand-in, give it one in the scenario, or, for a kind of the project's own, change the first example in the kind's code and write the lock file again with `kinds lock`.";
 
 /// The fix of `no_kind` (project §7).
 const NO_KIND: &str = "Ask for a kind and version that `kinds list` of the folder names, or give its program's manifest to the lock file with `kinds lock`.";
@@ -161,9 +164,7 @@ impl ProgramReason {
             Self::ScenarioRefused => {
                 "Mend each scenario that `scenarios` lists where its pointers say, and test again."
             }
-            Self::NotPassed => {
-                "Read each scenario's differences, and mend the document or the scenario that is wrong."
-            }
+            Self::NotPassed => NOT_PASSED,
             Self::WriteRefused => {
                 "Let the program write at `path`, or name another path: `why` is what the system said."
             }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the built program answers from its tree and its names, each as one line on standard output with nothing on standard error: `describe`, `--help`, the listing, `--version`, and the refusals of its words (command line §1, §5, §7); in `authored`, what `describe` gives of each leaf of an author in a folder; in `examples`, that the tree's examples are one walk, the first session's.
+//! What the built program answers from its tree and its names, each as one line on standard output with nothing on standard error: `describe`, `--help`, the listing, `--version`, and the refusals of its words (command line §1, §5, §7); in `authored`, what `describe` gives of each leaf of an author in a folder; in `examples`, that the tree's examples are one walk, the first session's, and that a template writes a positional list as `<name>...`.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;

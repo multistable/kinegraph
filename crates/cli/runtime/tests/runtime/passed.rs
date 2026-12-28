@@ -173,3 +173,60 @@ fn a_refusal_is_followed_by_the_descriptions_and_an_example_where_it_refuses_wor
         (&json!({"first": "kept"}), &json!(true))
     );
 }
+
+/// Returns a server's `deployment_refused` whose `details` are `stage`, then `reasons`, then `after`.
+fn deployment_refused(reasons: &[Value]) -> Refused {
+    let problem: ProblemRead = serde_json::from_value(json!({
+        "type": Reason::DeploymentRefused.address(),
+        "status": 422,
+        "code": "refused",
+        "reason": "deployment_refused",
+        "title": "The deployment is refused.",
+        "details": {"stage": "check", "reasons": reasons, "after": "dropped"},
+        "fix": "Mend what the reasons say, then deploy again.",
+    }))
+    .unwrap();
+    Refused::from(&problem)
+}
+
+/// A server's problem whose list is past the line keeps the first items of that list, as many as fit, after the members that fit whole, and nothing after it; a list whose first item alone does not fit is left out.
+///
+/// Scenario: `runs start` meets a server's `deployment_refused` whose `reasons` are 300 reasons of about 60 bytes each, after `stage` and before `after`; then one whose `reasons` are a text of 10,000 characters and a short reason.
+///
+/// Expected behavior:
+/// - the first line is no longer than 4,096 bytes, and the next reason with its comma would make it longer;
+/// - it holds `stage`, the first reasons of the 300 in their order, at least one and not all, no `after`, and `details_cut`;
+/// - the second holds `stage` alone, with `details_cut`.
+#[test]
+fn a_problem_whose_list_is_past_the_line_keeps_the_list_s_first_items() {
+    let start = TREE.leaf("runs start").unwrap();
+    let reasons: Vec<Value> = (0..300)
+        .map(|number| json!({"reason": "kind_not_given", "workflows": [format!("refunds{number:03}")]}))
+        .collect();
+    let line =
+        |refused: Refused| refused_line(start, Some(&Map::new()), &place(), refused).unwrap();
+
+    let many = line(deployment_refused(&reasons));
+    let first_too_long = said(&line(deployment_refused(&[
+        json!("s".repeat(10_000)),
+        json!({"reason": "kind_not_given", "workflows": []}),
+    ])));
+
+    let (text, held) = (many.text().unwrap(), said(&many));
+    let kept = held["error"]["details"]["reasons"].as_array().unwrap();
+    let next = serde_json::to_string(&reasons[kept.len()]).unwrap();
+    assert!(text.len() <= 4096, "{}", text.len());
+    assert!(text.len() + 1 + next.len() > 4096, "{}", text.len());
+    assert_ne!(kept.len(), 0);
+    assert_eq!(kept[..], reasons[..kept.len()]);
+    assert_eq!(held["error"]["details"]["stage"], "check");
+    assert_eq!(held["error"]["details"].get("after"), None);
+    assert_eq!(held["error"]["details_cut"], true);
+    assert_eq!(
+        (
+            &first_too_long["error"]["details"],
+            &first_too_long["error"]["details_cut"]
+        ),
+        (&json!({"stage": "check"}), &json!(true))
+    );
+}
