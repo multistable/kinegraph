@@ -18,7 +18,7 @@ use std::io;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use cli_runtime::{Expected, cut_path, shell_word};
+use cli_runtime::{Expected, cut_path, dev_of, shell_word};
 use output::{
     Asks, Effect, Lasting, Leaf as Fields, LeafDescription, LeafError, NextAction, NotALeaf,
     PROGRAM, ProgramReason, ProgramRefusal, ResultSchema, WrittenProject,
@@ -137,19 +137,16 @@ pub fn ran(
     })
 }
 
-/// Returns the next actions of the new project, in their order: `kinegraph test` of `folder`, as the system resolves it, which rehearses its scenario, then `kinegraph dev` of it, which serves it; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2).
+/// Returns the next actions of the new project, in their order: `kinegraph test` of `folder`, as the system resolves it, which rehearses its scenario, then `kinegraph dev` of it, which serves it, as [`dev_of`] writes it; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2).
 fn test_and_dev(folder: &Path) -> Option<[NextAction; 2]> {
+    let dev = dev_of(folder)?;
     let folder = shell_word(folder.to_str()?);
     Some([
         NextAction {
             command: format!("{PROGRAM} test {folder}"),
             description: "Rehearse the project's scenario against its document.".to_owned(),
         },
-        NextAction {
-            command: format!("{PROGRAM} dev {folder}"),
-            description: "Serve the project's folder on this machine while its author works on it."
-                .to_owned(),
-        },
+        dev,
     ])
 }
 

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The next actions that describe, each made from the tree and its names alone and never from a word as the caller wrote it (command line §2, §10), and the one rule by which a refusal's next actions are put together: each command once, where it first stands, so that the order in which each first stands is the order that the page gives. A result's next actions are not put through it.
+//! The next actions that describe, each made from the tree and its names alone and never from a word as the caller wrote it (command line §2, §10), the next action that serves a project's folder with `dev`, of a folder that the system resolved, and the one rule by which a refusal's next actions are put together: each command once, where it first stands, so that the order in which each first stands is the order that the page gives. A result's next actions are not put through it.
 //!
 //! A next action runs as it is written (command line §2), so a word of it that the tree does not state, a word of a name that the pages give, is written as one shell word by [`shell_words`]: bare where it holds only the letters and digits of ASCII and `_ . @ : / % + , -`, and otherwise in single quotes, with each `'` in it written as `'\''`. `sh`, `bash` and `zsh` each read such a word back as it was.
+
+use std::path::Path;
 
 use output::{Asks, LeafDescription, NextAction, PROGRAM};
 
@@ -71,6 +73,17 @@ pub fn describe_leaf(path: &str) -> NextAction {
     }
 }
 
+/// Returns the next action that serves the project in `folder`, a folder as the system resolves it, with `dev`, the folder written as one shell word; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2). `init` and `test` each give it (project §3, command line §8).
+#[must_use]
+pub fn dev_of(folder: &Path) -> Option<NextAction> {
+    let folder = shell_word(folder.to_str()?);
+    Some(NextAction {
+        command: format!("{PROGRAM} dev {folder}"),
+        description: "Serve the project's folder on this machine while its author works on it."
+            .to_owned(),
+    })
+}
+
 /// Returns the next action that lists the leaves under `words`, the first words of paths.
 pub(crate) fn list(words: &str) -> NextAction {
     NextAction {
@@ -81,7 +94,11 @@ pub(crate) fn list(words: &str) -> NextAction {
 
 #[cfg(test)]
 mod tests {
-    use super::shell_words;
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt as _;
+    use std::path::Path;
+
+    use super::{dev_of, shell_words};
 
     /// A word is written bare where every character of it is of the bare set, and otherwise in single quotes, with each `'` in it written as `'\''`.
     ///
@@ -109,5 +126,27 @@ mod tests {
             assert_eq!(shell_words(word), written, "{word}");
         }
         assert_eq!(shell_words(""), "''");
+    }
+
+    /// The next action that serves a project's folder is left out where the folder's path is no UTF-8 text, and is written where it is.
+    ///
+    /// Scenario: the next action is written of the folder `/work/refunds`, then of a folder whose path holds the byte 0xFF.
+    ///
+    /// Expected behavior:
+    /// - of `/work/refunds`, it is `kinegraph dev /work/refunds`;
+    /// - of the other, there is none.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_whose_path_is_no_utf8_text_is_served_by_no_next_action() {
+        let bytes = OsString::from_vec(b"/work/\xffrefunds".to_vec());
+
+        let written = dev_of(Path::new("/work/refunds"));
+        let unwritten = dev_of(Path::new(&bytes));
+
+        assert_eq!(
+            written.map(|action| action.command),
+            Some("kinegraph dev /work/refunds".to_owned())
+        );
+        assert_eq!(unwritten, None);
     }
 }

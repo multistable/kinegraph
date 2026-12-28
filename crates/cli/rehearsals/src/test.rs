@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 use cli_project::PROJECT_FILE;
 use cli_runtime::{
-    Expected, NotText, cut_path, file_text, path_judged, read_in_folder, read_taken, resolved,
-    same_file, shell_word,
+    Expected, NotText, cut_path, dev_of, file_text, path_judged, read_in_folder, read_taken,
+    resolved, same_file,
 };
 use output::{
     Asks, Effect, Lasting, Leaf as Fields, LeafError, NextAction, NotPassed, NotPassedScenario,
@@ -238,7 +238,7 @@ pub(crate) fn ran(
         .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
     let result = rehearsed(fitted(taken)?)?;
     let next_actions = worked_on(&paths, folder)
-        .and_then(|worked_on| dev(&worked_on))
+        .and_then(|worked_on| dev_of(&worked_on))
         .into_iter()
         .collect();
     Ok(Passed {
@@ -256,16 +256,6 @@ fn worked_on(paths: &[PathBuf], folder: &dyn Fn() -> Option<PathBuf>) -> Option<
     };
     let worked_on = same_file(&worked_on);
     worked_on.join(PROJECT_FILE).is_file().then_some(worked_on)
-}
-
-/// Returns the next action of the project in `folder`, as the system resolves it: `kinegraph dev` of it, which serves it, in the words of `init`'s own; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2).
-fn dev(folder: &Path) -> Option<NextAction> {
-    let folder = shell_word(folder.to_str()?);
-    Some(NextAction {
-        command: format!("{PROGRAM} dev {folder}"),
-        description: "Serve the project's folder on this machine while its author works on it."
-            .to_owned(),
-    })
 }
 
 /// Returns what `test` of `folder`, a folder as the system resolves it, gives, but that a folder that holds no scenario is not refused, and gives that it rehearsed none: how many scenarios it rehearsed, each of which passed (command line §8, of `releases plan` and `releases deploy`).
