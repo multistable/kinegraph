@@ -3,18 +3,22 @@
 //!
 //! It reads first, and judges after (command line §8): each path in the order given, and of each the scenarios that it gives, by the rule of the runtime that `check` shares; the first that is refused, in that order, refuses the invocation, as `no_file`, `read_refused` or `file_unreadable` (command line §5). Then, scenario by scenario in the order taken, each is read (scenario §6 item 1); its document, its `document` joined to the scenario's own folder, the folder of its path as the system resolves it, is read, and where it gives no text the scenario's refusal says `document_unreadable`; the lock file of the document's own folder, the folder of the document's path as the system resolves it, is read once for each such folder, a folder that holds none having none; and the scenario is held to its document beside that lock file (items 2 to 5). A lock file that stands there and gives no text refuses the invocation where it is met, before any scenario is said not to fit. Every scenario that does not fit stands in `scenario_refused`, by its file, with its name where one was read; then each that fits is rehearsed, and every one that does not pass stands in `not_passed`, by its file, without its record. Each file is its path as the system resolves it, carried as a line carries a path.
 //!
+//! Where every scenario passed, and the leaf worked on one folder, the one path that it was given where that path names a folder, or, given no path, the folder in which the program was started, and that folder holds the project file (project §1), its next action is `kinegraph dev` of that folder, as the system resolves it, as one shell word, as `init` writes it; it is left out where the folder's path is no UTF-8 text, since a next action runs as it is written. A file, or more than one path, gives no next action (command line §8).
+//!
 //! What this build does not carry out, and a fault of the program's own, are final where they are met, in the order of the scenarios: each is a [`NotTested`] that names the scenario's file and a place in the document as they are, and a fault's case in fixed words, with the node that it names, never a text that another part of the program or a library wrote. The program says it in its log, whose escaping keeps the line whole whatever a path or a place holds (security §4).
 
 use std::fmt;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use cli_project::PROJECT_FILE;
 use cli_runtime::{
-    Expected, NotText, cut_path, file_text, path_judged, read_in_folder, read_taken, same_file,
+    Expected, NotText, cut_path, file_text, path_judged, read_in_folder, read_taken, resolved,
+    same_file, shell_word,
 };
 use output::{
-    Asks, Effect, Lasting, Leaf as Fields, LeafError, NotPassed, NotPassedScenario, PROGRAM,
-    ProgramReason, ProgramRefusal, RefusedScenario, ResultSchema, ScenarioRefused, Tested,
+    Asks, Effect, Lasting, Leaf as Fields, LeafError, NextAction, NotPassed, NotPassedScenario,
+    PROGRAM, ProgramReason, ProgramRefusal, RefusedScenario, ResultSchema, ScenarioRefused, Tested,
 };
 use rehearsal::{Beside, Fault, Fitted, NotRead, NotRehearsed, Uncarried, fit, read, rehearse};
 use rehearsals::{Rehearsed, ScenarioName, ScenarioRefusal};
@@ -121,6 +125,15 @@ impl fmt::Display for Said<'_> {
 
 impl std::error::Error for NotTested {}
 
+/// What `test` gave where every scenario passed: its result, and its next actions.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passed {
+    /// The result: how many scenarios it rehearsed, each of which passed.
+    pub result: Tested,
+    /// The next actions: `kinegraph dev` of the one folder that the leaf worked on, where that folder is a project; or none.
+    pub next_actions: Vec<NextAction>,
+}
+
 /// Returns what the leaf's description is made from.
 pub(crate) fn described() -> Fields {
     let parameters = json!({
@@ -203,7 +216,7 @@ struct Fits {
     fitted: Fitted,
 }
 
-/// Returns what the leaf gives when it runs with `args`, a relative path read from the folder that `folder` gives: how many scenarios it rehearsed, each of which passed.
+/// Returns what the leaf gives when it runs with `args`, a relative path read from the folder that `folder` gives: how many scenarios it rehearsed, each of which passed, with `kinegraph dev` of the one folder that it worked on as its next action, where that folder is a project.
 ///
 /// # Errors
 ///
@@ -211,7 +224,7 @@ struct Fits {
 pub(crate) fn ran(
     args: &Map<String, Value>,
     folder: &dyn Fn() -> Option<PathBuf>,
-) -> Result<Tested, NotTested> {
+) -> Result<Passed, NotTested> {
     let paths: Vec<PathBuf> =
         (args.get("path").and_then(Value::as_array)).map_or_default(|paths| {
             paths
@@ -223,7 +236,36 @@ pub(crate) fn ran(
     let mut taken = Vec::new();
     read_taken(&paths, ENDING, folder, &mut |given| take(given, &mut taken))
         .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
-    rehearsed(fitted(taken)?)
+    let result = rehearsed(fitted(taken)?)?;
+    let next_actions = worked_on(&paths, folder)
+        .and_then(|worked_on| dev(&worked_on))
+        .into_iter()
+        .collect();
+    Ok(Passed {
+        result,
+        next_actions,
+    })
+}
+
+/// Returns the one folder that the leaf worked on, as the system resolves it, where it is a project (project §1): the one path of `paths` where it names a folder, or, of no path, the folder that `folder` gives, the one in which the program was started; none of more than one path, or of a path that holds no project file beneath it, as a file holds none.
+fn worked_on(paths: &[PathBuf], folder: &dyn Fn() -> Option<PathBuf>) -> Option<PathBuf> {
+    let worked_on = match paths {
+        [] => folder()?,
+        [one] => resolved(one, folder)?,
+        [_, _, ..] => return None,
+    };
+    let worked_on = same_file(&worked_on);
+    worked_on.join(PROJECT_FILE).is_file().then_some(worked_on)
+}
+
+/// Returns the next action of the project in `folder`, as the system resolves it: `kinegraph dev` of it, which serves it, in the words of `init`'s own; or none where `folder` is no UTF-8 text, since a next action runs as it is written, and one that cannot be written is left out (command line §2).
+fn dev(folder: &Path) -> Option<NextAction> {
+    let folder = shell_word(folder.to_str()?);
+    Some(NextAction {
+        command: format!("{PROGRAM} dev {folder}"),
+        description: "Serve the project's folder on this machine while its author works on it."
+            .to_owned(),
+    })
 }
 
 /// Returns what `test` of `folder`, a folder as the system resolves it, gives, but that a folder that holds no scenario is not refused, and gives that it rehearsed none: how many scenarios it rehearsed, each of which passed (command line §8, of `releases plan` and `releases deploy`).

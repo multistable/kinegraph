@@ -1474,6 +1474,7 @@ dependencies = [
 name = "kinegraph-cli-rehearsals"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-cli-project",
  "kinegraph-cli-runtime",
  "kinegraph-output",
  "kinegraph-rehearsal",

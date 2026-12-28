@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `init`'s next action as it is written, a run started by the `start` of its `ready`, and that run's record read, after which `dev` is told to end. Beside the session, `kinds lock` writes the lock file of a project that holds none, and `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
+//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `test`'s next action as it is written, a run started by the `start` of its `ready`, and that run's record read, after which `dev` is told to end. Beside the session, `kinds lock` writes the lock file of a project that holds none, and `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
 
 use serde_json::{Value, json};
 
@@ -80,11 +80,12 @@ fn steps(lock_path: &str) -> [Step; 8] {
 
 /// An author's first session goes from `init` to a run's record, each step in its turn: `init`, `check`, `test`, `dev`, a run started, and its record read, with the lock file, the kinds and a deployment between.
 ///
-/// Scenario: a server runs in development, and the library's wheel is built with the release's commands; from a folder that holds no project, `init refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.greet@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`, each with uv told the wheel's folder and a cache of the session's own; then `init`'s second next action, `dev` of the folder, is run as it is written, its `ready`'s `start` is run as it is written, its run waited for with `runs wait` and read with `runs read`, and `dev` is sent `SIGTERM`.
+/// Scenario: a server runs in development, and the library's wheel is built with the release's commands; from a folder that holds no project, `init refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.greet@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`, each with uv told the wheel's folder and a cache of the session's own; then `test`'s next action, `dev` of the folder, is run as it is written, its `ready`'s `start` is run as it is written, its run waited for with `runs wait` and read with `runs read`, and `dev` is sent `SIGTERM`.
 ///
 /// Expected behavior:
 /// - `init refunds` answers `ok`, `true`, and exits 0;
 /// - `check refunds` answers with `documents` 1, and `test refunds` with `passed` 1, each `ok` and exiting 0;
+/// - `test refunds` names one next action, `kinegraph dev` of the folder as the system resolves it, the words of `init`'s second;
 /// - `kinds lock refunds --check` answers with the lock file's path as a line carries it, the count 1 and `written` false;
 /// - `kinds list refunds` answers with one item, `refunds.greet` at `1`, an effect, `Greet someone by name.`, from the lock file, with no `next`;
 /// - `kinds show refunds.greet@1 refunds` answers with the manifest that the lock file holds, and the digest that the list gave;
@@ -152,7 +153,14 @@ fn an_author_s_first_session() {
         (&shown["manifest"], &shown["digest"]),
         (&written["kinds"][0], &item["digest"])
     );
-    let dev = lines[0]["next_actions"][1]["command"].as_str().unwrap();
+    let tested = lines[2]["next_actions"].as_array().unwrap();
+    assert_eq!(
+        tested.as_slice(),
+        [lines[0]["next_actions"][1].clone()],
+        "{}",
+        lines[2]
+    );
+    let dev = tested[0]["command"].as_str().unwrap();
     developed(&session, dev, &variables);
 }
 

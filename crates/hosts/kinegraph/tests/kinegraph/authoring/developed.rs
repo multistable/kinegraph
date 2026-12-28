@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a project that `init` wrote gives through `dev`, as its author starts it: `dev` started by `init`'s next action as it is written, and a run of the project's workflow started, waited for and read through it, which the first session and each case of law W1 hold.
+//! What a project that `init` wrote gives through `dev`, as its author starts it: `dev` started by `test`'s next action as it is written, the words of `init`'s second, and a run of the project's workflow started, waited for and read through it, which the first session and each case of law W1 hold.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -11,7 +11,7 @@ use crate::developing::{Developing, END, alive_id};
 use crate::ran::{ended_within, ran};
 use crate::running::PATIENCE;
 
-/// Runs `dev` from `at` by `written`, `init`'s next action as it is written, with `variables`, the program's own folder first on their `PATH`, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses; runs its `ready`'s `start` as it is written, within [`PATIENCE`]; waits for that run with `runs wait` and reads its record with `runs read`, each within the leaf's own time; then tells `dev` to end. Holds that the run completes, greeting Ada, as the event file that `init` wrote names her, that `dev` writes after `ready` nothing but `said` events of the project's one worker, worker 1, such as the lines that cargo writes as it starts a program in Rust, and `heartbeat`, which a `dev` that has written nothing for 15 seconds writes at any moment, and then `end`, that it ends well, and that no program that it started runs, by their process ids; a `dev` that a failure leaves is ended as [`Developing`] ends it.
+/// Runs `dev` from `at` by `written`, `test`'s next action as it is written, with `variables`, the program's own folder first on their `PATH`, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses; runs its `ready`'s `start` as it is written, within [`PATIENCE`]; waits for that run with `runs wait` and reads its record with `runs read`, each within the leaf's own time; then tells `dev` to end. Holds that the run completes, greeting Ada, as the event file that `init` wrote names her, that `dev` writes after `ready` nothing but `said` events of the project's one worker, worker 1, such as the lines that cargo writes as it starts a program in Rust, and `heartbeat`, which a `dev` that has written nothing for 15 seconds writes at any moment, and then `end`, that it ends well, and that no program that it started runs, by their process ids; a `dev` that a failure leaves is ended as [`Developing`] ends it.
 pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsString)]) {
     let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
     let mut path = program.as_os_str().to_owned();
