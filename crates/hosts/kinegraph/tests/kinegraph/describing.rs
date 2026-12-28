@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the built program answers from its tree and its names, each as one line on standard output with nothing on standard error: `describe`, `--help`, the listing, `--version`, and the refusals of its words (command line §1, §5, §7); in `authored`, what `describe` gives of each leaf of an author in a folder; in `examples`, that the tree's examples are one walk, the first session's.
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
 use std::process::{Command, Output};
@@ -46,6 +47,22 @@ fn line(words: &[&str]) -> (Value, Option<i32>) {
 fn commands(line: &Value) -> Vec<&str> {
     (line["next_actions"].as_array().unwrap().iter())
         .map(|action| action["command"].as_str().unwrap())
+        .collect()
+}
+
+/// Returns each leaf of the build as `describe` gives it, read from the paths that the next actions of `describe` name.
+fn leaves() -> Vec<Value> {
+    let (program, _) = line(&["describe"]);
+    (commands(&program).iter())
+        .filter_map(|command| command.strip_prefix("kinegraph describe "))
+        .map(|path| line(&["describe", path]).0["result"]["leaf"].take())
+        .collect()
+}
+
+/// Returns the names of the reasons that `leaf`, a description, lists in its `errors`, in their order.
+fn reasons(leaf: &Value) -> Vec<&str> {
+    (leaf["errors"].as_array().unwrap().iter())
+        .map(|error| error["reason"].as_str().unwrap())
         .collect()
 }
 
@@ -141,29 +158,47 @@ fn describe_prints_its_line_with_the_programs_description() {
 /// - each leaf's `errors` holds `invalid_variable`, directly after `unknown_option`.
 #[test]
 fn every_leaf_lists_the_refusal_of_its_variable() {
-    let (program, _) = line(&["describe"]);
-    let paths: Vec<String> = (commands(&program).iter())
-        .filter_map(|command| command.strip_prefix("kinegraph describe "))
-        .map(str::to_owned)
-        .collect();
+    let leaves = leaves();
 
-    let unlisted: Vec<&str> = (paths.iter())
-        .filter(|path| {
-            let (described, _) = line(&["describe", path.as_str()]);
-            let reasons: Vec<&str> = (described["result"]["leaf"]["errors"].as_array())
-                .into_iter()
-                .flatten()
-                .filter_map(|error| error["reason"].as_str())
-                .collect();
-            !reasons
-                .windows(2)
-                .any(|pair| pair == ["unknown_option", "invalid_variable"])
+    let unlisted: Vec<&Value> = (leaves.iter())
+        .filter(|leaf| {
+            !(reasons(leaf).windows(2)).any(|pair| pair == ["unknown_option", "invalid_variable"])
         })
-        .map(String::as_str)
+        .map(|leaf| &leaf["path"])
         .collect();
 
-    assert!(paths.len() > 1, "{paths:?}");
-    assert_eq!(unlisted, Vec::<&str>::new());
+    assert!(leaves.len() > 1, "{leaves:?}");
+    assert_eq!(unlisted, Vec::<&Value>::new());
+}
+
+/// Each reason that a leaf's description lists is described by its name, with the rest of the reason: its code, who answers it and its fix (command line §7).
+///
+/// Scenario: each leaf that `describe` names is described, and `describe` is run with each reason that their `errors` list, once.
+///
+/// Expected behavior:
+/// - the leaves list reasons of the program's own and of the API's, `unknown_option` and `forbidden` among them;
+/// - each is answered with one sense of a reason, whose `reason` is the name asked for, and whose `code`, `answers` and `fix` are each a text that is not empty.
+#[test]
+fn each_reason_that_a_leaf_lists_is_described_by_its_name() {
+    let leaves = leaves();
+    let listed: BTreeSet<&str> = leaves.iter().flat_map(reasons).collect();
+
+    assert!(listed.contains("unknown_option"), "{listed:?}");
+    assert!(listed.contains("forbidden"), "{listed:?}");
+    for name in listed {
+        let (described, _) = line(&["describe", name]);
+        let senses = described["result"]["senses"].as_array();
+        let found: Vec<&Value> = (senses.into_iter().flatten())
+            .filter_map(|sense| sense.get("reason"))
+            .collect();
+
+        assert_eq!(found.len(), 1, "{described}");
+        assert_eq!(found[0]["reason"], name);
+        for part in ["code", "answers", "fix"] {
+            let text = found[0][part].as_str();
+            assert!(text.is_some_and(|text| !text.is_empty()), "{name} {part}");
+        }
+    }
 }
 
 /// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
@@ -240,10 +275,7 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
             assert_eq!(&leaf[field], value, "{path} {field}");
         }
         assert_eq!(leaf["examples"], examples, "{path}");
-        let reasons: Vec<&str> = (leaf["errors"].as_array().unwrap().iter())
-            .map(|error| error["reason"].as_str().unwrap())
-            .collect();
-        assert_eq!(reasons, errors, "{path}");
+        assert_eq!(reasons(leaf), errors, "{path}");
         assert_eq!(commands(&described), ["kinegraph describe"], "{path}");
     }
     assert_eq!(line(&["--help"]), line(&["describe"]));
