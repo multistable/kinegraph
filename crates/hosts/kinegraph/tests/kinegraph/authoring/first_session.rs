@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `init`'s next action as it is written, a run started by the `start` of its `ready`, and that run's record read, after which `dev` is told to end. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
+//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `init`'s next action as it is written, a run started by the `start` of its `ready`, and that run's record read, after which `dev` is told to end. Beside the session, `kinds lock` writes the lock file of a project that holds none, and `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
 
 use serde_json::{Value, json};
 
 use crate::developed::developed;
+use crate::developing::{Workers, project};
 use crate::libraries::{Wheel, wheel, with_uv};
 use crate::ran::ran;
 use crate::running::{DEVELOPMENT, Running};
@@ -153,6 +154,45 @@ fn an_author_s_first_session() {
     );
     let dev = lines[0]["next_actions"][1]["command"].as_str().unwrap();
     developed(&session, dev, &variables);
+}
+
+/// `kinds lock`, through the program, writes the lock file of a project that holds none, and the lock file that it wrote then passes its check.
+///
+/// Scenario: a project `refunds` holds no lock file, and its one worker's program is the example `refunds_worker`; from the folder above it, `kinds lock refunds` is given, then `kinds lock refunds --check`.
+///
+/// Expected behavior:
+/// - the first answers `ok`, with the lock file's path as a line carries it, the count 1 and `written` true, and exits 0, and the file stands;
+/// - the second answers `ok`, with the same path, the count 1 and `written` false, and exits 0.
+#[test]
+fn kinds_lock_writes_the_lock_file_of_a_project_that_holds_none() {
+    let refunds = project("kinds_lock_writes", Workers::Refunds);
+    let session = refunds.parent().unwrap();
+    let lock_file = refunds.join("kinds.lock.json");
+    assert!(!lock_file.exists());
+
+    let (written, written_exit) = ran(&["kinds", "lock", "refunds"], session, &[]);
+    let (checked, checked_exit) = ran(&["kinds", "lock", "refunds", "--check"], session, &[]);
+
+    let path = cli_runtime::cut_path(&lock_file);
+    assert_eq!(
+        (&written["ok"], &written["result"], written_exit),
+        (
+            &json!(true),
+            &json!({"path": path, "count": 1, "written": true}),
+            Some(0)
+        ),
+        "{written}"
+    );
+    assert!(lock_file.is_file());
+    assert_eq!(
+        (&checked["ok"], &checked["result"], checked_exit),
+        (
+            &json!(true),
+            &json!({"path": path, "count": 1, "written": false}),
+            Some(0)
+        ),
+        "{checked}"
+    );
 }
 
 /// Returns the manifest of the effect `kind` at version 1, which says `description`, as a lock file lists it.
