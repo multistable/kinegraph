@@ -24,7 +24,7 @@ const MANIFESTS_NOT_GIVEN: &str = "Make the program that `command` names write i
 const LOCK_STALE: &str = "Write the lock file by giving the same invocation without `--check`: `added`, `changed` and `removed` say how it differs, and, where the three are empty, the folder holds no lock file that can be read as one.";
 
 /// The fix of `not_passed` (command line §5).
-const NOT_PASSED: &str = "Read each scenario's differences, and mend the document or the scenario that is wrong; where a node's output is what differs, give the node a stand-in in the scenario, or change the example in its kind's code and write the lock file again with `kinds lock`.";
+const NOT_PASSED: &str = "Read each scenario's differences, and mend the document or the scenario that is wrong; where what differs is the output of an effect or a process given no stand-in, give it one in the scenario, or, for a kind of the project's own, change the first example in the kind's code and write the lock file again with `kinds lock`.";
 
 /// The fix of `no_kind` (project §7).
 const NO_KIND: &str = "Ask for a kind and version that `kinds list` of the folder names, or give its program's manifest to the lock file with `kinds lock`.";
