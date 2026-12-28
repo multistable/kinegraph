@@ -11,7 +11,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use cli_project::PROJECT_FILE;
+use cli_project::{LOCK_FILE, PROJECT_FILE, SCENARIO_ENDING};
 use cli_runtime::{
     Expected, NotText, cut_path, dev_of, file_text, path_judged, read_in_folder, read_taken,
     resolved, same_file,
@@ -26,12 +26,6 @@ use serde_json::{Map, Value, json};
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "test";
-
-/// How a scenario's name ends, by which the leaf takes it from a folder (project §1).
-const ENDING: &str = ".scenario.json";
-
-/// The name of the lock file in a document's own folder (manifest §5).
-const LOCK_FILE: &str = "kinds.lock.json";
 
 /// How long the leaf may take, in whole seconds: it reads its files and rehearses them, and asks nothing.
 const TIMEOUT: NonZeroU32 = match NonZeroU32::new(60) {
@@ -234,8 +228,10 @@ pub(crate) fn ran(
                 .collect()
         });
     let mut taken = Vec::new();
-    read_taken(&paths, ENDING, folder, &mut |given| take(given, &mut taken))
-        .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
+    read_taken(&paths, SCENARIO_ENDING, folder, &mut |given| {
+        take(given, &mut taken)
+    })
+    .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
     let result = rehearsed(fitted(taken)?)?;
     let next_actions = worked_on(&paths, folder)
         .and_then(|worked_on| dev_of(&worked_on))
@@ -265,8 +261,10 @@ fn worked_on(paths: &[PathBuf], folder: &dyn Fn() -> Option<PathBuf>) -> Option<
 /// What `test` of the folder would meet, but `no_file` of a folder that holds no scenario.
 pub fn folder_tested(folder: &Path) -> Result<Tested, NotTested> {
     let mut taken = Vec::new();
-    read_in_folder(folder, ENDING, &mut |given| take(given, &mut taken))
-        .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
+    read_in_folder(folder, SCENARIO_ENDING, &mut |given| {
+        take(given, &mut taken)
+    })
+    .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
     rehearsed(fitted(taken)?)
 }
 

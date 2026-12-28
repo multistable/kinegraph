@@ -7,6 +7,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use check::{Graph, LockFile, Manifest, Parsed, check, check_lock_file, parse};
+use cli_project::{DOCUMENT_ENDING, LOCK_FILE};
 use cli_runtime::{Expected, NotText, cut_path, file_text, path_judged, read_taken, same_file};
 use graphs::Finding;
 use output::{
@@ -16,13 +17,10 @@ use output::{
 use serde_json::{Map, Value, json};
 
 use crate::kinds::held;
-use crate::lock_file::{LOCK_FILE, lock_text};
+use crate::lock_file::lock_text;
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "check";
-
-/// How a document's name ends, by which the leaf takes it from a folder (project §1).
-const ENDING: &str = ".workflow.json";
 
 /// The kind of the trigger that takes a start by name (starts §1).
 const ON_START: &str = "on_start";
@@ -205,7 +203,7 @@ fn checked(
 ) -> Result<Checks, ProgramRefusal> {
     let mut locks: Vec<Lock> = Vec::new();
     let mut documents = Vec::new();
-    read_taken(paths, ENDING, folder, &mut |given| {
+    read_taken(paths, DOCUMENT_ENDING, folder, &mut |given| {
         let file = same_file(given);
         let text = file_text(&file)?;
         let lock_file = lock_of(&file, &mut locks)?;

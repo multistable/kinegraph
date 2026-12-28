@@ -3,10 +3,8 @@
 
 use std::path::Path;
 
+use cli_project::LOCK_FILE;
 use cli_runtime::{NotText, file_text};
-
-/// The name of the lock file in a folder (manifest §5).
-pub const LOCK_FILE: &str = "kinds.lock.json";
 
 /// Returns the text of the lock file in `folder`, or none where the folder holds none.
 ///

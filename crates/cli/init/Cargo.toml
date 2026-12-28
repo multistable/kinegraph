@@ -12,10 +12,12 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `cli-runtime` judges the leaf's words and carries the paths that a line holds. `graphs` judges
-# a workflow's name and a kind's namespace. `output` states the leaf's description, its result
-# and the program's reasons. `serde_json` holds the leaf's arguments.
+# `cli-project` names the files of a project that the leaf writes. `cli-runtime` judges the
+# leaf's words and carries the paths that a line holds. `graphs` judges a workflow's name and a
+# kind's namespace. `output` states the leaf's description, its result and the program's
+# reasons. `serde_json` holds the leaf's arguments.
 [dependencies]
+cli-project.workspace = true
 cli-runtime.workspace = true
 graphs.workspace = true
 output.workspace = true

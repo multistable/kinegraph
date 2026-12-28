@@ -12,7 +12,8 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `cli-project` reads the project file and builds what starts a worker's program; `cli-graphs`
+# `cli-project` names a project's files, reads the project file and builds what starts a
+# worker's program; `cli-graphs`
 # makes the lock file as `kinds lock` does and checks the folder as `check` does;
 # `cli-releases` states the deployment as `releases deploy` does, and judges a plan;
 # `cli-client` makes the calls of the server that `dev` started, as the development identity,

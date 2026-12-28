@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-project"
-description = "What the leaves that work on a project share: the project file, read strictly into its workers, and a worker's program, started with no shell in the project's folder, timed, ended and heard."
+description = "What the leaves that work on a project share: the names of a project's files, the project file, read strictly into its workers, and a worker's program, started with no shell in the project's folder, timed, ended and heard."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

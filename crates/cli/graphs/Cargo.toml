@@ -15,7 +15,8 @@ workspace = true
 # `check` parses each document and lock file and checks the one beside the other, and
 # `graphs` gives the findings that it makes and the names of kinds. `cli-runtime` takes
 # the files of the paths that the leaf is given and reads each as text. `cli-project`
-# reads the project file and starts, times, ends and hears each worker's program.
+# names a document's ending and the lock file, reads the project file and starts, times, ends
+# and hears each worker's program.
 # `output` states the leaf's description, its result and the program's reasons.
 # `serde_json` holds the leaf's arguments and writes the lock file.
 [dependencies]

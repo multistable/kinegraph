@@ -23,7 +23,7 @@ use serde_json::{Map, Value};
 pub use kinds::FIRST_WORD;
 pub use kinds::list::Listed;
 pub use kinds::lock::{Locked, Made, locked, made, patience};
-pub use lock_file::{LOCK_FILE, lock_text};
+pub use lock_file::lock_text;
 
 /// A leaf of graphs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

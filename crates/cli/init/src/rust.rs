@@ -2,7 +2,7 @@
 //! What `init` writes of a project in Rust (project §3): the project file, the worker's program, the file by which Cargo builds and starts it, the lock file that the program gives, and `.gitignore`. Each text holds `<name>`, the name that `init` was given, `<namespace>`, the kind's namespace, and `<version>`, the program's version, where it names them.
 
 /// The project file: Cargo starts the worker's program, and hands it every word after `--`.
-pub(crate) const PROJECT_FILE: &str = r#"project = 1
+pub(crate) const PROJECT_TEXT: &str = r#"project = 1
 
 [[workers]]
 command = ["cargo", "run", "--"]
@@ -78,7 +78,7 @@ tokio = { version = "1", features = ["macros", "rt"] }
 "#;
 
 /// The lock file, what the program gives for `--manifests`, byte for byte.
-pub(crate) const LOCK_FILE: &str = concat!(
+pub(crate) const LOCK_TEXT: &str = concat!(
     r#"{"lock":1,"kinds":[{"shape":"effect","manifest":1,"kind":"<namespace>.greet","version":"1","description":"Greet someone by name.","config":{"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","description":"Who is greeted.","x-takes":"expression"}},"required":["name"],"description":"What a greeting takes."},"ports":{"main":{"schema":{"type":"object","properties":{"greeting":{"type":"string","description":"What they are told."}},"required":["greeting"],"description":"What a greeting gives."}}},"examples":[{"with":{"name":"Ada"},"port":"main","output":{"greeting":"Hello, Ada."}}]}]}"#,
     "\n"
 );

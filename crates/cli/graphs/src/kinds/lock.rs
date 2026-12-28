@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use check::{LockFile, Manifest, check_lock_file, parse};
-use cli_project::{Ended, Heard, OUT_BYTES, Patience, Project, Said, heard, project};
+use cli_project::{Ended, Heard, LOCK_FILE, OUT_BYTES, Patience, Project, Said, heard, project};
 use cli_runtime::{Expected, carried, cut_path, path_judged};
 use graphs::{Digest, KindAndVersion};
 use output::{
@@ -21,7 +21,7 @@ use output::{
 use serde_json::{Map, Value, json};
 
 use crate::kinds::folder_of;
-use crate::lock_file::{LOCK_FILE, lock_text};
+use crate::lock_file::lock_text;
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "kinds lock";
