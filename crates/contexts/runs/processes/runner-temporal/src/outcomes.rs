@@ -101,7 +101,7 @@ impl Timeout {
     }
 }
 
-/// The type of the application failure with which Temporal's library fails at once an activity whose type its worker does not name, in Rust and in Python alike. It is no error type (errors §2), so no kind's code gives it, and the runner settles the attempt as `attempt.no_worker`, by the type alone (Temporal runner §5).
+/// The type of the application failure with which Temporal's library fails at once an activity whose type its worker does not name, in Rust and in Python alike. It is no error type (errors §2): the runner reads a failure of that type by its type alone, and settles the attempt as `attempt.no_worker` (Temporal runner §5).
 const NOT_NAMED: &str = "NotFoundError";
 
 /// Returns what is read of Temporal's outcome of an activity, `outcome`, as how its attempt settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; of an application failure whose type is exactly the one with which Temporal's library fails a job of a type that its worker does not name, whatever its message, its details and its mark, the failure that the engine makes where no worker that carries the kind and version was handed the attempt, `attempt.no_worker`; and of a limit that ran out, the failure that the engine makes.

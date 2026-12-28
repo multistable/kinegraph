@@ -25,7 +25,7 @@ fn of_type(failure_type: &str) -> ApplicationFailure {
 /// Scenario: how an attempt settled is read, and taken, of application failures of the type `NotFoundError`: as Temporal's library writes one; with an empty message; with one detail that is an object; with one that is not JSON; with two details; marked as not to be tried again; and with a delay a nanosecond past 2^53 − 1 seconds.
 ///
 /// Expected behavior:
-/// - each reads as the failure that the engine makes where no worker was handed the attempt, as `LimitFailure::NoWorker` makes it;
+/// - each reads as the failure that the engine makes where no worker that carries the attempt's kind and version was handed it, as `LimitFailure::NoWorker` makes it;
 /// - each is taken as the same.
 #[test]
 fn not_found_error_is_no_worker() {

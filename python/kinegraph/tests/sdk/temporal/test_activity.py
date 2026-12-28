@@ -429,7 +429,7 @@ def test_work_cancelled_where_nobody_asked_fails_its_attempt_as_crashed(
 def test_a_handler_that_raises_temporal_s_not_found_error_crashes_its_attempt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A kind's code gives no failure of the type `NotFoundError`: raised, it crashes the attempt.
+    """A handler that raises a failure of the type `NotFoundError` crashes its attempt.
 
     Scenario: a worker that carries `shop.lost@1`, whose handler raises Temporal's own
     `ApplicationError` of the type `NotFoundError`, with which Temporal's library fails a type
