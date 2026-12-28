@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! That the examples of the tree are one walk, the first session's: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, and gives `--event`, as a file only as `@refunds/event.json`, the event file that `init refunds` writes.
+//! That the examples of the tree are one walk, the first session's: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, and gives `--event` of its own: as a file only as `@refunds/event.json`, the event file that `init refunds` writes, and as JSON text only as the event that that file holds, `{"name": "Ada"}`, compared as values.
+
+use serde_json::{Value, json};
 
 use super::{commands, line};
 
@@ -11,6 +13,19 @@ const FOLDER: &str = "refunds";
 
 /// The event file that `init refunds` writes, as `--event` names a file, from the folder in which `init` ran.
 const EVENT: &str = "@refunds/event.json";
+
+/// Returns the event that the event file of `init refunds` holds.
+fn session_event() -> Value {
+    json!({"name": "Ada"})
+}
+
+/// Returns `word` as a shell reads one word back: of a word in single quotes, what they hold, with each `'\''` read as `'`; any other as it is.
+fn unquoted(word: &str) -> String {
+    (word
+        .strip_prefix('\'')
+        .and_then(|quoted| quoted.strip_suffix('\'')))
+    .map_or_else(|| word.to_owned(), |quoted| quoted.replace("'\\''", "'"))
+}
 
 /// Returns the names of the positional arguments of `template`, in their order, the last with `...` where it takes every positional word left.
 fn positional(template: &str) -> Vec<&str> {
@@ -37,20 +52,22 @@ fn is_kind(word: &str) -> bool {
     })
 }
 
-/// Every example of the tree is a step of the first session's walk: each kind that one names is the session's, each folder or path that one gives a leaf is the session's folder or a file in it, and each start of a run starts the session's workflow, with the session's event file where it names a file.
+/// Every example of the tree is a step of the first session's walk: each kind that one names is the session's, each folder or path that one gives a leaf is the session's folder or a file in it, and each start of a run starts the session's workflow, with an event of its own: the session's event file where it names a file, and the event that the file holds where it gives JSON text.
 ///
 /// Scenario: each leaf of the tree is described, as the next actions of the program's description name them, and each word of each of its examples after the leaf's path is read: a word after an option that takes a value is that option's value, and any other word that opens with no `--` is the leaf's next positional argument, as its template names them.
 ///
 /// Expected behavior:
 /// - each word that names a kind with its version is `refunds.greet@1`, and some example names one;
 /// - each word given as `folder` or `path`, or as `init`'s `name`, which names its folder, is `refunds` or opens with `refunds/`, and some example gives one;
-/// - each workflow that an example of `runs start` names is `refunds`, and each of its examples gives `--event`;
-/// - each `--event` of `runs start` that names a file, with `@`, is `@refunds/event.json`, and some example names it.
+/// - each workflow that an example of `runs start` names is `refunds`;
+/// - each example of `runs start` gives `--event` of its own;
+/// - each `--event` of `runs start` that names a file, with `@`, is `@refunds/event.json`, and some example names it;
+/// - each `--event` of `runs start` that is JSON text, read back as a shell reads its word, reads as JSON and is the event that the event file holds, `{"name": "Ada"}`, compared as values, and some example gives one.
 #[test]
 fn every_example_is_a_step_of_the_first_session() {
     let (program, _) = line(&["describe"]);
     let (mut kinds, mut folders) = (Vec::new(), Vec::new());
-    let (mut workflows, mut events) = (Vec::new(), Vec::new());
+    let (mut workflows, mut starts) = (Vec::new(), Vec::new());
     for described in commands(&program) {
         let path = described.strip_prefix("kinegraph describe ").unwrap();
         let (described, _) = line(&["describe", path]);
@@ -59,7 +76,7 @@ fn every_example_is_a_step_of_the_first_session() {
         for example in leaf["examples"].as_array().unwrap() {
             let example = example.as_str().unwrap();
             let mut words = example.split(' ').skip(1 + path.split(' ').count());
-            let mut place = 0;
+            let (mut place, mut event) = (0, None);
             while let Some(word) = words.next() {
                 kinds.extend(Some(word).filter(|word| is_kind(word)).map(str::to_owned));
                 if let Some(option) = word.strip_prefix("--") {
@@ -67,8 +84,8 @@ fn every_example_is_a_step_of_the_first_session() {
                     if schema["type"] != "boolean" {
                         let value = words.next().unwrap_or_default();
                         kinds.extend(Some(value).filter(|word| is_kind(word)).map(str::to_owned));
-                        if path == "runs start" && option == "event" {
-                            events.push(format!("{value} in {example}"));
+                        if option == "event" {
+                            event = Some(value.to_owned());
                         }
                     }
                     continue;
@@ -84,6 +101,9 @@ fn every_example_is_a_step_of_the_first_session() {
                 if name.is_some_and(|name| folder.clone().any(|given| *given == name)) {
                     folders.push(format!("{word} in {example}"));
                 }
+            }
+            if path == "runs start" {
+                starts.push((example.to_owned(), event));
             }
         }
     }
@@ -102,15 +122,21 @@ fn every_example_is_a_step_of_the_first_session() {
         .filter(|given| !given.starts_with(&format!("{FOLDER} ")))
         .collect();
     assert_eq!(other, Vec::<&String>::new());
-    assert_eq!(events.len(), workflows.len(), "{events:?}");
-    assert!(
-        events
-            .iter()
-            .any(|given| given.starts_with(&format!("{EVENT} "))),
-        "{events:?}"
-    );
-    let other: Vec<&String> = (events.iter())
-        .filter(|given| given.starts_with('@') && !given.starts_with(&format!("{EVENT} ")))
+    let given: Vec<(&String, &String)> = (starts.iter())
+        .filter_map(|(example, event)| event.as_ref().map(|event| (example, event)))
+        .collect();
+    assert_eq!(given.len(), starts.len(), "{starts:?}");
+    let (files, texts): (Vec<_>, Vec<_>) =
+        given.iter().partition(|(_, event)| event.starts_with('@'));
+    assert!(files.iter().any(|(_, event)| *event == EVENT), "{files:?}");
+    let other: Vec<&String> = (files.iter())
+        .map(|(_, event)| *event)
+        .filter(|event| *event != EVENT)
         .collect();
     assert_eq!(other, Vec::<&String>::new());
+    assert_ne!(texts, Vec::new());
+    for (example, event) in texts {
+        let read: Option<Value> = serde_json::from_str(&unquoted(event)).ok();
+        assert_eq!(read, Some(session_event()), "{example}");
+    }
 }
