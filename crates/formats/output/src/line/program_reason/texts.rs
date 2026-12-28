@@ -144,7 +144,7 @@ impl ProgramReason {
                 "Have whoever runs the server that `server` names give it a certificate for its name that the system's own certificates verify."
             }
             Self::LeafTimedOut => {
-                "Give the same invocation again later, or ask the leaf for less, such as a smaller `--limit`."
+                "Give the same invocation again later, or ask the leaf for less where its description states an option that bounds its work."
             }
             Self::NotReady => {
                 "Mend each check that failed as its own fix says, and run `kinegraph doctor` again."
