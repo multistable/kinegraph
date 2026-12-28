@@ -4,12 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use cli_project::DOCUMENT_ENDING;
 use cli_runtime::{cut_path, one_folder};
 use output::{NoFile, ProgramRefusal};
 use serde_json::{Map, Value};
-
-/// How a document's name ends, by which a leaf takes it from a folder (command line §8).
-pub(crate) const DOCUMENT: &str = ".workflow.json";
 
 /// The project's folder, read before `dev` makes anything.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,7 +42,8 @@ fn holds_a_document(folder: &Path) -> bool {
         return false;
     };
     entries.flatten().any(|entry| {
-        let named = (entry.file_name().to_str()).is_some_and(|name| name.ends_with(DOCUMENT));
+        let named =
+            (entry.file_name().to_str()).is_some_and(|name| name.ends_with(DOCUMENT_ENDING));
         named && fs::metadata(entry.path()).is_ok_and(|metadata| metadata.is_file())
     })
 }

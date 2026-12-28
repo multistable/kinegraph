@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The `end` of a leaf that serves, `serve` or `dev`, and the exit that the program ends with (command line §1 item 5): it ended well, or badly with the refusal that it met, followed by the leaf's description, and holds `untrusted` where the leaf's description states it.
 //!
-//! An event is bounded as a result's line is (command line §1 item 5, §10), and `runner_refused`'s `said` is what the runner said, in its words, of no bound of its own. No rule of §10 cuts such a text: item 3 cuts a text that the caller gave, and `said` is the runner's. So where `said` would take `end` past its bound, it is cut to its first characters that keep `end` within it, followed by `…`, as the runtime ends a text that it cuts, so that `end` is always written.
+//! An event is bounded as a result's line is (command line §1 item 5, §10), and `runner_refused`'s `said` is what the runner said, in its words, of no bound of its own. No rule of §10 cuts such a text: item 3 cuts a text that the caller gave, and `said` is the runner's. So where `said` would take `end` past its bound, it is cut, by `cli_runtime::fitting_start`, to its first characters that keep `end` within it, followed by `…`, as the runtime ends a text that it cuts, so that `end` is always written.
 
 use output::{
     End, Ended, Event, LeafDescription, ProgramRefusal, Refused, RunnerRefused, Unmade, Unwritten,
@@ -58,21 +58,12 @@ pub(crate) fn end_of(
     if !past(&whole) {
         return whole;
     }
-    let cut = |kept: usize| {
+    let cut = |kept: &str| {
         made(&ProgramRefusal::RunnerRefused(RunnerRefused {
-            said: said.chars().take(kept).chain(['…']).collect(),
+            said: format!("{kept}…"),
         }))
     };
-    let (mut fits, mut past_at) = (0, said.chars().count());
-    while past_at - fits > 1 {
-        let middle = fits + (past_at - fits) / 2;
-        if past(&cut(middle)) {
-            past_at = middle;
-        } else {
-            fits = middle;
-        }
-    }
-    cut(fits)
+    cut(cli_runtime::fitting_start(said, |kept| !past(&cut(kept))))
 }
 
 #[cfg(test)]

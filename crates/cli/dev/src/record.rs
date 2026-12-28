@@ -11,18 +11,8 @@ use std::io::ErrorKind;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
+use cli_project::{DOCUMENT_ENDING, EVENT_FILE, LOCK_FILE, SCENARIO_ENDING};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
-
-use crate::read::DOCUMENT;
-
-/// The folder's lock file, which `dev` writes itself (manifest §5).
-const LOCK: &str = "kinds.lock.json";
-
-/// How a scenario's name ends (command line §8).
-const SCENARIO: &str = ".scenario.json";
-
-/// The folder's event file, which `dev` never reads (project §1).
-const EVENT: &str = "event.json";
 
 /// The endings that SQLite gives the files that it keeps beside a store's.
 const BESIDE_A_STORE: [&str; 3] = ["-wal", "-shm", "-journal"];
@@ -94,7 +84,7 @@ pub(crate) fn is_document(path: &Path) -> bool {
         && first.is_some_and(|part| {
             part.as_os_str()
                 .to_str()
-                .is_some_and(|name| name.ends_with(DOCUMENT))
+                .is_some_and(|name| name.ends_with(DOCUMENT_ENDING))
         })
 }
 
@@ -162,7 +152,7 @@ fn left_out(under: &Path, path: &Path, kept: &Kept) -> bool {
         return true;
     }
     let in_the_folder = under.components().nth(1).is_none();
-    in_the_folder && (name == LOCK || name == EVENT || name.ends_with(SCENARIO))
+    in_the_folder && (name == LOCK_FILE || name == EVENT_FILE || name.ends_with(SCENARIO_ENDING))
 }
 
 /// Returns how the entry of `metadata` stands, as the entry's own.

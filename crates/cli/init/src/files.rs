@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The files of a new project, in the order of the table of project §3, each with its path from the new folder and its text: those of its language, and the document, the scenario and the event file, which are the same in both. A text holds `<name>`, the workflow's name, `<namespace>`, the kind's namespace, and `<version>`, the library's version as the language spells it, where it names them, and [`files`] writes each in.
 
+use cli_project::{DOCUMENT_ENDING, EVENT_FILE, LOCK_FILE, PROJECT_FILE, SCENARIO_ENDING};
+
 use crate::name::Named;
 use crate::{python, rust, spelt};
 
@@ -53,18 +55,18 @@ pub(crate) fn files(named: &Named, language: Language) -> Vec<(String, String)> 
     let name = named.name();
     let (project, code, build, lock, ignored, version) = match language {
         Language::Python => (
-            python::PROJECT_FILE,
+            python::PROJECT_TEXT,
             ("worker.py", python::CODE),
             ("pyproject.toml", python::BUILD_FILE),
-            python::LOCK_FILE,
+            python::LOCK_TEXT,
             python::IGNORED,
             spelt::python(env!("CARGO_PKG_VERSION")),
         ),
         Language::Rust => (
-            rust::PROJECT_FILE,
+            rust::PROJECT_TEXT,
             ("src/main.rs", rust::CODE),
             ("Cargo.toml", rust::BUILD_FILE),
-            rust::LOCK_FILE,
+            rust::LOCK_TEXT,
             rust::IGNORED,
             env!("CARGO_PKG_VERSION").to_owned(),
         ),
@@ -75,13 +77,13 @@ pub(crate) fn files(named: &Named, language: Language) -> Vec<(String, String)> 
             .replace("<version>", &version)
     };
     [
-        ("kinegraph.toml".to_owned(), project),
-        (format!("{name}.workflow.json"), DOCUMENT),
+        (PROJECT_FILE.to_owned(), project),
+        (format!("{name}{DOCUMENT_ENDING}"), DOCUMENT),
         (code.0.to_owned(), code.1),
         (build.0.to_owned(), build.1),
-        ("kinds.lock.json".to_owned(), lock),
-        (format!("{name}.scenario.json"), SCENARIO),
-        ("event.json".to_owned(), EVENT),
+        (LOCK_FILE.to_owned(), lock),
+        (format!("{name}{SCENARIO_ENDING}"), SCENARIO),
+        (EVENT_FILE.to_owned(), EVENT),
         (".gitignore".to_owned(), ignored),
     ]
     .into_iter()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What fits a line of a leaf that works on a project: the lists of `lock_stale` and the lines of `manifests_not_given` (project §7), a page of a list, and a result that may be past its line (command line §10).
+//! What fits a line of a leaf that works on a project: the lists of `lock_stale` and the lines of `manifests_not_given` (project §7), a page of a list, a result that may be past its line (command line §10), and the longest start of a text that keeps an event within its bound.
 
-use kinegraph_cli_runtime::{kept_line, page_line, refusal_line};
+use kinegraph_cli_runtime::{fitting_start, kept_line, page_line, refusal_line};
 use output::{
     KindFrom, LeafDescription, Line, ListedKind, ListedKinds, LockStale, ManifestsNotGiven,
     Migrated, NextAction, NotGivenWhy, ProgramRefusal, Version,
@@ -226,4 +226,30 @@ fn a_result_past_its_line_stands_as_its_cut() {
             &json!("kinegraph describe")
         ]
     );
+}
+
+/// A text whose whole fits is kept whole.
+///
+/// Scenario: `fitting_start` cuts `abcé`, of 5 bytes, to what fits in 5 bytes.
+///
+/// Expected behavior:
+/// - the whole, `abcé`, is kept.
+#[test]
+fn a_text_at_the_bound_is_kept_whole() {
+    let kept = fitting_start("abcé", |start| start.len() <= 5);
+
+    assert_eq!(kept, "abcé");
+}
+
+/// A text one byte past the bound keeps its longest start that fits, cut between two characters.
+///
+/// Scenario: `fitting_start` cuts `abcé`, of 5 bytes, to what fits in 4 bytes, where `é` takes 2.
+///
+/// Expected behavior:
+/// - `abc` is kept, and no byte of `é`.
+#[test]
+fn a_text_one_byte_past_the_bound_keeps_its_longest_start_that_fits() {
+    let kept = fitting_start("abcé", |start| start.len() <= 4);
+
+    assert_eq!(kept, "abc");
 }

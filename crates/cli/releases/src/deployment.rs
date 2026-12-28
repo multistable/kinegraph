@@ -78,18 +78,25 @@ pub(crate) async fn ran(words: &Map<String, Value>, client: &Client) -> Result<P
     let reply = client
         .call(Context::Releases, "deployment", words, 0)
         .await?;
-    let Some(number) = (reply.get("number").and_then(Value::as_u64))
-        .and_then(|number| u32::try_from(number).ok())
-        .and_then(NonZeroU32::new)
-    else {
-        return Err(reply_unread(Some(200)));
-    };
+    let number = numbered(&reply)?;
     let result = Value::Object(reply);
     Ok(Passed {
         cut: cut(&result, Some(number)),
         result,
         next_actions: vec![cli_runtime::describe_leaf(PATH)],
     })
+}
+
+/// Returns the number of the deployment that `reply`, a reply of `deploy` or of `deployment`, states (API §7.2).
+///
+/// # Errors
+///
+/// `reply_unread` of a reply that holds no deployment's number: a whole number from 1 that 32 bits hold.
+pub fn numbered(reply: &Map<String, Value>) -> Result<NonZeroU32, Box<Met>> {
+    (reply.get("number").and_then(Value::as_u64))
+        .and_then(|number| u32::try_from(number).ok())
+        .and_then(NonZeroU32::new)
+        .ok_or_else(|| reply_unread(Some(200)))
 }
 
 /// Returns a plan or a deployment cut to what fits a line: of a deployment, `number`, and how many of its `changes` are of each `change`, by the word as the reply writes it.

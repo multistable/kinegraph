@@ -14,8 +14,7 @@ use pointer::Pointer;
 use runs::Violation;
 use toml::{Table, Value};
 
-/// The name of the project file in the project's folder (project §1).
-pub const PROJECT_FILE: &str = "kinegraph.toml";
+use crate::names::PROJECT_FILE;
 
 /// The version of the project file's format that this build reads (project §2).
 const VERSION: i64 = 1;

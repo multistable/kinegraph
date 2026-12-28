@@ -3,16 +3,14 @@
 //!
 //! Its next action reads the deployment that it made, by its number (command line §8).
 
-use std::num::NonZeroU32;
-
 use access::Permission;
-use cli_client::{ASKED, Client, Files, Met, Object, Passed, parameters, reply_unread, template};
+use cli_client::{ASKED, Client, Files, Met, Object, Passed, parameters, template};
 use output::{
     Asks, Context, DeployResult, Effect, Lasting, Leaf as Fields, NextAction, PROGRAM, ResultSchema,
 };
 use serde_json::{Map, Value};
 
-use crate::deployment::cut;
+use crate::deployment::{cut, numbered};
 use crate::stated::{ANSWERED, Evidence, MEETS, TIMEOUT, properties, stated};
 
 /// The leaf's path.
@@ -68,12 +66,7 @@ pub(crate) async fn ran(
     let reply = client
         .call(Context::Releases, "deploy", &stated.body, 0)
         .await?;
-    let Some(number) = (reply.get("number").and_then(Value::as_u64))
-        .and_then(|number| u32::try_from(number).ok())
-        .and_then(NonZeroU32::new)
-    else {
-        return Err(reply_unread(Some(200)));
-    };
+    let number = numbered(&reply)?;
     let read = NextAction {
         command: format!(
             "{PROGRAM} {} {number}{}",

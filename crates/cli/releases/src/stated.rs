@@ -6,7 +6,7 @@
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use cli_client::{Files, Met, Object, Unnamed};
+use cli_client::{Files, Met, OBJECT_DESCRIBED, Object, Unnamed};
 use cli_graphs::CheckedFolder;
 use cli_rehearsals::NotTested;
 use cli_runtime::{Expected, one_folder};
@@ -38,7 +38,7 @@ pub(crate) fn revision_judged(value: &str) -> Result<Value, Expected> {
 
 /// Returns the members of the schema of the `args` of `releases plan` and `releases deploy` that the two share, `evidence` among them where `evidence` gives its description, and `out`, which `out` describes.
 pub(crate) fn properties(evidence: Option<&str>, out: &str) -> Value {
-    let object = "An object: its JSON text, `@` and the path of a file that holds it, or `@-` to read it from standard input.";
+    let object = OBJECT_DESCRIBED;
     let mut properties = json!({
         "folder": {"type": "string", "minLength": 1, "description": "The folder whose documents are checked, whose scenarios are rehearsed, and which is deployed. Given none and no `--revision`, the folder in which the program was started."},
         "revision": {"type": "array", "items": {"type": "string", "pattern": "^[^@]+@.+$"}, "description": "A revision of a workflow that the workflow already has, written `<workflow>@<digest>`, stated in place of a document, once for each workflow."},

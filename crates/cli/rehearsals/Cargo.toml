@@ -12,8 +12,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `cli-project` names the project file, by which the folder that the leaf worked on is
-# known to be a project. `cli-runtime` takes the files of the paths that the leaf is given
+# `cli-project` names a project's files: the project file, by which the folder that the leaf
+# worked on is known to be a project, a scenario's ending and the lock file; and reads the lock
+# file beside each document. `cli-runtime` takes the files of the paths that the leaf is given
 # and reads each as text, and writes the folder of its next action as one shell word.
 # `output` states the leaf's description, its result and the program's reasons. `rehearsal`
 # reads each scenario, holds it to its document beside the lock file, and rehearses it;

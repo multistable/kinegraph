@@ -5,12 +5,8 @@
 
 use std::io::Write;
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
-use std::time::Duration;
 
-use output::Event;
-
-/// How long the program waits, as it ends, for the writer to write `end`: a write that a stream takes ends within microseconds, so a writer that has not ended by then is held by its stream.
-const ENDING: Duration = Duration::from_secs(1);
+use output::{ENDING, Event};
 
 /// The writer of a server's events.
 pub(crate) struct Teller {
@@ -71,6 +67,8 @@ impl Teller {
     }
 
     /// Hands `end`, the last event, to the writer, which writes it once it has written what it took; waits no longer than [`ENDING`] for that, and says by `say` what the writer said went wrong.
+    ///
+    /// Under `dev`, this wait is the second of two, which run one after the other: `dev` has already waited as it ended, for no longer than this, for the writer to take what its queue still held.
     pub(crate) fn end(self, end: Event, say: impl FnMut(&str)) {
         let Self {
             events,
