@@ -12,7 +12,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
-use kinegraph_postgres::{Connection, Database, Encryption, Pool, Row, Schema, Statement};
+use kinegraph_postgres::{
+    Connection, Database, Encryption, Fault, Found, Moved, Pool, Row, Schema, Statement, forward,
+    found,
+};
 
 /// The variable that names the tests' Postgres.
 const VARIABLE: &str = "KINEGRAPH_TEST_POSTGRES_URL";
@@ -115,8 +118,8 @@ pub(crate) const fn plain(text: &str) -> Statement<'_> {
 
 /// Returns the first row that `text`, a statement with no parameter, answers, committed in a transaction of its own on a connection of `pool`.
 pub(crate) async fn row(pool: &Pool, text: &str) -> Row {
-    let mut connection = pool.take().await.unwrap();
-    let answers = connection.read().commit(&[plain(text)]).await.unwrap();
+    let connection = pool.take().await.unwrap();
+    let (_, answers) = connection.read().commit(&[plain(text)]).await.unwrap();
     answers
         .into_iter()
         .next()
@@ -126,14 +129,29 @@ pub(crate) async fn row(pool: &Pool, text: &str) -> Row {
         .unwrap()
 }
 
-/// Returns the process of the database that serves `connection`, in a transaction of its own.
-pub(crate) async fn process(connection: &mut Connection) -> i32 {
-    let answers = connection
+/// Returns the process of the database that serves `connection`, in a transaction of its own, with the connection.
+pub(crate) async fn process(connection: Connection) -> (Connection, i32) {
+    let (connection, answers) = connection
         .read()
         .commit(&[plain("SELECT pg_catalog.pg_backend_pid()")])
         .await
         .unwrap();
-    first(&answers).get(0)
+    let process = first(&answers).get(0);
+    (connection, process)
+}
+
+/// Returns what stands in `schema`, read on a connection of `pool`.
+pub(crate) async fn stands(pool: &Pool, schema: &Schema) -> Result<Found, Fault> {
+    found(pool.take().await.unwrap(), schema)
+        .await
+        .map(|(_, stands)| stands)
+}
+
+/// Moves the store in `schema` forward by `moves`, on a connection of `pool`.
+pub(crate) async fn moving(pool: &Pool, schema: &Schema, moves: &[&str]) -> Result<Moved, Fault> {
+    forward(pool.take().await.unwrap(), schema, moves)
+        .await
+        .map(|(_, moved)| moved)
 }
 
 /// Returns the first row of the first statement's answers.

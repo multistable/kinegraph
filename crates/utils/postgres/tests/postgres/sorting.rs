@@ -4,9 +4,9 @@
 use std::net::TcpListener;
 use std::num::NonZeroUsize;
 
-use kinegraph_postgres::{Fault, Pool, fault, forward};
+use kinegraph_postgres::{Fault, Pool, fault};
 
-use crate::place::{database, plain, run, said_to};
+use crate::place::{database, moving, plain, run, said_to};
 
 /// Returns a statement that raises an error with the code `sqlstate` and the words `raised`.
 fn raising(sqlstate: &str) -> String {
@@ -30,8 +30,10 @@ fn a_lock_that_is_not_to_be_had_is_locked() {
         let pool = Pool::new(&tests).unwrap();
         let holder = Pool::new(&tests).unwrap();
         said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
-        let mut holding = holder.take().await.unwrap();
-        let (lock, _) = holding
+        let (lock, _) = holder
+            .take()
+            .await
+            .unwrap()
             .write()
             .send(&[plain(&format!("LOCK TABLE {table}"))])
             .await
@@ -148,8 +150,8 @@ fn each_code_is_sorted_into_its_case() {
 /// Scenario: for each code, a store in an empty schema is moved by one move that raises an error with it.
 ///
 /// Expected behavior:
-/// - `23505`, `22012` and `42P07` are `Unmoved` at 0, with the code;
-/// - `53100`, `58030` and `XX000` are `Failed`, with the code;
+/// - one code of each class that says what a statement says or what the store holds, `0A000`, `0B000`, `0Z000`, `20000`, `21000`, `22012`, `23505`, `24000`, `25001`, `26000`, `27000`, `2BP01`, `2D000`, `2F005`, `34000`, `3B001`, `3F000`, `42P07`, `44000`, `54001` and `P0001`, is `Unmoved` at 0, with the code;
+/// - a cancelled statement (`57014`), a transaction that could not be serialized (`40001`), an operator's intervention (`57000`), a dropped database (`57P04`), a session's time out (`25P03`), a server that serves no write (`25006`), and a lack of room, of memory or the database's own failure (`53100`, `58030`, `XX000`) are `Failed`, with the code, raised as errors and not as the end of a session;
 /// - `55P03` is `Locked`, `42501` `Refused` and `57P03` `CannotServe`.
 #[test]
 fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
@@ -166,13 +168,15 @@ fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
         sqlstate: Some(sqlstate.to_owned()),
         said: "raised".to_owned(),
     };
-    let cases = [
-        ("23505", unmoved("23505")),
-        ("22012", unmoved("22012")),
-        ("42P07", unmoved("42P07")),
-        ("53100", failed("53100")),
-        ("58030", failed("58030")),
-        ("XX000", failed("XX000")),
+    let refusals = [
+        "0A000", "0B000", "0Z000", "20000", "21000", "22012", "23505", "24000", "25001", "26000",
+        "27000", "2BP01", "2D000", "2F005", "34000", "3B001", "3F000", "42P07", "44000", "54001",
+        "P0001",
+    ];
+    let others = [
+        "57014", "40001", "57000", "57P04", "25P03", "25006", "53100", "58030", "XX000",
+    ];
+    let named = [
         (
             "55P03",
             Fault::Locked {
@@ -193,13 +197,22 @@ fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
             },
         ),
     ];
+    let cases: Vec<(&str, Fault)> = refusals
+        .into_iter()
+        .map(|sqlstate| (sqlstate, unmoved(sqlstate)))
+        .chain(
+            others
+                .into_iter()
+                .map(|sqlstate| (sqlstate, failed(sqlstate))),
+        )
+        .chain(named)
+        .collect();
 
     let sorted = run(async {
         let pool = Pool::new(&tests).unwrap();
         let mut sorted = Vec::new();
         for (sqlstate, _) in &cases {
-            let mut connection = pool.take().await.unwrap();
-            sorted.push(forward(&mut connection, &tests.schema, &[&raising(sqlstate)]).await);
+            sorted.push(moving(&pool, &tests.schema, &[&raising(sqlstate)]).await);
         }
         sorted
     });
@@ -252,6 +265,71 @@ fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
     );
 }
 
+/// A statement whose text the driver cannot encode, one that holds a NUL, is `Failed`, with no code: the driver met it on this side, before anything was sent.
+///
+/// Scenario: a read commits a text that holds a NUL.
+///
+/// Expected behavior:
+/// - it is `Failed`, with no code.
+#[test]
+fn a_text_that_cannot_be_encoded_is_failed_with_no_code() {
+    let Some(tests) = database("encoding") else {
+        return;
+    };
+
+    let read = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        pool.take()
+            .await
+            .unwrap()
+            .read()
+            .commit(&[plain("SELECT 'a\0b'")])
+            .await
+            .map(drop)
+    });
+
+    assert!(
+        matches!(
+            read,
+            Err(Fault::Failed {
+                sqlstate: None,
+                said: _
+            })
+        ),
+        "{read:?}"
+    );
+}
+
+/// A connection that the driver cannot ask for, since the user's name holds a NUL, is `Failed`, with no code: the driver met it on this side, as it encoded its first message.
+///
+/// Scenario: a connection is taken for a user whose name holds a NUL.
+///
+/// Expected behavior:
+/// - it is `Failed`, with no code.
+#[test]
+fn a_connection_that_cannot_be_encoded_is_failed_with_no_code() {
+    let Some(tests) = database("unaskable") else {
+        return;
+    };
+    let unaskable = kinegraph_postgres::Database {
+        user: "a\0b".to_owned(),
+        ..tests.clone()
+    };
+
+    let taken = run(async { Pool::new(&unaskable).unwrap().take().await.map(drop) });
+
+    assert!(
+        matches!(
+            taken,
+            Err(Fault::Failed {
+                sqlstate: None,
+                said: _
+            })
+        ),
+        "{taken:?}"
+    );
+}
+
 /// A value that is read from a row as another type than its column's is `Failed`, with no code: the driver met it on this side.
 ///
 /// Scenario: a text is read, and its first value is read as a whole number.
@@ -266,8 +344,10 @@ fn a_value_read_as_another_type_is_failed_with_no_code() {
 
     let read = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        let answers = connection
+        let (_, answers) = pool
+            .take()
+            .await
+            .unwrap()
             .read()
             .commit(&[plain("SELECT 'text'::text")])
             .await

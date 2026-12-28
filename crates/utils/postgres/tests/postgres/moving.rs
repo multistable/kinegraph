@@ -3,11 +3,9 @@
 
 use std::num::NonZeroUsize;
 
-use kinegraph_postgres::{
-    Database, Fault, Found, Moved, Pool, Schema, Transaction, forward, found,
-};
+use kinegraph_postgres::{Database, Fault, Found, Moved, Pool, Schema, Transaction, forward};
 
-use crate::place::{both, database, plain, run, said_to};
+use crate::place::{both, database, moving, plain, run, said_to, stands};
 
 /// The moves of these tests over `schema`: each makes one table, so that a move made twice is refused.
 fn moves(schema: &Schema) -> [String; 3] {
@@ -17,8 +15,10 @@ fn moves(schema: &Schema) -> [String; 3] {
 /// Returns the names of the tables of `schema`, in order.
 async fn tables(pool: &Pool, schema: &Schema) -> Vec<String> {
     let name = schema.name();
-    let mut connection = pool.take().await.unwrap();
-    let answers = connection
+    let (_, answers) = pool
+        .take()
+        .await
+        .unwrap()
         .read()
         .commit(&[kinegraph_postgres::Statement {
             text: "SELECT tablename::text FROM pg_catalog.pg_tables WHERE schemaname = $1 ORDER BY tablename",
@@ -52,11 +52,9 @@ fn each_move_is_made_in_order_and_the_version_is_their_count() {
 
     let (first, second, stands, held) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        let first = forward(&mut connection, schema, &texts(&list)).await;
-        let second = forward(&mut connection, schema, &texts(&list)).await;
-        let stands = found(&mut connection, schema).await;
-        drop(connection);
+        let first = moving(&pool, schema, &texts(&list)).await;
+        let second = moving(&pool, schema, &texts(&list)).await;
+        let stands = stands(&pool, schema).await;
         (first, second, stands, tables(&pool, schema).await)
     });
 
@@ -83,9 +81,8 @@ fn a_store_goes_on_from_its_version() {
 
     let (first, all) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        let first = forward(&mut connection, schema, &texts(&list[..1])).await;
-        (first, forward(&mut connection, schema, &texts(&list)).await)
+        let first = moving(&pool, schema, &texts(&list[..1])).await;
+        (first, moving(&pool, schema, &texts(&list)).await)
     });
 
     assert_eq!(first, Ok(Moved { found: 0, left: 1 }));
@@ -113,19 +110,18 @@ fn a_move_refused_at_each_of_its_statements_is_made_not_at_all() {
 
     let (refused, whole) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        forward(&mut connection, schema, &[one]).await.unwrap();
+        moving(&pool, schema, &[one]).await.unwrap();
         let mut refused = Vec::new();
         for stop in 0..made.len() {
             let mut second = made.clone();
             second[stop].clone_from(&raise);
-            let moved = forward(&mut connection, schema, &[one, &second.join("; ")]).await;
-            let stands = found(&mut connection, schema).await;
+            let moved = moving(&pool, schema, &[one, &second.join("; ")]).await;
+            let stands = stands(&pool, schema).await;
             refused.push((moved, stands, tables(&pool, schema).await));
         }
         (
             refused,
-            forward(&mut connection, schema, &[one, &made.join("; ")]).await,
+            moving(&pool, schema, &[one, &made.join("; ")]).await,
         )
     });
 
@@ -142,6 +138,44 @@ fn a_move_refused_at_each_of_its_statements_is_made_not_at_all() {
         assert_eq!(held, ["one", "store_version"]);
     }
     assert_eq!(whole, Ok(Moved { found: 1, left: 2 }));
+}
+
+/// A move whose text the driver cannot send is made not at all: nothing after it is sent, the step of the version and the commit among them, and it is `Failed` with no code.
+///
+/// Scenario: a schema is moved by the first move; it is then moved by the first and a second whose text holds a NUL.
+///
+/// Expected behavior:
+/// - the second is `Failed`, with no code;
+/// - the store stays at 1, and the schema holds `one` and the table of the version alone.
+#[test]
+fn a_move_whose_text_cannot_be_sent_is_made_not_at_all() {
+    let Some(tests) = database("unsentmove") else {
+        return;
+    };
+    let schema = &tests.schema;
+    let list = moves(schema);
+    let unsendable = format!("CREATE TABLE {} (a integer)\0", schema.table("two"));
+
+    let (moved, stood, held) = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        moving(&pool, schema, &texts(&list[..1])).await.unwrap();
+        let moved = moving(&pool, schema, &[&list[0], &unsendable]).await;
+        let stood = stands(&pool, schema).await;
+        (moved, stood, tables(&pool, schema).await)
+    });
+
+    assert!(
+        matches!(
+            moved,
+            Err(Fault::Failed {
+                sqlstate: None,
+                said: _
+            })
+        ),
+        "{moved:?}"
+    );
+    assert_eq!(stood, Ok(Found::Store { version: 1 }));
+    assert_eq!(held, ["one", "store_version"]);
 }
 
 /// A mover that is stopped in the middle of a move, at any of its statements or before its version's step, leaves the store at the version before the move, and the next goes on from it.
@@ -166,33 +200,32 @@ fn a_mover_stopped_at_each_of_its_statements_leaves_a_version_from_which_the_nex
 
     let (stopped, whole) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        forward(&mut connection, schema, &[&first]).await.unwrap();
+        moving(&pool, schema, &[&first]).await.unwrap();
         let mut stopped = Vec::new();
         for place in 0..=made.len() {
             let mut second: Vec<String> = made.to_vec();
             second.insert(place, format!("LOCK TABLE {gate}"));
             let second = second.join("; ");
-            let mut locking = pool.take().await.unwrap();
-            let (lock, _) = locking
+            let (lock, _) = pool
+                .take()
+                .await
+                .unwrap()
                 .write()
                 .send(&[plain(&format!("LOCK TABLE {gate}"))])
                 .await
                 .unwrap();
             let (moved, ended) = both(
-                forward(&mut connection, schema, &[&first, &second]),
+                moving(&pool, schema, &[&first, &second]),
                 ending_the_waiter(lock, &gate),
             )
             .await;
-            drop(locking);
             assert!(ended);
-            let stands = found(&mut pool.take().await.unwrap(), schema).await;
+            let stands = stands(&pool, schema).await;
             stopped.push((moved, stands, tables(&pool, schema).await));
-            connection = pool.take().await.unwrap();
         }
         (
             stopped,
-            forward(&mut connection, schema, &[&first, &made.join("; ")]).await,
+            moving(&pool, schema, &[&first, &made.join("; ")]).await,
         )
     });
 
@@ -208,7 +241,7 @@ fn a_mover_stopped_at_each_of_its_statements_leaves_a_version_from_which_the_nex
 }
 
 /// Waits in `lock`, which holds `gate` locked, within ten seconds, for another process to wait on that lock, ends that process, waiting for it to end, rolls `lock` back, and returns whether the process ended.
-async fn ending_the_waiter(lock: Transaction<'_>, gate: &str) -> bool {
+async fn ending_the_waiter(lock: Transaction, gate: &str) -> bool {
     let waiting =
         format!("pg_catalog.pg_locks WHERE relation = '{gate}'::regclass AND NOT granted");
     let (lock, answers) = lock
@@ -244,12 +277,9 @@ fn a_version_past_the_moves_given_is_refused_and_left() {
 
     let (newer, stands) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        forward(&mut connection, schema, &texts(&list))
-            .await
-            .unwrap();
-        let newer = forward(&mut connection, schema, &texts(&list[..2])).await;
-        (newer, found(&mut connection, schema).await)
+        moving(&pool, schema, &texts(&list)).await.unwrap();
+        let newer = moving(&pool, schema, &texts(&list[..2])).await;
+        (newer, stands(&pool, schema).await)
     });
 
     assert_eq!(newer, Err(Fault::Newer { found: 3, moves: 2 }));
@@ -280,14 +310,13 @@ fn two_that_move_one_store_at_once_make_each_move_once() {
             ..tests.clone()
         })
         .unwrap();
-        let mut connection = pool.take().await.unwrap();
-        forward(&mut connection, schema, &texts(&list[..1]))
-            .await
-            .unwrap();
-        let mut other = pool.take().await.unwrap();
-        let mut holding = holder.take().await.unwrap();
+        moving(&pool, schema, &texts(&list[..1])).await.unwrap();
+        let (one, other) = (pool.take().await.unwrap(), pool.take().await.unwrap());
         let blocked = "SELECT count(*) FROM pg_catalog.pg_stat_activity AS a WHERE pg_catalog.pg_backend_pid() = ANY (pg_catalog.pg_blocking_pids(a.pid)) OR EXISTS (SELECT FROM pg_catalog.pg_stat_activity AS b WHERE pg_catalog.pg_backend_pid() = ANY (pg_catalog.pg_blocking_pids(b.pid)) AND b.pid = ANY (pg_catalog.pg_blocking_pids(a.pid)))";
-        let (lock, _) = holding
+        let (lock, _) = holder
+            .take()
+            .await
+            .unwrap()
             .write()
             .send(&[plain(&format!("LOCK TABLE {version}"))])
             .await
@@ -306,14 +335,17 @@ fn two_that_move_one_store_at_once_make_each_move_once() {
         };
         let ((first, second), ()) = both(
             both(
-                forward(&mut connection, schema, &texts(&list)),
-                forward(&mut other, schema, &texts(&list)),
+                Box::pin(forward(one, schema, &texts(&list))),
+                Box::pin(forward(other, schema, &texts(&list))),
             ),
             letting_go,
         )
         .await;
-        let stands = found(&mut connection, schema).await;
-        drop((connection, other));
+        let (first, second) = (
+            first.map(|(_, moved)| moved),
+            second.map(|(_, moved)| moved),
+        );
+        let stands = stands(&pool, schema).await;
         (first, second, stands, tables(&pool, schema).await)
     });
 
@@ -349,10 +381,8 @@ fn a_schema_that_holds_tables_and_no_version_is_no_store_and_is_left() {
             )],
         )
         .await;
-        let mut connection = pool.take().await.unwrap();
-        let moved = forward(&mut connection, schema, &texts(&list)).await;
-        let stands = found(&mut connection, schema).await;
-        drop(connection);
+        let moved = moving(&pool, schema, &texts(&list)).await;
+        let stands = stands(&pool, schema).await;
         (moved, stands, tables(&pool, schema).await)
     });
 
@@ -386,9 +416,7 @@ fn a_table_of_the_version_that_cannot_be_made_is_unmade() {
             )],
         )
         .await;
-        let mut connection = pool.take().await.unwrap();
-        let moved = forward(&mut connection, schema, &texts(&list)).await;
-        drop(connection);
+        let moved = moving(&pool, schema, &texts(&list)).await;
         (moved, tables(&pool, schema).await)
     });
 

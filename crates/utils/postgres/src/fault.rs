@@ -5,10 +5,41 @@ use std::error::Error as _;
 use std::io;
 
 use tokio_postgres::Error;
-use tokio_postgres::error::Severity;
+use tokio_postgres::error::{DbError, Severity};
 
 /// The words with which the driver refuses a database that answers that it offers no encryption, where encryption is required: the driver gives no other sign of it.
 const NO_TLS: &str = "server does not support TLS";
+
+/// The words with which the driver fails a message that it cannot encode, such as a text that holds a NUL, before it sends anything. It tells that failure from one of the connection by its kind, which it keeps to itself and gives only in these words; both carry the system's error.
+const UNENCODED: &str = "error encoding message to server";
+
+/// The classes of the database's codes that say a move was refused for what a statement of it says, its text, its types and its values, or for what the store holds, its objects, its rows and its constraints: each two characters, and the codes taken out of a class that it names.
+const REFUSED_MOVE: [&str; 21] = [
+    "0A", // a feature that the statement asks for and the server does not have
+    "0B", // a transaction's start that the statement asks for where none may start
+    "0Z", // diagnostics that the statement asks for where there are none
+    "20", // a case that the statement's code does not have
+    "21", // more rows or columns than the statement takes
+    "22", // a value that the statement gives or reads, of the wrong form or range
+    "23", // a constraint of the store that a row breaks
+    "24", // a cursor of the statement's, in the wrong state
+    "25", // a transaction's state that the statement asks for, but `25006` and `25P03`
+    "26", // a prepared statement that the statement names and that is not there
+    "27", // a change of the store's data that a trigger of the store forbids
+    "2B", // objects of the store that depend on one that the statement drops
+    "2D", // a transaction's end that the statement asks for where none may end
+    "2F", // a routine of the store that fails for what its code says
+    "34", // a cursor that the statement names and that is not there
+    "3B", // a savepoint that the statement names and that is not there
+    "3F", // a schema that the statement names and that is not there
+    "42", // the statement's text, names and types, but `42501`
+    "44", // a view's check that a row breaks
+    "54", // a statement past the server's limits: too complex, too many columns
+    "P0", // an error that the statement's own code raises
+];
+
+/// The codes taken out of the classes of [`REFUSED_MOVE`]: a server that serves no write (`25006`), a session that the database ended (`25P03`), and a privilege (`42501`), which is [`Fault::Refused`].
+const NOT_A_REFUSED_MOVE: [&str; 3] = ["25006", "25P03", "42501"];
 
 /// What failed, in Postgres's terms.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,7 +96,7 @@ pub enum Fault {
         /// How many moves were given.
         moves: u32,
     },
-    /// A move was begun at version `at`, and the database refused it for what a statement of it says or for what the store holds, so the move was not made and the store stays at `at`.
+    /// A move was begun at version `at`, and the database refused it for what a statement of it says or for what the store holds, so the move was not made and the store stays at `at`; where the move's transaction made the schema or the table of the version, at 0, they are rolled back with it, and what stood before stands.
     Unmoved {
         /// The version at which the move was begun, which the store keeps.
         at: u32,
@@ -104,14 +135,15 @@ pub enum Unverified {
 
 /// Returns the fault that `error` is, where the driver failed outside a move: as a connection is made, or a statement of a transaction is sent, or a value is read from a row.
 ///
-/// [`Fault::Unverified`] where the handshake was refused; [`Fault::Unreachable`] where the connection is closed, the system failed it, or the database ended the session (class `08` but `08004`, `57P01`, `57P02`); [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say; and [`Fault::Failed`] for any other.
+/// [`Fault::Unverified`] where the handshake was refused; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed, the system failed it, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`); and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
 #[must_use]
 pub fn fault(error: &Error) -> Fault {
     if let Some(why) = unverified(error) {
         return Fault::Unverified(why);
     }
     let Some(database) = error.as_db_error() else {
-        return if error.is_closed() || io_error(error).is_some() {
+        return if error.is_closed() || (io_error(error).is_some() && error.to_string() != UNENCODED)
+        {
             Fault::Unreachable {
                 said: error.to_string(),
             }
@@ -131,7 +163,7 @@ pub fn fault(error: &Error) -> Fault {
     } else if sqlstate.starts_with("28") || matches!(sqlstate.as_str(), "3D000" | "42501" | "08004")
     {
         Fault::Refused { sqlstate, said }
-    } else if sqlstate.starts_with("08") || matches!(sqlstate.as_str(), "57P01" | "57P02") {
+    } else if ended(database) {
         Fault::Unreachable { said }
     } else {
         Fault::Failed {
@@ -141,16 +173,15 @@ pub fn fault(error: &Error) -> Fault {
     }
 }
 
-/// Returns the fault that `error` is, where it failed a move begun at version `at`: [`Fault::Unmoved`] where the database refused a statement of it for what it says or for what the store holds, and what [`fault`] answers otherwise, among them a lack of room, memory or a file of the system's (classes `53`, `58`) and the database's own failure (class `XX`).
+/// Returns the fault that `error` is, where it failed a move begun at version `at`: [`Fault::Unmoved`] where the database refused a statement of it for what it says or for what the store holds, by a code of the classes of [`REFUSED_MOVE`], and what [`fault`] answers for any other cause, among them a statement that was cancelled (`57014`), a transaction that could not be serialized (`40001`), a lack of room, memory or a file of the system's (classes `53`, `58`) and the database's own failure (class `XX`).
 pub(crate) fn unmoved(error: &Error, at: u32) -> Fault {
     let sorted = fault(error);
     if let Fault::Failed {
         sqlstate: Some(sqlstate),
         said,
     } = &sorted
-        && !["53", "58", "XX"]
-            .iter()
-            .any(|class| sqlstate.starts_with(class))
+        && REFUSED_MOVE.iter().any(|class| sqlstate.starts_with(class))
+        && !NOT_A_REFUSED_MOVE.contains(&sqlstate.as_str())
     {
         return Fault::Unmoved {
             at,
@@ -180,15 +211,17 @@ pub(crate) fn unmade(error: &Error) -> Fault {
 
 /// Returns whether `error` says that the connection on which it was met is lost, or in a state that this crate cannot know: closed, failed by the system, a session that the database ended or answered as `FATAL` or `PANIC`, or any failure that is not the database's refusal of a statement. A connection so failed is never handed out again.
 pub(crate) fn lost(error: &Error) -> bool {
-    error.is_closed()
-        || error.as_db_error().is_none_or(|database| {
-            let code = database.code().code();
-            matches!(
-                database.parsed_severity(),
-                Some(Severity::Fatal | Severity::Panic)
-            ) || code.starts_with("08")
-                || matches!(code, "57P01" | "57P02")
-        })
+    error.is_closed() || error.as_db_error().is_none_or(ended)
+}
+
+/// Returns whether `database`, an answer of the database's, says that it ended the session: its severity, `FATAL` or `PANIC`, or its code, of class `08` or `57P01` or `57P02`.
+fn ended(database: &DbError) -> bool {
+    let code = database.code().code();
+    matches!(
+        database.parsed_severity(),
+        Some(Severity::Fatal | Severity::Panic)
+    ) || code.starts_with("08")
+        || matches!(code, "57P01" | "57P02")
 }
 
 /// Returns why a handshake was not verified, where `error` says that one was refused: the database offers no encryption, or rustls refused it.

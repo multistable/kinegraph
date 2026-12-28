@@ -20,6 +20,8 @@ const READ: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ ONLY";
 /// A connection taken from a [`Pool`](crate::Pool), which goes back to it as it is dropped, unless it is not clean.
 ///
 /// It is not clean where a call on it failed because the connection is lost, or is in a state that this crate cannot know, or where a transaction was begun on it and not ended: a caller that went away in the middle of one, such as a request whose client left. Then it never goes back: it is taken out of the pool and closed, and the database rolls back what it held open. This crate never sends a statement a second time, on this connection or another.
+///
+/// A transaction takes its connection, and gives it back only where it ends well, committed or rolled back, so no value of a connection stands on which a transaction is open: nothing can begin a second transaction on a connection whose first is open, and the types hold it.
 pub struct Connection {
     /// What the pool lent, until the connection is dropped.
     object: Option<Object>,
@@ -50,7 +52,8 @@ impl Connection {
     /// Begins a transaction that reads and writes, under Postgres's default isolation, `READ COMMITTED`: each statement sees what was committed before it began, and two transactions at once take no lock of each other's but the rows' and the tables' that their statements take. What two callers at once may and may not do is held by the locks that the caller takes, never by this crate.
     ///
     /// Nothing is sent until its first call: `BEGIN` goes with that call's statements.
-    pub const fn write(&mut self) -> Transaction<'_> {
+    #[must_use]
+    pub const fn write(self) -> Transaction {
         Transaction {
             connection: self,
             begin: Some(WRITE),
@@ -58,7 +61,8 @@ impl Connection {
     }
 
     /// Begins a transaction that reads and writes nothing, under the same isolation as [`Connection::write`].
-    pub const fn read(&mut self) -> Transaction<'_> {
+    #[must_use]
+    pub const fn read(self) -> Transaction {
         Transaction {
             connection: self,
             begin: Some(READ),
@@ -89,12 +93,12 @@ pub struct Statement<'a> {
     pub parameters: &'a [(&'a (dyn ToSql + Sync), Type)],
 }
 
-/// A transaction on a connection. Each call sends its statements together, `BEGIN` before them on the first and `COMMIT` after them on [`Transaction::commit`], and reads their answers together: one round trip for each call.
+/// A transaction on a connection, which it holds until it ends. Each call sends its statements together, `BEGIN` before them on the first and `COMMIT` after them on [`Transaction::commit`], and reads their answers together: one round trip for each call.
 ///
-/// A call that fails ends the transaction: a statement that the database refuses aborts it, and the call rolls it back before it answers, so the connection is clean again. A transaction that is dropped before it ends, with its connection, is never handed to another caller open.
-pub struct Transaction<'c> {
+/// A call that fails ends the transaction, and the connection with it: a statement that the database refuses aborts the transaction, and the call rolls it back before it answers, so the connection goes back to the pool clean; one that the driver fails on this side, before it is sent, is sent with nothing after it, and its connection, as one that is lost, is taken out of the pool, so the database rolls back what the call began. A transaction that is dropped before it ends, its connection with it, is never handed to another caller open.
+pub struct Transaction {
     /// The connection.
-    connection: &'c mut Connection,
+    connection: Connection,
     /// What begins the transaction, until it is sent.
     begin: Option<&'static str>,
 }
@@ -124,26 +128,37 @@ pub(crate) struct Refusal {
     pub(crate) part: Option<usize>,
     /// The driver's error.
     pub(crate) error: Option<Error>,
+    /// Whether the driver failed the part on this side, as it was first polled, before it was sent.
+    pub(crate) unsent: bool,
 }
 
 impl Refusal {
-    /// Returns the fault that the refusal is, as [`fault`] sorts its error.
-    pub(crate) fn fault(&self) -> Fault {
-        self.error.as_ref().map_or_else(
-            || Fault::Unreachable {
+    /// Returns the fault that the refusal is: [`Fault::Failed`] with no code where the driver failed the part before it was sent, and otherwise as `judge` sorts its error.
+    pub(crate) fn judged(&self, judge: impl Fn(&Error) -> Fault) -> Fault {
+        match &self.error {
+            None => Fault::Unreachable {
                 said: "the connection was given back to its pool".to_owned(),
             },
-            fault,
-        )
+            Some(error) if self.unsent && !error.is_closed() => Fault::Failed {
+                sqlstate: None,
+                said: error.to_string(),
+            },
+            Some(error) => judge(error),
+        }
+    }
+
+    /// Returns the fault that the refusal is, as [`fault`] sorts its error where it was sent.
+    pub(crate) fn fault(&self) -> Fault {
+        self.judged(fault)
     }
 }
 
-impl Transaction<'_> {
+impl Transaction {
     /// Sends `statements` together, `BEGIN` before them where this is the transaction's first call, and returns the transaction with each statement's rows, in their order.
     ///
     /// # Errors
     ///
-    /// The fault of the first statement that failed, as [`fault`] sorts it; the transaction is then rolled back and ended, and the connection is clean, unless the connection was lost.
+    /// The fault of the first statement that failed, as [`fault`] sorts it; the transaction is then rolled back and ended, and its connection goes back to the pool, unless it was lost.
     pub async fn send(
         mut self,
         statements: &[Statement<'_>],
@@ -155,43 +170,55 @@ impl Transaction<'_> {
         }
     }
 
-    /// Sends `statements` and `COMMIT` together, `BEGIN` before them where this is the transaction's first call, and returns each statement's rows, in their order. With no statement given and none sent before, it sends nothing.
+    /// Sends `statements` and `COMMIT` together, `BEGIN` before them where this is the transaction's first call, and returns the connection, clean, with each statement's rows, in their order. With no statement given and none sent before, it sends nothing.
     ///
     /// # Errors
     ///
-    /// The fault of the first statement that failed, or of the commit, as [`fault`] sorts it: the transaction is then rolled back by the database.
+    /// The fault of the first statement that failed, or of the commit, as [`fault`] sorts it: nothing of the transaction is committed. A statement that the database refuses aborts it; where the driver fails one on this side, before it is sent, nothing after it is sent, `COMMIT` among them, and the connection is taken out of the pool, which ends the transaction.
     ///
     /// A commit whose call is given up, or whose connection is lost, after it was sent may be committed by the database all the same: the connection is taken out of the pool, and what the call wrote is to be read again before it is called unwritten.
-    pub async fn commit(mut self, statements: &[Statement<'_>]) -> Result<Vec<Vec<Row>>, Fault> {
+    pub async fn commit(
+        mut self,
+        statements: &[Statement<'_>],
+    ) -> Result<(Connection, Vec<Vec<Row>>), Fault> {
         let parts: Vec<Part<'_>> = statements.iter().copied().map(Part::Asked).collect();
-        self.call(&parts, Ending::Commit)
-            .await
-            .map_err(|refusal| refusal.fault())
+        match self.call(&parts, Ending::Commit).await {
+            Ok(rows) => Ok((self.connection, rows)),
+            Err(refusal) => Err(refusal.fault()),
+        }
     }
 
-    /// Rolls the transaction back, where anything of it was sent.
+    /// Rolls the transaction back, where anything of it was sent, and returns the connection, clean.
     ///
     /// # Errors
     ///
     /// As [`fault`] sorts what the rollback met; the connection is then taken out of the pool.
-    pub async fn rollback(mut self) -> Result<(), Fault> {
-        self.call(&[], Ending::Rollback)
-            .await
-            .map(drop)
-            .map_err(|refusal| refusal.fault())
+    pub async fn rollback(mut self) -> Result<Connection, Fault> {
+        match self.call(&[], Ending::Rollback).await {
+            Ok(_) => Ok(self.connection),
+            Err(refusal) => Err(refusal.fault()),
+        }
+    }
+
+    /// Returns the connection of a transaction that a call ended well.
+    pub(crate) fn ended(self) -> Connection {
+        self.connection
     }
 
     /// Sends `parts` together, after `BEGIN` where it is still to be sent and before what `ending` sends, and returns the rows of each part that asks, in their order. The connection is open from the moment the first is sent until the transaction ends, so a call that is left before its answers come leaves it open, and it is taken out of the pool.
+    ///
+    /// Where a part fails on this side as it is first polled, before it is sent, nothing after it is sent, the ending among them; the connection is then lost, as for every failure that is not the database's answer, so it goes back to no pool, and the database rolls back what the parts before it began as the connection closes. No round trip is spent on a `ROLLBACK` for a call that this side could not send, and one rule judges every failure that is not the database's.
     pub(crate) async fn call(
         &mut self,
         parts: &[Part<'_>],
         ending: Ending,
     ) -> Result<Vec<Vec<Row>>, Refusal> {
-        let connection = &mut *self.connection;
+        let connection = &mut self.connection;
         let Some(object) = connection.object.as_ref() else {
             return Err(Refusal {
                 part: None,
                 error: None,
+                unsent: false,
             });
         };
         let client: &Client = object;
@@ -225,18 +252,19 @@ impl Transaction<'_> {
             flight.push(said(client, text));
         }
         connection.state = State::Open;
+        let (answers, unsent) = together(flight).await;
         let mut rows = Vec::new();
         let mut first = None;
-        for (place, answer) in places.into_iter().zip(together(flight).await) {
+        for (index, (place, answer)) in places.into_iter().zip(answers).enumerate() {
             match answer {
                 Ok(Some(answered)) => rows.push(answered),
                 Ok(None) => {}
                 Err(error) => {
-                    first.get_or_insert((place, error));
+                    first.get_or_insert((place, error, unsent == Some(index)));
                 }
             }
         }
-        let Some((part, error)) = first else {
+        let Some((part, error, failed_unsent)) = first else {
             if ending != Ending::Open {
                 connection.state = State::Clean;
             }
@@ -244,7 +272,7 @@ impl Transaction<'_> {
         };
         connection.state = if lost(&error) {
             State::Lost
-        } else if ending != Ending::Open {
+        } else if ending != Ending::Open && unsent.is_none() {
             State::Clean
         } else {
             match client.batch_execute("ROLLBACK").await {
@@ -255,6 +283,7 @@ impl Transaction<'_> {
         Err(Refusal {
             part,
             error: Some(error),
+            unsent: failed_unsent,
         })
     }
 }
@@ -277,20 +306,38 @@ fn said<'f>(client: &'f Client, text: &'f str) -> Flying<'f> {
     Box::pin(async move { client.batch_execute(text).await.map(|()| None) })
 }
 
-/// Returns what each of `flight` answers, in their order, once all have answered. Each is polled first in its order, and the driver sends a request as it is first polled, so all are sent before any answer is read: one round trip for them all.
-async fn together(mut flight: Vec<Flying<'_>>) -> Vec<Result<Option<Vec<Row>>, Error>> {
+/// Returns what each of `flight` that was sent answers, in their order, once all have answered, and the place of the one that failed on this side and was not sent, where one did. Each is polled first in its order, and the driver sends a request as it is first polled, so all are sent before any answer is read: one round trip for them all. Where one fails as it is first polled, before it is sent, none after it is polled, so none after it is sent.
+async fn together(
+    mut flight: Vec<Flying<'_>>,
+) -> (Vec<Result<Option<Vec<Row>>, Error>>, Option<usize>) {
     let mut answers: Vec<Option<Result<Option<Vec<Row>>, Error>>> =
         flight.iter().map(|_| None).collect();
+    let mut first = true;
+    let mut unsent = None;
     poll_fn(|context| {
         let mut waiting = false;
-        for (part, answer) in flight.iter_mut().zip(answers.iter_mut()) {
+        let sent = unsent.map_or(flight.len(), |place| place + 1);
+        for (place, (part, answer)) in flight
+            .iter_mut()
+            .zip(answers.iter_mut())
+            .take(sent)
+            .enumerate()
+        {
             if answer.is_none() {
                 match part.as_mut().poll(context) {
-                    Poll::Ready(answered) => *answer = Some(answered),
+                    Poll::Ready(answered) => {
+                        let failed = first && answered.is_err();
+                        *answer = Some(answered);
+                        if failed {
+                            unsent = Some(place);
+                            break;
+                        }
+                    }
                     Poll::Pending => waiting = true,
                 }
             }
         }
+        first = false;
         if waiting {
             Poll::Pending
         } else {
@@ -298,5 +345,5 @@ async fn together(mut flight: Vec<Flying<'_>>) -> Vec<Result<Option<Vec<Row>>, E
         }
     })
     .await;
-    answers.into_iter().flatten().collect()
+    (answers.into_iter().flatten().collect(), unsent)
 }

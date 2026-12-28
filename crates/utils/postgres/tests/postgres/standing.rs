@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What stands where a store would be is one of four cases, and a schema that is not there is made by the first move forward.
 
-use kinegraph_postgres::{Found, Moved, Pool, forward, found};
+use kinegraph_postgres::{Found, Moved, Pool};
 
-use crate::place::{database, run, said_to};
+use crate::place::{database, moving, run, said_to, stands};
 
 /// Each of the four cases of what stands is told apart, and a move forward makes the schema where the database has none.
 ///
@@ -25,12 +25,11 @@ fn each_case_of_what_stands_is_told_apart() {
 
     let (empty, none, moved, store, other) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        let empty = found(&mut connection, schema).await;
+        let empty = stands(&pool, schema).await;
         said_to(&pool, &[&format!("DROP SCHEMA {quoted}")]).await;
-        let none = found(&mut connection, schema).await;
-        let moved = forward(&mut connection, schema, &[&made]).await;
-        let store = found(&mut connection, schema).await;
+        let none = stands(&pool, schema).await;
+        let moved = moving(&pool, schema, &[&made]).await;
+        let store = stands(&pool, schema).await;
         said_to(
             &pool,
             &[
@@ -40,13 +39,7 @@ fn each_case_of_what_stands_is_told_apart() {
             ],
         )
         .await;
-        (
-            empty,
-            none,
-            moved,
-            store,
-            found(&mut connection, schema).await,
-        )
+        (empty, none, moved, store, stands(&pool, schema).await)
     });
 
     assert_eq!(empty, Ok(Found::Empty));

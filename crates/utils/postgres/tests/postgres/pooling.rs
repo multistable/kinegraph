@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The pool: a take past its count waits its time and is refused; a connection that the database ended, or that a call found lost, is not handed out again; and no statement is sent a second time.
+//! The pool: a take past its count, or one whose connection is not answered, waits its time and is refused; a connection that the database ended, or that a call found lost, is not handed out again; and no statement is sent a second time.
 
+use std::io::Read as _;
+use std::net::TcpListener;
 use std::num::NonZeroUsize;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use kinegraph_postgres::{Fault, Pool, Statement, Type};
@@ -29,8 +32,7 @@ fn a_take_past_the_pool_s_count_waits_its_time_and_is_refused() {
 
     let (refused, waited, same) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut held = pool.take().await.unwrap();
-        let before = process(&mut held).await;
+        let (held, before) = process(pool.take().await.unwrap()).await;
         #[expect(
             clippy::disallowed_methods,
             reason = "the test measures the wait that it judges"
@@ -41,8 +43,8 @@ fn a_take_past_the_pool_s_count_waits_its_time_and_is_refused() {
             .map(|taken| taken.map(drop));
         let waited = started.elapsed();
         drop(held);
-        let mut again = pool.take().await.unwrap();
-        (refused, waited, process(&mut again).await == before)
+        let (_, again) = process(pool.take().await.unwrap()).await;
+        (refused, waited, again == before)
     });
 
     assert_eq!(refused, Ok(Err(Fault::Waited)));
@@ -71,18 +73,15 @@ fn a_connection_that_the_database_ended_is_not_handed_out_again_and_nothing_is_s
         let pool = Pool::new(&tests).unwrap();
         let other = Pool::new(&tests).unwrap();
         said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
-        let mut held = pool.take().await.unwrap();
-        let before = process(&mut held).await;
+        let (held, before) = process(pool.take().await.unwrap()).await;
         let ended = end(&other, before).await;
         let written = held
             .write()
             .commit(&[plain(&format!("INSERT INTO {table} VALUES (1)"))])
             .await
             .map(drop);
-        drop(held);
-        let mut fresh = pool.take().await.unwrap();
-        let renewed = process(&mut fresh).await != before;
-        drop(fresh);
+        let (_, after) = process(pool.take().await.unwrap()).await;
+        let renewed = after != before;
         let rows: i64 = row(&pool, &format!("SELECT count(*) FROM {table}"))
             .await
             .get(0);
@@ -115,10 +114,10 @@ fn a_connection_that_the_database_ended_while_it_was_free_is_not_handed_out() {
     let (ended, renewed) = run(async {
         let pool = Pool::new(&tests).unwrap();
         let other = Pool::new(&tests).unwrap();
-        let before = process(&mut pool.take().await.unwrap()).await;
+        let (_, before) = process(pool.take().await.unwrap()).await;
         let ended = end(&other, before).await;
         tokio::task::yield_now().await;
-        let after = process(&mut pool.take().await.unwrap()).await;
+        let (_, after) = process(pool.take().await.unwrap()).await;
         (ended, after != before)
     });
 
@@ -142,8 +141,7 @@ fn a_connection_on_which_a_call_failed_as_lost_is_not_handed_out_again() {
 
     let (failed, renewed) = run(async {
         let pool = Pool::new(&tests).unwrap();
-        let mut held = pool.take().await.unwrap();
-        let before = process(&mut held).await;
+        let (held, before) = process(pool.take().await.unwrap()).await;
         let failed = held
             .write()
             .commit(&[plain(
@@ -151,8 +149,7 @@ fn a_connection_on_which_a_call_failed_as_lost_is_not_handed_out_again() {
             )])
             .await
             .map(drop);
-        drop(held);
-        let after = process(&mut pool.take().await.unwrap()).await;
+        let (_, after) = process(pool.take().await.unwrap()).await;
         (failed, after != before)
     });
 
@@ -165,11 +162,46 @@ fn a_connection_on_which_a_call_failed_as_lost_is_not_handed_out_again() {
     assert!(renewed);
 }
 
+/// A take is bounded by the pool's wait while it makes a connection, as while it waits for a free one: a database that takes the connection and answers nothing does not hold the take past the wait.
+///
+/// Scenario: a listener of the test's own takes each connection and answers nothing; a pool of one connection to it, whose takes wait two seconds, takes one, bounded by ten seconds of the test's own.
+///
+/// Expected behavior:
+/// - the take ends within the test's bound, `Waited`;
+/// - the listener took the connection, and the pool closed it.
+#[test]
+fn a_take_that_makes_a_connection_that_is_not_answered_waits_its_time_and_is_refused() {
+    let Some(mut tests) = database("silent") else {
+        return;
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    tests.host = "127.0.0.1".to_owned();
+    tests.port = listener.local_addr().unwrap().port();
+    tests.connections = NonZeroUsize::MIN;
+    tests.wait = WAIT;
+    let silent = thread::spawn(move || {
+        let (mut taken, _) = listener.accept()?;
+        taken.read_to_end(&mut Vec::new())
+    });
+
+    let refused = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        tokio::time::timeout(Duration::from_secs(10), pool.take())
+            .await
+            .map(|taken| taken.map(drop))
+    });
+
+    assert_eq!(refused, Ok(Err(Fault::Waited)));
+    assert!(silent.join().unwrap().is_ok());
+}
+
 /// Ends the database's process `process` from a connection of `pool`, waiting up to ten seconds for it to end, and returns whether it ended.
 async fn end(pool: &Pool, process: i32) -> bool {
     let wait: i64 = 10_000;
-    let mut connection = pool.take().await.unwrap();
-    let answers = connection
+    let (_, answers) = pool
+        .take()
+        .await
+        .unwrap()
         .write()
         .commit(&[Statement {
             text: "SELECT pg_catalog.pg_terminate_backend($1, $2)",

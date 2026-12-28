@@ -6,9 +6,9 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
-use kinegraph_postgres::{Database, Fault, Pool};
+use kinegraph_postgres::{Database, Fault, Pool, Statement, ToSql, Type};
 
-use crate::place::{database, plain, run, said_to};
+use crate::place::{database, plain, row, run, said_to};
 
 /// Which way a piece of bytes went through the relay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +50,69 @@ fn a_read_transaction_writes_nothing() {
     );
 }
 
+/// A call whose statement the driver cannot send sends nothing after it, `COMMIT` among them, so nothing of the call is committed, and is `Failed` with no code.
+///
+/// Scenario: a table is made; a write commits a row and then a statement whose parameter, a whole number, is given as a text; another commits a row and then a text that holds a NUL; and the table's rows are counted.
+///
+/// Expected behavior:
+/// - each is `Failed`, with no code;
+/// - the table holds no row.
+#[test]
+fn a_call_whose_statement_cannot_be_sent_sends_nothing_after_it() {
+    let Some(tests) = database("unsent") else {
+        return;
+    };
+    let table = tests.schema.table("kept");
+    let insert = format!("INSERT INTO {table} VALUES (1)");
+    let number: i64 = 2;
+    let mistyped: [(&(dyn ToSql + Sync), Type); 1] = [(&number, Type::TEXT)];
+
+    let (typed, encoded, rows) = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
+        let typed = pool
+            .take()
+            .await
+            .unwrap()
+            .write()
+            .commit(&[
+                plain(&insert),
+                Statement {
+                    text: "SELECT $1",
+                    parameters: &mistyped,
+                },
+            ])
+            .await
+            .map(drop);
+        let encoded = pool
+            .take()
+            .await
+            .unwrap()
+            .write()
+            .commit(&[plain(&insert), plain("SELECT 'a\0b'")])
+            .await
+            .map(drop);
+        let rows: i64 = row(&pool, &format!("SELECT count(*) FROM {table}"))
+            .await
+            .get(0);
+        (typed, encoded, rows)
+    });
+
+    for unsent in [typed, encoded] {
+        assert!(
+            matches!(
+                unsent,
+                Err(Fault::Failed {
+                    sqlstate: None,
+                    said: _
+                })
+            ),
+            "{unsent:?}"
+        );
+    }
+    assert_eq!(rows, 0);
+}
+
 /// A call's statements, with `BEGIN` before them and `COMMIT` after them, go to the database together, and their answers come back together: the client asks once, and then only reads.
 ///
 /// Scenario: a relay of the test's own stands between a pool and the tests' database and notes which way each piece of bytes goes; a connection is taken and answers one call; then a write commits three statements in one call.
@@ -87,8 +150,10 @@ fn a_call_s_statements_are_sent_together_and_answered_together() {
 
     let (turns, answered) = run(async {
         let pool = Pool::new(&relayed).unwrap();
-        let mut connection = pool.take().await.unwrap();
-        connection
+        let (connection, _) = pool
+            .take()
+            .await
+            .unwrap()
             .read()
             .commit(&[plain("SELECT 1")])
             .await
@@ -99,6 +164,7 @@ fn a_call_s_statements_are_sent_together_and_answered_together() {
             .commit(&[plain("SELECT 1"), plain("SELECT 2"), plain("SELECT 3")])
             .await
             .unwrap()
+            .1
             .len();
         let after = ways.lock().unwrap_or_else(PoisonError::into_inner)[before..].to_vec();
         let mut turns = after.clone();

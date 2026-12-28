@@ -26,15 +26,14 @@ fn a_transaction_that_its_caller_leaves_is_not_handed_on_open() {
     let (renewed, rows) = run(async {
         let pool = Pool::new(&tests).unwrap();
         said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
-        let mut held = pool.take().await.unwrap();
-        let before = process(&mut held).await;
+        let (held, before) = process(pool.take().await.unwrap()).await;
         held.write()
             .send(&[plain(&format!("INSERT INTO {table} VALUES (1)"))])
             .await
             .map(drop)
             .unwrap();
-        drop(held);
-        let renewed = process(&mut pool.take().await.unwrap()).await != before;
+        let (_, after) = process(pool.take().await.unwrap()).await;
+        let renewed = after != before;
         let rows: i64 = row(&pool, &format!("SELECT count(*) FROM {table}"))
             .await
             .get(0);
@@ -65,14 +64,15 @@ fn a_call_that_its_caller_gives_up_is_not_handed_on() {
         let pool = Pool::new(&tests).unwrap();
         let locker = Pool::new(&tests).unwrap();
         said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
-        let mut locking = locker.take().await.unwrap();
-        let (lock, _) = locking
+        let (lock, _) = locker
+            .take()
+            .await
+            .unwrap()
             .write()
             .send(&[plain(&format!("LOCK TABLE {table}"))])
             .await
             .unwrap();
-        let mut held = pool.take().await.unwrap();
-        let before = process(&mut held).await;
+        let (held, before) = process(pool.take().await.unwrap()).await;
         let insert = format!("INSERT INTO {table} VALUES (1)");
         let given_up = tokio::time::timeout(
             Duration::from_millis(300),
@@ -80,9 +80,9 @@ fn a_call_that_its_caller_gives_up_is_not_handed_on() {
         )
         .await
         .is_err();
-        drop(held);
         lock.rollback().await.unwrap();
-        let renewed = process(&mut pool.take().await.unwrap()).await != before;
+        let (_, after) = process(pool.take().await.unwrap()).await;
+        let renewed = after != before;
         let rows: i64 = row(&pool, &format!("SELECT count(*) FROM {table}"))
             .await
             .get(0);
@@ -96,7 +96,7 @@ fn a_call_that_its_caller_gives_up_is_not_handed_on() {
 
 /// A call whose statement the database refuses rolls its transaction back before it answers, so the connection is clean and goes back to the pool.
 ///
-/// Scenario: a pool of one connection makes a table, takes its connection, begins a write that writes a row, and sends a statement that divides by zero; the connection is dropped, taken again, and its process read; it commits a second row, and the table's rows are counted.
+/// Scenario: a pool of one connection makes a table, takes its connection, begins a write that writes a row, and sends a statement that divides by zero; a connection is taken, and its process read; it commits a second row, and the table's rows are counted.
 ///
 /// Expected behavior:
 /// - the call is `Failed`, with the code `22012`;
@@ -113,8 +113,7 @@ fn a_call_that_the_database_refuses_rolls_back_and_keeps_its_connection() {
     let (refused, same, kept) = run(async {
         let pool = Pool::new(&tests).unwrap();
         said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
-        let mut held = pool.take().await.unwrap();
-        let before = process(&mut held).await;
+        let (held, before) = process(pool.take().await.unwrap()).await;
         let (writing, _) = held
             .write()
             .send(&[plain(&format!("INSERT INTO {table} VALUES (1)"))])
@@ -124,15 +123,13 @@ fn a_call_that_the_database_refuses_rolls_back_and_keeps_its_connection() {
             .send(&[plain("SELECT 1 / 0")])
             .await
             .map(|(_, rows)| rows.len());
-        drop(held);
-        let mut again = pool.take().await.unwrap();
-        let same = process(&mut again).await == before;
+        let (again, after) = process(pool.take().await.unwrap()).await;
+        let same = after == before;
         again
             .write()
             .commit(&[plain(&format!("INSERT INTO {table} VALUES (2)"))])
             .await
             .unwrap();
-        drop(again);
         let kept: i32 = row(&pool, &format!("SELECT sum(k)::integer FROM {table}"))
             .await
             .get(0);
