@@ -3,14 +3,14 @@
 //!
 //! `releases plan` and `releases deploy` take one folder, as `check` takes one: where none is given and no `--revision` is, the folder in which the program was started; a file there is `invalid_argument` and nothing there `no_file`. Given `--revision` and no folder, each reads no folder. Of a folder, each first does what `check` of it does, and is refused as `check` would be; then what `test` of it does, and is refused as `test` would be, but that a folder that holds no scenario is not, and that `releases deploy` given `--evidence` reads no scenario. What `test` meets that no reason names, the program says on standard error, as it says it of `test`. Only then does each ask the server, with one item of `workflows` for each document, in the order of the files' names, then one for each `--revision`, in the order given, split at its first `@` into the workflow's `name` and the `revision`'s digest; the manifests of the kinds that the documents name, each once, as the folder's lock file holds them; `prune` and `labels` as their options give them; and as `evidence`, what `--evidence` gives, or else, where the folder's scenarios were read, how many passed (command line §8). A plan that holds `refusal` is the refusal that `deploy` of the same would answer, `deployment_refused`, carried as a server's problem is.
 //!
-//! A result whose line would be past its bound is cut to how many of its changes are of each `change`, and of a deployment its number, with `result_cut`; the program writes it whole to the file that `--out` names (command line §8, §10). [`folder_body`], [`planned`] and [`counted`] are the body of a folder's deployment, a plan's reply judged, and the counts of a cut, for a leaf that deploys a folder as these do, `dev` (project §5). After `releases deploy`, the next action reads the deployment that it made; after `releases plan`, where it was given neither `--labels` nor `--revision`, it makes the deployment that the plan shows, of the folder as the system resolves it.
+//! A result whose line would be past its bound is cut to how many of its changes are of each `change`, and of a deployment its number, with `result_cut`; the program writes it whole to the file that `--out` names (command line §8, §10). [`folder_body`], [`planned`], [`numbered`] and [`counted`] are the body of a folder's deployment, a plan's reply judged, the number of a deployment read from its reply, and the counts of a cut, for a leaf that deploys a folder as these do, `dev` (project §5). After `releases deploy`, the next action reads the deployment that it made; after `releases plan`, where it was given neither `--labels` nor `--revision`, it makes the deployment that the plan shows, of the folder as the system resolves it.
 
 mod deploy;
 mod deployment;
 mod plan;
 mod stated;
 
-pub use deployment::counted;
+pub use deployment::{counted, numbered};
 pub use plan::planned;
 pub use stated::folder_body;
 
