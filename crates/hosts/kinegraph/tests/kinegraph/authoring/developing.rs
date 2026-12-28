@@ -227,19 +227,7 @@ impl Developing {
 
     /// Returns the events up to the first that `last` names, that one among them; fails at a `heartbeat`, which says that nothing came for 15 seconds.
     pub(crate) fn until(&self, last: &str) -> Vec<Value> {
-        let mut events = Vec::new();
-        while events
-            .last()
-            .is_none_or(|event: &Value| event["event"] != last)
-        {
-            let event = self.event();
-            assert_ne!(
-                event["event"], "heartbeat",
-                "{last} did not come: {events:?}"
-            );
-            events.push(event);
-        }
-        events
+        self.until_within(|event| event["event"] == last, 0)
     }
 
     /// Returns the events up to the first that `done` takes, that one among them, and none of the `heartbeat`s before it: it passes by `beats` of them, and fails at the one after, so that it waits for as long as `beats` times 15 seconds in which `dev` wrote nothing. A wait for what comes at once is [`Developing::until`]'s, which is right to fail at the first `heartbeat`; this one is for what may take longer than one, as a deployment of 200 documents may.
@@ -249,10 +237,7 @@ impl Developing {
             let event = self.event();
             if event["event"] == "heartbeat" {
                 passed += 1;
-                assert!(
-                    passed <= beats,
-                    "it did not come within {beats} heartbeats: {events:?}"
-                );
+                assert!(passed <= beats, "past {beats} heartbeats: {events:?}");
             } else {
                 events.push(event);
             }
@@ -411,11 +396,11 @@ fn a_first_pass_whose_check_is_refused_is_the_line_of_that_refusal() {
 
 /// Told to end before it has begun, `dev` ends outright the program that it asked for its manifests, stops its server, and writes no event; its exit is 0.
 ///
-/// Scenario: a project's second worker's program, asked for its manifests, makes a mark outside the folder and then waits; once the mark is there, `dev` is sent `SIGTERM`.
+/// Scenario: a project's second worker's program, asked for its manifests, makes a mark outside the folder, which holds its process id, and then waits; once the mark is there, `dev` is sent `SIGTERM`.
 ///
 /// Expected behavior:
 /// - it ends, with nothing on standard output and on standard error, and exits 0;
-/// - the program that it asked for its manifests no longer runs.
+/// - the program that it asked for its manifests no longer runs, asked by its id: what it started itself is not reached.
 #[test]
 fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     let refunds = project("developing-not-begun", Workers::Refunds);
@@ -425,7 +410,7 @@ fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     std::fs::write(
         &waiting,
         format!(
-            "/usr/bin/touch {}\nwhile :; do /bin/sleep 1; done\n",
+            "echo $$ > {0}.part\n/bin/mv {0}.part {0}\nwhile :; do /bin/sleep 1; done\n",
             mark.display()
         ),
     )
@@ -450,7 +435,7 @@ fn told_to_end_before_it_has_begun_dev_writes_no_event() {
         (lines, errors, exit),
         (Vec::<String>::new(), Vec::new(), Some(0))
     );
-    assert!(!runs(&waiting));
+    assert!(!alive(&mark));
 }
 
 /// Where the project's folder is no longer there, `dev` ends as it does when it is told to, and its `end` holds `no_file` with the folder's path.
