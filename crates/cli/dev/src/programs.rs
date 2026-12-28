@@ -7,7 +7,7 @@
 //!
 //! The worker's command is the program, and nothing that it started outlives it. `dev` ends a program by asking its group to end, `SIGTERM`, and ends the group outright, `SIGKILL`, where it is still there [`GRACE`] later. What is left of a group once its program has ended is ended in the same way: `dev` asks it to end as the program is heard as ended, where it had not asked already, and ends it outright where it is still there [`GRACE`] after it asked. The group's streams are read until it is through, so that a line which what is left of it writes as it ends is told as any line is. A program that ends while `dev` has not asked it to is told as `worker`, with its status where it has one, after every line that it wrote: once its streams have closed, or its group is through.
 //!
-//! A group's number is the system's to give again once the group is empty, so `dev` signals it at two moments alone, and keeps it no longer: as its program is heard as ended, while the number is held by what is left of the group or has been freed that instant; and at the end of the grace, where a signal of none finds the group there. A group whose program has ended and whose two streams have closed is asked whether it is there, and is through where it is not. The grace's end is the last moment that `dev` holds a group's number: between the program's end and it, another program takes the number only where the system has given every other number of its range within the grace.
+//! A group's number is the system's to give again once the group is empty, so `dev` signals it at three moments alone, and keeps it no longer: as its program is heard as ended, while the number is held by what is left of the group or has been freed that instant; at the end of the grace, where a signal of none finds the group there; and as `dev` lets go of a program before it is through with its group. A group whose program has ended and whose two streams have closed is asked whether it is there, and is through where it is not. The grace's end is the last moment that `dev` holds a group's number: between the program's end and it, another program takes the number only where the system has given every other number of its range within the grace. A program that `dev` lets go of, by any road, an unwind among them, before it is through with its group has what is left of the group ended outright at once: its end not taken, its program holds the number; its end taken, `dev` is within the grace.
 
 use std::future::Future;
 use std::io;
@@ -119,11 +119,8 @@ impl Programs {
             let Some(worker_place) = NonZeroU32::new(place) else {
                 continue;
             };
-            match started(&project.folder, &worker.command(), url) {
-                Ok(running) => self.running.push(Running {
-                    worker: worker_place,
-                    ..running
-                }),
+            match started(worker_place, &project.folder, &worker.command(), url) {
+                Ok(running) => self.running.push(running),
                 Err(said) => not_started.push(NotStarted {
                     worker: worker_place,
                     said: cli_log::kind_of(&said),
@@ -275,8 +272,13 @@ impl<R: tokio::io::AsyncRead + Unpin> PollLine for Option<Lines<R>> {
     }
 }
 
-/// Returns the program of `command`, started in `folder` in a group of its own and told `url`, with its streams read, at its place 1 until its caller gives its own; or what the system said where it could not start it.
-fn started(folder: &std::path::Path, command: &[String], url: &str) -> io::Result<Running> {
+/// Returns the program of `command`, the worker's at the place `worker`, started in `folder` in a group of its own and told `url`, with its streams read; or what the system said where it could not start it.
+fn started(
+    worker: NonZeroU32,
+    folder: &std::path::Path,
+    command: &[String],
+    url: &str,
+) -> io::Result<Running> {
     let no_word = || io::Error::new(io::ErrorKind::InvalidInput, "the command holds no word");
     let mut std = program(folder, command, &[]).ok_or_else(no_word)?;
     std.process_group(0)
@@ -294,7 +296,7 @@ fn started(folder: &std::path::Path, command: &[String], url: &str) -> io::Resul
     let out = child.stdout.take().map(Lines::new);
     let err = child.stderr.take().map(Lines::new);
     Ok(Running {
-        worker: NonZeroU32::MIN,
+        worker,
         group,
         exit: Box::pin(async move { child.wait().await }),
         ended: None,
@@ -311,6 +313,15 @@ fn started(folder: &std::path::Path, command: &[String], url: &str) -> io::Resul
 fn signalled(group: Pid, signal: Signal) {
     // A group whose programs have all ended is no longer there to be signalled.
     let _ = killpg(group, signal);
+}
+
+/// A program that `dev` lets go of before it is through with its group, by any road, an unwind among them, has what is left of its group ended outright, so that no program of it outlives `dev`.
+impl Drop for Running {
+    fn drop(&mut self) {
+        if !self.through {
+            signalled(self.group, Signal::SIGKILL);
+        }
+    }
 }
 
 /// Returns whether the group of programs `group` is there, as a signal of none finds it.
