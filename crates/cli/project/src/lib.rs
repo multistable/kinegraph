@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the leaves that work on a project share (project §1, §2, §4, §5): the names by which a project's files are known in its folder, the project file, read strictly into the workers that it names, and a worker's program, started, timed, ended and heard.
+//! What the leaves that work on a project share (project §1, §2, §4, §5, manifest §5): the names by which a project's files are known in its folder, a folder's lock file, read as text, and that of a document's own folder, read once for each folder, the project file, read strictly into the workers that it names, and a worker's program, started, timed, ended and heard.
 //!
 //! [`PROJECT_FILE`], [`DOCUMENT_ENDING`], [`SCENARIO_ENDING`], [`LOCK_FILE`] and [`EVENT_FILE`] are the five names of project §1's table, which every leaf that takes, writes or looks away from a project's files reads from here. [`lock_text`] is the one reading of a folder's lock file as text, and [`lock_beside`] reads the lock file of a document's own folder once for each folder, as `check` and `test` read it beside the documents that they take (manifest §5).
 //!

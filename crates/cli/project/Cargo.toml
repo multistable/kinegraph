@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-project"
-description = "What the leaves that work on a project share: the names of a project's files, the lock file of a document's folder, read as text once for each folder, the project file, read strictly into its workers, and a worker's program, started with no shell in the project's folder, timed, ended and heard."
+description = "What the leaves that work on a project share: the names of a project's files, a folder's lock file, read as text, and that of a document's own folder, read once for each folder, the project file, read strictly into its workers, and a worker's program, started with no shell in the project's folder, timed, ended and heard."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ publish.workspace = true
 workspace = true
 
 # `cli-runtime` reads the project file as TOML and a folder's lock file as text, resolves
-# a document's folder as the system does, and cuts a text that the caller gave, a path or
-# a line that a program wrote, as a line carries it (command line §10). `output`
+# a folder as the system does, and cuts a text that the caller gave, a path or a line
+# that a program wrote, as a line carries it (command line §10). `output`
 # states the program's reasons and their details, and the bound of a refusal's line;
 # `runs`, `found` and `pointer` the violation that `project_refused` holds. `toml` holds
 # what the file writes, its keys in the order they are written, so that the violation is
