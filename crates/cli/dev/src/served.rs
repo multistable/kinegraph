@@ -240,7 +240,7 @@ pub async fn served<S: Server, T: Tell>(developing: Developing<'_, S, T>) -> End
     let client = SPACE
         .parse()
         .map_err(|_| "the space `dev` is no space's name".to_owned())
-        .and_then(|space| Client::own(&url, space).map_err(|_| format!("no client of {url}")));
+        .and_then(|space| Client::own(&url, space).map_err(|_| "no client of dev's own server".to_owned()));
     let client = match client {
         Ok(client) => Rc::new(client),
         Err(failed) => return Ended::Failed(failed),
