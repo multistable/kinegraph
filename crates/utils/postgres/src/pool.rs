@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The pool of a database's connections: made with no connection and no runtime, each connection made as it is first taken, on the runtime that takes it, its password read from its file at that moment, and verified where it is encrypted; and a take that waits a bounded time for one.
+
+use std::cell::RefCell;
+use std::fs;
+use std::future::Future;
+use std::path::Path;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Duration;
+
+use deadpool_postgres::{Manager, ManagerConfig, PoolError, RecyclingMethod};
+use rustls::{ClientConfig, RootCertStore};
+use tokio::task::JoinHandle;
+use tokio_postgres::config::SslMode;
+use tokio_postgres::{Client, Config, Error, NoTls};
+use tokio_postgres_rustls::MakeRustlsConnect;
+
+use crate::database::{Database, Encryption, Roots, Schema};
+use crate::fault::{Fault, fault};
+use crate::transaction::Connection;
+
+tokio::task_local! {
+    /// Why the file of the password could not be read, where a connection that a take made could not be: the pool's package hands back the driver's error alone, so the opener says why here, for the take whose task it runs on.
+    static UNREAD: RefCell<Option<String>>;
+}
+
+/// A pool of a database's connections, by the settings of a [`Database`].
+pub struct Pool {
+    /// The pool's package's pool.
+    connections: deadpool_postgres::Pool,
+    /// How long a take waits.
+    wait: Duration,
+    /// The store's schema.
+    schema: Schema,
+}
+
+impl Pool {
+    /// Makes the pool of the connections to `database`: it holds at most `connections` of them, each made as it is first taken, so making the pool opens none and needs no runtime. Where the connection is verified against a file of certificates, the file is read here, once.
+    ///
+    /// The pool's package checks a connection that it hands out again for no more than whether its driver has found it closed, and makes another in place of one that it has; its own timeouts are left unset, as [`Pool::take`] bounds the whole take.
+    ///
+    /// # Errors
+    ///
+    /// [`Fault::RootsUnread`] where the file of certificates cannot be read or holds none, and [`Fault::Failed`] where rustls refuses ring's protocols, which it never does.
+    pub fn new(database: &Database) -> Result<Self, Fault> {
+        let mut config = Config::new();
+        config
+            .user(&database.user)
+            .host(&database.host)
+            .port(database.port)
+            .dbname(&database.name);
+        let tls = match &database.encryption {
+            Encryption::Verified(roots) => {
+                config.ssl_mode(SslMode::Require);
+                Tls::Verified(MakeRustlsConnect::new(client(roots)?))
+            }
+            Encryption::Disabled => {
+                config.ssl_mode(SslMode::Disable);
+                Tls::Disabled
+            }
+        };
+        let opener = Opener {
+            tls,
+            password: database.password_file.clone(),
+        };
+        let manager = Manager::from_connect(
+            config,
+            opener,
+            ManagerConfig {
+                recycling_method: RecyclingMethod::Fast,
+            },
+        );
+        let pool = deadpool_postgres::Pool::builder(manager)
+            .max_size(database.connections.get())
+            .build()
+            .map_err(|error| Fault::Failed {
+                sqlstate: None,
+                said: error.to_string(),
+            })?;
+        Ok(Self {
+            connections: pool,
+            wait: database.wait,
+            schema: database.schema.clone(),
+        })
+    }
+
+    /// Returns the store's schema.
+    #[must_use]
+    pub const fn schema(&self) -> &Schema {
+        &self.schema
+    }
+
+    /// Takes a connection: a free one, or one made where the pool holds fewer than its count, waiting for one to be given back where it holds them all. The whole take is bounded by the pool's wait. A connection that its driver has found closed is never handed out: another is made in its place.
+    ///
+    /// # Errors
+    ///
+    /// [`Fault::Waited`] where no connection was had within the wait; [`Fault::PasswordUnread`] where one was to be made and the file of the password could not be read; otherwise what making it met, as [`fault`] sorts it ([`Fault::Unreachable`], [`Fault::Unverified`], [`Fault::CannotServe`], [`Fault::Refused`] and the rest).
+    pub async fn take(&self) -> Result<Connection, Fault> {
+        UNREAD
+            .scope(RefCell::new(None), async {
+                let taken = tokio::time::timeout(self.wait, self.connections.get()).await;
+                let unread = UNREAD.with(RefCell::take);
+                match (taken, unread) {
+                    (Err(_) | Ok(Err(PoolError::Timeout(_))), _) => Err(Fault::Waited),
+                    (Ok(Ok(object)), _) => Ok(Connection::held(object)),
+                    (Ok(Err(_)), Some(said)) => Err(Fault::PasswordUnread { said }),
+                    (Ok(Err(PoolError::Backend(error))), None) => Err(fault(&error)),
+                    (
+                        Ok(Err(
+                            error @ (PoolError::Closed
+                            | PoolError::NoRuntimeSpecified
+                            | PoolError::PostCreateHook(_)),
+                        )),
+                        None,
+                    ) => Err(Fault::Failed {
+                        sqlstate: None,
+                        said: error.to_string(),
+                    }),
+                }
+            })
+            .await
+    }
+}
+
+/// How the opener speaks to the database.
+#[derive(Clone)]
+enum Tls {
+    /// Encrypted, through rustls, with the store's own configuration.
+    Verified(MakeRustlsConnect),
+    /// In plain.
+    Disabled,
+}
+
+/// What makes each connection for the pool: it reads the password from its file, gives it to a copy of the driver's configuration, connects, and runs the connection's task on the runtime that takes it.
+struct Opener {
+    /// How it speaks to the database.
+    tls: Tls,
+    /// The file of the password, where there is one.
+    password: Option<std::path::PathBuf>,
+}
+
+impl deadpool_postgres::Connect for Opener {
+    fn connect(
+        &self,
+        config: &Config,
+    ) -> Pin<Box<dyn Future<Output = Result<(Client, JoinHandle<()>), Error>> + Send + '_>> {
+        let mut config = config.clone();
+        let tls = self.tls.clone();
+        let password = self.password.as_deref().map(password);
+        Box::pin(async move {
+            match password {
+                Some(Ok(password)) => {
+                    config.password(password);
+                }
+                Some(Err(said)) => {
+                    let _ = UNREAD.try_with(|unread| unread.replace(Some(said)));
+                    config = Config::new();
+                }
+                None => {}
+            }
+            match tls {
+                Tls::Verified(tls) => {
+                    let (client, connection) = config.connect(tls).await?;
+                    Ok((client, tokio::spawn(async move { drop(connection.await) })))
+                }
+                Tls::Disabled => {
+                    let (client, connection) = config.connect(NoTls).await?;
+                    Ok((client, tokio::spawn(async move { drop(connection.await) })))
+                }
+            }
+        })
+    }
+}
+
+/// Returns the password that the file at `path` holds: its bytes, less one line's end at the last, `\n` or `\r\n`; or what the system said where it cannot be read.
+///
+/// Where it cannot be read, the opener connects with a configuration that names no host, which the driver refuses before it opens any socket, and the take reads why from [`UNREAD`].
+fn password(path: &Path) -> Result<Vec<u8>, String> {
+    let mut bytes = fs::read(path).map_err(|error| error.to_string())?;
+    if bytes.last() == Some(&b'\n') {
+        bytes.pop();
+        if bytes.last() == Some(&b'\r') {
+            bytes.pop();
+        }
+    }
+    Ok(bytes)
+}
+
+/// Returns the TLS configuration of the store's connections: ring's provider, named here, so nothing is installed for the process; and the certificates of `roots`.
+fn client(roots: &Roots) -> Result<ClientConfig, Fault> {
+    let certificates = match roots {
+        Roots::File(path) => {
+            let loaded = rustls_native_certs::load_certs_from_paths(Some(path), None);
+            if let Some(error) = loaded.errors.first() {
+                return Err(Fault::RootsUnread {
+                    said: error.to_string(),
+                });
+            }
+            loaded.certs
+        }
+        Roots::Machine => rustls_native_certs::load_native_certs().certs,
+    };
+    let mut store = RootCertStore::empty();
+    let (added, _) = store.add_parsable_certificates(certificates);
+    if added == 0
+        && let Roots::File(path) = roots
+    {
+        return Err(Fault::RootsUnread {
+            said: format!("{} holds no certificate", path.display()),
+        });
+    }
+    #[expect(
+        deprecated,
+        reason = "rustls deprecates ring's provider for its want of post-quantum key exchange; ring is the provider that this build takes"
+    )]
+    let provider = rustls::crypto::ring::default_provider();
+    Ok(ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .map_err(|error| Fault::Failed {
+            sqlstate: None,
+            said: error.to_string(),
+        })?
+        .with_root_certificates(store)
+        .with_no_client_auth())
+}

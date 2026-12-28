@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What stands where a store would be, a store's version, kept in the table `store_version` of its schema, and the moves that take it forward: each move whole, with the version's step, in one transaction that takes a lock of its own first.
+
+use tokio_postgres::Row;
+use tokio_postgres::types::{ToSql, Type};
+
+use crate::database::Schema;
+use crate::fault::{Fault, unmade, unmoved};
+use crate::transaction::{Connection, Ending, Part, Refusal, Statement, Transaction};
+
+/// The table of a store's version, in its schema.
+const VERSION: &str = "store_version";
+
+/// The first key of the lock that a move takes, beside the hash of the schema's name: the bytes of `kgst`, so that a lock of another program's is unlikely to meet it, and where one does, the two wait on each other and nothing else.
+const LOCK_CLASS: i32 = 0x6b67_7374;
+
+/// What stands where a store would be: one of four cases, matched whole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// The database has no schema of the store's name.
+    NoSchema,
+    /// The schema is there and holds nothing: no table, view, sequence or other relation.
+    Empty,
+    /// A store, at its version.
+    Store {
+        /// The version: the count of moves applied to the store.
+        version: u32,
+    },
+    /// The schema holds tables and no version, and is no store.
+    NotAStore,
+}
+
+/// What [`forward`] did: the version that it found, and the version that it left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moved {
+    /// The version that it found, before any move: where another moved the store at the same time, the version that it found as it first held the lock. A schema that it made, or found empty, it found at 0.
+    pub found: u32,
+    /// The version that it left: the count of moves given.
+    pub left: u32,
+}
+
+/// Returns the version that [`forward`] leaves a store at, given `moves`: their count, and `u32::MAX` where they are more.
+#[must_use]
+pub fn version_of(moves: &[&str]) -> u32 {
+    u32::try_from(moves.len()).unwrap_or(u32::MAX)
+}
+
+/// Returns what stands in `schema` of the database that `connection` reaches, in a transaction that reads and writes nothing.
+///
+/// # Errors
+///
+/// As the transaction fails ([`Fault::Unreachable`], [`Fault::Refused`] and the rest).
+pub async fn found(connection: &mut Connection, schema: &Schema) -> Result<Found, Fault> {
+    let mut transaction = connection.read();
+    let standing = standing(&mut transaction, schema, &[]).await;
+    let stands = standing.map_err(|refusal| refusal.fault())?;
+    transaction.commit(&[]).await?;
+    Ok(stands)
+}
+
+/// Applies to the store in `schema` of the database that `connection` reaches each of `moves` past its version, in order, and returns the version that it found and the version that it left: the count of `moves`. Where the database has no schema of that name, it makes the schema; where the schema holds nothing, it makes the table of the version in it, at 0.
+///
+/// `moves` is every move, in their one order, each the text of its statements, which name each table with its schema ([`Schema::table`]): the version is how many of them the store holds. Each move is applied with the version's step to the next in one transaction that first takes a lock of its own, transaction-scoped and named by the schema, and reads what stands and the version inside it; Postgres makes and changes tables inside a transaction. So a move is made whole or not at all, two that move one store at once apply each move once, the second waiting for the first's lock, and one that is stopped leaves a version from which the next goes on. A store at the count of `moves` is left as it is. A move's text begins and ends no transaction, since `forward` does both: one that does is not made whole, which a reader holds.
+///
+/// The version is kept in the one row of the table `store_version` of the schema, `version` a `bigint` from 0 to 2^32 − 1, beside `one`, its key, which is always true, so the table holds one row at most; [`version_of`] counts the moves, and nothing but `forward` writes it.
+///
+/// # Errors
+///
+/// [`Fault::NotAStore`] where the schema holds tables and no version, and [`Fault::Newer`] where the version is past the count of `moves`: the store is left as it is. [`Fault::Unmade`] where the database refuses to make the schema or the table of the version. A move that the database refuses for what a statement of it says or for what the store holds, from its first statement to its commit, is [`Fault::Unmoved`], with the version at which it was begun, which the store keeps; one that fails for another cause is that cause's fault, as outside a move ([`Fault::Unreachable`], [`Fault::Locked`], [`Fault::Refused`], [`Fault::Failed`] and the rest).
+pub async fn forward(
+    connection: &mut Connection,
+    schema: &Schema,
+    moves: &[&str],
+) -> Result<Moved, Fault> {
+    let given = version_of(moves);
+    let class = LOCK_CLASS;
+    let name = schema.name();
+    let lock: [(&(dyn ToSql + Sync), Type); 2] = [(&class, Type::INT4), (&name, Type::TEXT)];
+    let locking = Statement {
+        text: "SELECT pg_catalog.pg_advisory_xact_lock($1, pg_catalog.hashtext($2))",
+        parameters: &lock,
+    };
+    let stepping = format!("UPDATE {} SET version = $1", schema.table(VERSION));
+    let mut first = None;
+    loop {
+        let mut transaction = connection.write();
+        let standing = standing(&mut transaction, schema, &[locking]).await;
+        let stands = standing.map_err(|refusal| refusal.fault())?;
+        let (now, making) = match stands {
+            Found::NoSchema => (0, made(schema, Making::SchemaAndVersion)),
+            Found::Empty => (0, made(schema, Making::Version)),
+            Found::Store { version } => (version, Vec::new()),
+            Found::NotAStore => {
+                transaction.rollback().await?;
+                return Err(Fault::NotAStore);
+            }
+        };
+        let found = *first.get_or_insert(now);
+        if now > given {
+            transaction.rollback().await?;
+            return Err(Fault::Newer {
+                found: now,
+                moves: given,
+            });
+        }
+        let step = usize::try_from(now).ok().and_then(|now| moves.get(now));
+        let next = i64::from(now) + 1;
+        let stepped: [(&(dyn ToSql + Sync), Type); 1] = [(&next, Type::INT8)];
+        let mut parts: Vec<Part<'_>> = making.iter().map(|text| Part::Said(text)).collect();
+        if let Some(step) = step {
+            parts.push(Part::Said(step));
+            parts.push(Part::Asked(Statement {
+                text: &stepping,
+                parameters: &stepped,
+            }));
+        }
+        if let Err(Refusal { part, error }) = transaction.call(&parts, Ending::Commit).await {
+            let making = part.is_some_and(|part| part < making.len()) || step.is_none();
+            return Err(error.map_or_else(
+                || Fault::Unreachable {
+                    said: "the connection was given back to its pool".to_owned(),
+                },
+                |error| {
+                    if making {
+                        unmade(&error)
+                    } else {
+                        unmoved(&error, now)
+                    }
+                },
+            ));
+        }
+        if step.is_none() {
+            return Ok(Moved { found, left: now });
+        }
+    }
+}
+
+/// What [`forward`] makes where no store stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Making {
+    /// The schema, and the table of the version in it, at 0.
+    SchemaAndVersion,
+    /// The table of the version, at 0, in a schema that is there.
+    Version,
+}
+
+/// Returns the statements that make what `making` says in `schema`.
+fn made(schema: &Schema, making: Making) -> Vec<String> {
+    let table = schema.table(VERSION);
+    let schema = match making {
+        Making::SchemaAndVersion => Some(format!("CREATE SCHEMA {}", schema.quoted())),
+        Making::Version => None,
+    };
+    schema
+        .into_iter()
+        .chain([
+            format!(
+                "CREATE TABLE {table} (one boolean PRIMARY KEY DEFAULT true CHECK (one), version bigint NOT NULL CHECK (version BETWEEN 0 AND 4294967295))"
+            ),
+            format!("INSERT INTO {table} (version) VALUES (0)"),
+        ])
+        .collect()
+}
+
+/// Returns what stands in `schema`, read in `transaction` after `before`, which are sent first in the same call: in the first call, whether the schema is there, holds any relation, and holds the table of the version; and where it holds that table, in a second call, the version.
+async fn standing(
+    transaction: &mut Transaction<'_>,
+    schema: &Schema,
+    before: &[Statement<'_>],
+) -> Result<Found, Refusal> {
+    let name = schema.name();
+    let version = VERSION;
+    let asked: [(&(dyn ToSql + Sync), Type); 2] = [(&name, Type::TEXT), (&version, Type::TEXT)];
+    let looking = Statement {
+        text: "SELECT n.oid IS NOT NULL, \
+               EXISTS (SELECT FROM pg_catalog.pg_class AS c WHERE c.relnamespace = n.oid), \
+               EXISTS (SELECT FROM pg_catalog.pg_class AS c \
+                       WHERE c.relnamespace = n.oid AND c.relname = $2 AND c.relkind = 'r') \
+               FROM (SELECT $1::text AS name) AS asked \
+               LEFT JOIN pg_catalog.pg_namespace AS n ON n.nspname = asked.name",
+        parameters: &asked,
+    };
+    let parts: Vec<Part<'_>> = before
+        .iter()
+        .copied()
+        .chain([looking])
+        .map(Part::Asked)
+        .collect();
+    let answers = transaction.call(&parts, Ending::Open).await?;
+    let (there, holds, kept) = answers
+        .last()
+        .and_then(|rows| rows.first())
+        .map(flags)
+        .transpose()
+        .map_err(unread)?
+        .unwrap_or((false, false, false));
+    if !there {
+        return Ok(Found::NoSchema);
+    }
+    if !kept {
+        return Ok(if holds {
+            Found::NotAStore
+        } else {
+            Found::Empty
+        });
+    }
+    let reading = format!("SELECT version FROM {}", schema.table(VERSION));
+    let rows = transaction
+        .call(
+            &[Part::Asked(Statement {
+                text: &reading,
+                parameters: &[],
+            })],
+            Ending::Open,
+        )
+        .await?;
+    let version = rows
+        .first()
+        .and_then(|rows| rows.first())
+        .map(|row| row.try_get::<_, i64>(0))
+        .transpose()
+        .map_err(unread)?;
+    Ok(version
+        .and_then(|version| u32::try_from(version).ok())
+        .map_or(Found::NotAStore, |version| Found::Store { version }))
+}
+
+/// Returns the three answers of the look at a schema: whether it is there, holds any relation, and holds the table of the version.
+fn flags(row: &Row) -> Result<(bool, bool, bool), tokio_postgres::Error> {
+    Ok((row.try_get(0)?, row.try_get(1)?, row.try_get(2)?))
+}
+
+/// Returns a refusal for a value that the driver could not read from a row.
+const fn unread(error: tokio_postgres::Error) -> Refusal {
+    Refusal {
+        part: None,
+        error: Some(error),
+    }
+}
