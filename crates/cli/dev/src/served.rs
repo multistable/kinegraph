@@ -12,12 +12,11 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::task::{Context, Poll};
-use std::time::Duration;
 
 use cli_client::{Client, Met};
 use cli_graphs::Made;
 use cli_project::Patience;
-use output::{Event, LeafDescription, NoFile, ProblemRead, ProgramRefusal};
+use output::{ENDING, Event, HEARTBEAT, LeafDescription, NoFile, ProblemRead, ProgramRefusal};
 use serde_json::{Map, Value};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{Instant, Sleep, sleep};
@@ -26,12 +25,6 @@ use crate::events::Making;
 use crate::programs::{GRACE, Heard, Programs, Room, SPACE};
 use crate::record::{Gone, Kept, Record, record};
 use crate::watched::Watched;
-
-/// How long `dev` writes nothing before it writes `heartbeat` (command line §1).
-pub(crate) const HEARTBEAT: Duration = Duration::from_secs(15);
-
-/// How long `dev`, as it ends, waits for the writer to take what its queue still holds.
-const ENDING: Duration = Duration::from_secs(1);
 
 /// How `dev` is told to end, as `serve` is: at once, as `SIGINT` asks, or draining, as `SIGTERM` asks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

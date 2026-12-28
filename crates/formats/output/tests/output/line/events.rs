@@ -6,9 +6,9 @@ use std::num::NonZeroU32;
 
 use kinegraph_output::{
     CheckedEvent, Code, Deployed, DeployedEvent, DevReady, DocumentRefused, End, Ended, Event,
-    EventName, Heartbeat, Line, Named, NextAction, ProgramRefusal, Readied, Ready, Refused,
-    RefusedEvent, ReloadedEvent, SaidEvent, SaidStream, ServeReady, ServerAsked, ServerUnreachable,
-    Source, SpaceAsked, Unmade, UnreachableWhy, Unwritten, WorkerEvent,
+    EventName, HEARTBEAT, Heartbeat, Line, Named, NextAction, ProgramRefusal, Readied, Ready,
+    Refused, RefusedEvent, ReloadedEvent, SaidEvent, SaidStream, ServeReady, ServerAsked,
+    ServerUnreachable, Source, SpaceAsked, Unmade, UnreachableWhy, Unwritten, WorkerEvent,
 };
 use serde_json::{Value, json};
 
@@ -338,6 +338,29 @@ fn the_description_of_event_names_each_event_once() {
         let twice = format!("`{name}`: `{name}`");
         assert!(said.iter().all(|one| !one.contains(&twice)), "{said:?}");
     }
+}
+
+/// Each text of `heartbeat` that says for how long nothing else was written says `HEARTBEAT`, in whole seconds.
+///
+/// Scenario: the sentence that `EventName::description` gives `heartbeat`, and the description that the schema of `EventName` gives its case `heartbeat`, are read.
+///
+/// Expected behavior:
+/// - the sentence says `HEARTBEAT`'s whole seconds;
+/// - the schema's description says them too.
+#[test]
+fn each_text_of_heartbeat_says_its_bound() {
+    let seconds = format!("{} seconds", HEARTBEAT.as_secs());
+    let schema = serde_json::to_value(schemars::schema_for!(EventName)).unwrap();
+
+    let sentence = EventName::Heartbeat.description();
+    let cases = schema["oneOf"].as_array().unwrap();
+    let case = (cases.iter())
+        .find(|case| case["const"] == "heartbeat")
+        .unwrap();
+    let described = case["description"].as_str().unwrap();
+
+    assert!(sentence.contains(&seconds), "{sentence}");
+    assert!(described.contains(&seconds), "{described}");
 }
 
 /// `dev`'s `ready` holds `url`, as `serve`'s does, and `start`, and each of `dev`'s own events writes `event`, `untrusted`, and then the members that project §5's table gives it, in its order: `checked` as `document_refused` holds its findings, `deployed` its `changes` or, past the bound, `counts` and `read`, `worker` its `status` only where it ended with one, and `said` its `text_cut` only where its text is cut.
