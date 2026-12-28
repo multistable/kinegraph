@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `dev` reads of the folder before it makes anything (project §5): the one folder that it takes, which it resolves before it reads its settings, since its store's file lies there where no setting names it; then the project file, and whether the folder holds a document, so that a folder that is no project is refused with nothing made for it.
+//! What `dev` reads of the folder before it makes anything (project §5): the one folder that it takes, before it reads its settings, since its store's file lies there where no setting names it; then, once the settings are read, the project file, and whether the folder holds a document, so that a folder that is no project is refused with nothing made for it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ pub struct Read {
     pub folder: PathBuf,
 }
 
-/// Returns the folder that `args` name, a relative path read from the folder that `started` gives, or that folder where they name none, as the system resolves it: the project's folder, in which `dev` keeps its store where no setting names its file, and which it reads once it has read its settings.
+/// Returns the folder that `args` name, a relative path read from the folder that `started` gives, or that folder where they name none, as the system resolves it: the project's folder, in which `dev` keeps its store where no setting names its file. A folder that `dev` cannot take refuses it before its settings are judged.
 ///
 /// # Errors
 ///

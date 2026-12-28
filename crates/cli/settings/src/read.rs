@@ -160,20 +160,11 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
     read_serving(given, Serving::AsSettingsSay)
 }
 
-/// Reads the settings that `given` gives over their defaults, as [`read`] does, for a leaf that serves in development alone, as `dev` does (project §5): a `mode` of `production` is refused among the start's refusals, as the first setting's, and is not taken, so that the others are read as in development.
+/// Reads the settings that `given` gives over their defaults, as [`read`] does, for `dev` over the project's folder `project` (project §5): `dev` serves in development alone, so a `mode` of `production` is refused among the start's refusals, as the first setting's, and is not taken, so that the others are read as in development; and where no layer gives `store.data`, its default is read from `project`, in place of the folder that the program was started in. A `store.data` that a layer gives is read as every path is.
 ///
 /// # Errors
 ///
 /// As [`read`], with `mode` among the settings that do not pass where it says `production`.
-pub fn read_in_development(given: &Given<'_>) -> Result<Settings, NotRead> {
-    read_serving(given, Serving::InDevelopment)
-}
-
-/// Reads the settings that `given` gives over their defaults, as [`read_in_development`] does, for `dev` over the project's folder `project` (project §5): where no layer gives `store.data`, its default is read from `project`, in place of the folder that the program was started in. A `store.data` that a layer gives is read as every path is.
-///
-/// # Errors
-///
-/// As [`read_in_development`].
 ///
 /// # Examples
 ///
@@ -201,17 +192,15 @@ pub fn read_in_project(given: &Given<'_>, project: &Path) -> Result<Settings, No
 enum Serving<'p> {
     /// The mode that its settings say, as `serve` does.
     AsSettingsSay,
-    /// Development alone.
-    InDevelopment,
     /// Development alone, with the default of `store.data` in the project's folder that it holds, as `dev` serves a project.
     InProject(&'p Path),
 }
 
 impl Serving<'_> {
-    /// Returns the default of `store.data`: [`DATA`] under the project's folder, where the start serves one, and otherwise as it is, read from the folder that the program was started in.
+    /// Returns the default of `store.data`: [`DATA`] as it is, read from the folder that the program was started in, or under the project's folder, where the start serves one.
     fn data(self) -> PathBuf {
         match self {
-            Self::AsSettingsSay | Self::InDevelopment => PathBuf::from(DATA),
+            Self::AsSettingsSay => PathBuf::from(DATA),
             Self::InProject(project) => project.join(DATA),
         }
     }
@@ -307,13 +296,13 @@ fn developing(
                 value: Mode::Production,
                 layer,
             }),
-            Serving::InDevelopment | Serving::InProject(_),
+            Serving::InProject(_),
         ) => {
             let change = IN_DEVELOPMENT.to_owned();
             refusals.push(SettingRefusal::new(MODE.name, layer, change));
             Err(Refused)
         }
-        (mode, Serving::AsSettingsSay | Serving::InDevelopment | Serving::InProject(_)) => mode,
+        (mode, Serving::AsSettingsSay | Serving::InProject(_)) => mode,
     }
 }
 

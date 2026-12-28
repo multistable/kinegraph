@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Where `kinegraph dev` keeps its store (project §5): where no setting names its file, `.kinegraph/dev.db` in the project's folder, wherever the program was started; a `store.data` that a setting gives, read from the folder in which the program was started, as every path of the settings is (settings §1); and the store's own writes, which start no pass.
 //!
-//! The projects are those of `developing.rs`, and `dev` is started from the folder above the project's, as a caller outside the project starts it.
+//! The projects are those of `developing.rs`, and `dev` is started from the folder above the project's, as a caller outside the project starts it. A folder that `dev` cannot take refuses it before its settings are judged, so that no default of the start folder's refuses it.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::developing::{DOCUMENT, Developing, END, Workers, project};
 use crate::ran::{ran, ran_as_written};
 use crate::running::DEVELOPMENT;
+use crate::shared::folder;
 
 /// Returns the file of the store that `dev` keeps in `folder` where no setting names one.
 fn stored(folder: &Path) -> PathBuf {
@@ -165,4 +166,66 @@ fn the_writes_of_a_store_in_the_project_s_folder_start_no_pass() {
         "{waited}"
     );
     assert_eq!((rest, exit), (vec![END.to_owned()], Some(0)));
+}
+
+/// A folder that `dev` cannot take refuses it before its settings are judged: neither `production` nor a start folder whose default store's file cannot be read is said.
+///
+/// Scenario: `dev` is run over `nothere`, which is not there, with `--mode production`, from a folder whose `.kinegraph/dev.db` is a folder.
+///
+/// Expected behavior:
+/// - it writes one line, the refusal `no_file` of `kinegraph dev`, with the path of `nothere` under the folder that it was started in, and nothing on standard error, and exits 3;
+/// - the folder that it was started in holds what it held.
+#[test]
+fn a_folder_that_dev_cannot_take_is_refused_before_its_settings_are_judged() {
+    let at = std::fs::canonicalize(folder("storing-not-taken")).unwrap();
+    std::fs::create_dir_all(stored(&at)).unwrap();
+    let held = || {
+        let mut held: Vec<PathBuf> = (entries_under(&at).into_iter())
+            .map(|path| path.strip_prefix(&at).unwrap().to_owned())
+            .collect();
+        held.sort();
+        held
+    };
+    let before = held();
+
+    let mut developing = Developing::start(
+        &at,
+        &[&["nothere", "--mode", "production"][..], &DEVELOPMENT].concat(),
+    );
+    let (lines, errors, exit) = developing.ended();
+
+    let line: Value = serde_json::from_str(&lines[0]).unwrap();
+    assert_eq!(
+        (
+            &line["ok"],
+            &line["command"],
+            &line["error"]["reason"],
+            &line["error"]["details"]["path"]
+        ),
+        (
+            &json!(false),
+            &json!("kinegraph dev"),
+            &json!("no_file"),
+            &json!(at.join("nothere").to_string_lossy())
+        ),
+        "{line}"
+    );
+    assert_eq!((lines.len(), errors, exit), (1, Vec::new(), Some(3)));
+    assert_eq!(held(), before);
+}
+
+/// Returns every file and folder under `folder`, each by its path.
+fn entries_under(folder: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut within = vec![folder.to_owned()];
+    while let Some(next) = within.pop() {
+        for entry in std::fs::read_dir(&next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                within.push(path.clone());
+            }
+            found.push(path);
+        }
+    }
+    found
 }
