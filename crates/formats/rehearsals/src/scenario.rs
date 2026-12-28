@@ -28,7 +28,7 @@ pub struct Scenario {
     /// What the scenario shows, for whoever reads it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The path of the document that is rehearsed, from the scenario's own folder. It is checked beside its project's lock file (manifest §5).
+    /// The path of the document that is rehearsed, from the scenario's own folder. It is checked beside the lock file of the document's own folder (manifest §5).
     pub document: String,
     /// The name that the source `space` reads (document §4). It is `rehearsal` where left out.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -248,7 +248,7 @@
           ]
         },
         {
-          "description": "`deployed`: of `dev`, a deployment is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole.",
+          "description": "`deployed`: of `dev`, a deployment of a change is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole.",
           "properties": {
             "event": {
               "const": "deployed"
@@ -3417,7 +3417,7 @@
             "at",
             "findings"
           ],
-          "description": "Item 2: the check refuses the document, beside its project's lock file (manifest §5)."
+          "description": "Item 2: the check refuses the document, beside the lock file of the document's own folder (manifest §5)."
         },
         {
           "type": "object",

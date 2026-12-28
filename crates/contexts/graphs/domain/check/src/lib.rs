@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The check of a workflow's files: a file's text parsed into one JSON value, with where each
-//! value in it is written, a document checked into its graph beside a project's lock file, and
-//! the lock file into its manifests; or refused with findings.
+//! value in it is written, a document checked into its graph beside the lock file of its own
+//! folder, and the lock file into its manifests; or refused with findings.
 //!
 //! The text is JSON as RFC 8259 writes it, and no more: no comment, no comma after the last
 //! item, no text in single quotes, no number in hexadecimal or with a plus sign, no control
@@ -32,11 +32,11 @@
 //! stand in the order of the text, and of two at one key, the key's before its number's.
 //! The check opens no file: it is given the text and the file's name.
 //!
-//! [`check`] makes the [`Graph`] of the document that a parsed text holds, beside its project's
-//! [`LockFile`], or refuses the document with every finding of it. Only the check makes a graph,
-//! and a document with any finding gives none (types §1); the graph holds the manifests of the
-//! kinds that its nodes name. This build checks a node of `on_start`, `transform`, `switch` and
-//! `wait`, and of an effect by its kind's manifest: the fields of the document, of its nodes and of
+//! [`check`] makes the [`Graph`] of the document that a parsed text holds, beside the
+//! [`LockFile`] of its own folder, or refuses the document with every finding of it. Only the
+//! check makes a graph, and a document with any finding gives none (types §1); the graph holds the
+//! manifests of the kinds that its nodes name. This build checks a node of `on_start`, `transform`,
+//! `switch` and `wait`, and of an effect by its kind's manifest: the fields of the document, of its nodes and of
 //! its edges, and their forms; its ids, edges, ports and triggers, and an edge on the port `error`
 //! (document §7, 1 to 7); that a node of more than one in-edge names its join (foundations §2.2);
 //! what kinds §9 refuses of the four; and an effect's `retry`, `timeout_seconds` and configuration,

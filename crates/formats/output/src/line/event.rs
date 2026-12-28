@@ -42,7 +42,7 @@ pub enum EventName {
     Heartbeat,
     /// Of `dev`: the check of a change is done.
     Checked,
-    /// Of `dev`: a deployment is made.
+    /// Of `dev`: a deployment of a change is made.
     Deployed,
     /// Of `dev`: the workers' programs that a change ended are started.
     Reloaded,
@@ -98,7 +98,7 @@ impl EventName {
                 "`checked`: of `dev`, the check of a change is done: how many findings there are, and as many of them as fit, as `document_refused` holds them."
             }
             Self::Deployed => {
-                "`deployed`: of `dev`, a deployment is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole."
+                "`deployed`: of `dev`, a deployment of a change is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole."
             }
             Self::Reloaded => {
                 "`reloaded`: of `dev`, the workers' programs that a change ended are started: how many."

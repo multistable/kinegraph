@@ -3,7 +3,7 @@
 //!
 //! Each names the leaf as the line's `command` does, the program's name and the leaf's path. A result and a refusal carry the leaf's arguments as [`carried`] cuts them. A result is followed by the next actions that the leaf gives, none where it gives none. A refusal of the leaf's own, such as one of `check`, `test`, `init` or a leaf of `kinds`, or of its settings, its store or where it listens, is followed by the description of the leaf, then by the program's: what to read before the invocation is given again; and a refusal of its words that a leaf that asks a server judges itself, `invalid_argument` or `unknown_option`, by its first example before them, as the reader's refusal of them is (command line §5).
 //!
-//! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the leaf's next actions, then by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit, with `details_cut` (command line §10 item 4).
+//! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the leaf's next actions, then by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit whole, and, where the first that does not fit whole is a list of which an item fits, that list's first items, as many as fit, with `details_cut` and no count beside the list (command line §10 item 4).
 //!
 //! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, `document_refused`, `scenario_refused` and `not_passed`, whose lists are those that may be long, hold their first settings, findings or scenarios, in their order, as many as fit, beside the counts of them all; `lock_stale` its first kinds of each of its three lists, which share the line's room in their order, `added`, `changed` and `removed`, beside the count of each; and `manifests_not_given` the last lines of its `said`, as many as fit, beside `said_count` (project §7). An entry of `test`'s two refusals that would take the line deeper than anything read, judged where it stands in the line, is as one that does not fit: the list stops before it (command line §10 item 7).
 //!
@@ -375,7 +375,7 @@ pub fn out_line(
     Ok(place.on(Line::of_result(command(leaf), ran, next_actions)))
 }
 
-/// Returns the line of `refused`, a refusal that `leaf`, a leaf that asks a server, met when it ran with `args`, where it read them, at `place`: the program's own, or a server's problem carried whole. It is followed by the description of the leaf and then by the program's, and, where it refuses the leaf's words, `invalid_argument` or `unknown_option`, by the leaf's first example before them, as the reader's refusal of them is. A problem's details that would take the line past its bound are cut to the first of them that fit, in their order, with `details_cut`.
+/// Returns the line of `refused`, a refusal that `leaf`, a leaf that asks a server, met when it ran with `args`, where it read them, at `place`: the program's own, or a server's problem carried whole. It is followed by the description of the leaf and then by the program's, and, where it refuses the leaf's words, `invalid_argument` or `unknown_option`, by the leaf's first example before them, as the reader's refusal of them is. A problem's details that would take the line past its bound are cut to the first of them that fit whole, in their order, with `details_cut`; where the first member that does not fit whole is a list, its first items that fit beside them are kept with it, and it is left out where none fits, and nothing after it is kept (command line §10 item 4).
 ///
 /// # Errors
 ///
@@ -424,7 +424,24 @@ pub fn refused_line(
         written_bytes(&member).map_or(usize::MAX, |bytes| bytes.saturating_sub(2))
     });
     let kept = first_fitting(taken, room);
-    bare.error.details = refused.error.details.into_iter().take(kept).collect();
+    let mut members = refused.error.details.into_iter();
+    bare.error.details = members.by_ref().take(kept).collect();
+    if let Some((key, Value::Array(items))) = members.next() {
+        let mut opened = bare.clone();
+        opened
+            .error
+            .details
+            .insert(key.clone(), Value::Array(Vec::new()));
+        let room = Line::REFUSAL_BYTES.saturating_sub(written(&line(&opened)?));
+        let taken = items
+            .iter()
+            .map(|item| written_bytes(item).unwrap_or(usize::MAX));
+        let fitting = first_fitting(taken, room);
+        if fitting > 0 {
+            let first = items.into_iter().take(fitting).collect();
+            bare.error.details.insert(key, Value::Array(first));
+        }
+    }
     line(&bare)
 }
 

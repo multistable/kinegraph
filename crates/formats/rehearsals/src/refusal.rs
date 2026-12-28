@@ -39,7 +39,7 @@ pub enum Unfit {
         /// `/document`.
         at: Pointer,
     },
-    /// Item 2: the check refuses the document, beside its project's lock file (manifest §5).
+    /// Item 2: the check refuses the document, beside the lock file of the document's own folder (manifest §5).
     DocumentRefused {
         /// `/document`.
         at: Pointer,

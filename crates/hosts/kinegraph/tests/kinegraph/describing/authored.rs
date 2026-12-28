@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `describe` gives of each leaf of an author in a folder: `init`, `check` and `test`, `dev`, and the leaves of `kinds`.
+//! What `describe` gives of each leaf of an author in a folder: `init`, `check` and `test`, `dev`, and the leaves of `kinds`; and what the one sentence of `test` and of `dev` says that an author waits on.
 
 use serde_json::{Value, json};
 
@@ -155,4 +155,34 @@ pub(super) fn kinds() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
             ],
         ),
     ]
+}
+
+/// The descriptions of `test` and `dev` each say, in their one sentence, what an author waits on: a rehearsal runs no worker's code, and answers an effect or a process given no stand-in with its kind's first example (scenario §2); `dev` writes `ready` once the folder is deployed and its workers' programs are started (project §5).
+///
+/// Scenario: `describe test` and `describe dev` are run.
+///
+/// Expected behavior:
+/// - `test`'s description is its one sentence, which says that it runs no worker's code and what an effect or a process given no stand-in gets;
+/// - `dev`'s is its one sentence, which says when it writes `ready`;
+/// - each is no longer than 200 characters.
+#[test]
+fn the_descriptions_of_test_and_dev_say_what_an_author_waits_on() {
+    let described = ["test", "dev"].map(|path| {
+        let (line, _) = super::line(&["describe", path]);
+        line["result"]["leaf"]["description"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    });
+
+    assert_eq!(
+        described,
+        [
+            "Rehearse each scenario that it is given, where it is, against the document that it names, and run no worker's code: an effect or a process given no stand-in gets its kind's first example.",
+            "Serve a project on this machine, write `ready` once the folder is deployed and its workers' programs are started, and bring the server to what the folder states when a file of it changes.",
+        ]
+    );
+    for description in &described {
+        assert!(description.chars().count() <= 200, "{description}");
+    }
 }

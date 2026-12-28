@@ -29,7 +29,7 @@ pub struct CheckedEvent {
     pub found: DocumentRefused,
 }
 
-/// `deployed`: a deployment is made.
+/// `deployed`: a deployment of a change is made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeployedEvent {
     /// Whether the leaf's events hold content that a run, a delivery or an upkeep carried (command line §11).

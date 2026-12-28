@@ -237,6 +237,11 @@ fn check_and_the_kinds_leaves_read_a_lock_file_alike() {
     let refusal = ProgramRefusal::FileUnreadable(output::FileUnreadable::Folder { path });
     assert_eq!(checked, Err(refusal.clone()));
     assert_eq!(listing, Err(refusal));
-    assert_eq!(checked_again, Ok(output::Checked { documents: 1 }));
+    assert_eq!(
+        checked_again,
+        Ok(output::Checked {
+            documents: std::num::NonZeroU32::new(1).unwrap()
+        })
+    );
     assert_eq!(listed_again.count(), 0);
 }

@@ -4,9 +4,6 @@
 use cli_runtime::Expected;
 use graphs::WorkflowName;
 
-/// What `<name>` is to be.
-pub(crate) const NAME_FORM: &str = "a workflow's name that opens with a letter: groups of lower-case letters and digits, joined by single hyphens, such as `order-refunds`";
-
 /// A name that `init` takes, with the namespace that it gives.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Named {
@@ -26,7 +23,10 @@ impl Named {
         let namespace = text.replace('-', "_");
         match WorkflowName::written(text) {
             Some(name) if graphs::is_namespace(&namespace) => Ok(Self { name, namespace }),
-            Some(_) | None => Err(Expected(NAME_FORM.to_owned())),
+            Some(_) | None => Err(Expected(format!(
+                "a workflow's name that opens with a letter: {}, such as `order-refunds`",
+                WorkflowName::FORM
+            ))),
         }
     }
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-rehearsal"
-description = "A rehearsal's pure core: the reader of a scenario, which holds its file to the scenario's published schema, reads it, checks its document beside the project's lock file, and holds what the scenario names to that document, or says the first thing that does not fit; and the rehearsal, which runs a scenario that fits on the machine with a held clock and its stand-ins, and gives what a rehearsal gives."
+description = "A rehearsal's pure core: the reader of a scenario, which holds its file to the scenario's published schema, reads it, checks its document beside the lock file of the document's own folder, and holds what the scenario names to that document, or says the first thing that does not fit; and the rehearsal, which runs a scenario that fits on the machine with a held clock and its stand-ins, and gives what a rehearsal gives."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,8 @@ publish.workspace = true
 workspace = true
 
 # A rehearsal reads no clock, draws nothing at random and opens no connection: what it
-# reads, a scenario's text, its document's and its project's lock file's, it is handed.
+# reads, a scenario's text, its document's and that of the lock file of the document's own
+# folder, it is handed.
 # `access` gives the run's space; `check` parses each file as the check reads one, checks the
 # document beside the lock file, and gives the checked graph that a scenario is held to;
 # `deployments` makes the revision that the document and its manifests make, which the

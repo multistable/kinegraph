@@ -129,12 +129,12 @@ fn check_says_how_a_stale_lock_file_differs_and_writes_nothing() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "{");
 }
 
-/// A project of no workers and no lock file is stale with three empty lists, and without `--check` its lock file is written with no manifest.
+/// A project of no workers and no lock file is stale with three empty lists, whose fix says what the three empty mean, and without `--check` its lock file is written with no manifest.
 ///
 /// Scenario: a project file names no worker, and the folder holds no lock file; `kinds lock --check` runs, then `kinds lock`.
 ///
 /// Expected behavior:
-/// - the first is `lock_stale` with three empty lists and three counts of 0;
+/// - the first is `lock_stale` with three empty lists and three counts of 0, and its fix says that the three empty mean that the folder holds no lock file that can be read as one;
 /// - the second writes a lock file of no manifest, and gives the count 0 and `written` true.
 #[test]
 fn a_project_of_no_kinds_writes_a_lock_file_of_none() {
@@ -145,9 +145,16 @@ fn a_project_of_no_kinds_writes_a_lock_file_of_none() {
     let wrote = locked(&folder, Checking::Write);
 
     let path = resolved(&folder) + "/kinds.lock.json";
+    let fix = stale.as_ref().err().map(|refusal| refusal.reason().fix());
     let Err(ProgramRefusal::LockStale(stale)) = stale else {
         panic!("{stale:?}");
     };
+    assert_eq!(
+        fix,
+        Some(
+            "Write the lock file by giving the same invocation without `--check`: `added`, `changed` and `removed` say how it differs, and, where the three are empty, the folder holds no lock file that can be read as one."
+        )
+    );
     let counts = (stale.added_count, stale.changed_count, stale.removed_count);
     assert_eq!(
         (

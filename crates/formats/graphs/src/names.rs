@@ -9,9 +9,15 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 /// A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
-pub struct WorkflowName(#[schemars(pattern(r"^[a-z0-9]+(-[a-z0-9]+)*$"))] String);
+pub struct WorkflowName(#[schemars(pattern(WorkflowName::PATTERN))] String);
 
 impl WorkflowName {
+    /// The pattern that the schema states for a workflow's name, and that a leaf's description states of a word that opens with one, such as a revision (command line §8). [`WorkflowName::written`] reads the same form.
+    pub const PATTERN: &str = r"^[a-z0-9]+(-[a-z0-9]+)*$";
+
+    /// How a workflow's name is written, as a refusal says it (document §1): the form that [`WorkflowName::written`] reads.
+    pub const FORM: &str = "groups of lower-case letters and digits, joined by single hyphens";
+
     /// Returns the workflow's name that `text` writes, or none where `text` is not written as a workflow's name is: groups of lower-case letters and digits, joined by single hyphens (document §1).
     ///
     /// # Examples

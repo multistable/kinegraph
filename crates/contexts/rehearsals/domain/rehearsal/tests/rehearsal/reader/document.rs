@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Item 2 of scenario §6: the scenario's document, checked beside its project's lock file (scenario §1, manifest §5).
+//! Item 2 of scenario §6: the scenario's document, checked beside the lock file of its own folder (scenario §1, manifest §5).
 
 use graphs::Name;
 use kinegraph_rehearsal::{Beside, NotRead, fit, read};
@@ -40,7 +40,7 @@ fn a_document_that_cannot_be_read_is_refused_at_document() {
     );
 }
 
-/// A document that the check refuses, beside its project's lock file, is refused at `/document` with the check's findings, before anything that the scenario names is held to it.
+/// A document that the check refuses, beside the lock file of its own folder, is refused at `/document` with the check's findings, before anything that the scenario names is held to it.
 ///
 /// Scenario: a scenario that names a trigger that `returns` lacks is fitted to: a document that is not JSON, beside the lock file; `returns` beside no lock file, which so holds no manifest of `shop.refund`; `returns` beside a lock file of the version 2; and the text that is not JSON beside that lock file.
 ///

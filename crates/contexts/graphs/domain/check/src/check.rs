@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check of a document beside its project's lock file: its fields and their forms
+//! The check of a document beside the lock file of its own folder: its fields and their forms
 //! (document §7, 1), its kinds, and its structure, into a graph or refused with findings.
 
 use std::collections::BTreeMap;
@@ -104,10 +104,10 @@ pub(crate) struct ReadEdge {
     pub(crate) when: Result<Option<Guard>, Refused>,
 }
 
-/// Returns the graph of the document that `parsed` holds, checked beside its project's
-/// `lock_file`, or the findings that refuse it, in the order of the places that they point at,
-/// and then by message as text (types §3). The graph holds the manifests of the kinds that its
-/// nodes name.
+/// Returns the graph of the document that `parsed` holds, checked beside `lock_file`,
+/// that of the document's own folder, or the findings that refuse it, in the order of the places
+/// that they point at, and then by message as text (types §3). The graph holds the manifests of
+/// the kinds that its nodes name.
 ///
 /// This build checks a node of `on_start`, `transform`, `switch` or `wait` (kinds §2, §4, §7),
 /// and of an effect by its kind's manifest in the lock file: what document §7 refuses of fields
