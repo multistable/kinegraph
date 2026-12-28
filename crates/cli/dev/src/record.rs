@@ -176,4 +176,4 @@ fn stamp(metadata: &fs::Metadata) -> Stamp {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

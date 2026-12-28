@@ -4,40 +4,11 @@
 //! A folder is taken from the reader by its permissions. Where a test runs as root, the system holds it to none, and the test says what it holds then. Each folder is under the workspace's `target/tmp`, and is given back its permissions before it is removed.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::{Path, PathBuf};
 
 use kinegraph_cli_dev::{Read, read};
 use output::{FileRefused, ProgramRefusal};
 
-/// Returns a folder of the test `name`'s own, empty, under the workspace's `target/tmp`, as the system resolves it; what a run that was killed left there is given back its permissions first, so that it can be removed.
-fn folder(name: &str) -> PathBuf {
-    let folder = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "..",
-        "target",
-        "tmp",
-        &format!("kinegraph-cli-dev-{name}"),
-    ]
-    .iter()
-    .collect::<PathBuf>();
-    if folder.exists() {
-        for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
-            given(&entry.path(), 0o755);
-        }
-        given(&folder, 0o755);
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    fs::canonicalize(&folder).unwrap()
-}
-
-/// Gives the folder at `path` the permissions `mode`.
-fn given(path: &Path, mode: u32) {
-    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
-}
+use crate::folders::{folder, given, opened};
 
 /// A project's folder that the system refuses to list is refused as `check` refuses it, `read_refused`, with the folder's path as the system resolves it and what the system said, and never as a folder that holds no document.
 ///
@@ -62,7 +33,7 @@ fn a_folder_that_cannot_be_listed_is_refused_as_check_refuses_it() {
     given(&project, 0o300);
     let held = fs::read_dir(&project).is_err();
     let unlisted = read(project.clone());
-    given(&project, 0o755);
+    opened(&project);
     let listed = read(project.clone());
 
     let path = project.to_string_lossy().into_owned();

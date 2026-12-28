@@ -22,8 +22,8 @@ use tokio::time::{sleep, timeout};
 
 use super::{Again, Dev, Ended, Pass, Server, ServerEnded, Step, Tell, UNSAID};
 use crate::events::Making;
+use crate::folders::folder;
 use crate::programs::{GRACE, Programs, SPACE};
-use crate::record::tests::folder;
 use crate::record::{Kept, Record, record};
 
 /// How long a test waits for what a program or `dev` does before it fails.

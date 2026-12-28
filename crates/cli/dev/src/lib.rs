@@ -9,6 +9,9 @@
 
 mod described;
 mod events;
+#[cfg(test)]
+#[path = "../tests/dev/folders.rs"]
+mod folders;
 mod lines;
 mod pass;
 mod programs;
