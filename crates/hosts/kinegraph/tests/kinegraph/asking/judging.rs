@@ -112,7 +112,7 @@ fn a_spaces_name_is_judged_by_its_form() {
     );
 }
 
-/// A revision is judged by its form as its word is read, a workflow's name before its first `@`, and the leaf's parameters state the same form: their pattern takes exactly the words whose first half `WorkflowName::written` takes.
+/// A revision is judged by its form as its word is read, a workflow's name before its first `@`, and the leaf's parameters state the same form: of the words that the case plants, their pattern takes exactly those whose first half `WorkflowName::written` takes, with some text after the `@`.
 ///
 /// Scenario: with no variable, `releases deploy --revision Refunds@x` is run, which asks no server; then `describe releases deploy`, whose parameters' schema of `revision` is asked of planted words, each alone in a list.
 ///
