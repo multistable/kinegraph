@@ -397,7 +397,7 @@ fn a_first_pass_whose_check_is_refused_is_the_line_of_that_refusal() {
 ///
 /// Expected behavior:
 /// - it ends, with nothing on standard output and on standard error, and exits 0;
-/// - the program that it asked for its manifests no longer runs, asked by its id: what it started itself is not reached.
+/// - the program that it asked for its manifests no longer runs, asked by its id.
 #[test]
 fn told_to_end_before_it_has_begun_dev_writes_no_event() {
     let refunds = project("developing-not-begun", Workers::Refunds);

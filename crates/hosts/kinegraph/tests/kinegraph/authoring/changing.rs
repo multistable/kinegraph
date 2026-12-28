@@ -453,7 +453,7 @@ fn dev_writes_a_heartbeat_after_15_seconds_of_nothing() {
 
 /// A deployment that would take `deployed` past an event's bound holds `counts` in place of `changes`, and `read`, the invocation that reads it whole, of `dev`'s server and the space `dev`.
 ///
-/// Scenario: once `dev` is ready over a project, `hold.flag` is added, so that its second worker's program holds the making of the pass; once it has made its mark, 200 documents of workflows of their own are written into the folder, and then the program is given its word. They are written while the making is held so that one deployment answers them all, however long their writing takes.
+/// Scenario: once `dev` is ready over a project, `hold.flag` is added, so that its second worker's program holds the making of the pass; once it has made its mark, 200 documents of workflows of their own are written into the folder, and then the program is given its word. They are written while the making is held so that one deployment answers them all.
 ///
 /// Expected behavior:
 /// - a `deployed` comes that holds `counts` with `added`, no `changes`, and `read`, whose command is `releases deployment` of its number with `--server` of `ready`'s `url` and `--space dev`.
