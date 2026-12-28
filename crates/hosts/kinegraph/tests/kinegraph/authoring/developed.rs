@@ -42,21 +42,7 @@ pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsStri
         .unwrap();
     let begun = ended_within(begun, PATIENCE, start);
     let begun: Value = serde_json::from_slice(&begun.stdout).unwrap();
-    let run = begun["result"]["run"].as_str().unwrap();
-    let next: Vec<&str> = (begun["next_actions"].as_array().unwrap().iter())
-        .map(|action| action["command"].as_str().unwrap())
-        .collect();
-    let asked = format!("--server {} --space dev", ready["url"].as_str().unwrap());
-    assert_eq!(
-        next,
-        [
-            format!("kinegraph runs wait {run} {asked}"),
-            format!("kinegraph runs read {run} {asked}")
-        ],
-        "{begun}"
-    );
-    let (waited, waited_exit) = ran_as_written(next[0], at, &[]);
-    let (read, read_exit) = ran_as_written(next[1], at, &[]);
+    let [(waited, waited_exit), (read, read_exit)] = waited_and_read(at, &begun, &ready);
     let programs = developing.programs();
     developing.signal("TERM");
     let (rest, errors, exit) = developing.ended();
@@ -98,4 +84,25 @@ pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsStri
     assert_ne!(programs, Vec::<String>::new());
     let running: Vec<&String> = (programs.iter()).filter(|id| alive_id(id)).collect();
     assert_eq!(running, Vec::<&String>::new(), "of {programs:?}");
+}
+
+/// Returns the lines of `runs start`'s two next actions in `begun`, its line, each run from `at` as it is written, once it holds that they are `runs wait`, then `runs read`, of the run that it started, each asking the server of `dev`'s `ready`, `ready`, about the space `dev`.
+fn waited_and_read(at: &Path, begun: &Value, ready: &Value) -> [(Value, Option<i32>); 2] {
+    let run = begun["result"]["run"].as_str().unwrap();
+    let next: Vec<&str> = (begun["next_actions"].as_array().unwrap().iter())
+        .map(|action| action["command"].as_str().unwrap())
+        .collect();
+    let asked = format!("--server {} --space dev", ready["url"].as_str().unwrap());
+    assert_eq!(
+        next,
+        [
+            format!("kinegraph runs wait {run} {asked}"),
+            format!("kinegraph runs read {run} {asked}")
+        ],
+        "{begun}"
+    );
+    [
+        ran_as_written(next[0], at, &[]),
+        ran_as_written(next[1], at, &[]),
+    ]
 }
