@@ -21,7 +21,7 @@ pub const LOST_AFTER: Duration = Duration::from_secs(90);
 /// One of the three failures that the engine makes of an attempt past one of its limits (worker §4, errors §3.1). The Temporal runner makes [`LimitFailure::NoWorker`] too of an attempt that a worker which does not carry its kind and version was handed, and that Temporal's library failed (Temporal runner §5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LimitFailure {
-    /// No worker that carries the attempt's kind and version was handed it in its `timeout_seconds`: `attempt.no_worker`.
+    /// No worker that carries the attempt's kind and version was handed it: `attempt.no_worker`.
     NoWorker,
     /// No beat came for [`LOST_AFTER`]: `attempt.lost`.
     Lost,
@@ -47,7 +47,7 @@ impl LimitFailure {
     pub fn made(self) -> Made {
         let message = match self {
             Self::NoWorker => {
-                "No worker was handed the attempt in its `timeout_seconds`.".to_owned()
+                "No worker that carries the attempt's kind and version was handed it.".to_owned()
             }
             Self::Lost => format!("No beat came for {} seconds.", LOST_AFTER.as_secs()),
             Self::TimedOut => "The attempt had not ended by its deadline.".to_owned(),
