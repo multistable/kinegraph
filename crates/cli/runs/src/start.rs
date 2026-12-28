@@ -49,11 +49,10 @@ pub(crate) fn described() -> Fields {
         ),
         parameters: parameters(properties, &["workflow"]),
         examples: vec![
-            format!("{PROGRAM} {PATH} refunds{ASKED}"),
+            format!("{PROGRAM} {PATH} refunds --event @refunds/event.json{ASKED}"),
             format!(
                 "{PROGRAM} {PATH} refunds --event '{{\"name\":\"Ada\"}}' --key greet-ada{ASKED}"
             ),
-            format!("{PROGRAM} {PATH} refunds --event @refunds/event.json{ASKED}"),
         ],
         effect: Effect::Write,
         untrusted: false,
