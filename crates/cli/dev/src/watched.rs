@@ -6,7 +6,7 @@
 use std::future::Future as _;
 use std::path::Path;
 use std::pin::Pin;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::task::{Context, Poll};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
@@ -53,13 +53,18 @@ pub fn kind(error: &notify::Error) -> &'static str {
 /// What the system said, where it makes no watcher of the folder.
 pub fn watched(folder: &Path) -> Result<Watched, notify::Error> {
     let (word, words) = channel();
-    let mut watcher = notify::recommended_watcher(word)?;
-    watcher.watch(folder, RecursiveMode::Recursive)?;
     Ok(Watched {
-        watcher: Some(watcher),
+        watcher: Some(watcher(folder, word)?),
         words: Some(words),
         waiting: None,
     })
+}
+
+/// Returns the system's watcher of `folder` and of all that is under it, which hands each of its words to `word`.
+fn watcher(folder: &Path, word: Sender<Word>) -> notify::Result<RecommendedWatcher> {
+    let mut watcher = notify::recommended_watcher(word)?;
+    watcher.watch(folder, RecursiveMode::Recursive)?;
+    Ok(watcher)
 }
 
 impl Watched {
@@ -94,3 +99,6 @@ impl Watched {
         self.watcher = None;
     }
 }
+
+#[cfg(test)]
+mod tests;
