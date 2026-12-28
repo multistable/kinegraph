@@ -11,7 +11,7 @@ use crate::developing::{Developing, END, alive_id};
 use crate::ran::{ended_within, ran};
 use crate::running::PATIENCE;
 
-/// Runs `dev` from `at` by `written`, `init`'s next action as it is written, with `variables`, the program's own folder first on their `PATH`, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses; runs its `ready`'s `start` as it is written, within [`PATIENCE`]; waits for that run with `runs wait` and reads its record with `runs read`, each within the leaf's own time; then tells `dev` to end. Holds that the run completes, greeting Ada, as the event file that `init` wrote names her, that `dev` writes after `ready` nothing but `said` events of the project's one worker, worker 1, such as the lines that cargo writes as it starts a program in Rust, and then `end`, that it ends well, and that no program that it started runs, by their process ids; a `dev` that a failure leaves is ended as [`Developing`] ends it.
+/// Runs `dev` from `at` by `written`, `init`'s next action as it is written, with `variables`, the program's own folder first on their `PATH`, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses; runs its `ready`'s `start` as it is written, within [`PATIENCE`]; waits for that run with `runs wait` and reads its record with `runs read`, each within the leaf's own time; then tells `dev` to end. Holds that the run completes, greeting Ada, as the event file that `init` wrote names her, that `dev` writes after `ready` nothing but `said` events of the project's one worker, worker 1, such as the lines that cargo writes as it starts a program in Rust, and `heartbeat`, which a `dev` that has written nothing for 15 seconds writes at any moment, and then `end`, that it ends well, and that no program that it started runs, by their process ids; a `dev` that a failure leaves is ended as [`Developing`] ends it.
 pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsString)]) {
     let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
     let mut path = program.as_os_str().to_owned();
@@ -75,7 +75,8 @@ pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsStri
     let others: Vec<&String> = (before.iter())
         .filter(|line| {
             let event: Value = serde_json::from_str(line).unwrap();
-            (&event["event"], &event["worker"]) != (&json!("said"), &json!(1))
+            event["event"] != "heartbeat"
+                && (&event["event"], &event["worker"]) != (&json!("said"), &json!(1))
         })
         .collect();
     assert_eq!(
