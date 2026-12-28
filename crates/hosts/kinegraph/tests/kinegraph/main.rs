@@ -98,6 +98,9 @@ mod starting;
 #[cfg(test)]
 mod stops;
 #[cfg(test)]
+#[path = "authoring/storing.rs"]
+mod storing;
+#[cfg(test)]
 mod walked;
 #[cfg(test)]
 #[path = "authoring/words.rs"]

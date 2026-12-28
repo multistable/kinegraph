@@ -18,7 +18,7 @@ pub enum Store {
     Memory,
     /// In a SQLite file.
     Sqlite {
-        /// The file, read from the folder that the program was started in where `store.data` gives a relative path. It may be missing, and whatever makes the store makes it, with the folders above it.
+        /// The file, read from the folder that the program was started in where `store.data` gives a relative path; where no layer gives it to `dev`, the default is in the project's folder. It may be missing, and whatever makes the store makes it, with the folders above it.
         data: PathBuf,
     },
 }
