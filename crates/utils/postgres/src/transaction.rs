@@ -176,7 +176,7 @@ impl Transaction {
     ///
     /// # Errors
     ///
-    /// The fault of the first statement that failed, or of the commit, as [`fault`] sorts it: nothing of the transaction is committed. A statement that the database refuses aborts it; where the driver fails one on this side, before it is sent, nothing after it is sent, `COMMIT` among them, and the connection is taken out of the pool, which ends the transaction.
+    /// The fault of the first statement that failed, or of the commit, as [`fault`] sorts it. Where the database refused a statement or the commit, nothing of the transaction is committed: a statement that the database refuses aborts it. Where the driver failed a statement on this side, before it was sent, nothing of it is committed either: nothing after it is sent, `COMMIT` among them, and the connection is taken out of the pool, which ends the transaction. Where the driver fails on an answer that it cannot read, the statements and `COMMIT` have gone: an answer that it cannot parse is [`Fault::Unreachable`], and a message that it does not expect is [`Fault::Failed`] with no code; the connection is taken out of the pool and closed, and the fault alone does not tell the caller whether the transaction was committed.
     ///
     /// A commit whose call is given up, or whose connection is lost, after it was sent may be committed by the database all the same: the connection is taken out of the pool, and what the call wrote is to be read again before it is called unwritten.
     pub async fn commit(

@@ -266,7 +266,7 @@ fn unverified(error: &Error) -> Option<Unverified> {
     )
 }
 
-/// Returns what a driver's error that carries no database's code said, in the words of the one who said it: where its cause is the system's error, which is how the driver carries the system's failures, rustls's refusals, a message that it could not encode and an answer that it could not read, that error's words; otherwise the driver's own, which name the kind of failure alone. A cause of another type, the conversion of a value to or from a column's type among them, is not said: a caller's own type may write its value in its words.
+/// Returns what a driver's error that carries no database's code said, in the words of the one who said it: wherever its cause is the system's error, that error's words, which is how the driver carries the system's failures, rustls's refusals, a message that it could not encode and an answer that it could not read, and how a conversion of a value to or from a column's type carries a failure that it gives as the system's error; otherwise the driver's own, which name the kind of failure alone, so a cause of another type is not said. The conversions of the driver's own types write no value in their words, so no value is said where the values bound and read are of the driver's own types; a caller's own type whose conversion fails with the system's error has that error's words said, and with them whatever value it wrote there.
 pub(crate) fn words(error: &Error) -> String {
     io_error(error).map_or_else(|| error.to_string(), ToString::to_string)
 }
