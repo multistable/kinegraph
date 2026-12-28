@@ -268,13 +268,18 @@ impl Developing {
         )
     }
 
-    /// Sends the program the signal `name` and returns, once it has ended as [`Developing::ended`] waits, the rest of its standard output but each `heartbeat`, which a `dev` that has written nothing for 15 seconds writes at any moment, its ending among them; and its exit.
+    /// Sends the program the signal `name` and returns, once it has ended as [`Developing::ended`] waits, the rest of its standard output, and its exit: a `heartbeat` before the last line, which a `dev` that has written nothing for 15 seconds writes at any moment, its ending among them, is left out, and the last line is given as it is.
     pub(crate) fn told_to_end(mut self, name: &str) -> (Vec<String>, Option<i32>) {
         self.signal(name);
         let (rest, _errors, exit) = self.ended();
+        let Some((last, before)) = rest.split_last() else {
+            return (rest, exit);
+        };
         let beat =
-            |line: &String| serde_json::from_str::<Value>(line).unwrap()["event"] == "heartbeat";
-        (rest.into_iter().filter(|line| !beat(line)).collect(), exit)
+            |line: &&String| serde_json::from_str::<Value>(line).unwrap()["event"] == "heartbeat";
+        let mut kept: Vec<String> = before.iter().filter(|line| !beat(line)).cloned().collect();
+        kept.push(last.clone());
+        (kept, exit)
     }
 }
 
