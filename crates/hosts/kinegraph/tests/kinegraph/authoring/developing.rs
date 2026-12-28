@@ -73,8 +73,13 @@ pub(crate) fn placed(path: &Path, text: &str) {
 /// Returns whether a program has the process id written in the file `id`, as a signal of none finds it.
 pub(crate) fn alive(id: &Path) -> bool {
     let id = std::fs::read_to_string(id).unwrap();
+    alive_id(id.trim())
+}
+
+/// Returns whether a program has the process id `id`, as a signal of none finds it.
+pub(crate) fn alive_id(id: &str) -> bool {
     Command::new("/bin/kill")
-        .args(["-0", id.trim()])
+        .args(["-0", id])
         .stderr(Stdio::null())
         .status()
         .unwrap()
@@ -106,9 +111,21 @@ impl Developing {
 
     /// Runs `kinegraph dev` followed by `words`, with the variables `variables` alone, from the folder `at`.
     pub(crate) fn start_with(at: &Path, words: &[&str], variables: &[(&str, &str)]) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
-            .arg("dev")
-            .args(words)
+        let mut command = Command::new(env!("CARGO_BIN_EXE_kinegraph"));
+        command.arg("dev").args(words);
+        Self::spawned(command, at, variables)
+    }
+
+    /// Runs `written`, an invocation of `kinegraph dev` as a next action writes it, by `sh`, which the program then stands in place of, with the variables `variables` alone, from the folder `at`, and returns it with its `ready`.
+    pub(crate) fn written(at: &Path, written: &str, variables: &[(&str, &str)]) -> (Self, Value) {
+        let mut command = Command::new("/bin/sh");
+        command.arg("-c").arg(format!("exec {written}"));
+        Self::spawned(command, at, variables).readied()
+    }
+
+    /// Starts `command` with the variables `variables` alone, from the folder `at`, its standard output read line by line as it comes.
+    fn spawned(mut command: Command, at: &Path, variables: &[(&str, &str)]) -> Self {
+        let mut child = command
             .env_clear()
             .envs(variables.iter().copied())
             .current_dir(at)
@@ -136,14 +153,43 @@ impl Developing {
     /// Runs `kinegraph dev` over `refunds` as [`Developing::ready`] does, with the variables `variables` alone.
     pub(crate) fn ready_with(refunds: &Path, variables: &[(&str, &str)]) -> (Self, Value) {
         let words = [&["refunds"][..], &DEVELOPMENT].concat();
-        let developing = Self::start_with(refunds.parent().unwrap(), &words, variables);
-        let ready = developing.event();
+        Self::start_with(refunds.parent().unwrap(), &words, variables).readied()
+    }
+
+    /// Returns it with its first event, which is `ready`.
+    fn readied(self) -> (Self, Value) {
+        let ready = self.event();
         assert_eq!(
             (&ready["event"], &ready["command"], &ready["untrusted"]),
             (&json!("ready"), &json!("kinegraph dev"), &json!(true)),
             "{ready}"
         );
-        (developing, ready)
+        (self, ready)
+    }
+
+    /// Returns the process id of each program that runs under it, the workers' programs that it started and theirs, as `ps` lists them.
+    pub(crate) fn programs(&self) -> Vec<String> {
+        let listed = Command::new("/bin/ps")
+            .args(["-ax", "-o", "pid=,ppid="])
+            .output()
+            .unwrap();
+        let pairs: Vec<(String, String)> = (String::from_utf8_lossy(&listed.stdout).lines())
+            .filter_map(|line| {
+                let mut words = line.split_whitespace().map(str::to_owned);
+                Some((words.next()?, words.next()?))
+            })
+            .collect();
+        let mut found = vec![self.child.id().to_string()];
+        let mut looked = 0;
+        while let Some(parent) = found.get(looked).cloned() {
+            found.extend(
+                (pairs.iter())
+                    .filter(|(_, of)| *of == parent)
+                    .map(|(id, _)| id.clone()),
+            );
+            looked += 1;
+        }
+        found.split_off(1)
     }
 
     /// Returns the next event, which comes within [`PATIENCE`].

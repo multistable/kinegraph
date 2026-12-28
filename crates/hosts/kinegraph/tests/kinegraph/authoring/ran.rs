@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the authoring tests share of running the built program: one invocation from a folder, with the variables that it is given alone, read as its one line.
+//! What the authoring tests share of running the built program: one invocation from a folder, with the variables that it is given alone, read as its one line; and the wait, within a time, for a program that a test started.
 
 use std::ffi::OsString;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command, Output};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -30,4 +33,22 @@ pub(crate) fn ran(
         "{words:?}: {out}"
     );
     (serde_json::from_str(&out).unwrap(), ran.status.code())
+}
+
+/// Returns what `child`, which `what` names, wrote and how it ended, once it has ended within `limit`.
+///
+/// # Panics
+///
+/// Where it has not ended within `limit`: it is then killed, by its process id.
+pub(crate) fn ended_within(child: Child, limit: Duration, what: &str) -> Output {
+    let id = child.id().to_string();
+    let (sent, received) = mpsc::channel();
+    thread::spawn(move || {
+        let _sent = sent.send(child.wait_with_output());
+    });
+    let Ok(ended) = received.recv_timeout(limit) else {
+        let _killed = Command::new("kill").args(["-s", "KILL", &id]).status();
+        panic!("{what} did not end within {limit:?}, and was killed");
+    };
+    ended.unwrap()
 }
