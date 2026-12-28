@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `kinegraph dev`, as the program runs it (project §5): its settings, its folder, its watcher, its server, and its events and log.
 //!
-//! It takes its folder, through `cli_dev`, and is refused at once where it cannot; then it reads `dev`'s settings, which refuse `production` and, where none names the store's file, keep it in the project's folder; then the project file and the folder's documents, through `cli_dev`, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said in the log at `error`, by the kind of the system's error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it when `dev` asks, and says how it ended: a thread that ended with no word of how is a fault of the program's own; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT`, `SIGHUP` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone. Its log is the program's (security §4): a fault of the program's own at `error`, and a write that the system refuses at `warn`, each error that the system gave by its kind alone.
+//! It takes its folder, through `cli_dev`, and is refused at once where it cannot; then it reads `dev`'s settings, which refuse `production` and, where none names the store's file, keep it in the project's folder; then the project file and the folder's documents, through `cli_dev`, before it makes anything; then it makes the watcher of the folder, and only then the store, so that a watcher that cannot be made leaves nothing behind: that is said in the log at `error`, by the kind of the system's error, and exits 1, since no reason names it. The server is made and served as `serve`'s is, on a thread of its own, which stops it at once when `dev` asks, whatever signal ended `dev`, and says how it ended: a thread that ended with no word of how is a fault of the program's own; `dev` runs on the program's thread, on a runtime of its own, which takes `SIGINT`, `SIGHUP` and `SIGTERM` before the server listens. `dev`'s events are written by [`Teller`], which is started with the first, so that a refusal by which `dev` does not begin is the line of that refusal alone. Its log is the program's (security §4): a fault of the program's own at `error`, and a write that the system refuses at `warn`, each error that the system gave by its kind alone.
 
 use std::future::Future as _;
 use std::io::Write;
@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use std::sync::mpsc::{SyncSender, channel};
 use std::task::{Context, Poll};
 
-use cli_dev::{Developing, Ended, Refusal, Server, ServerEnded, Tell, Told};
+use cli_dev::{Developing, Ended, Refusal, Server, ServerEnded, Tell};
 use listen::Stop;
 use output::{Event, LeafDescription, ProgramRefusal};
 use serde_json::{Map, Value};
@@ -19,7 +19,7 @@ use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::oneshot;
 
 use crate::events::Teller;
-use crate::serve::{self, Listening, SERVING_ON, Unserved};
+use crate::serve::{self, Listening, Unserved};
 use crate::{faulted, printed, read_with};
 
 /// The server that `dev` started, on a thread of its own.
@@ -31,14 +31,10 @@ struct Served {
 }
 
 impl Server for Served {
-    fn stop(&mut self, told: Told) {
-        let stop = match told {
-            Told::Now => Stop::Now,
-            Told::Draining => Stop::Draining(SERVING_ON),
-        };
+    fn stop(&mut self) {
         if let Some(asks) = self.stop.take() {
             // A server that has ended takes no stop.
-            let _taken = asks.send(stop);
+            let _taken = asks.send(Stop::Now);
         }
     }
 
@@ -146,13 +142,10 @@ pub(crate) fn dev(
         Begun::Failed(failed) => return faulted(failed),
     };
     let told = std::future::poll_fn(move |context| {
-        if interrupt.poll_recv(context).is_ready() || hangup.poll_recv(context).is_ready() {
-            Poll::Ready(Told::Now)
-        } else if terminate.poll_recv(context).is_ready() {
-            Poll::Ready(Told::Draining)
-        } else {
-            Poll::Pending
-        }
+        let came = [&mut interrupt, &mut hangup, &mut terminate]
+            .into_iter()
+            .any(|signal| signal.poll_recv(context).is_ready());
+        if came { Poll::Ready(()) } else { Poll::Pending }
     });
     let mut telling = Telling {
         out: Some(stdout),
@@ -181,7 +174,7 @@ pub(crate) fn dev(
     ended_as(leaf, args, ended, out, teller)
 }
 
-/// Returns the signals that `dev` takes on `runtime`: `SIGINT`, `SIGHUP` and `SIGTERM`. A hangup is taken as an interrupt is: the workers' programs stand in groups of their own, which the terminal's hangup does not reach (project §5).
+/// Returns the signals that `dev` takes on `runtime`: `SIGINT`, `SIGHUP` and `SIGTERM`, each of which ends it alike. A hangup is taken as the other two are: the workers' programs stand in groups of their own, which the terminal's hangup does not reach (project §5).
 fn signals(runtime: &tokio::runtime::Runtime) -> std::io::Result<(Signal, Signal, Signal)> {
     let _entered = runtime.enter();
     Ok((

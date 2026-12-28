@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `dev` reads of the folder before it makes anything (project §5): the one folder that it takes, before it reads its settings, since its store's file lies there where no setting names it; then, once the settings are read, the project file, and whether the folder holds a document, so that a folder that is no project is refused with nothing made for it.
+//! What `dev` reads of the folder before it makes anything (project §5): the one folder that it takes, before it reads its settings, since its store's file lies there where no setting names it; then, once the settings are read, the project file, and whether the folder holds a document, so that a folder that is no project is refused with nothing made for it. The folder's documents are taken by the code by which `check` takes a folder's (command line §8), so that `dev` refuses a folder that holds none, or that the system refuses to list, as `check` refuses it.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use cli_project::DOCUMENT_ENDING;
-use cli_runtime::{cut_path, one_folder};
-use output::{NoFile, ProgramRefusal};
+use cli_runtime::{NotText, one_folder, read_taken};
+use output::ProgramRefusal;
 use serde_json::{Map, Value};
 
 /// The project's folder, read before `dev` makes anything.
@@ -33,25 +32,16 @@ pub fn folder(
 ///
 /// # Errors
 ///
-/// What the project file is refused as (project §2); and `no_file`, with the folder's path, where it holds no document.
+/// What the project file is refused as (project §2); and, as `check` of the folder refuses it (command line §8), `no_file`, with the folder's path, where it holds no document, and `read_refused`, with the folder's path and what the system said, where the system refuses to list it.
 pub fn read(folder: PathBuf) -> Result<Read, ProgramRefusal> {
     cli_project::project(&folder)?;
-    if !holds_a_document(&folder) {
-        return Err(ProgramRefusal::NoFile(NoFile {
-            path: cut_path(&folder),
-        }));
-    }
+    // That the folder holds a document is all that is asked of it here: no document is read.
+    read_taken(
+        std::slice::from_ref(&folder),
+        DOCUMENT_ENDING,
+        &|| None,
+        &mut |_| Ok(()),
+    )
+    .map_err(NotText::refusal)?;
     Ok(Read { folder })
-}
-
-/// Returns whether `folder` holds a file whose name ends as a document's does.
-fn holds_a_document(folder: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return false;
-    };
-    entries.flatten().any(|entry| {
-        let named =
-            (entry.file_name().to_str()).is_some_and(|name| name.ends_with(DOCUMENT_ENDING));
-        named && fs::metadata(entry.path()).is_ok_and(|metadata| metadata.is_file())
-    })
 }

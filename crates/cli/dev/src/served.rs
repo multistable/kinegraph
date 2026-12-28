@@ -3,7 +3,7 @@
 //!
 //! It runs as one task on its program's runtime, which awaits everything that it waits on at once: being told to end, its server's end, the hand-off of its next event to the writer, the watcher's word, each worker's program and its lines, the step of the pass that it is at, and the heartbeat. Its events wait in one queue, and the next is handed to the writer once the one before is taken, on a thread of the runtime's pool, so that `dev` goes on while the writer is held; a program's line is read only while the queue is empty, so that what `dev` holds stays bounded. `heartbeat` is written after each [`HEARTBEAT`] in which nothing else was handed over, once `ready` is.
 //!
-//! As it ends, it gives up the step that it is at: a program that it asked for its manifests is ended outright, and a call in flight is dropped. It then ends the workers' programs, as after a change, stops its server and waits for its end, and hands over what its queue still holds, for no longer than [`ENDING`], so that a writer that is held does not hold the exit.
+//! As it ends, it gives up the step that it is at: a program that it asked for its manifests is ended outright, and a call in flight is dropped. It then ends the workers' programs, as after a change, stops its server at once and waits for its end, and hands over what its queue still holds, for no longer than [`ENDING`], so that a writer that is held does not hold the exit. It stops its server so whatever ends it: the server listens on this machine alone, and nothing stands before it that must first see it not ready.
 
 use std::collections::VecDeque;
 use std::future::{Future, poll_fn};
@@ -29,19 +29,10 @@ use crate::watched::Watched;
 /// What `dev` says, as a fault of the program's own, where its server ended with no word of how.
 const UNSAID: &str = "dev's server ended, and said nothing of how";
 
-/// How `dev` is told to end, as `serve` is: at once, as `SIGINT` asks, or draining, as `SIGTERM` asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Told {
-    /// At once.
-    Now,
-    /// Draining.
-    Draining,
-}
-
 /// The server that `dev` started, as its program runs it.
 pub trait Server {
-    /// Asks the server to stop, as `told` says.
-    fn stop(&mut self, told: Told);
+    /// Asks the server to stop at once: it serves on for no time, and waits for no call in flight.
+    fn stop(&mut self);
 
     /// Returns how the server ended, once it has.
     fn poll_ended(&mut self, context: &mut Context<'_>) -> Poll<ServerEnded>;
@@ -104,8 +95,8 @@ pub struct Developing<'d, S, T> {
     pub store: Option<PathBuf>,
     /// Where its events and its log go.
     pub tell: &'d mut T,
-    /// What says that it is told to end, and how.
-    pub told: Pin<Box<dyn Future<Output = Told> + 'd>>,
+    /// What says that it is told to end.
+    pub told: Pin<Box<dyn Future<Output = ()> + 'd>>,
 }
 
 /// What a call of `dev`'s server gives.
@@ -173,8 +164,6 @@ pub(crate) struct Pass {
 struct Finishing {
     /// What it ends with.
     finish: Ended,
-    /// How its server is asked to stop.
-    told: Told,
     /// Whether the server was asked to stop.
     stopped: bool,
     /// The making that it gave up, which ends the program that it runs: waited for, so that no such program outlives `dev`.
@@ -202,7 +191,7 @@ pub(crate) struct Dev<'d, S, T> {
     /// How its server ended, once it has.
     server_ended: Option<ServerEnded>,
     /// What says that it is told to end, until it is.
-    told: Option<Pin<Box<dyn Future<Output = Told> + 'd>>>,
+    told: Option<Pin<Box<dyn Future<Output = ()> + 'd>>>,
     /// The watcher of the folder.
     watched: Watched,
     /// Whether word came, or a pass ended, since `dev` last judged how the files stand.
@@ -307,21 +296,21 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         self.queue.push_back(event);
     }
 
-    /// Ends as `told` asks, where it is told to end.
+    /// Ends, where it is told to end.
     fn poll_told(&mut self, context: &mut Context<'_>) -> bool {
         let Some(told) = self.told.as_mut() else {
             return false;
         };
-        let Poll::Ready(told) = told.as_mut().poll(context) else {
+        if told.as_mut().poll(context).is_pending() {
             return false;
-        };
+        }
         self.told = None;
         let finish = if self.begun {
             Ended::End(Ok(()))
         } else {
             Ended::Quiet
         };
-        self.finish(finish, told);
+        self.finish(finish);
         true
     }
 
@@ -341,7 +330,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
             ServerEnded::Well => Ended::Quiet,
             ServerEnded::Refused(refusal) => Ended::NotBegun(Refusal::Program(refusal)),
         };
-        self.finish(finish, Told::Now);
+        self.finish(finish);
         true
     }
 
@@ -409,8 +398,8 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         true
     }
 
-    /// Begins to end with `finish`, its server to be stopped as `told` asks, where it is not ending already: gives up the step that it is at, stops watching, and asks the workers' programs to end.
-    pub(crate) fn finish(&mut self, finish: Ended, told: Told) {
+    /// Begins to end with `finish`, where it is not ending already: gives up the step that it is at, stops watching, and asks the workers' programs to end.
+    pub(crate) fn finish(&mut self, finish: Ended) {
         if self.finishing.is_some() {
             return;
         }
@@ -433,7 +422,6 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         self.programs.end(GRACE);
         self.finishing = Some(Finishing {
             finish,
-            told,
             stopped: false,
             making,
             flushing: None,
@@ -464,7 +452,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         if !finishing.stopped {
             finishing.stopped = true;
             if self.server_ended.is_none() {
-                self.server.stop(finishing.told);
+                self.server.stop();
             }
         }
         self.server_ended.as_ref()?;

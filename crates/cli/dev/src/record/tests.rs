@@ -1,49 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of `dev`'s record of how the files under a project's folder stand, where the system lets a look read the folder, or a folder under it, in part or not at all. They read the record and why a look gives none, which the crate gives to no caller. They also give each case of `served` its folder.
+//! The tests of `dev`'s record of how the files under a project's folder stand, where the system lets a look read the folder, or a folder under it, in part or not at all. They read the record and why a look gives none, which the crate gives to no caller.
 //!
 //! A folder is taken from a look by its permissions. Where a test runs as root, the system holds it to none, and each test says what it holds then.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::{Kept, NoLook, record};
-
-/// Returns a folder of the test `name`'s own, empty, under the workspace's `target/tmp`, as the system resolves it; what a run that was killed left there is given back its permissions first, so that it can be removed. The cases of `served` take theirs from here too.
-pub(crate) fn folder(name: &str) -> PathBuf {
-    let folder = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "..",
-        "target",
-        "tmp",
-        &format!("kinegraph-cli-dev-{name}"),
-    ]
-    .iter()
-    .collect::<PathBuf>();
-    if folder.exists() {
-        opened(&folder);
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    fs::canonicalize(&folder).unwrap()
-}
-
-/// Gives `folder`, and each folder under it, the permissions of a folder that its owner may list, enter and write, each before it is listed, as a case that took them away gives them back.
-fn opened(folder: &Path) {
-    given(folder, 0o755);
-    for entry in fs::read_dir(folder).unwrap().flatten() {
-        if entry.file_type().unwrap().is_dir() {
-            opened(&entry.path());
-        }
-    }
-}
-
-/// Gives `folder` the permissions `mode`.
-fn given(folder: &Path, mode: u32) {
-    fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
-}
+use crate::folders::{folder, given};
 
 /// A look at a project's folder that the system does not let it list, or reach, is no look: it says that the folder was not read, by the kind of the system's error, and never that it holds no file.
 ///
