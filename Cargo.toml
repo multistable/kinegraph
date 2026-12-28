@@ -127,7 +127,6 @@ number = { package = "kinegraph-number", path = "crates/utils/number" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 own-members = { package = "kinegraph-own-members", path = "crates/utils/own-members" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
-postgres = { package = "kinegraph-postgres", path = "crates/utils/postgres" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
 rehearsal = { package = "kinegraph-rehearsal", path = "crates/contexts/rehearsals/domain/rehearsal" }

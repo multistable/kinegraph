@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::fs;
 use std::future::Future;
+use std::io;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -153,8 +154,8 @@ impl deadpool_postgres::Connect for Opener {
                 Some(Ok(password)) => {
                     config.password(password);
                 }
-                Some(Err(said)) => {
-                    let _ = UNREAD.try_with(|unread| unread.replace(Some(said)));
+                Some(Err(error)) => {
+                    let _ = UNREAD.try_with(|unread| unread.replace(Some(error.to_string())));
                     config = Config::new();
                 }
                 None => {}
@@ -173,11 +174,11 @@ impl deadpool_postgres::Connect for Opener {
     }
 }
 
-/// Returns the password that the file at `path` holds: its bytes, less one line's end at the last, `\n` or `\r\n`; or what the system said where it cannot be read.
+/// Returns the password that the file at `path` holds: its bytes, less one line's end at the last, `\n` or `\r\n`; or the system's error where it cannot be read.
 ///
 /// Where it cannot be read, the opener connects with a configuration that names no host, which the driver refuses before it opens any socket, and the take reads why from [`UNREAD`].
-fn password(path: &Path) -> Result<Vec<u8>, String> {
-    let mut bytes = fs::read(path).map_err(|error| error.to_string())?;
+fn password(path: &Path) -> io::Result<Vec<u8>> {
+    let mut bytes = fs::read(path)?;
     if bytes.last() == Some(&b'\n') {
         bytes.pop();
         if bytes.last() == Some(&b'\r') {
