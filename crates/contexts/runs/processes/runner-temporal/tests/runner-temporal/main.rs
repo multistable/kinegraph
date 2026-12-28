@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
+//! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and of the failure of a job of a type that its worker does not name (`unnamed.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
 //!
 //! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, which `dev/server.rs` starts, its process as `dev/process.rs` starts it, with no type of Temporal's, for the host's tests too, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker.
 //!
@@ -79,6 +79,8 @@ mod stored;
 mod suite;
 #[cfg(test)]
 mod temporal;
+#[cfg(test)]
+mod unnamed;
 #[cfg(test)]
 mod values;
 

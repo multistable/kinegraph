@@ -12,9 +12,13 @@ package neither needs nor loads it.
 Laws:
 - one `run` is one attempt of Temporal's, and a kind's code is the same as over HTTP: what it is
   handed and what it gives back are the same, field for field (worker §5);
-- a job of a kind that it does not carry, and one that it cannot read, is said in its log, given
-  nothing back and sent no heartbeat, and the worker goes on: its attempt ends as one that nobody
-  settles ends, lost or past its deadline (worker §4, temporal §5);
+- it names to Temporal's library one type for each kind and version that it carries, as a node
+  writes the kind, and none that takes any type: Temporal's library fails at once a job of any
+  other type, as an application failure of the type `NotFoundError`, which the runner settles as
+  `attempt.no_worker` (temporal §5);
+- a job that it cannot read is said in its log, given nothing back and sent no heartbeat, and the
+  worker goes on: its attempt ends as one that nobody settles ends, lost or past its deadline
+  (worker §4, temporal §5);
 - the heartbeat of an attempt is sent at the pace at which a worker over HTTP beats;
 - a stopped worker takes nothing more, cancels the work of its attempts, waits for each to end,
   and gives nothing back for any, as a worker that dies gives nothing back;
@@ -49,7 +53,7 @@ from collections.abc import Sequence
 from typing import Unpack
 
 from kinegraph.sdk.carried import Carried, kinds, manifests, secrets, unstarted
-from kinegraph.sdk.temporal.activity import carrying, options
+from kinegraph.sdk.temporal.activity import RAW, carrying, options
 from kinegraph.sdk.temporal.told import Named, Told
 
 __all__ = ["Worker"]
@@ -109,11 +113,15 @@ async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None
     once, and waits for each to end.
     """
     client = await temporalio.client.Client.connect(
-        told.address, namespace=told.temporal_namespace, api_key=told.api_key, tls=told.tls
+        told.address,
+        namespace=told.temporal_namespace,
+        api_key=told.api_key,
+        tls=told.tls,
+        data_converter=RAW,
     )
-    attempted = carrying(carried, secrets())
+    activities = carrying(carried, secrets())
     workers = [
-        temporalio.worker.Worker(client, **options(queue, attempted, max_jobs))
+        temporalio.worker.Worker(client, **options(queue, activities, max_jobs))
         for queue in told.queues
     ]
     loop = asyncio.get_running_loop()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A failure that the engine made of an attempt (machine §2): one of the six errors of errors §3.1 with which the engine or a runner fails an attempt, with what its row says of another attempt, and the violation that it holds where its row states one.
 //!
-//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker was handed it in its `timeout_seconds` (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built by [`Made::new`], and by [`LimitFailure::made`] of the three that [`Made::new`] takes as they stand, and read only through [`Made::new`]; its violation is read by [`Made::violation`] alone.
+//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker was handed it in its `timeout_seconds` (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); the Temporal runner settles as failed, with `attempt.no_worker`, an attempt that a worker which does not carry its kind and version was handed, and that Temporal's library failed (Temporal runner §5); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built by [`Made::new`], and by [`LimitFailure::made`] of the three that [`Made::new`] takes as they stand, and read only through [`Made::new`]; its violation is read by [`Made::violation`] alone.
 //!
 //! The three that the engine makes of an attempt past one of its limits are [`LimitFailure`]'s, each written once with its message: `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`; and [`LOST_AFTER`] is the 90 seconds with no beat after which an attempt is lost, which the message of `attempt.lost` reads.
 
@@ -18,10 +18,10 @@ use crate::{Error, Failure, Violation, attempt_error_details};
 /// How long an attempt that a worker was handed may go with no beat: "An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from its latest beat, is *lost*" (worker §4).
 pub const LOST_AFTER: Duration = Duration::from_secs(90);
 
-/// One of the three failures that the engine makes of an attempt past one of its limits (worker §4, errors §3.1).
+/// One of the three failures that the engine makes of an attempt past one of its limits (worker §4, errors §3.1). The Temporal runner makes [`LimitFailure::NoWorker`] too of an attempt that a worker which does not carry its kind and version was handed, and that Temporal's library failed (Temporal runner §5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LimitFailure {
-    /// No worker was handed the attempt in its `timeout_seconds`: `attempt.no_worker`.
+    /// No worker that carries the attempt's kind and version was handed it: `attempt.no_worker`.
     NoWorker,
     /// No beat came for [`LOST_AFTER`]: `attempt.lost`.
     Lost,
@@ -47,7 +47,7 @@ impl LimitFailure {
     pub fn made(self) -> Made {
         let message = match self {
             Self::NoWorker => {
-                "No worker was handed the attempt in its `timeout_seconds`.".to_owned()
+                "No worker that carries the attempt's kind and version was handed it.".to_owned()
             }
             Self::Lost => format!("No beat came for {} seconds.", LOST_AFTER.as_secs()),
             Self::TimedOut => "The attempt had not ended by its deadline.".to_owned(),
