@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `kinegraph dev`, the built program run over a project's folder as an author runs it while they work: what it refuses before it begins, its first pass, and how it ends; its workers' programs are `workers_programs`'s.
+//! `kinegraph dev`, the built program run over a project's folder as an author runs it while they work: what it refuses before it begins, its first pass, and how it ends; its workers' programs are `workers_programs`'s, and how its making of the lock file ends it `making_the_lock`'s.
 //!
 //! A project here holds the document of the workflow `refunds` and a project file whose first worker's program is the example `refunds_worker`, which carries the document's kind, and, where a test asks for it, a second, a shell script, which writes one line on each of its streams and then waits, and which gives no manifests where the folder holds `broken.flag`. Each test waits for what `dev` writes for no longer than [`PATIENCE`], and fails past it: a wait that ends in time ends as soon as what it waits for comes.
 
