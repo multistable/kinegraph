@@ -40,8 +40,10 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
     }
 
     /// Goes on with the step that the pass is at, where it has come to its end; judges how the files stand, where no pass runs and word came. Returns whether it did either.
+    ///
+    /// The step is taken out of `dev` before its work is polled, and put back only while the work is pending: work that has given what it gives is never held by a step again, so that nothing that goes on from it, `dev`'s end among them, polls it a second time.
     pub(crate) fn poll_step(&mut self, context: &mut Context<'_>) -> bool {
-        match &mut self.step {
+        match std::mem::replace(&mut self.step, Step::Idle) {
             Step::Idle => {
                 if !self.woken {
                     return false;
@@ -50,30 +52,37 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
                 self.judge();
             }
             Step::Making {
-                work,
+                mut work,
+                patience,
                 again,
-                patience: _,
             } => {
-                let again = *again;
-                let Poll::Ready(given) = Pin::new(work).poll(context) else {
+                let Poll::Ready(given) = Pin::new(&mut work).poll(context) else {
+                    self.step = Step::Making {
+                        work,
+                        patience,
+                        again,
+                    };
                     return false;
                 };
                 self.made(given, again);
             }
-            Step::Checking { work } => {
-                let Poll::Ready(given) = Pin::new(work).poll(context) else {
+            Step::Checking { mut work } => {
+                let Poll::Ready(given) = Pin::new(&mut work).poll(context) else {
+                    self.step = Step::Checking { work };
                     return false;
                 };
                 self.checked(given);
             }
-            Step::Planning { call } => {
+            Step::Planning { mut call } => {
                 let Poll::Ready(given) = call.as_mut().poll(context) else {
+                    self.step = Step::Planning { call };
                     return false;
                 };
                 self.planned(given);
             }
             Step::Ending => {
                 if self.programs.count() > 0 {
+                    self.step = Step::Ending;
                     return false;
                 }
                 let body = self.pass.body.take().unwrap_or_default();
@@ -81,8 +90,9 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
                     call: self.call("deploy", body),
                 };
             }
-            Step::Deploying { call } => {
+            Step::Deploying { mut call } => {
                 let Poll::Ready(given) = call.as_mut().poll(context) else {
+                    self.step = Step::Deploying { call };
                     return false;
                 };
                 self.deployed(given);
@@ -220,7 +230,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
             }
             Ok(_) => {}
             Err(met) if self.pass.first => return self.refused(*met),
-            // After a plan that passed, a deployment is refused only where the space changed between the plan and it, as no test can make without a server of its own; the programs that the pass ended are started again below.
+            // A deployment refused after a plan that passed: no test reaches it without a server of its own. The programs that the pass ended are started again below.
             Err(met) => {
                 let refused = self.making.refused(&met);
                 unnamed(&met);

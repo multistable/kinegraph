@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the watcher's word for its errors.
+//! The watcher's word for its errors, asked through the crate's exports.
 
 use std::io;
 
-use super::kind;
+use kinegraph_cli_dev::kind;
 
 /// The watcher's error is said by the kind of the system's error that it holds, a folder that is not there as `not_found`, and any other as `other`, never by its words.
 ///

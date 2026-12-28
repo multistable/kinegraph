@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `kinegraph dev`, the built program run over a project's folder as an author runs it while they work: what it refuses before it begins, its first pass, and how it ends; its workers' programs are `workers_programs`'s.
+//! `kinegraph dev`, the built program run over a project's folder as an author runs it while they work: what it refuses before it begins, its first pass, and how it ends; its workers' programs are `workers_programs`'s, and how its making of the lock file ends it `making_the_lock`'s.
 //!
 //! A project here holds the document of the workflow `refunds` and a project file whose first worker's program is the example `refunds_worker`, which carries the document's kind, and, where a test asks for it, a second, a shell script, which writes one line on each of its streams and then waits, and which gives no manifests where the folder holds `broken.flag`. Each test waits for what `dev` writes for no longer than [`PATIENCE`], and fails past it: a wait that ends in time ends as soon as what it waits for comes.
 
@@ -63,6 +63,8 @@ pub(crate) fn project(name: &str, workers: Workers) -> PathBuf {
 }
 
 /// Puts `text` in the file at `path` whole, in one change: written under a name that opens with a dot, which `dev`'s record leaves out, then moved to `path`, so that no look finds it half written.
+///
+/// Every write under a folder that a running `dev` serves goes through here, whatever the file is: written in place, a file is first empty, and `dev` may look then and answer the write with one pass more (project §5). A write before `dev` is started is made as any other. Where a test makes two changes one after the other and holds the events of one pass, the first alone starts no pass, or the test waits for `dev`'s answer to it before it makes the second.
 pub(crate) fn placed(path: &Path, text: &str) {
     let name = path.file_name().unwrap().to_string_lossy();
     let part = path.with_file_name(format!(".{name}.part"));
@@ -448,7 +450,7 @@ fn a_change_while_the_lock_file_is_made_makes_it_once_more() {
     let words = [&["refunds"][..], &DEVELOPMENT].concat();
     let developing = Developing::start(&session, &words);
     assert!(within(PATIENCE, || mark.exists()));
-    std::fs::write(refunds.join("notes.txt"), "x").unwrap();
+    placed(&refunds.join("notes.txt"), "x");
     std::fs::write(&word, "").unwrap();
     let first = developing.event();
 

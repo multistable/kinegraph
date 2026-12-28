@@ -55,6 +55,9 @@ mod logged;
 #[path = "log/logging.rs"]
 mod logging;
 #[cfg(test)]
+#[path = "authoring/making_the_lock.rs"]
+mod making_the_lock;
+#[cfg(test)]
 mod migrating;
 #[cfg(test)]
 #[path = "authoring/ran.rs"]

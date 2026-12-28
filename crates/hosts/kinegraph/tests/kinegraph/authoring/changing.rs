@@ -21,6 +21,13 @@ fn names(events: &[Value]) -> Vec<&str> {
         .collect()
 }
 
+/// Writes the file at `path` again with what it holds, over its own bytes and in place: the file keeps its inode and its length and is never half written, so that its write time alone tells `dev` of the change. [`placed`] would move a new file in.
+fn rewritten(path: &Path) {
+    let text = std::fs::read(path).unwrap();
+    let mut file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    std::io::Write::write_all(&mut file, &text).unwrap();
+}
+
 /// Returns the line of `runs start <workflow>` of the server at `url`, in the space `dev`, of an order `o1`, whose event file stands in `session`.
 fn started(url: &str, workflow: &str, session: &Path) -> Value {
     let event = session.join("order.json");
@@ -107,14 +114,15 @@ fn what_is_live_is_what_the_folder_states() {
 
 /// A change that leaves a finding, after which a worker's program gives no manifests, or whose plan is a refusal, changes nothing that is live, and the workers' programs that ran go on; the next change that passes ends them and starts them again (law W4).
 ///
-/// Scenario: once `dev` is ready over a project whose second worker's program writes its process id to `.saying.id` and a line on each stream, and both lines are told, a document with no name is added; it is removed; then `broken.flag` is added, so that the program gives no manifests; then it is removed; then, once both lines are told again, `code.txt` and a second document of the workflow `refunds` are added together.
+/// Scenario: once `dev` is ready over a project whose second worker's program writes its process id to `.saying.id` and a line on each stream, and both lines are told, a document with no name is added; it is removed; then `broken.flag` is added, so that the program gives no manifests; then it is removed; then, once both lines are told again, a second document of the workflow `refunds` is added, and once that is answered, `code.txt`.
 ///
 /// Expected behavior:
 /// - the document with no name gives `checked` with its findings, and no deployment;
 /// - its removal gives `checked` with none, then `deployed`;
 /// - `broken.flag` gives `refused` with `manifests_not_given`, and no deployment;
 /// - until then, no program ended and none wrote again, and the second worker's program, by its process id, runs a second after the refusal; its removal gives `deployed`, then `reloaded` with 2 programs, which write their lines again;
-/// - `code.txt` with the second document gives `checked` with no finding, then `refused` with `deployment_refused`, and no deployment; the second worker's program that was started again, by its process id, runs a second after it.
+/// - the second document gives `checked` with no finding, then `refused` with `deployment_refused`: a change of documents alone, whose deployment is refused;
+/// - `code.txt` gives `checked` with no finding, then `refused` with `deployment_refused` by the plan, and no deployment; the second worker's program that was started again, by its process id, runs a second after it.
 #[test]
 fn a_change_that_is_refused_changes_nothing() {
     let refunds = project("changing-refused", Workers::Saying);
@@ -126,15 +134,16 @@ fn a_change_that_is_refused_changes_nothing() {
     let found = developing.until("checked");
     std::fs::remove_file(refunds.join("broken.workflow.json")).unwrap();
     let mended = developing.until("deployed");
-    std::fs::write(&flag, "").unwrap();
+    placed(&flag, "");
     let not_given = developing.until("refused");
     let id = refunds.join(".saying.id");
     let went_on = !within(Duration::from_secs(1), || !alive(&id));
     std::fs::remove_file(&flag).unwrap();
     let reloaded = developing.until("reloaded");
     let told = (developing.until("said"), developing.until("said"));
-    std::fs::write(refunds.join("code.txt"), "x").unwrap();
-    std::fs::write(refunds.join("twice.workflow.json"), DOCUMENT).unwrap();
+    placed(&refunds.join("twice.workflow.json"), DOCUMENT);
+    let deployed_twice = developing.until("refused");
+    placed(&refunds.join("code.txt"), "x");
     let planned = developing.until("refused");
     let planned_on = !within(Duration::from_secs(1), || !alive(&id));
     developing.signal("TERM");
@@ -161,6 +170,13 @@ fn a_change_that_is_refused_changes_nothing() {
         ),
         (&json!(2), &json!(2))
     );
+    assert_eq!(
+        names(&deployed_twice),
+        ["checked", "refused"],
+        "{deployed_twice:?}"
+    );
+    assert_eq!(deployed_twice[0]["count"], 0);
+    assert_eq!(deployed_twice[1]["error"]["reason"], "deployment_refused");
     assert_eq!(names(&planned), ["checked", "refused"], "{planned:?}");
     assert_eq!(planned[0]["count"], 0);
     assert_eq!(planned[1]["error"]["reason"], "deployment_refused");
@@ -172,7 +188,7 @@ fn a_change_that_is_refused_changes_nothing() {
 
 /// `dev` answers no change to a file whose name opens with a dot, to a scenario, the event file or the lock file, to what the folder's `.gitignore` ignores, to a folder with nothing in it that counts, or to what a link names; and a document written again with what it held is a change.
 ///
-/// Scenario: a project's folder holds a `.gitignore` of `build/` and a link `notes.txt` to a file outside it; once `dev` is ready, `.hidden`, `refunds.scenario.json`, `event.json`, `build/out.txt` and the empty folder `empty` are written, the lock file is written again with its text, the link's file is written; and the document is written again with what it held.
+/// Scenario: a project's folder holds a `.gitignore` of `build/` and a link `notes.txt` to a file outside it; once `dev` is ready, `.hidden`, `refunds.scenario.json`, `event.json`, `build/out.txt` and the empty folder `empty` are written, the lock file is written again with its text, the link's file is written; and the document is written again with what it held, over its own bytes in place.
 ///
 /// Expected behavior:
 /// - `dev` writes `checked`, with no finding, and `deployed`, and nothing more before `end`: no pass of all four.
@@ -186,15 +202,15 @@ fn what_dev_answers_no_change_to_starts_no_pass_of_all_four() {
 
     let (developing, _ready) = Developing::ready(&refunds);
     let lock = std::fs::read_to_string(refunds.join("kinds.lock.json")).unwrap();
-    std::fs::write(refunds.join(".hidden"), "x").unwrap();
-    std::fs::write(refunds.join("refunds.scenario.json"), "{}").unwrap();
-    std::fs::write(refunds.join("event.json"), "{}").unwrap();
+    placed(&refunds.join(".hidden"), "x");
+    placed(&refunds.join("refunds.scenario.json"), "{}");
+    placed(&refunds.join("event.json"), "{}");
     std::fs::create_dir(refunds.join("build")).unwrap();
-    std::fs::write(refunds.join("build").join("out.txt"), "x").unwrap();
+    placed(&refunds.join("build").join("out.txt"), "x");
     std::fs::create_dir(refunds.join("empty")).unwrap();
-    std::fs::write(refunds.join("kinds.lock.json"), lock).unwrap();
+    placed(&refunds.join("kinds.lock.json"), &lock);
     std::fs::write(&named, "after, and longer").unwrap();
-    std::fs::write(refunds.join("refunds.workflow.json"), DOCUMENT).unwrap();
+    rewritten(&refunds.join("refunds.workflow.json"));
     let passed = developing.until("deployed");
     developing.signal("TERM");
     let mut developing = developing;
@@ -221,19 +237,17 @@ fn a_lock_file_in_another_spacing_is_the_one_beside_which_the_programs_run() {
     let spaced = std::fs::read_to_string(&file)
         .unwrap()
         .replace('\n', "\n  ");
-    std::fs::write(&file, &spaced).unwrap();
+    placed(&file, &spaced);
     let document = refunds.join("refunds.workflow.json");
-    std::fs::write(
+    placed(
         &document,
-        DOCUMENT.replace("Refund an order.", "Refund an order once."),
-    )
-    .unwrap();
+        &DOCUMENT.replace("Refund an order.", "Refund an order once."),
+    );
     let first = developing.until("deployed");
-    std::fs::write(
+    placed(
         &document,
-        DOCUMENT.replace("Refund an order.", "Refund an order twice."),
-    )
-    .unwrap();
+        &DOCUMENT.replace("Refund an order.", "Refund an order twice."),
+    );
     let second = developing.until("deployed");
     developing.signal("TERM");
     let mut developing = developing;
@@ -261,13 +275,12 @@ fn a_change_of_documents_beside_another_lock_file_gets_all_four() {
 
     let (developing, _ready) = Developing::ready(&refunds);
     let made = std::fs::read_to_string(&file).unwrap();
-    std::fs::write(&file, "{\"lock\": 1, \"kinds\": []}\n").unwrap();
+    placed(&file, "{\"lock\": 1, \"kinds\": []}\n");
     let document = refunds.join("refunds.workflow.json");
-    std::fs::write(
+    placed(
         &document,
-        DOCUMENT.replace("Refund an order.", "Refund an order once."),
-    )
-    .unwrap();
+        &DOCUMENT.replace("Refund an order.", "Refund an order once."),
+    );
     let passed = developing.until("reloaded");
 
     assert_eq!(
@@ -292,14 +305,13 @@ fn a_change_of_documents_after_a_refused_change_of_another_file_gets_all_four() 
 
     let (developing, _ready) = Developing::ready(&refunds);
     let _told = (developing.until("said"), developing.until("said"));
-    std::fs::write(refunds.join("broken.flag"), "").unwrap();
+    placed(&refunds.join("broken.flag"), "");
     let first = developing.until("refused");
     let document = refunds.join("refunds.workflow.json");
-    std::fs::write(
+    placed(
         &document,
-        DOCUMENT.replace("Refund an order.", "Refund an order once."),
-    )
-    .unwrap();
+        &DOCUMENT.replace("Refund an order.", "Refund an order once."),
+    );
     let second = developing.until("refused");
 
     assert_eq!(
@@ -364,7 +376,7 @@ fn a_deployment_past_an_event_s_bound_is_told_by_its_counts() {
     for at in 0..200 {
         let name = format!("w{at:03}");
         let document = DOCUMENT.replace("\"refunds\"", &format!("\"{name}\""));
-        std::fs::write(refunds.join(format!("{name}.workflow.json")), document).unwrap();
+        placed(&refunds.join(format!("{name}.workflow.json")), &document);
     }
     let mut cut = developing.until("deployed");
     while cut.last().unwrap().get("counts").is_none() {
