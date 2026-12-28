@@ -51,8 +51,8 @@ fn dev_started_elsewhere_keeps_its_store_in_the_project_s_folder() {
 /// Expected behavior:
 /// - the first `dev` ends well, with `end` alone after `ready`;
 /// - the second's first event is `ready`;
-/// - each project's folder holds its own `.kinegraph/dev.db`, and the folder that both were started in holds no `.kinegraph`;
-/// - the first deployment of the second's space is its first pass's: it adds `returns`, and changes nothing else, so that no deployment of `refunds` came before it and none is retired.
+/// - the first deployment of the second's space is its first pass's: it adds `returns`, and changes nothing else, so that no deployment of `refunds` came before it and none is retired;
+/// - each project's folder holds its own `.kinegraph/dev.db`, and the folder that both were started in holds no `.kinegraph`.
 #[test]
 fn two_projects_started_from_one_folder_share_no_store() {
     let refunds = project("storing-two", Workers::Refunds);
@@ -92,15 +92,15 @@ fn two_projects_started_from_one_folder_share_no_store() {
 
     assert_eq!((rest, exit), (vec![END.to_owned()], Some(0)));
     assert_eq!(ready["event"], "ready", "{ready}");
-    assert!(stored(&refunds).is_file());
-    assert!(stored(&returns).is_file());
-    assert!(!session.join(".kinegraph").exists());
     assert_eq!(read_exit, Some(0), "{read}");
     assert_eq!(
         changes(&read["result"]),
         [("returns".to_owned(), "added".to_owned())],
         "{read}"
     );
+    assert!(stored(&refunds).is_file());
+    assert!(stored(&returns).is_file());
+    assert!(!session.join(".kinegraph").exists());
 }
 
 /// A `store.data` that a setting gives is read from the folder in which the program was started, whatever folder `dev` is given.
