@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `kinegraph dev`, the order in which it does what it does (project §5, command line §1): it reads the folder before it makes anything, so that a folder with a project file and no document is refused with nothing made for it; it writes `end` once the workers' programs have ended; it makes the lock file once more after a change during a making, and no more; it deploys after a change once the programs that ran have ended, and starts the new ones after; and it writes no `heartbeat` before `ready`.
+//! `kinegraph dev`, the order in which it does what it does (project §5, command line §1): it reads the folder before it makes anything, so that a folder with a project file and no document is refused with nothing made for it; it writes `end` once the workers' programs have ended; it stops its server at once after them, so that the server never says that it is not ready; it makes the lock file once more after a change during a making, and no more; it deploys after a change once the programs that ran have ended, and starts the new ones after; and it writes no `heartbeat` before `ready`.
 //!
-//! Each case runs the built program over a project of its own, and judges what `dev` does by the events that it writes and the marks that its programs leave beside the project's folder, where `dev` looks at nothing. What each leans on beside: the cases of an ending and of a deployment see their order because their program takes longer to end than `dev` takes to end or to deploy; the case of a making once more has its program write inside the folder too, so that each making changes it; the case of no `heartbeat` waits twice the heartbeat's bound for an event that does not come; and the case of no document has a project with one worker, where every other project is `developing.rs`'s with a second worker's program, a shell script.
+//! Each case runs the built program over a project of its own, and judges what `dev` does by the events that it writes and the marks that its programs leave beside the project's folder, where `dev` looks at nothing. What each leans on beside: the cases of an ending and of a deployment see their order because their program takes longer to end than `dev` takes to end or to deploy; the case of the server's stop asks the server from the signal on, all the while that program takes to end, until nothing listens at its address; the case of a making once more has its program write inside the folder too, so that each making changes it; the case of no `heartbeat` waits twice the heartbeat's bound for an event that does not come; and the case of no document has a project with one worker, where every other project is `developing.rs`'s with a second worker's program, a shell script.
 
+use std::io::ErrorKind;
+use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 
 use output::HEARTBEAT;
@@ -10,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::developing::{Developing, END, Workers, placed, project};
 use crate::ran::add_worker;
-use crate::running::{DEVELOPMENT, PATIENCE, within};
+use crate::running::{DEVELOPMENT, PATIENCE, got, within};
 use crate::shared::folder;
 
 /// Writes `script` beside the folder `refunds` as `second.sh`, and adds it to the project file as the program of a second worker.
@@ -67,6 +69,48 @@ fn dev_writes_end_once_the_workers_programs_have_ended() {
         (Some(END), Some(0))
     );
     assert!(marked, "`end` came before the worker's program had ended");
+}
+
+/// Told to end, `dev` stops its server at once: the server serves on for no time, so it answers as one that is ready until nothing listens at its address, and never as one that is told to stop (project §5).
+///
+/// Scenario: once `dev` is ready over a project whose second worker's program, told to end, takes its time, and once that program has said that it began, `/readyz` of `ready`'s `url` is asked; `dev` is sent `SIGTERM`, and `/readyz` is asked again and again until the address refuses a connection. A call that the server drops with no answer is asked again.
+///
+/// Expected behavior:
+/// - `/readyz` is 200 before the signal;
+/// - after it, the address comes to refuse a connection, and no answer before that is 503;
+/// - `end` is `dev`'s last event, and it exits 0.
+#[test]
+fn dev_told_to_end_stops_its_server_at_once() {
+    let refunds = project("ordered-stop", Workers::Refunds);
+    second(
+        &refunds,
+        &slow(&refunds.parent().unwrap().join("ended.mark")),
+    );
+
+    let (mut developing, ready) = Developing::ready(&refunds);
+    let _begun = said_by_second(&developing);
+    let url = ready["url"].as_str().unwrap();
+    let address: SocketAddr = url.strip_prefix("http://").unwrap().parse().unwrap();
+    let readyz = || got(address, "/readyz").map(|answer| answer.status);
+    let before = readyz();
+    developing.signal("TERM");
+    let mut after = Vec::new();
+    let refused = within(PATIENCE, || {
+        let answered = readyz();
+        after.extend(answered);
+        answered.is_none()
+            && TcpStream::connect(address)
+                .is_err_and(|error| error.kind() == ErrorKind::ConnectionRefused)
+    });
+    let (rest, _logged, exit) = developing.ended();
+
+    assert_eq!(before, Some(200));
+    assert!(refused, "the address took connections to the end");
+    assert!(!after.contains(&503), "{after:?}");
+    assert_eq!(
+        (rest.last().map(String::as_str), exit),
+        (Some(END), Some(0))
+    );
 }
 
 /// After a change that comes while `dev` makes the lock file, `dev` makes it once more, and no more, before it goes on.

@@ -277,7 +277,6 @@ mod tests {
     use std::task::{Context, Poll, Waker};
 
     use cli_dev::{Server as _, ServerEnded};
-    use listen::Stop;
     use output::{ProgramRefusal, RunnerRefused};
     use tokio::sync::oneshot;
 
@@ -316,25 +315,5 @@ mod tests {
                 Poll::Ready(ServerEnded::Unsaid),
             ]
         );
-    }
-
-    /// `dev` stops its server at once, whatever ended it: the server serves on for no time and waits for no call in flight, since it listens on this machine alone and nothing stands before it that must first see it not ready (project §5).
-    ///
-    /// Scenario: a `Served` whose server has not ended is asked to stop, as `dev` asks it once the workers' programs have ended, and what its server's thread is handed is read.
-    ///
-    /// Expected behavior:
-    /// - the thread is handed a stop at once, and no stop that drains.
-    #[test]
-    fn dev_stops_its_server_at_once() {
-        let (stop, mut stopped) = oneshot::channel();
-        let (_end, ended) = oneshot::channel();
-        let mut served = Served {
-            stop: Some(stop),
-            ended,
-        };
-
-        served.stop();
-
-        assert_eq!(stopped.try_recv(), Ok(Stop::Now));
     }
 }
