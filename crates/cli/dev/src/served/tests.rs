@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use std::thread::ThreadId;
 use std::time::Duration;
 
 use cli_client::Client;
@@ -19,9 +20,10 @@ use output::{Event, HEARTBEAT, LeafDescription, NoFile, ProgramRefusal};
 use serde_json::{Map, Value};
 use tokio::time::{sleep, timeout};
 
-use super::{Again, Dev, Ended, Pass, Refusal, Server, ServerEnded, Step, Tell, Told, UNSAID};
+use super::{Again, Dev, Ended, Pass, Server, ServerEnded, Step, Tell, Told, UNSAID};
 use crate::events::Making;
 use crate::programs::{GRACE, Programs, SPACE};
+use crate::record::tests::folder;
 use crate::record::{Kept, Record, record};
 
 /// How long a test waits for what a program or `dev` does before it fails.
@@ -61,6 +63,42 @@ impl Server for StandIn {
     }
 }
 
+/// The one logger of the tests' process: what `dev`'s log said at `warn` or above, each line with the thread that said it, so that a case reads what was said on its own thread alone.
+struct Heard(Mutex<Vec<(ThreadId, String)>>);
+
+/// What [`Heard`] holds.
+static HEARD: Heard = Heard(Mutex::new(Vec::new()));
+
+impl log::Log for Heard {
+    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+        metadata.level() <= log::Level::Warn
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if self.enabled(record.metadata()) {
+            let line = (std::thread::current().id(), record.args().to_string());
+            self.0.lock().unwrap().push(line);
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+/// Installs [`HEARD`] as the logger of the tests' process, where no case has yet, at `warn`.
+fn listened() {
+    let _installed = log::set_logger(&HEARD);
+    log::set_max_level(log::LevelFilter::Warn);
+}
+
+/// Returns what `dev`'s log said at `warn` or above on this thread, in its order.
+fn said_here() -> Vec<String> {
+    let here = std::thread::current().id();
+    (HEARD.0.lock().unwrap().iter())
+        .filter(|(thread, _)| *thread == here)
+        .map(|(_, line)| line.clone())
+        .collect()
+}
+
 /// Where `dev`'s events go in a test: each is kept, in its order.
 #[derive(Default)]
 struct Taken(Arc<Mutex<Vec<Event>>>);
@@ -73,26 +111,6 @@ impl Tell for Taken {
             true
         })
     }
-}
-
-/// Returns a folder of the test `name`'s own, empty, under the workspace's `target/tmp`, as the system resolves it.
-fn session(name: &str) -> PathBuf {
-    let folder = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "..",
-        "target",
-        "tmp",
-        &format!("kinegraph-cli-dev-{name}"),
-    ]
-    .iter()
-    .collect::<PathBuf>();
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    fs::canonicalize(&folder).unwrap()
 }
 
 /// Returns the project's folder `refunds` in `session`, whose one worker's program is the shell script `script`, which stands beside it as `worker.sh`.
@@ -197,7 +215,7 @@ fn made_listable(folder: &Path) {
 /// - the worker's program, by its process id, no longer runs.
 #[test]
 fn a_server_that_ended_with_no_word_ends_dev_as_a_fault() {
-    let session = session("served-unsaid");
+    let session = folder("served-unsaid");
     let id = session.join("worker.id");
     let refunds = project(
         &session,
@@ -233,7 +251,7 @@ fn a_server_that_ended_with_no_word_ends_dev_as_a_fault() {
 /// - where it does not, as it holds root to none: the look reads the folder, and the change begins a pass at its making of the lock file.
 #[test]
 fn a_look_that_cannot_read_the_folder_begins_no_pass() {
-    let session = session("served-unread-look");
+    let session = folder("served-unread-look");
     let refunds = project(&session, WAITS);
     let (description, args, mut taken) = (description(), Map::new(), Taken::default());
 
@@ -274,20 +292,22 @@ fn a_look_that_cannot_read_the_folder_begins_no_pass() {
     }
 }
 
-/// Where its first look cannot read the project's folder, `dev` does not begin: it is refused with `no_file` of the folder, as a folder whose documents cannot be listed is refused before anything is made.
+/// A first look that cannot read the project's folder is no look, as any other is: `dev` says so in its log and begins its first pass, knowing nothing of how the files stood, so that the pass's steps refuse the folder as their leaves do.
 ///
 /// Scenario: a project's folder is made a folder that its owner may write and enter but not list; then `dev` begins its first pass.
 ///
 /// Expected behavior:
-/// - where the system holds the test to the folder's permissions: `dev` ends, not begun, with `no_file` of the folder, at no step of a pass;
-/// - where it does not, as it holds root to none: it begins its first pass at its making of the lock file, and is not ending.
+/// - it is at its making of the lock file, and is not ending;
+/// - where the system holds the test to the folder's permissions: how the files stood holds no file, and `dev`'s log says, at `warn`, that it cannot read the project's folder, for `permission_denied`;
+/// - where it does not, as it holds root to none: how the files stood holds the project file, and the log says nothing.
 #[test]
-fn a_first_look_that_cannot_read_the_folder_is_refused_with_no_file() {
-    let session = session("served-unread-first");
+fn a_first_look_that_cannot_read_the_folder_begins_the_first_pass_knowing_nothing() {
+    let session = folder("served-unread-first");
     let refunds = project(&session, WAITS);
     let (description, args, mut taken) = (description(), Map::new(), Taken::default());
+    listened();
 
-    let (held, making, finish) = runtime().block_on(async {
+    let (held, making, ending, nothing_known) = runtime().block_on(async {
         let mut dev = dev(
             &refunds,
             StandIn::default(),
@@ -306,23 +326,22 @@ fn a_first_look_that_cannot_read_the_folder_is_refused_with_no_file() {
                 again: _
             }
         );
-        (
-            held,
-            making,
-            dev.finishing.map(|finishing| finishing.finish),
-        )
+        let nothing_known = dev.baseline == Record::default();
+        (held, making, dev.finishing.is_some(), nothing_known)
     });
+    let said = said_here();
 
-    let no_file = ProgramRefusal::NoFile(NoFile {
-        path: cli_runtime::cut_path(&refunds),
-    });
+    assert_eq!((making, ending), (true, false));
     if held {
         assert_eq!(
-            (making, finish),
-            (false, Some(Ended::NotBegun(Refusal::Program(no_file))))
+            (nothing_known, said),
+            (
+                true,
+                vec!["cannot read the project's folder: permission_denied".to_owned()]
+            )
         );
     } else {
-        assert_eq!((making, finish), (true, None));
+        assert_eq!((nothing_known, said), (false, Vec::<String>::new()));
     }
 }
 
@@ -336,7 +355,7 @@ fn a_first_look_that_cannot_read_the_folder_is_refused_with_no_file() {
 /// - its server was asked to stop, and the worker's program, by its process id, no longer runs.
 #[test]
 fn a_folder_removed_while_the_programs_end_is_not_deployed() {
-    let session = session("served-removed-ending");
+    let session = folder("served-removed-ending");
     let id = session.join("worker.id");
     let refunds = session.join("refunds");
     let script = format!(
@@ -385,7 +404,7 @@ fn a_folder_removed_while_the_programs_end_is_not_deployed() {
 /// - the pass ends with the making's refusal, told as `refused`, and `dev` will look again, at no step of a pass.
 #[test]
 fn a_look_that_cannot_read_the_folder_after_a_making_lets_the_making_count() {
-    let session = session("served-unread-made");
+    let session = folder("served-unread-made");
     let refunds = project(&session, WAITS);
     let (description, args, mut taken) = (description(), Map::new(), Taken::default());
 
@@ -437,7 +456,7 @@ fn a_look_that_cannot_read_the_folder_after_a_making_lets_the_making_count() {
 /// - it tells `refused`: the deployment that it asked for, refused at the address, at which nothing listens.
 #[test]
 fn a_look_that_cannot_read_the_folder_before_a_deployment_lets_it_deploy() {
-    let session = session("served-unread-ending");
+    let session = folder("served-unread-ending");
     let refunds = project(&session, WAITS);
     let (description, args, mut taken) = (description(), Map::new(), Taken::default());
     let events = Arc::clone(&taken.0);

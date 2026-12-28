@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A pass of the four (project §5): which of them a change asks for, and each step, in its order.
 //!
-//! A change is judged by how the files stand beside how they stood when `dev` began its latest making of the lock file, or its latest check where it made none. Where every changed file is a document, the lock file is the one beside which `dev` last started the workers' programs, and it has answered no change to another file since, it checks and deploys alone; otherwise it does all four, and it has answered a change to another file until it next starts the workers' programs. Where a change came while it made the lock file, it makes it once more, and that making alone counts; a change that comes later in a pass is answered once the pass is through. Once the programs that ran have ended, it looks at the folder once more before it deploys, and ends where the folder is no longer there. A look that cannot read the folder judges no change, and how the files stood is kept; but the first, without which `dev` cannot begin, has it refused with `no_file`.
+//! A change is judged by how the files stand beside how they stood when `dev` began its latest making of the lock file, or its latest check where it made none. Where every changed file is a document, the lock file is the one beside which `dev` last started the workers' programs, and it has answered no change to another file since, it checks and deploys alone; otherwise it does all four, and it has answered a change to another file until it next starts the workers' programs. Where a change came while it made the lock file, it makes it once more, and that making alone counts; a change that comes later in a pass is answered once the pass is through. Once the programs that ran have ended, it looks at the folder once more before it deploys, and ends where the folder is no longer there. A look that cannot read the folder judges no change, and how the files stood is kept; the first keeps nothing, since nothing is known of how they stood, and the first pass begins all the same.
 //!
 //! Of the first pass, before `ready`, a refusal is `dev`'s own, and it does not begin; it asks for no plan, since no program runs. After a change, a refusal is an event, `checked` or `refused`, and nothing that is live changes: the programs that ran go on, but where a plan that was no refusal had `dev` end them, and they are started again.
 
@@ -24,12 +24,12 @@ use crate::record::{NoLook, Record, is_document, record};
 use crate::served::{Again, Call, Dev, Ended, Pass, Refusal, Server, Step, Tell, Told};
 
 impl<S: Server, T: Tell> Dev<'_, S, T> {
-    /// Begins the first pass: all four, from how the files stand now. Where this first look cannot read the folder, `dev` does not begin, and is refused with `no_file` of the folder, as `read` refuses a folder whose documents it cannot list.
+    /// Begins the first pass: all four, from how the files stand now. Where this first look cannot read the folder, the pass begins knowing nothing of how the files stood, so that the first look that reads the folder finds every file new: where that is the look after the making, the lock file is made once more, and where it is a later look, one more pass is made.
     pub(crate) fn begin(&mut self) {
         let now = match self.looked() {
             Ok(now) => now,
             Err(NoLook::Gone) => return,
-            Err(NoLook::NotRead(_)) => return self.gone(),
+            Err(NoLook::NotRead(_)) => Record::default(),
         };
         self.baseline = now;
         self.pass = Pass {
@@ -322,7 +322,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         self.woken = true;
     }
 
-    /// Ends as it does when it is told to, with `no_file` of the folder, which is no longer there; or, before it began, is refused so, as it is where its first look cannot read the folder.
+    /// Ends as it does when it is told to, with `no_file` of the folder, which is no longer there; or, before it began, is refused so.
     fn gone(&mut self) {
         let refusal = ProgramRefusal::NoFile(NoFile {
             path: cli_runtime::cut_path(&self.folder),
