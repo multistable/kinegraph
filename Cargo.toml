@@ -61,6 +61,7 @@ members = [
     "crates/utils/number",
     "crates/utils/own-members",
     "crates/utils/pointer",
+    "crates/utils/postgres",
     "crates/utils/sqlite",
     "crates/utils/ui-files",
     "tools/replay",
@@ -188,6 +189,21 @@ rustls-native-certs = { version = "0.8.5", default-features = false }
 # `ffi-sqlite-wasm-rs` a binding for WebAssembly. `hooks`, which adds no crate, gives the
 # authorizer that refuses a move's text a statement that begins or ends a transaction.
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "hooks"] }
+# Postgres's driver, which `deny.toml` lets `kinegraph-postgres` alone name, and through it the
+# pool and the TLS below. `runtime`, its one default feature, is stated so that no other comes in
+# by default: it opens a connection over tokio's TCP and keeps its time, through tokio's `net` and
+# `time`, which the workspace takes already. No `with-*` feature: a store keeps each value as
+# text, a whole number or bytes, as SQLite's tables do, so no type of another crate crosses it.
+tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
+# The pool of a `postgres` store's connections: a call waits for a free one, and one found closed
+# is never handed out again, another made in its place. `rt_tokio_1` is the runtime it builds and
+# tests on, and brings no crate; its own timeouts are left unset, since the store bounds the whole
+# taking by `store.timeout` itself. `serde` and the driver's features that it repeats are off.
+deadpool-postgres = { version = "0.15.0", default-features = false, features = ["rt_tokio_1"] }
+# The driver's TLS over rustls and tokio-rustls; the client's configuration is the store's own,
+# ring named in it and its roots `store.ca` or the machine's. No feature: `ring` would repeat
+# rustls's, and `native-certs` and `webpki-roots` load roots that the store loads itself.
+tokio-postgres-rustls = { version = "0.14.0", default-features = false }
 # The lines of a worker and of the server's own code, said through the facade that the
 # program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
