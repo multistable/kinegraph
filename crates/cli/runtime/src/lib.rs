@@ -61,6 +61,7 @@ mod write;
 
 pub use actions::{describe_leaf, dev_of, shell_word};
 pub use described::{DESCRIBE, describe, description_line};
+pub use fit::fitting_start;
 pub use given::{
     NotText, carried, cut, cut_path, file_text, file_text_within, file_toml, one_folder,
     path_judged, read_in_folder, read_taken, read_within, resolved, same_file,

@@ -7,6 +7,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use check::{Graph, LockFile, Manifest, Parsed, check, check_lock_file, parse};
+use cli_project::{DOCUMENT_ENDING, Lock, lock_beside};
 use cli_runtime::{Expected, NotText, cut_path, file_text, path_judged, read_taken, same_file};
 use graphs::Finding;
 use output::{
@@ -16,13 +17,9 @@ use output::{
 use serde_json::{Map, Value, json};
 
 use crate::kinds::held;
-use crate::lock_file::{LOCK_FILE, lock_text};
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "check";
-
-/// How a document's name ends, by which the leaf takes it from a folder (project §1).
-const ENDING: &str = ".workflow.json";
 
 /// The kind of the trigger that takes a start by name (starts §1).
 const ON_START: &str = "on_start";
@@ -96,16 +93,6 @@ struct Document {
     text: String,
     /// The place, among the lock files read, of its folder's.
     lock_file: usize,
-}
-
-/// The lock file of a folder, read.
-struct Lock {
-    /// The folder, as the system resolves it through each link and `..`, by which its lock file is read once however its documents' paths reach it.
-    folder: PathBuf,
-    /// The lock file's path as the system resolves it.
-    path: PathBuf,
-    /// Its text, or none where the folder holds no lock file.
-    text: Option<String>,
 }
 
 /// What `check` of one folder gives a leaf that deploys the folder: each of its documents as the check read it, in the order of the files' names, and the manifests of the kinds that those documents name, each once, as the folder's lock file holds it (command line §8).
@@ -205,10 +192,10 @@ fn checked(
 ) -> Result<Checks, ProgramRefusal> {
     let mut locks: Vec<Lock> = Vec::new();
     let mut documents = Vec::new();
-    read_taken(paths, ENDING, folder, &mut |given| {
+    read_taken(paths, DOCUMENT_ENDING, folder, &mut |given| {
         let file = same_file(given);
         let text = file_text(&file)?;
-        let lock_file = lock_of(&file, &mut locks)?;
+        let lock_file = lock_beside(&file, &mut locks)?;
         documents.push(Document {
             path: file,
             text,
@@ -230,22 +217,6 @@ fn checked(
         graphs,
         locks: read,
     })
-}
-
-/// Returns the place, among `locks`, of the lock file of `document`'s own folder, the folder of its path as the system resolves it, read at its path under that folder where no document before it is of that folder.
-///
-/// # Errors
-///
-/// `read_refused` or `file_unreadable` of a lock file that stands there and is not read as text.
-fn lock_of(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, NotText> {
-    let folder = same_file(document.parent().unwrap_or(document));
-    if let Some(place) = locks.iter().position(|lock| lock.folder == folder) {
-        return Ok(place);
-    }
-    let path = folder.join(LOCK_FILE);
-    let text = lock_text(&folder)?;
-    locks.push(Lock { folder, path, text });
-    Ok(locks.len().saturating_sub(1))
 }
 
 /// Returns each of `documents`, parsed, with the graph that the check made of it beside its folder's lock file, in their order, and each of `locks` as the check took it, in theirs, where the check refused none of them.

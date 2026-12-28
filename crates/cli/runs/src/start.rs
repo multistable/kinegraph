@@ -15,7 +15,7 @@ use output::{
 use runs::StartReply;
 use serde_json::{Map, Value, json};
 
-use cli_client::{ASKED, parameters, template};
+use cli_client::{ASKED, OBJECT_DESCRIBED, parameters, template};
 
 use crate::text;
 
@@ -30,7 +30,7 @@ const TIMEOUT: NonZeroU32 = match NonZeroU32::new(90) {
 
 /// Returns what the leaf's description is made from.
 pub(crate) fn described() -> Fields {
-    let object = "An object: its JSON text, `@` and the path of a file that holds it, or `@-` to read it from standard input.";
+    let object = OBJECT_DESCRIBED;
     let properties = json!({
         "workflow": {"type": "string", "description": "The name of the workflow to start, deployed in the space."},
         "event": {"type": "string", "description": format!("The event that the run starts from. {object}")},

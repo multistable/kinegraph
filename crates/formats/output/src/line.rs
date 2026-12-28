@@ -27,8 +27,9 @@ pub use details::{
     UnreachableWhy,
 };
 pub use event::{
-    CheckedEvent, Deployed, DeployedEvent, DevReady, End, Ended, Event, EventName, Heartbeat,
-    Readied, Ready, RefusedEvent, ReloadedEvent, SaidEvent, SaidStream, ServeReady, WorkerEvent,
+    CheckedEvent, Deployed, DeployedEvent, DevReady, ENDING, End, Ended, Event, EventName,
+    HEARTBEAT, Heartbeat, Readied, Ready, RefusedEvent, ReloadedEvent, SaidEvent, SaidStream,
+    ServeReady, WorkerEvent,
 };
 pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;

@@ -6,6 +6,7 @@
 mod dev;
 
 use std::borrow::Cow;
+use std::time::Duration;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::ser::{Error as _, SerializeMap};
@@ -24,6 +25,12 @@ pub use dev::{
     CheckedEvent, Deployed, DeployedEvent, RefusedEvent, ReloadedEvent, SaidEvent, SaidStream,
     WorkerEvent,
 };
+
+/// How long a leaf that stays writes nothing before it writes `heartbeat` (command line §1 item 5): the program's server and `dev` each beat after it, and each sentence of `heartbeat` states it.
+pub const HEARTBEAT: Duration = Duration::from_secs(15);
+
+/// How long a leaf that stays waits, as it ends, for the writer of its events: a write that a stream takes ends within microseconds, so a writer that has not ended by then is held by its stream, and the exit, which is the authority, waits on it no longer (command line §1 item 5). The program waits so for `end` to be written, and `dev` for what its queue still holds to be taken.
+pub const ENDING: Duration = Duration::from_secs(1);
 
 /// The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the pages list the events: `ready`, `heartbeat`, then `dev`'s in the order of project §5's table, then `end`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
@@ -227,7 +234,7 @@ pub struct DevReady {
     pub start: Option<NextAction>,
 }
 
-/// `heartbeat`: nothing else was written for 15 seconds.
+/// `heartbeat`: nothing else was written for [`HEARTBEAT`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Heartbeat {
     /// Whether the leaf's events hold content that a run, a delivery or an upkeep carried (command line §11).

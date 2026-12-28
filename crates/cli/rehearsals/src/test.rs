@@ -11,7 +11,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use cli_project::PROJECT_FILE;
+use cli_project::{Lock, PROJECT_FILE, SCENARIO_ENDING, lock_beside};
 use cli_runtime::{
     Expected, NotText, cut_path, dev_of, file_text, path_judged, read_in_folder, read_taken,
     resolved, same_file,
@@ -26,12 +26,6 @@ use serde_json::{Map, Value, json};
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "test";
-
-/// How a scenario's name ends, by which the leaf takes it from a folder (project §1).
-const ENDING: &str = ".scenario.json";
-
-/// The name of the lock file in a document's own folder (manifest §5).
-const LOCK_FILE: &str = "kinds.lock.json";
 
 /// How long the leaf may take, in whole seconds: it reads its files and rehearses them, and asks nothing.
 const TIMEOUT: NonZeroU32 = match NonZeroU32::new(60) {
@@ -200,14 +194,6 @@ struct Taken {
     text: String,
 }
 
-/// The lock file of a document's own folder, read once.
-struct Lock {
-    /// The folder, as the system resolves it.
-    folder: PathBuf,
-    /// Its text, or none where the folder holds no lock file.
-    text: Option<String>,
-}
-
 /// A scenario that fits its document, by its file.
 struct Fits {
     /// The scenario's file, as the system resolves it.
@@ -234,8 +220,10 @@ pub(crate) fn ran(
                 .collect()
         });
     let mut taken = Vec::new();
-    read_taken(&paths, ENDING, folder, &mut |given| take(given, &mut taken))
-        .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
+    read_taken(&paths, SCENARIO_ENDING, folder, &mut |given| {
+        take(given, &mut taken)
+    })
+    .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
     let result = rehearsed(fitted(taken)?)?;
     let next_actions = worked_on(&paths, folder)
         .and_then(|worked_on| dev_of(&worked_on))
@@ -265,8 +253,10 @@ fn worked_on(paths: &[PathBuf], folder: &dyn Fn() -> Option<PathBuf>) -> Option<
 /// What `test` of the folder would meet, but `no_file` of a folder that holds no scenario.
 pub fn folder_tested(folder: &Path) -> Result<Tested, NotTested> {
     let mut taken = Vec::new();
-    read_in_folder(folder, ENDING, &mut |given| take(given, &mut taken))
-        .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
+    read_in_folder(folder, SCENARIO_ENDING, &mut |given| {
+        take(given, &mut taken)
+    })
+    .map_err(|not_text| NotTested::Refused(not_text.refusal()))?;
     rehearsed(fitted(taken)?)
 }
 
@@ -304,7 +294,10 @@ fn fitted(taken: Vec<Taken>) -> Result<Vec<Fits>, NotTested> {
         let document = own_folder(&file).join(&scenario.document);
         let document_text = file_text(&document).ok();
         let lock = match document_text {
-            Some(_) => Some(lock_beside(&document, &mut locks).map_err(NotTested::Refused)?),
+            Some(_) => Some(
+                lock_beside(&document, &mut locks)
+                    .map_err(|not_text| NotTested::Refused(not_text.refusal()))?,
+            ),
             None => None,
         };
         let beside = Beside {
@@ -384,28 +377,6 @@ fn passes(rehearsed: &Rehearsed) -> bool {
 /// Returns the folder of `file`, a path as the system resolves it: its own folder.
 fn own_folder(file: &Path) -> &Path {
     file.parent().unwrap_or(file)
-}
-
-/// Returns the place, among `locks`, of the lock file of `document`'s own folder, the folder of its path as the system resolves it, read where no document before it is of that folder.
-///
-/// # Errors
-///
-/// `read_refused` or `file_unreadable` of a lock file that stands there and is not read as text.
-fn lock_beside(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, ProgramRefusal> {
-    let resolved = same_file(document);
-    let folder = own_folder(&resolved).to_owned();
-    if let Some(place) = locks.iter().position(|lock| lock.folder == folder) {
-        return Ok(place);
-    }
-    let text = match file_text(&folder.join(LOCK_FILE)) {
-        Ok(text) => Some(text),
-        Err(NotText::NoFile(_)) => None,
-        Err(not_text @ (NotText::ReadRefused(_) | NotText::Unreadable(_))) => {
-            return Err(not_text.refusal());
-        }
-    };
-    locks.push(Lock { folder, text });
-    Ok(locks.len().saturating_sub(1))
 }
 
 /// Returns the entry of `scenario_refused` of the scenario of `file`, named `name` where one was read, refused for `refusal`'s reasons.

@@ -51,8 +51,9 @@ mod tests {
 
     use tokio::time::{Instant, sleep};
 
+    use output::HEARTBEAT;
+
     use super::beating;
-    use crate::serve::HEARTBEAT;
 
     /// A server beats after each 15 seconds in which it did not, and not once what it serves has ended (command line §1).
     ///

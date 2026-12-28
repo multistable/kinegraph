@@ -10,12 +10,11 @@ pub(crate) mod show;
 use std::path::{Path, PathBuf};
 
 use check::{LockFile, check_lock_file, parse};
+use cli_project::{LOCK_FILE, lock_text};
 use cli_runtime::{Expected, NotText, cut_path, one_folder};
 use graphs::KindAndVersion;
 use output::{DocumentRefused, ProgramRefusal};
 use serde_json::{Map, Value};
-
-use crate::lock_file::{LOCK_FILE, lock_text};
 
 /// The first word of the three leaves, and its sentence in the tree.
 pub const FIRST_WORD: (&str, &str) = (

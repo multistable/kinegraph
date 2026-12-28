@@ -7,14 +7,13 @@
 
 use std::sync::Arc;
 
-use cli_client::{Met, reply_unread};
+use cli_client::Met;
 use cli_graphs::CheckedFolder;
 use output::{Context as Calls, ProgramRefusal, ReloadedEvent};
 use serde_json::{Map, Value};
 use tokio::task::{JoinError, spawn_blocking};
 
 use std::future::Future as _;
-use std::num::NonZeroU32;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll};
@@ -213,14 +212,8 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
 
     /// Goes on from the deployment's reply: says it as `deployed`, or as `refused`; then starts the workers' programs, where the pass is the first or ended those that ran; then, of the first pass, `ready` is written before them.
     fn deployed(&mut self, given: Result<Map<String, Value>, Box<Met>>) {
-        let number = given.and_then(|reply| {
-            let number = (reply.get("number").and_then(Value::as_u64))
-                .and_then(|number| u32::try_from(number).ok())
-                .and_then(NonZeroU32::new);
-            number
-                .map(|number| (number, reply))
-                .ok_or_else(|| reply_unread(Some(200)))
-        });
+        let number =
+            given.and_then(|reply| cli_releases::numbered(&reply).map(|number| (number, reply)));
         match number {
             Ok((number, reply)) if !self.pass.first => {
                 let event =
