@@ -281,7 +281,11 @@ fn a_refused_first_move_leaves_what_stood_before_it() {
             moving(&pool, schema, &[raising]).await,
             stands(&pool, schema).await,
         );
-        said_to(&pool, &[&format!("DROP SCHEMA {} CASCADE", schema.quoted())]).await;
+        said_to(
+            &pool,
+            &[&format!("DROP SCHEMA {} CASCADE", schema.quoted())],
+        )
+        .await;
         let none = (
             moving(&pool, schema, &[raising]).await,
             stands(&pool, schema).await,
