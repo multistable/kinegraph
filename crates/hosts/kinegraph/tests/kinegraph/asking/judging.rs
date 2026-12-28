@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The order in which a leaf that asks a server is judged, through the built program, which asks no server here: what it is told, its variables before `--help` and before words that do not fit, a space's name by its form, and its words in their order.
+//! The order in which a leaf that asks a server is judged, through the built program, which asks no server here: what it is told, its variables before `--help` and before words that do not fit, a space's name and a revision's workflow by their forms, and its words in their order.
 
 use serde_json::json;
 
@@ -110,6 +110,54 @@ fn a_spaces_name_is_judged_by_its_form() {
         (&space["pattern"], &space["maxLength"]),
         (&json!("^[a-z0-9]+([-_][a-z0-9]+)*$"), &json!(63))
     );
+}
+
+/// A revision is judged by its form as its word is read, a workflow's name before its first `@`, and the leaf's parameters state the same form: their pattern takes exactly the words whose first half `WorkflowName::written` takes.
+///
+/// Scenario: with no variable, `releases deploy --revision Refunds@x` is run, which asks no server; then `describe releases deploy`, whose parameters' schema of `revision` is asked of planted words, each alone in a list.
+///
+/// Expected behavior:
+/// - the first is `invalid_argument` of `--revision`, and exits 2;
+/// - the schema refuses `Refunds@x`;
+/// - of each planted word, the schema takes it exactly where the text before its first `@` is a workflow's name and some text follows it.
+#[test]
+fn a_revisions_workflow_is_judged_by_its_form() {
+    let at = folder("asking-revision");
+    let planted = [
+        "a@sha256:1",
+        "refund-2@x@y",
+        "Refunds@x",
+        "a--b@x",
+        "-a@x",
+        "a-@x",
+        "a b@x",
+        "@x",
+        "a@",
+        "a",
+        "\u{e9}@x",
+    ];
+
+    let (refused, exit) = ran(&at, &["releases", "deploy", "--revision", "Refunds@x"], &[]);
+    let (described, _) = ran(&at, &["describe", "releases", "deploy"], &[]);
+
+    assert_eq!(
+        (
+            &refused["error"]["reason"],
+            &refused["error"]["details"]["argument"],
+            exit
+        ),
+        (&json!("invalid_argument"), &json!("--revision"), Some(2)),
+        "{refused}"
+    );
+    let schema = &described["result"]["leaf"]["parameters"]["properties"]["revision"];
+    let validator = jsonschema::validator_for(schema).unwrap();
+    assert!(!validator.is_valid(&json!(["Refunds@x"])));
+    for word in planted {
+        let written = word.split_once('@').is_some_and(|(workflow, digest)| {
+            graphs::WorkflowName::written(workflow).is_some() && !digest.is_empty()
+        });
+        assert_eq!(validator.is_valid(&json!([word])), written, "{word}");
+    }
 }
 
 /// A leaf's words are judged in their order, each value by its form as its word is read, and the refusal names the first that does not fit; where every word fits, the first argument that the leaf needs.

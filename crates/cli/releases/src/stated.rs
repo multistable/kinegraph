@@ -10,6 +10,7 @@ use cli_client::{Files, Met, OBJECT_DESCRIBED, Object, Unnamed};
 use cli_graphs::CheckedFolder;
 use cli_rehearsals::NotTested;
 use cli_runtime::{Expected, one_folder};
+use graphs::WorkflowName;
 use output::{ProgramReason, Reason};
 use serde_json::{Map, Value, json};
 
@@ -19,20 +20,33 @@ pub(crate) const TIMEOUT: NonZeroU32 = match NonZeroU32::new(180) {
     None => NonZeroU32::MIN,
 };
 
-/// What a revision is to be, as the leaf takes one as a word of its own (command line §8).
-const REVISION_FORM: &str = "a revision, written `<workflow>@<digest>`";
+/// Returns what a revision is to be, as the leaf takes one as a word of its own (command line §8): its form, and its workflow's name's (document §1).
+fn revision_form() -> String {
+    format!(
+        "a revision, written `<workflow>@<digest>`, the workflow's name {}",
+        WorkflowName::FORM
+    )
+}
 
-/// Returns the value of a revision that `value` writes, as the reader judges it: a word with an `@`, and text on each side of its first.
+/// Returns the pattern that the description states of a revision: a workflow's name as [`WorkflowName::PATTERN`] states it, an `@`, and its digest, one character or more, which the server judges (deployments §8 item 2).
+fn revision_pattern() -> String {
+    let name = WorkflowName::PATTERN.trim_end_matches('$');
+    format!("{name}@.+$")
+}
+
+/// Returns the value of a revision that `value` writes, as the reader judges it: a word with an `@`, a workflow's name before its first, as [`WorkflowName::written`] reads one, and text after it.
 ///
 /// # Errors
 ///
 /// What a revision is to be, where `value` is not so written.
 pub(crate) fn revision_judged(value: &str) -> Result<Value, Expected> {
     match value.split_once('@') {
-        Some((workflow, digest)) if !workflow.is_empty() && !digest.is_empty() => {
+        Some((workflow, digest))
+            if WorkflowName::written(workflow).is_some() && !digest.is_empty() =>
+        {
             Ok(Value::String(value.to_owned()))
         }
-        Some(_) | None => Err(Expected(REVISION_FORM.to_owned())),
+        Some(_) | None => Err(Expected(revision_form())),
     }
 }
 
@@ -41,7 +55,7 @@ pub(crate) fn properties(evidence: Option<&str>, out: &str) -> Value {
     let object = OBJECT_DESCRIBED;
     let mut properties = json!({
         "folder": {"type": "string", "minLength": 1, "description": "The folder whose documents are checked, whose scenarios are rehearsed, and which is deployed. Given none and no `--revision`, the folder in which the program was started."},
-        "revision": {"type": "array", "items": {"type": "string", "pattern": "^[^@]+@.+$"}, "description": "A revision of a workflow that the workflow already has, written `<workflow>@<digest>`, stated in place of a document, once for each workflow."},
+        "revision": {"type": "array", "items": {"type": "string", "pattern": revision_pattern()}, "description": "A revision of a workflow that the workflow already has, written `<workflow>@<digest>`, stated in place of a document, once for each workflow."},
         "prune": {"type": "boolean", "description": "Retire every workflow that is live in the space and that the deployment does not state."},
         "labels": {"type": "string", "description": format!("The deployment's labels, each a text by its name. {object}")},
     });
