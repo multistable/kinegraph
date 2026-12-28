@@ -68,7 +68,7 @@ impl Teller {
 
     /// Hands `end`, the last event, to the writer, which writes it once it has written what it took; waits no longer than [`ENDING`] for that, and says by `say` what the writer said went wrong.
     ///
-    /// Under `dev`, this wait is the second of two, which run one after the other: `dev` has already waited for as long, as it ended, for the writer to take what its queue still held.
+    /// Under `dev`, this wait is the second of two, which run one after the other: `dev` has already waited as it ended, for no longer than this, for the writer to take what its queue still held.
     pub(crate) fn end(self, end: Event, say: impl FnMut(&str)) {
         let Self {
             events,

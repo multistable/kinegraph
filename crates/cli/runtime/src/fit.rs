@@ -3,7 +3,7 @@
 //!
 //! No item is passed over to reach a later one, so a reader of the line knows which items it was not given: those after the last one shown. Where the first alone does not fit, the list is empty. Each item is measured once, so the time grows with the number of items. A list that holds its last items, as `manifests_not_given`'s `said` does (project §7), is fitted the same way from its end: [`last_fitting`].
 //!
-//! A text that an event holds and no rule of §10 cuts, a line that a worker's program wrote, of `dev`'s `said`, and what a runner said, of `end`'s `runner_refused`, is cut by [`fitting_start`] to its longest start that keeps the event within its bound: a start ends between two characters, the empty start is taken to fit and is never asked of, and the longest is found by halving, between the longest start known to fit and the shortest known not to, so that the time grows with the logarithm of the text's length.
+//! A text that an event holds and no rule of §10 cuts, a line that a worker's program wrote, of `dev`'s `said`, and what a runner said, of `end`'s `runner_refused`, is cut by [`fitting_start`] to its longest start that keeps the event within its bound: a start ends between two characters, the empty start is taken to fit and is never asked of, and the longest is found by halving, between the longest start known to fit and the shortest known not to, so that the number of starts that it asks of grows with the logarithm of the text's length.
 
 /// Returns how many of the first items of a list fit in `room` bytes, where each takes the bytes that `taken` gives in its order, and each after the first one more for its comma.
 pub(crate) fn first_fitting(taken: impl IntoIterator<Item = usize>, room: usize) -> usize {
