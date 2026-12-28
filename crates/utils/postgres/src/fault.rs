@@ -14,9 +14,16 @@ const NO_TLS: &str = "server does not support TLS";
 const UNENCODED: &str = "error encoding message to server";
 
 /// The classes of the database's codes that say a move was refused for what a statement of it says, its text, its types and its values, or for what the store holds, its objects, its rows and its constraints: each two characters, and the codes taken out of a class that it names.
-const REFUSED_MOVE: [&str; 21] = [
+///
+/// Every other class of the codes that Postgres gives is another cause's, and is left off: the connection's (`08`), who may connect (`28`), a database that is not there (`3D`), another's work at the same time (`40`), room and memory (`53`), an operator or the server's own state (`57`), the system (`58`, `F0`, `XX`), a snapshot that is too old (`72`) and a foreign server (`HV`); classes `00`, `01` and `02` say no error.
+const REFUSED_MOVE: [&str; 29] = [
+    "03", // a statement that is not whole
+    "09", // an action of a trigger of the store that fails
     "0A", // a feature that the statement asks for and the server does not have
     "0B", // a transaction's start that the statement asks for where none may start
+    "0F", // a locator that the statement names
+    "0L", // a grantor, or a grant, that the statement names
+    "0P", // a role that the statement names
     "0Z", // diagnostics that the statement asks for where there are none
     "20", // a case that the statement's code does not have
     "21", // more rows or columns than the statement takes
@@ -30,11 +37,14 @@ const REFUSED_MOVE: [&str; 21] = [
     "2D", // a transaction's end that the statement asks for where none may end
     "2F", // a routine of the store that fails for what its code says
     "34", // a cursor that the statement names and that is not there
+    "38", // a routine of the store that does what it may not
+    "39", // a routine of the store that breaks its call's protocol
     "3B", // a savepoint that the statement names and that is not there
     "3F", // a schema that the statement names and that is not there
     "42", // the statement's text, names and types, but `42501`
     "44", // a view's check that a row breaks
     "54", // a statement past the server's limits: too complex, too many columns
+    "55", // an object of the store, or of the statement's own session, not in the state that the statement needs: a sequence's value not yet taken, a new enumeration value used before its commit, a parameter that cannot be changed now; `55P03`, a lock, is `Locked` before this list is read
     "P0", // an error that the statement's own code raises
 ];
 

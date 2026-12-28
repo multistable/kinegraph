@@ -150,8 +150,8 @@ fn each_code_is_sorted_into_its_case() {
 /// Scenario: for each code, a store in an empty schema is moved by one move that raises an error with it.
 ///
 /// Expected behavior:
-/// - one code of each class that says what a statement says or what the store holds, `0A000`, `0B000`, `0Z000`, `20000`, `21000`, `22012`, `23505`, `24000`, `25001`, `26000`, `27000`, `2BP01`, `2D000`, `2F005`, `34000`, `3B001`, `3F000`, `42P07`, `44000`, `54001` and `P0001`, is `Unmoved` at 0, with the code;
-/// - a cancelled statement (`57014`), a transaction that could not be serialized (`40001`), an operator's intervention (`57000`), a dropped database (`57P04`), a session's time out (`25P03`), a server that serves no write (`25006`), and a lack of room, of memory or the database's own failure (`53100`, `58030`, `XX000`) are `Failed`, with the code, raised as errors and not as the end of a session;
+/// - one code of each class that says what a statement says or what the store holds, `03000`, `09000`, `0A000`, `0B000`, `0F001`, `0LP01`, `0P000`, `0Z000`, `20000`, `21000`, `22012`, `23505`, `24000`, `25001`, `26000`, `27000`, `2BP01`, `2D000`, `2F005`, `34000`, `38001`, `39P01`, `3B001`, `3F000`, `42P07`, `44000`, `54001`, `P0001`, and both a new enumeration value used before its commit (`55P04`) and a sequence's value not yet taken (`55000`), is `Unmoved` at 0, with the code;
+/// - a cancelled statement (`57014`), a transaction that could not be serialized (`40001`), an operator's intervention (`57000`), a dropped database (`57P04`), a session's time out (`25P03`), a server that serves no write (`25006`), a lack of room, of memory or the database's own failure (`53100`, `58030`, `XX000`), a file of the server's settings (`F0000`), a snapshot that is too old (`72000`) and a foreign server's failure (`HV000`) are `Failed`, with the code, raised as errors and not as the end of a session;
 /// - `55P03` is `Locked`, `42501` `Refused` and `57P03` `CannotServe`.
 #[test]
 fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
@@ -169,12 +169,13 @@ fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
         said: "raised".to_owned(),
     };
     let refusals = [
-        "0A000", "0B000", "0Z000", "20000", "21000", "22012", "23505", "24000", "25001", "26000",
-        "27000", "2BP01", "2D000", "2F005", "34000", "3B001", "3F000", "42P07", "44000", "54001",
-        "P0001",
+        "03000", "09000", "0A000", "0B000", "0F001", "0LP01", "0P000", "0Z000", "20000", "21000",
+        "22012", "23505", "24000", "25001", "26000", "27000", "2BP01", "2D000", "2F005", "34000",
+        "38001", "39P01", "3B001", "3F000", "42P07", "44000", "54001", "P0001", "55P04", "55000",
     ];
     let others = [
-        "57014", "40001", "57000", "57P04", "25P03", "25006", "53100", "58030", "XX000",
+        "57014", "40001", "57000", "57P04", "25P03", "25006", "53100", "58030", "XX000", "F0000",
+        "72000", "HV000",
     ];
     let named = [
         (
