@@ -204,8 +204,8 @@ impl LeafResult for Listing {
 /// What `check` gives: how many documents it checked, of which the check refused none (command line §8).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Checked {
-    /// How many documents it checked.
-    pub documents: u32,
+    /// How many documents it checked, one at least: a folder that holds none of the files that `check` takes is refused as `no_file` (command line §5).
+    pub documents: NonZeroU32,
 }
 
 impl LeafResult for Checked {

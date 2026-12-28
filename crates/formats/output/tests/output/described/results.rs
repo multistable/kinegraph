@@ -18,6 +18,11 @@ use serde_json::{Value, json};
 use crate::doctor::checks::none_failed;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at};
 
+/// `check`'s result of two documents.
+const TWO_DOCUMENTS: Checked = Checked {
+    documents: NonZeroU32::MIN.saturating_add(1),
+};
+
 /// Returns the results of `kinds lock`, `kinds list` and `kinds show`, each beside the name of its schema: `kinds lock`'s that wrote a file, `kinds list`'s of two items with `next` and of none, and `kinds show`'s with its manifest and with none.
 fn kinds_results() -> [(&'static str, Value); 5] {
     let digest = || format!("sha256:{}", "0".repeat(64)).parse().unwrap();
@@ -132,7 +137,7 @@ fn each_leaf_result_names_a_published_schema() {
             left: 1,
             found: None,
         }),
-        named(&Checked { documents: 2 }),
+        named(&TWO_DOCUMENTS),
         named(&Tested { passed: 2 }),
     ]
     .into_iter()
@@ -266,4 +271,20 @@ fn cut_records() -> [ReadResult; 2] {
             counts,
         }),
     ]
+}
+
+/// `check` never gives zero documents, and what it names says so: a folder that holds none of the files that it takes is refused as `no_file` (command line §5).
+///
+/// Scenario: `check`'s result of no document, and of one, is validated against what `check` names.
+///
+/// Expected behavior:
+/// - the result of no document does not pass;
+/// - the result of one passes.
+#[test]
+fn check_s_result_counts_one_document_at_least() {
+    let complaints = [0, 1]
+        .map(|documents| complaints_of_named(Checked::SCHEMA, &json!({ "documents": documents })));
+
+    assert_ne!(complaints[0], Ok(Vec::new()));
+    assert_eq!(complaints[1], Ok(Vec::new()));
 }

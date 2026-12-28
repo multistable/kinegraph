@@ -11,7 +11,7 @@ use cli_project::{DOCUMENT_ENDING, Lock, lock_beside};
 use cli_runtime::{Expected, NotText, cut_path, file_text, path_judged, read_taken, same_file};
 use graphs::Finding;
 use output::{
-    Asks, Checked, DocumentRefused, Effect, Lasting, Leaf as Fields, LeafError, PROGRAM,
+    Asks, Checked, DocumentRefused, Effect, Lasting, Leaf as Fields, LeafError, NoFile, PROGRAM,
     ProgramReason, ProgramRefusal, ResultSchema,
 };
 use serde_json::{Map, Value, json};
@@ -132,9 +132,14 @@ pub(crate) fn ran(
                 .collect()
         });
     let checked = checked(&paths, folder)?;
-    Ok(Checked {
-        documents: counted(checked.graphs.len()),
-    })
+    // `read_taken` refuses as `no_file` a path of which it takes no file, so the check has one document at least: none is that refusal, of the first path, which no input is known to reach.
+    let documents = NonZeroU32::new(counted(checked.graphs.len())).ok_or_else(|| {
+        let first = paths.first().map_or(Path::new("."), PathBuf::as_path);
+        ProgramRefusal::NoFile(NoFile {
+            path: cut_path(first),
+        })
+    })?;
+    Ok(Checked { documents })
 }
 
 /// Returns what `check` of `folder`, a folder as the system resolves it, gives: as `check` given that folder alone reads and judges it, each document as the check read it, beside its own folder's lock file, and the manifests of the kinds that the documents name, each once, as the lock file of `folder` itself holds it, which is read once, with the check's, where a document of the folder stands in it.
