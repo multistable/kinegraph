@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! That the examples of the tree are one walk, the first session's: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, and gives `--event` of its own: as a file only as `@refunds/event.json`, the event file that `init refunds` writes, and as JSON text only as the event that that file holds, `{"name": "Ada"}`, compared as values.
+//! That the examples of the tree are one walk, the first session's, each read as `/bin/sh` reads its words: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, and gives `--event` of its own: as a file only as `@refunds/event.json`, the event file that `init refunds` writes, and as JSON text only as the event that that file holds, `{"name": "Ada"}`, compared as values.
+
+use std::process::Command;
 
 use serde_json::{Value, json};
 
@@ -19,12 +21,19 @@ fn session_event() -> Value {
     json!({"name": "Ada"})
 }
 
-/// Returns `word` as a shell reads one word back: of a word in single quotes, what they hold, with each `'\''` read as `'`; any other as it is.
-fn unquoted(word: &str) -> String {
-    (word
-        .strip_prefix('\'')
-        .and_then(|quoted| quoted.strip_suffix('\'')))
-    .map_or_else(|| word.to_owned(), |quoted| quoted.replace("'\\''", "'"))
+/// Returns the words that `/bin/sh` reads of `text`, as it reads the words of a command that it runs, with no pattern made into the names of files: each as the program would be given it.
+fn shell_read(text: &str) -> Vec<String> {
+    let script = format!("set -f\nfor word in {text}; do printf '%s\\0' \"$word\"; done\n");
+    let ran = Command::new("/bin/sh")
+        .arg("-c")
+        .arg(script)
+        .env_clear()
+        .output()
+        .unwrap();
+    assert!(ran.status.success(), "{text}");
+    (String::from_utf8(ran.stdout).unwrap().split_terminator('\0'))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Returns the names of the positional arguments of `template`, in their order, the last with `...` where it takes every positional word left.
@@ -54,7 +63,7 @@ fn is_kind(word: &str) -> bool {
 
 /// Every example of the tree is a step of the first session's walk: each kind that one names is the session's, each folder or path that one gives a leaf is the session's folder or a file in it, and each start of a run starts the session's workflow, with an event of its own: the session's event file where it names a file, and the event that the file holds where it gives JSON text.
 ///
-/// Scenario: each leaf of the tree is described, as the next actions of the program's description name them, and each word of each of its examples after the leaf's path is read: a word after an option that takes a value is that option's value, and any other word that opens with no `--` is the leaf's next positional argument, as its template names them.
+/// Scenario: each leaf of the tree is described, as the next actions of the program's description name them, and each word of each of its examples after the leaf's path is read, as `/bin/sh` reads the words: a word after an option that takes a value is that option's value, and any other word that opens with no `--` is the leaf's next positional argument, as its template names them.
 ///
 /// Expected behavior:
 /// - each word that names a kind with its version is `refunds.greet@1`, and some example names one;
@@ -62,7 +71,7 @@ fn is_kind(word: &str) -> bool {
 /// - each workflow that an example of `runs start` names is `refunds`;
 /// - each example of `runs start` gives `--event` of its own;
 /// - each `--event` of `runs start` that names a file, with `@`, is `@refunds/event.json`, and some example names it;
-/// - each `--event` of `runs start` that is JSON text, read back as a shell reads its word, reads as JSON and is the event that the event file holds, `{"name": "Ada"}`, compared as values, and some example gives one.
+/// - each `--event` of `runs start` that is JSON text, as `/bin/sh` reads its word, reads as JSON and is the event that the event file holds, `{"name": "Ada"}`, compared as values, and some example gives one.
 #[test]
 fn every_example_is_a_step_of_the_first_session() {
     let (program, _) = line(&["describe"]);
@@ -75,7 +84,8 @@ fn every_example_is_a_step_of_the_first_session() {
         let names = positional(leaf["template"].as_str().unwrap());
         for example in leaf["examples"].as_array().unwrap() {
             let example = example.as_str().unwrap();
-            let mut words = example.split(' ').skip(1 + path.split(' ').count());
+            let read = shell_read(example.strip_prefix(&format!("kinegraph {path}")).unwrap());
+            let mut words = read.iter().map(String::as_str);
             let (mut place, mut event) = (0, None);
             while let Some(word) = words.next() {
                 kinds.extend(Some(word).filter(|word| is_kind(word)).map(str::to_owned));
@@ -136,7 +146,7 @@ fn every_example_is_a_step_of_the_first_session() {
     assert_eq!(other, Vec::<&String>::new());
     assert_ne!(texts, Vec::new());
     for (example, event) in texts {
-        let read: Option<Value> = serde_json::from_str(&unquoted(event)).ok();
+        let read: Option<Value> = serde_json::from_str(event).ok();
         assert_eq!(read, Some(session_event()), "{example}");
     }
 }
