@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the authoring tests share of running the built program: one invocation from a folder, with the variables that it is given alone, read as its one line, given as its words or as a line that the program gave, run as it is written; and the wait, within a time, for a program that a test started.
+//! What the authoring tests share of running the built program: one invocation from a folder, with the variables that it is given alone, read as its one line, given as its words or as a line that the program gave, run as it is written; the wait, within a time, for a program that a test started; and a worker's program added to a project's file.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -9,6 +9,13 @@ use std::thread;
 use std::time::Duration;
 
 use serde_json::Value;
+
+/// Adds a worker whose program is `command` to the project file of the folder `refunds`, after its others.
+pub(crate) fn add_worker(refunds: &Path, command: &Value) {
+    let file = refunds.join("kinegraph.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+}
 
 /// Returns the line that the program prints for `words`, run from `at` with `variables` alone, and its exit, where it wrote one line and nothing on standard error.
 pub(crate) fn ran(

@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::developing::{DOCUMENT, Developing, END, Workers, alive, placed, project};
 use crate::kept_texts::named;
+use crate::ran::add_worker;
 use crate::running::within;
 
 /// Returns the names of `events`, in their order.
@@ -53,10 +54,7 @@ exec /bin/sleep 600
 fn noting(refunds: &Path) {
     let script = refunds.parent().unwrap().join("noting.sh");
     std::fs::write(&script, NOTING).unwrap();
-    let file = refunds.join("kinegraph.toml");
-    let text = std::fs::read_to_string(&file).unwrap();
-    let command = json!(["/bin/sh", script]);
-    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+    add_worker(refunds, &json!(["/bin/sh", script]));
 }
 
 /// Returns the line of `kinegraph` run with `words`, then the words that ask the server at `url` about the space `dev`, with no variable, from the folder `at`.

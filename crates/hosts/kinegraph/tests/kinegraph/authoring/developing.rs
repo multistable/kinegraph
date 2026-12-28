@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::built::example;
 use crate::logged::logged;
+use crate::ran::add_worker;
 use crate::running::{DEVELOPMENT, PATIENCE, within};
 use crate::shared::folder;
 
@@ -480,10 +481,8 @@ fn a_change_while_the_lock_file_is_made_makes_it_once_more() {
     );
     let once = session.join("once.sh");
     std::fs::write(&once, script).unwrap();
-    let file = refunds.join("kinegraph.toml");
-    let text = std::fs::read_to_string(&file).unwrap();
     let command = json!(["/bin/sh", once]);
-    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+    add_worker(&refunds, &command);
 
     let words = [&["refunds"][..], &DEVELOPMENT].concat();
     let developing = Developing::start(&session, &words);

@@ -6,6 +6,7 @@
 use serde_json::json;
 
 use crate::developing::{Developing, END, Workers, alive, project, runs};
+use crate::ran::add_worker;
 
 /// What a program that `dev` started to work writes, on either of its streams, is in `said` events and nowhere else, and `dev` ends the program before it writes `end` (law W5). The program is started in the project's folder, told `dev`'s server and the space `dev`, and no credential.
 ///
@@ -95,10 +96,8 @@ fn a_program_that_the_system_cannot_start_is_told_and_logged_by_its_kind() {
         "printf '{{\"lock\":1,\"kinds\":[]}}\\n'; rm -- '{}'",
         gone.display()
     );
-    let file = refunds.join("kinegraph.toml");
-    let text = std::fs::read_to_string(&file).unwrap();
     let command = json!([gone, "-c", script]);
-    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+    add_worker(&refunds, &command);
 
     let (developing, _ready) = Developing::ready(&refunds);
     let told = developing.until("worker");

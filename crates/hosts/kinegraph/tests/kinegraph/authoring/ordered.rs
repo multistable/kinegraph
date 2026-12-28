@@ -8,6 +8,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use crate::developing::{Developing, END, Workers, placed, project};
+use crate::ran::add_worker;
 use crate::running::{DEVELOPMENT, PATIENCE, within};
 use crate::shared::folder;
 
@@ -15,10 +16,7 @@ use crate::shared::folder;
 fn second(refunds: &Path, script: &str) {
     let path = refunds.parent().unwrap().join("second.sh");
     std::fs::write(&path, script).unwrap();
-    let file = refunds.join("kinegraph.toml");
-    let text = std::fs::read_to_string(&file).unwrap();
-    let command = json!(["/bin/sh", path]);
-    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+    add_worker(refunds, &json!(["/bin/sh", path]));
 }
 
 /// Returns the shell script of a worker's program that gives its manifests, none, where it is asked for them; and otherwise writes `begun`, or `begun after an end` where the mark at `mark` stands, and waits. Told to end, it takes two seconds more, makes the mark as its last act, and ends. It waits by `wait`, which a signal that it takes ends at once, so that one which comes before its `sleep` has begun is taken too.
