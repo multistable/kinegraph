@@ -43,7 +43,7 @@ mod initialized;
 #[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
     dead_code,
-    reason = "the file is shared; the program's tests keep one revision, by `kept` alone"
+    reason = "the file is shared; the program's tests keep one revision by `kept`, and work out a revision's digest by `named`, alone"
 )]
 mod kept_texts;
 #[cfg(test)]
@@ -62,6 +62,9 @@ mod logging;
 mod making_the_lock;
 #[cfg(test)]
 mod migrating;
+#[cfg(test)]
+#[path = "authoring/ordered.rs"]
+mod ordered;
 #[cfg(test)]
 #[path = "authoring/ran.rs"]
 mod ran;

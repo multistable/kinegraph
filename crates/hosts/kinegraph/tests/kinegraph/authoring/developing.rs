@@ -7,11 +7,13 @@ use std::io::{BufRead as _, BufReader, Read as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::built::example;
 use crate::logged::logged;
+use crate::ran::add_worker;
 use crate::running::{DEVELOPMENT, PATIENCE, within};
 use crate::shared::folder;
 
@@ -214,8 +216,13 @@ impl Developing {
 
     /// Returns the next event, which comes within [`PATIENCE`].
     pub(crate) fn event(&self) -> Value {
-        let line = self.lines.recv_timeout(PATIENCE).unwrap();
-        serde_json::from_str(&line).unwrap()
+        self.event_within(PATIENCE).unwrap()
+    }
+
+    /// Returns the next event, where one comes within `time`.
+    pub(crate) fn event_within(&self, time: Duration) -> Option<Value> {
+        let line = self.lines.recv_timeout(time).ok()?;
+        Some(serde_json::from_str(&line).unwrap())
     }
 
     /// Returns the events up to the first that `last` names, that one among them; fails at a `heartbeat`, which says that nothing came for 15 seconds.
@@ -260,6 +267,20 @@ impl Developing {
             logged(errors.as_bytes()),
             status.and_then(|status| status.code()),
         )
+    }
+
+    /// Sends the program the signal `name` and returns, once it has ended as [`Developing::ended`] waits, the rest of its standard output, and its exit: a `heartbeat` before the last line, which a `dev` that has written nothing for 15 seconds writes at any moment, its ending among them, is left out, and the last line is given as it is.
+    pub(crate) fn told_to_end(mut self, name: &str) -> (Vec<String>, Option<i32>) {
+        self.signal(name);
+        let (rest, _errors, exit) = self.ended();
+        let Some((last, before)) = rest.split_last() else {
+            return (rest, exit);
+        };
+        let beat =
+            |line: &&String| serde_json::from_str::<Value>(line).unwrap()["event"] == "heartbeat";
+        let mut kept: Vec<String> = before.iter().filter(|line| !beat(line)).cloned().collect();
+        kept.push(last.clone());
+        (kept, exit)
     }
 }
 
@@ -460,10 +481,8 @@ fn a_change_while_the_lock_file_is_made_makes_it_once_more() {
     );
     let once = session.join("once.sh");
     std::fs::write(&once, script).unwrap();
-    let file = refunds.join("kinegraph.toml");
-    let text = std::fs::read_to_string(&file).unwrap();
     let command = json!(["/bin/sh", once]);
-    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+    add_worker(&refunds, &command);
 
     let words = [&["refunds"][..], &DEVELOPMENT].concat();
     let developing = Developing::start(&session, &words);

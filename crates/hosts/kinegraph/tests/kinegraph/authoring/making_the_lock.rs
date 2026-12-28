@@ -8,14 +8,13 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::developing::{Developing, Workers, placed, project};
+use crate::ran::add_worker;
 use crate::running::{DEVELOPMENT, PATIENCE, within};
 
 /// Returns the project `refunds` of the test `name`, whose second worker's program is `command`.
 fn with_second(name: &str, command: &Value) -> PathBuf {
     let refunds = project(name, Workers::Refunds);
-    let file = refunds.join("kinegraph.toml");
-    let text = std::fs::read_to_string(&file).unwrap();
-    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+    add_worker(&refunds, command);
     refunds
 }
 
