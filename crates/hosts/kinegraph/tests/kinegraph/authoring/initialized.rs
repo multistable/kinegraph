@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `init`, run as an author runs it: its line and its next action, run as it is written; the refusal of its words in their order; and law W1, a project that it writes passing as it stands, once for each language (project §3, §8).
+//! `init`, run as an author runs it: its line and its next actions, each run as it is written, the second also on a machine without the language's tools; the refusal of its words in their order; and law W1, a project that it writes passing as it stands, once for each language (project §3, §8).
 //!
 //! A case of W1 runs `init`, then starts the project's own worker's program with `--manifests`, in the project's folder and within a time of the case's own, and holds that what it prints is the lock file that `init` wrote: that proves the lock file that the build holds, and builds the program before any leaf starts it, so that no leaf spends its own time on a first build. Then `check`, `test` and `kinds lock --check` are each given the project's folder; then `dev` is started by `init`'s next action as it is written, and the run that its `ready`'s `start` starts is read, by [`developed`](crate::developed::developed), as in the first session. The language's tools take the program's own build of the library at the program's version, as [`libraries`](crate::libraries) gives it: Python from a wheel built once in the run, in a folder that uv is told of, and a cache of the case's own, since uv caches a wheel of that folder by its name and every build of this tree gives one name; Rust patched in from this checkout by a cargo configuration above the project, offline. Neither case is skipped: where a tool is missing, it fails and says what to run.
 //!
@@ -14,7 +14,9 @@ use serde_json::{Value, json};
 
 use crate::developed::developed;
 use crate::libraries::{Wheel, checkout, patched, succeeded, variables, wheel, with_uv};
+use crate::logged::logged;
 use crate::ran::{ended_within, ran};
+use crate::running::PATIENCE;
 use crate::shared::folder;
 
 /// How long a case gives the project's worker's program to build and give its manifests.
@@ -80,6 +82,77 @@ fn the_next_actions_of_init_name_its_folder_and_the_first_runs_as_it_is_written(
             &json!({"passed": 1})
         )
     );
+}
+
+/// `init`'s second next action, run as it is written on a machine without uv, refuses `dev` before it begins as `kinds lock` would be refused, with the fix that the refusal gives (project §5, §7).
+///
+/// Scenario: from an empty folder, `init refunds` is run; then its second next action is run by `sh`, from that folder, with the program's own folder alone on `PATH`, which holds no uv, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses.
+///
+/// Expected behavior:
+/// - `dev` writes one line, `ok` `false`, of `kinegraph dev`: `manifests_not_given`, its code `invalid_input`, answered by the `caller`, with a fix; its details are the worker's program's words, `--manifests` last, and `why` `not_started`, and neither `said` nor `said_count`;
+/// - it exits 6, and its standard error is its log alone.
+#[test]
+fn the_dev_of_init_on_a_machine_without_uv_is_refused_as_manifests_not_given() {
+    let started = folder("tdoioamwu");
+    let (line, exit) = ran(&["init", "refunds"], &started, &[]);
+    assert_eq!(exit, Some(0), "{line}");
+    let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
+
+    let written = dev(&line);
+    let child = Command::new("/bin/sh")
+        .args(["-c", &format!("exec {written}")])
+        .env_clear()
+        .env("PATH", program)
+        .env("KINEGRAPH_LISTEN", "127.0.0.1:0")
+        .current_dir(&started)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let ended = ended_within(child, PATIENCE, written);
+
+    let out = String::from_utf8(ended.stdout).unwrap();
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 1, "{out}");
+    let refused: Value = serde_json::from_str(lines[0]).unwrap();
+    let error = &refused["error"];
+    assert_eq!(
+        (
+            &refused["ok"],
+            &refused["command"],
+            &error["reason"],
+            &error["code"],
+            &error["answers"],
+            refused["fix"].is_string()
+        ),
+        (
+            &json!(false),
+            &json!("kinegraph dev"),
+            &json!("manifests_not_given"),
+            &json!("invalid_input"),
+            &json!("caller"),
+            true
+        ),
+        "{refused}"
+    );
+    let details = &error["details"];
+    assert_eq!(
+        (
+            &details["command"],
+            &details["why"],
+            details.get("said"),
+            details.get("said_count")
+        ),
+        (
+            &json!(["uv", "run", "worker.py", "--manifests"]),
+            &json!("not_started"),
+            None,
+            None
+        ),
+        "{refused}"
+    );
+    assert_eq!(ended.status.code(), Some(6), "{refused}");
+    logged(&ended.stderr);
 }
 
 /// The words of `init` are judged in their order: the second switch is refused where it comes before a name that does not fit, and the name where it comes first; and nothing is written.
