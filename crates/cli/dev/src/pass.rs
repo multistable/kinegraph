@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A pass of the four (project §5): which of them a change asks for, and each step, in its order.
 //!
-//! A change is judged by how the files stand beside how they stood when `dev` began its latest making of the lock file, or its latest check where it made none. Where every changed file is a document, the lock file is the one beside which `dev` last started the workers' programs, and it has answered no change to another file since, it checks and deploys alone; otherwise it does all four, and it has answered a change to another file until it next starts the workers' programs. Where a change came while it made the lock file, it makes it once more, and that making alone counts; a change that comes later in a pass is answered once the pass is through.
+//! A change is judged by how the files stand beside how they stood when `dev` began its latest making of the lock file, or its latest check where it made none. Where every changed file is a document, the lock file is the one beside which `dev` last started the workers' programs, and it has answered no change to another file since, it checks and deploys alone; otherwise it does all four, and it has answered a change to another file until it next starts the workers' programs. Where a change came while it made the lock file, it makes it once more, and that making alone counts; a change that comes later in a pass is answered once the pass is through. Once the programs that ran have ended, it looks at the folder once more before it deploys, and ends where the folder is no longer there. A look that cannot read the folder judges no change, and how the files stood is kept; the first keeps nothing, since nothing is known of how they stood, and the first pass begins all the same.
 //!
 //! Of the first pass, before `ready`, a refusal is `dev`'s own, and it does not begin; it asks for no plan, since no program runs. After a change, a refusal is an event, `checked` or `refused`, and nothing that is live changes: the programs that ran go on, but where a plan that was no refusal had `dev` end them, and they are started again.
 
@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use cli_client::Met;
 use cli_graphs::CheckedFolder;
-use output::{Context as Calls, ProgramRefusal, ReloadedEvent};
+use output::{Context as Calls, NoFile, ProgramRefusal, ReloadedEvent};
 use serde_json::{Map, Value};
 use tokio::task::{JoinError, spawn_blocking};
 
@@ -20,14 +20,16 @@ use std::task::{Context, Poll};
 
 use crate::programs::GRACE;
 use crate::ready::readied;
-use crate::record::is_document;
-use crate::served::{Again, Call, Dev, Ended, Pass, Refusal, Server, Step, Tell};
+use crate::record::{NoLook, Record, is_document, record};
+use crate::served::{Again, Call, Dev, Ended, Pass, Refusal, Server, Step, Tell, Told};
 
 impl<S: Server, T: Tell> Dev<'_, S, T> {
-    /// Begins the first pass: all four, from how the files stand now.
+    /// Begins the first pass: all four, from how the files stand now. Where this first look cannot read the folder, the pass begins knowing nothing of how the files stood, so that the first look that reads the folder finds every file new: where that is the look after the making, the lock file is made once more, and where it is a later look, one more pass is made.
     pub(crate) fn begin(&mut self) {
-        let Some(now) = self.looked() else {
-            return;
+        let now = match self.looked() {
+            Ok(now) => now,
+            Err(NoLook::Gone) => return,
+            Err(NoLook::NotRead(_)) => Record::default(),
         };
         self.baseline = now;
         self.pass = Pass {
@@ -84,6 +86,9 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
                     self.step = Step::Ending;
                     return false;
                 }
+                if let Err(NoLook::Gone) = self.looked() {
+                    return true;
+                }
                 let body = self.pass.body.take().unwrap_or_default();
                 self.step = Step::Deploying {
                     call: self.call("deploy", body),
@@ -102,7 +107,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
 
     /// Judges how the files stand beside how they stood, and begins the pass that a change asks for, where one came.
     fn judge(&mut self) {
-        let Some(now) = self.looked() else {
+        let Ok(now) = self.looked() else {
             return;
         };
         let changed = self.baseline.changed(&now);
@@ -142,13 +147,14 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         given: Result<Result<cli_graphs::Made, ProgramRefusal>, JoinError>,
         again: Again,
     ) {
-        let Some(now) = self.looked() else {
-            return;
-        };
-        if again == Again::First && !self.baseline.changed(&now).is_empty() {
-            self.baseline = now;
-            self.make(Again::Once);
-            return;
+        match self.looked() {
+            Ok(now) if again == Again::First && !self.baseline.changed(&now).is_empty() => {
+                self.baseline = now;
+                self.make(Again::Once);
+                return;
+            }
+            Ok(_) | Err(NoLook::NotRead(_)) => {}
+            Err(NoLook::Gone) => return,
         }
         match given {
             Ok(Ok(made)) => {
@@ -279,7 +285,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
                 Met::Problem(problem) => Ended::NotBegun(Refusal::Problem(problem)),
                 Met::Unnamed(unnamed) => Ended::Failed(unnamed.to_string()),
             };
-            return self.finish(finish, crate::served::Told::Now);
+            return self.finish(finish, Told::Now);
         }
         let refused = self.making.refused(&met);
         unnamed(&met);
@@ -296,7 +302,7 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         };
         let said = format!("a step of dev was lost: {how}");
         if self.pass.first {
-            return self.finish(Ended::Failed(said), crate::served::Told::Now);
+            return self.finish(Ended::Failed(said), Told::Now);
         }
         log::error!("{said}");
         self.through();
@@ -314,6 +320,30 @@ impl<S: Server, T: Tell> Dev<'_, S, T> {
         self.step = Step::Idle;
         self.pass = Pass::default();
         self.woken = true;
+    }
+
+    /// Ends as it does when it is told to, with `no_file` of the folder, which is no longer there; or, before it began, is refused so.
+    fn gone(&mut self) {
+        let refusal = ProgramRefusal::NoFile(NoFile {
+            path: cli_runtime::cut_path(&self.folder),
+        });
+        let finish = if self.begun {
+            Ended::End(Err(refusal))
+        } else {
+            Ended::NotBegun(Refusal::Program(refusal))
+        };
+        self.finish(finish, Told::Draining);
+    }
+
+    /// Returns how the files under the folder stand; or why this look gives none: where the folder is no longer there, `dev` ends; where it was not read, that is said in `dev`'s log at `warn`, by the kind of the system's error alone, and the caller judges no change by this look and keeps how the files stood.
+    fn looked(&mut self) -> Result<Record, NoLook> {
+        let looked = record(&self.folder, &self.kept);
+        match looked {
+            Ok(_) => {}
+            Err(NoLook::Gone) => self.gone(),
+            Err(NoLook::NotRead(kind)) => log::warn!("cannot read the project's folder: {kind}"),
+        }
+        looked
     }
 
     /// Returns the call `name` of releases, with `body`, of `dev`'s server.

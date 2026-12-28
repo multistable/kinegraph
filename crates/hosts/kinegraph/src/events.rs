@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The writer of a server's events, on a thread of its own, so that what the server serves never waits on its standard output (command line §1).
 //!
-//! The thread takes one event at a time, and no event waits for it: `ready` is handed to it before the server serves, and a `heartbeat` that it cannot take at once, since it is still writing the event before, is not written, so that none waits behind another. Once the system refuses a write, as it does once standard output's reader has gone, the thread writes no event more, and the server says so once, by the kind of the system's error, at its next beat or as it ends, through what it is handed to say it with: the program's log, at `warn`. `end` is the last event: the thread writes it once it has written what it took, whatever it was doing when the server was told to end, and the program waits for that no longer than [`ENDING`], so that a write held by a full pipe holds the exit no longer, since the exit is the authority (command line §1 item 5).
+//! The thread takes one event at a time, and no event waits for it: `ready` is handed to it before the server serves, and a `heartbeat` that it cannot take at once, since it is still writing the event before, is not written, so that none waits behind another. Once the system refuses a write, as it does once standard output's reader has gone, the thread writes no event more, and the server says so once, by the kind of the system's error, at its next beat or as it ends, through what it is handed to say it with: the program's log, at `warn`. `end` is the last event: the thread writes it once it has written what it took, whatever it was doing when the server was told to end, and the program waits for that no longer than [`ENDING`], so that a write held by a full pipe holds the exit no longer, since the exit is the authority (command line §1 item 5). Where `dev` ends with a fault that no reason names, the writer is closed with no `end`, and waited for as long, so that what it took is written before the fault is said.
 
 use std::io::Write;
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
@@ -70,14 +70,19 @@ impl Teller {
     ///
     /// Under `dev`, this wait is the second of two, which run one after the other: `dev` has already waited as it ended, for no longer than this, for the writer to take what its queue still held.
     pub(crate) fn end(self, end: Event, say: impl FnMut(&str)) {
+        let _handed = self.last.try_send(end);
+        self.close(say);
+    }
+
+    /// Closes the writer, which writes what it took and then the `end` that it was handed, where it was handed one, and no other; waits no longer than [`ENDING`] for that, and says by `say` what the writer said went wrong.
+    pub(crate) fn close(self, say: impl FnMut(&str)) {
         let Self {
             events,
             last,
             said: told,
             ended,
         } = self;
-        let _handed = last.try_send(end);
-        drop(events);
+        drop((events, last));
         let _ended = ended.recv_timeout(ENDING);
         said(&told, say);
     }
