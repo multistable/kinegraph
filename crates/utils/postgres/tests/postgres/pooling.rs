@@ -9,15 +9,15 @@ use kinegraph_postgres::{Fault, Pool, Statement, Type};
 use crate::place::{database, plain, process, row, run, said_to};
 
 /// How long the takes of `a_take_past_the_pool_s_count_waits_its_time_and_is_refused` wait.
-const WAIT: Duration = Duration::from_millis(300);
+const WAIT: Duration = Duration::from_secs(2);
 
 /// A take past the pool's count waits its time for a connection, and is then refused; the connection, once given back, is taken again.
 ///
-/// Scenario: a pool of one connection, whose takes wait 300 milliseconds, takes it and holds it; a second take is made, bounded by ten seconds of the test's own; the first is given back, and a third take is made.
+/// Scenario: a pool of one connection, whose takes wait two seconds, takes it and holds it; a second take is made, bounded by ten seconds of the test's own; the first is given back, and a third take is made.
 ///
 /// Expected behavior:
 /// - the second take ends within the test's bound, `Waited`;
-/// - it waited at least 300 milliseconds;
+/// - it waited at least two seconds;
 /// - the third is the connection that the first held, served by the same process of the database.
 #[test]
 fn a_take_past_the_pool_s_count_waits_its_time_and_is_refused() {

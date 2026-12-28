@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the crate that names Postgres's library, over the database that `KINEGRAPH_TEST_POSTGRES_URL` names, each in a schema of its own, and over a listener of their own that stands where a database would be: encryption, the password's file, the pool and its guards, the version and the moves, what stands where a store would be, and how a failure is sorted.
+//! The tests of the crate that names Postgres's library, over the database that `KINEGRAPH_TEST_POSTGRES_URL` names, each in a schema of its own, and over a listener of their own that stands where a database would be: encryption, the password's file, the pool and its guards, the version and the moves, what stands where a store would be, how a failure is sorted, and how a call's statements are sent.
 
 #[cfg(test)]
 mod encrypting;
@@ -17,3 +17,5 @@ mod pooling;
 mod sorting;
 #[cfg(test)]
 mod standing;
+#[cfg(test)]
+mod transactions;
