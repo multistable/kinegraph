@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The tests' Postgres: the database that `KINEGRAPH_TEST_POSTGRES_URL` names, read into a `Database` that asks for no encryption, since that database offers none, with a schema of each test's own; and what the tests run their calls on.
 //!
+//! Each test's schema is dropped as the test ends, where it passed; one that failed leaves its schema to be read.
+//!
 //! Where the variable is not set, or is empty, a test that needs the database says in one line that it was not run, naming the variable, and passes; where `GITHUB_ACTIONS` is set too, it fails, so that nothing is proven on no Postgres.
 
 use std::future::{Future, poll_fn};
 use std::io::Write as _;
 use std::num::NonZeroUsize;
+use std::ops::{Deref, DerefMut};
 use std::pin::pin;
 use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
+use std::thread;
 use std::time::Duration;
 
 use kinegraph_postgres::{
@@ -26,8 +30,51 @@ pub(crate) const PATIENT: Duration = Duration::from_secs(30);
 /// How many schemas this process has named, so that each test's is its own.
 static NAMED: AtomicU64 = AtomicU64::new(0);
 
+/// The tests' database, with a schema of the test's own, which a test may change as it reads it; the schema is dropped as it ends, where the test passed.
+pub(crate) struct Place {
+    /// The database, as the test changes it.
+    database: Database,
+    /// The database in which the schema was made, as it was made.
+    made: Database,
+}
+
+impl Deref for Place {
+    type Target = Database;
+
+    fn deref(&self) -> &Database {
+        &self.database
+    }
+}
+
+impl DerefMut for Place {
+    fn deref_mut(&mut self) -> &mut Database {
+        &mut self.database
+    }
+}
+
+impl Drop for Place {
+    /// Drops the test's schema where the test passed, and leaves it where the test failed, to be read.
+    fn drop(&mut self) {
+        if thread::panicking() {
+            return;
+        }
+        let made = &self.made;
+        run(async {
+            let pool = Pool::new(made).unwrap();
+            said_to(
+                &pool,
+                &[&format!(
+                    "DROP SCHEMA IF EXISTS {} CASCADE",
+                    made.schema.quoted()
+                )],
+            )
+            .await;
+        });
+    }
+}
+
 /// Returns the tests' database with a schema of its own, named for `word`, dropped where it is there and made again; or none where the variable is not set, as the head of this file says.
-pub(crate) fn database(word: &str) -> Option<Database> {
+pub(crate) fn database(word: &str) -> Option<Place> {
     let address = std::env::var(VARIABLE).ok().filter(|text| !text.is_empty());
     let Some(address) = address else {
         assert!(
@@ -52,7 +99,10 @@ pub(crate) fn database(word: &str) -> Option<Database> {
         )
         .await;
     });
-    Some(database)
+    Some(Place {
+        made: database.clone(),
+        database,
+    })
 }
 
 /// Writes `line` to the test's standard error, where libtest leaves it uncaptured, so that a run shows it.
