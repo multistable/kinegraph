@@ -24,6 +24,9 @@ mod describing;
 )]
 mod dev_process;
 #[cfg(test)]
+#[path = "authoring/developed.rs"]
+mod developed;
+#[cfg(test)]
 #[path = "authoring/developing.rs"]
 mod developing;
 #[cfg(test)]

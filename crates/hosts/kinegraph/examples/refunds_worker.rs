@@ -3,7 +3,7 @@
 //!
 //! Started with `--manifests` as its last argument, it writes its lock file and ends. Otherwise it is a worker, told its server, its space and its credential by its variables, until `SIGINT` or `SIGTERM`. It ends with status 0 at its stop, and with status 1 and the reason on standard error otherwise.
 //!
-//! The program's tests name it in a project file, by its path, as `tests/kinegraph/authoring/first_session.rs` says.
+//! The program's tests name it in a project file, by its path, as `tests/kinegraph/authoring/developing.rs` says.
 
 extern crate sdk as kinegraph_sdk;
 

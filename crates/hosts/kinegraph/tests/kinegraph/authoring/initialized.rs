@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `init`, run as an author runs it: its line and its next action, run as it is written; the refusal of its words in their order; and law W1, a project that it writes passing as it stands, once for each language (project §3, §8).
 //!
-//! A case of W1 runs `init`, then starts the project's own worker's program with `--manifests`, in the project's folder and within a time of the case's own, and holds that what it prints is the lock file that `init` wrote: that proves the lock file that the build holds, and builds the program before any leaf starts it, so that no leaf spends its own time on a first build. Then `check`, `test` and `kinds lock --check` are each given the project's folder; then `dev` is started by `init`'s next action as it is written, and the run that its `ready`'s `start` starts is read, as the first session's [`developed`](crate::first_session::developed) does. The language's tools take the program's own build of the library at the program's version, as [`libraries`](crate::libraries) gives it: Python from a wheel built once in the run, in a folder that uv is told of, and a cache of the case's own, since uv caches a wheel of that folder by its name and every build of this tree gives one name; Rust patched in from this checkout by a cargo configuration above the project, offline. Neither case is skipped: where a tool is missing, it fails and says what to run.
+//! A case of W1 runs `init`, then starts the project's own worker's program with `--manifests`, in the project's folder and within a time of the case's own, and holds that what it prints is the lock file that `init` wrote: that proves the lock file that the build holds, and builds the program before any leaf starts it, so that no leaf spends its own time on a first build. Then `check`, `test` and `kinds lock --check` are each given the project's folder; then `dev` is started by `init`'s next action as it is written, and the run that its `ready`'s `start` starts is read, by [`developed`](crate::developed::developed), as in the first session. The language's tools take the program's own build of the library at the program's version, as [`libraries`](crate::libraries) gives it: Python from a wheel built once in the run, in a folder that uv is told of, and a cache of the case's own, since uv caches a wheel of that folder by its name and every build of this tree gives one name; Rust patched in from this checkout by a cargo configuration above the project, offline. Neither case is skipped: where a tool is missing, it fails and says what to run.
 //!
 //! uv's own lock file, which the Python project gains as uv first runs, names the folder of wheels of this machine; that is so only of a build of the library that no release publishes, and so the case holds the installed library to the wheel by its files, and not by what that lock file says.
 
@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::first_session::developed;
+use crate::developed::developed;
 use crate::libraries::{Wheel, checkout, patched, succeeded, variables, wheel, with_uv};
 use crate::ran::{ended_within, ran};
 use crate::shared::folder;

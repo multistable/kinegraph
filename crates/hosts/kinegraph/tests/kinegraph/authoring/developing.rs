@@ -11,7 +11,6 @@ use std::sync::mpsc::{Receiver, channel};
 use serde_json::{Value, json};
 
 use crate::built::example;
-use crate::first_session::DOCUMENT;
 use crate::logged::logged;
 use crate::running::{DEVELOPMENT, PATIENCE, within};
 use crate::shared::folder;
@@ -28,6 +27,25 @@ if [ -e long.flag ]; then printf '%20000s\n' long; fi
 printf 'to out %s %s %s %s %s\n' "$KINEGRAPH_SERVER" "$KINEGRAPH_SPACE" "${KINEGRAPH_CREDENTIAL-none}" "${KINEGRAPH_CREDENTIAL_FILE-none}" "$PWD"
 printf 'to err\n' >&2
 /bin/sleep 600
+"#;
+
+/// A document of the workflow `refunds`, which [`project`] writes: a start, then a refund by the kind `refunds.refund@1`, which the example `refunds_worker` carries.
+pub(crate) const DOCUMENT: &str = r#"{
+  "kinegraph": 1,
+  "name": "refunds",
+  "description": "Refund an order.",
+  "input_schema": {
+    "type": "object",
+    "properties": {"order_id": {"type": "string"}},
+    "required": ["order_id"]
+  },
+  "nodes": [
+    {"id": "start", "kind": "on_start@1"},
+    {"id": "refund", "kind": "refunds.refund@1", "with": {"order_id": {"$expr": "input.order_id"}}}
+  ],
+  "edges": [{"from": "start", "to": "refund"}],
+  "output": {"refund_id": {"$expr": "steps.refund.output.refund_id"}}
+}
 "#;
 
 /// The end of `dev` told to end.

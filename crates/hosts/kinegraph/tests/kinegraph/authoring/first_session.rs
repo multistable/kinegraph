@@ -3,36 +3,13 @@
 //!
 //! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `init`'s next action as it is written, a run started by the `start` of its `ready`, and that run's record read, after which `dev` is told to end. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
 
-use std::ffi::OsString;
-use std::path::Path;
-use std::process::{Command, Stdio};
-
 use serde_json::{Value, json};
 
-use crate::developing::{Developing, END, alive_id};
+use crate::developed::developed;
 use crate::libraries::{Wheel, wheel, with_uv};
-use crate::ran::{ended_within, ran};
-use crate::running::{DEVELOPMENT, PATIENCE, Running};
+use crate::ran::ran;
+use crate::running::{DEVELOPMENT, Running};
 use crate::shared::folder;
-
-/// A document of the workflow `refunds`, which the tests of `dev` serve: a start, then a refund by the kind `refunds.refund@1`, which the example `refunds_worker` carries.
-pub(crate) const DOCUMENT: &str = r#"{
-  "kinegraph": 1,
-  "name": "refunds",
-  "description": "Refund an order.",
-  "input_schema": {
-    "type": "object",
-    "properties": {"order_id": {"type": "string"}},
-    "required": ["order_id"]
-  },
-  "nodes": [
-    {"id": "start", "kind": "on_start@1"},
-    {"id": "refund", "kind": "refunds.refund@1", "with": {"order_id": {"$expr": "input.order_id"}}}
-  ],
-  "edges": [{"from": "start", "to": "refund"}],
-  "output": {"refund_id": {"$expr": "steps.refund.output.refund_id"}}
-}
-"#;
 
 /// One step of the session: the words that it gives, and what its line holds.
 struct Step {
@@ -176,74 +153,6 @@ fn an_author_s_first_session() {
     );
     let dev = lines[0]["next_actions"][1]["command"].as_str().unwrap();
     developed(&session, dev, &variables);
-}
-
-/// Runs `dev` from `at` by `written`, `init`'s next action as it is written, with `variables`, the program's own folder first on their `PATH`, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses; runs its `ready`'s `start` as it is written, within [`PATIENCE`]; waits for that run with `runs wait` and reads its record with `runs read`, each within the leaf's own time; then tells `dev` to end. Holds that the run completes, greeting Ada, as the event file that `init` wrote names her, that `dev` ends well, and that no program that it started runs, by their process ids; a `dev` that a failure leaves is ended as [`Developing`] ends it.
-pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsString)]) {
-    let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
-    let mut path = program.as_os_str().to_owned();
-    for (name, value) in variables {
-        if name == "PATH" {
-            path.push(":");
-            path.push(value);
-        }
-    }
-    let path = path.into_string().unwrap();
-    let mut told: Vec<(&str, &str)> = (variables.iter())
-        .filter(|(name, _)| name != "PATH")
-        .map(|(name, value)| (name.to_str().unwrap(), value.to_str().unwrap()))
-        .collect();
-    told.extend([("PATH", path.as_str()), ("KINEGRAPH_LISTEN", "127.0.0.1:0")]);
-    let (mut developing, ready) = Developing::written(at, written, &told);
-    let Some(start) = ready["start"]["command"].as_str() else {
-        panic!("`ready` gives no start: {ready}");
-    };
-    let begun = Command::new("/bin/sh")
-        .args(["-c", start])
-        .env_clear()
-        .env("PATH", program)
-        .current_dir(at)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let begun = ended_within(begun, PATIENCE, start);
-    let begun: Value = serde_json::from_slice(&begun.stdout).unwrap();
-    let run = begun["result"]["run"].as_str().unwrap();
-    let asked = ["--server", ready["url"].as_str().unwrap(), "--space", "dev"];
-    let (waited, waited_exit) = ran(&[&["runs", "wait", run][..], &asked].concat(), at, &[]);
-    let (read, read_exit) = ran(&[&["runs", "read", run][..], &asked].concat(), at, &[]);
-    let programs = developing.programs();
-    developing.signal("TERM");
-    let (rest, errors, exit) = developing.ended();
-
-    assert_eq!(begun["result"]["verdict"], "started", "{begun}");
-    assert_eq!(
-        (&waited["result"]["run"]["status"], waited_exit),
-        (&json!("completed"), Some(0)),
-        "{waited}"
-    );
-    assert_eq!(
-        (
-            &read["result"]["run"]["status"],
-            &read["result"]["run"]["output"],
-            read_exit
-        ),
-        (
-            &json!("completed"),
-            &json!({"greeting": "Hello, Ada."}),
-            Some(0)
-        ),
-        "{read}"
-    );
-    assert_eq!(
-        (rest.last().map(String::as_str), errors, exit),
-        (Some(END), Vec::new(), Some(0)),
-        "{rest:?}"
-    );
-    assert_ne!(programs, Vec::<String>::new());
-    let running: Vec<&String> = (programs.iter()).filter(|id| alive_id(id)).collect();
-    assert_eq!(running, Vec::<&String>::new(), "of {programs:?}");
 }
 
 /// Returns the manifest of the effect `kind` at version 1, which says `description`, as a lock file lists it.
