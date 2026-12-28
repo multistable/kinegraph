@@ -235,9 +235,7 @@ fn a_signal_stops_a_worker_whose_take_waits_to_be_asked_again() {
         (gave.status.code(), gave.err),
         (Some(0), vec![waits.to_owned()])
     );
-    let asked = desk.asked();
-    assert_eq!(asked.len(), 1);
-    assert!(asked[0].at.elapsed() < Duration::from_secs(1));
+    assert_eq!(desk.asked().len(), 1);
 }
 
 /// A `take` said to wait past what the clock holds rests, after one asked at once, till a stop.

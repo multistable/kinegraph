@@ -47,7 +47,7 @@ pub(crate) fn ended_within(child: Child, limit: Duration, what: &str) -> Output 
         let _sent = sent.send(child.wait_with_output());
     });
     let Ok(ended) = received.recv_timeout(limit) else {
-        let _killed = Command::new("kill").args(["-s", "KILL", &id]).status();
+        let _killed = Command::new("/bin/kill").args(["-s", "KILL", &id]).status();
         panic!("{what} did not end within {limit:?}, and was killed");
     };
     ended.unwrap()
