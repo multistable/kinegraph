@@ -5,7 +5,6 @@ use std::collections::VecDeque;
 use std::fs;
 use std::future::{pending, poll_fn};
 use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -22,7 +21,7 @@ use tokio::time::{sleep, timeout};
 
 use super::{Again, Dev, Ended, Pass, Server, ServerEnded, Step, Tell, UNSAID};
 use crate::events::Making;
-use crate::folders::folder;
+use crate::folders::{folder, given};
 use crate::programs::{GRACE, Programs, SPACE};
 use crate::record::{Kept, Record, record};
 
@@ -196,13 +195,8 @@ async fn started(dev: &mut Dev<'_, StandIn, Taken>, id: &Path) -> Pid {
 
 /// Gives `folder` the permissions `mode`, and returns whether the system then refuses the test a list of it: it does not where the test runs as root, which no permission holds.
 fn made_unlistable(folder: &Path, mode: u32) -> bool {
-    fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
+    given(folder, mode);
     fs::read_dir(folder).is_err()
-}
-
-/// Gives `folder` back the permissions of a folder that its owner may list, so that the next run of the test can remove it.
-fn made_listable(folder: &Path) {
-    fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 /// Where its server ends with no word of how after `dev` has begun, `dev` ends the workers' programs, and then ends as a fault that no reason names: it writes no `end`, since none names what ended it.
@@ -269,7 +263,7 @@ fn a_look_that_cannot_read_the_folder_begins_no_pass() {
         let held = made_unlistable(&refunds, 0o300);
         dev.woken = true;
         let _moved = dev.poll_step(&mut Context::from_waker(Waker::noop()));
-        made_listable(&refunds);
+        given(&refunds, 0o755);
         let step = match &dev.step {
             Step::Idle => "idle",
             Step::Making {
@@ -317,7 +311,7 @@ fn a_first_look_that_cannot_read_the_folder_begins_the_first_pass_knowing_nothin
         );
         let held = made_unlistable(&refunds, 0o300);
         dev.begin();
-        made_listable(&refunds);
+        given(&refunds, 0o755);
         let making = matches!(
             dev.step,
             Step::Making {
@@ -438,7 +432,7 @@ fn a_look_that_cannot_read_the_folder_after_a_making_lets_the_making_count() {
         };
         let _held = made_unlistable(&refunds, 0o300);
         let _moved = dev.poll_step(&mut Context::from_waker(Waker::noop()));
-        made_listable(&refunds);
+        given(&refunds, 0o755);
         let told: Vec<bool> = (dev.queue.iter())
             .map(|event| matches!(event, Event::Refused(_)))
             .collect();
@@ -487,7 +481,7 @@ fn a_look_that_cannot_read_the_folder_before_a_deployment_lets_it_deploy() {
             }
         });
         let told = timeout(PATIENCE, told).await;
-        made_listable(&refunds);
+        given(&refunds, 0o755);
         told.unwrap();
     });
 
