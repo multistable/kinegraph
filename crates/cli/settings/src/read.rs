@@ -23,6 +23,9 @@ const PORT: u16 = 5463;
 /// The file of a `sqlite` store unless it is given another, read from the folder that the program was started in.
 const DATA: &str = ".kinegraph/dev.db";
 
+/// The change that the refusal of `production` says, of a leaf that serves in development alone.
+const IN_DEVELOPMENT: &str = "Leave `mode` out, or set it to `development`: `dev` serves on this machine alone, as the development identity.";
+
 /// How the server runs (settings §2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -154,6 +157,29 @@ impl Settings {
 /// assert_eq!(settings.store(), &Store::Sqlite { data });
 /// ```
 pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
+    read_serving(given, Serving::AsSettingsSay)
+}
+
+/// Reads the settings that `given` gives over their defaults, as [`read`] does, for a leaf that serves in development alone, as `dev` does (project §5): a `mode` of `production` is refused among the start's refusals, as the first setting's, and is not taken, so that the others are read as in development.
+///
+/// # Errors
+///
+/// As [`read`], with `mode` among the settings that do not pass where it says `production`.
+pub fn read_in_development(given: &Given<'_>) -> Result<Settings, NotRead> {
+    read_serving(given, Serving::InDevelopment)
+}
+
+/// What a start serves in.
+#[derive(Clone, Copy)]
+enum Serving {
+    /// The mode that its settings say, as `serve` does.
+    AsSettingsSay,
+    /// Development alone, as `dev` does.
+    InDevelopment,
+}
+
+/// Reads the settings that `given` gives over their defaults, refusing `production` where the start serves in development alone.
+fn read_serving(given: &Given<'_>, serving: Serving) -> Result<Settings, NotRead> {
     let mut refusals = Vec::new();
     let written = match given.config {
         Some(named) => written(named, given.folder, &mut refusals).map_err(NotRead::File)?,
@@ -170,6 +196,7 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
             layer: Layer::Default,
         })
     });
+    let mode = developing(mode, serving, &mut reading.refusals);
     let production = match &mode {
         Ok(Read {
             value: Mode::Production,
@@ -226,6 +253,28 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
             })
         }
         _ => Err(NotRead::Refused(refusals)),
+    }
+}
+
+/// Returns `mode`, refused, and the refusal put in `refusals`, where it says `production` and the start serves in development alone, as `serving` says.
+fn developing(
+    mode: Result<Read<Mode>, Refused>,
+    serving: Serving,
+    refusals: &mut Vec<SettingRefusal>,
+) -> Result<Read<Mode>, Refused> {
+    match (mode, serving) {
+        (
+            Ok(Read {
+                value: Mode::Production,
+                layer,
+            }),
+            Serving::InDevelopment,
+        ) => {
+            let change = IN_DEVELOPMENT.to_owned();
+            refusals.push(SettingRefusal::new(MODE.name, layer, change));
+            Err(Refused)
+        }
+        (mode, Serving::AsSettingsSay | Serving::InDevelopment) => mode,
     }
 }
 

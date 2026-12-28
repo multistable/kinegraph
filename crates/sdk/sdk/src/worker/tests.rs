@@ -5,6 +5,7 @@
 
 mod alone;
 mod answered;
+mod kept;
 mod refused;
 mod served;
 mod settled;
@@ -244,17 +245,28 @@ pub(super) fn served(
 /// The lines that the worker said, by the thread that said them.
 static SAID: Mutex<Vec<(ThreadId, String)>> = Mutex::new(Vec::new());
 
-/// The logger of the tests, which keeps each line.
+/// The logger of the tests, which keeps each line that the library says, and no record of another crate's: a record is the library's where its target is the crate, or a module of it.
 struct Kept;
 
+/// Returns whether a record of `target` is the library's own, by the crate's name as the build gives it.
+fn own(target: &str) -> bool {
+    let crate_name = env!("CARGO_CRATE_NAME");
+    target == crate_name
+        || target
+            .strip_prefix(crate_name)
+            .is_some_and(|rest| rest.starts_with("::"))
+}
+
 impl log::Log for Kept {
-    fn enabled(&self, _metadata: &log::Metadata<'_>) -> bool {
-        true
+    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+        own(metadata.target())
     }
 
     fn log(&self, record: &log::Record<'_>) {
-        (SAID.lock().unwrap_or_else(PoisonError::into_inner))
-            .push((thread::current().id(), record.args().to_string()));
+        if own(record.target()) {
+            (SAID.lock().unwrap_or_else(PoisonError::into_inner))
+                .push((thread::current().id(), record.args().to_string()));
+        }
     }
 
     fn flush(&self) {}

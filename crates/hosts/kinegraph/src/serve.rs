@@ -3,7 +3,7 @@
 //!
 //! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken. It holds the store first, then reads it (command line §5, "Why a store is refused"): it refuses a store that the other runner has served, as runs' tables say before the store is opened with the server's settings, and then, in development, makes and moves a store that is older or not there, and in production makes and moves nothing; then it writes its runner into a store that names none, and refuses the store where another server wrote the other runner there meanwhile (local §1). A store that it refuses as it holds it, or at its first reading of the version, holds what it held, its version, its tables and their rows, and stays in the journal that it was in; one that a development server moves and then refuses keeps each move that was made, since `forward` of `crates/utils/sqlite` commits each move by itself. Held, that a refused move leaves the moves before it, by `a_move_that_sqlite_refuses_is_made_not_at_all` of `crates/utils/sqlite`.
 //!
-//! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. `SIGINT`, which is what Ctrl-C sends, stops its listening at once, unless it drains already, and stops its runner at once: the server ends once both have, the local runner's task at once, and the Temporal runner's serving within its own bound, `DRAINED` of `runner-temporal`. `SIGTERM` drains it: `/readyz` fails first, while it serves on, and the Temporal runner's serving is stopped once the server stops taking connections.
+//! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. What stops it is handed to [`Listening::serve`]: `serve`'s signals, which [`Listening::signals`] takes, or what `dev` asks once it has ended its workers' programs. `SIGINT`, which is what Ctrl-C sends, stops its listening at once, unless it drains already, and stops its runner at once: the server ends once both have, the local runner's task at once, and the Temporal runner's serving within its own bound, `DRAINED` of `runner-temporal`. `SIGTERM` drains it: `/readyz` fails first, while it serves on, and the Temporal runner's serving is stopped once the server stops taking connections.
 //!
 //! It goes on with runs through the runner that its settings name, over runs' tables and releases' in the store, each through a connection of its own, a map of checked graphs, the waiters of a held `read`, and the server's clock, read from the system's time. The routes are handed the same tables, map, waiters and clock, and a clone of the runner, so that what a call writes is what the runner goes on from, and what a step, or a write of a run's record, makes wakes the call that waits for it; and one count of the requests held open, [`HELD`] at once.
 //!
@@ -22,7 +22,7 @@ use std::io::{self, ErrorKind};
 use std::net::SocketAddr;
 use std::pin::pin;
 use std::sync::Arc;
-use std::task::Poll;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use futures_util::future::join;
@@ -72,7 +72,7 @@ pub(crate) const BOUNDS: Bounds = Bounds {
 pub(crate) const HELD: usize = 500;
 
 /// How long a server stopped by `SIGTERM` serves on while `/readyz` fails, so that whoever sends it calls learns to stop. With the bound on a drain's time, a stop ends within 15 s, half of what Kubernetes gives by default.
-const SERVING_ON: Duration = Duration::from_secs(5);
+pub(crate) const SERVING_ON: Duration = Duration::from_secs(5);
 
 /// How long a server writes nothing before it writes `heartbeat` (command line §1).
 const HEARTBEAT: Duration = Duration::from_secs(15);
@@ -87,8 +87,6 @@ pub(crate) struct Listening {
     listener: TcpListener,
     /// The address that it listens on, its port the one that the system chose where it was asked for port 0.
     address: SocketAddr,
-    /// The signals that stop it: `SIGINT`, and `SIGTERM`.
-    signals: (Signal, Signal),
     /// What answers its calls.
     routes: Routes,
     /// Where it is in its run.
@@ -266,7 +264,7 @@ pub(crate) fn served(
 }
 
 impl Listening {
-    /// Listens where `settings` say, with the routes that read from `store`, takes the signals that stop the server, and makes the runner that the settings name over `store`, which goes on with its runs once the server serves.
+    /// Listens where `settings` say, with the routes that read from `store`, and makes the runner that the settings name over `store`, which goes on with its runs once the server serves.
     ///
     /// # Errors
     ///
@@ -287,17 +285,10 @@ impl Listening {
             .map_err(|NotAnAddress| Unserved::Failed(Failed::NotAnAddress))?;
         let runner = served.runner.clone();
         let routes = Routes::new(described, phases.clone(), gate(settings, address), served);
-        let signals = {
-            let _entered = runtime.enter();
-            let interrupt = signal(SignalKind::interrupt()).map_err(unrun)?;
-            let terminate = signal(SignalKind::terminate()).map_err(unrun)?;
-            (interrupt, terminate)
-        };
         Ok(Self {
             runtime,
             listener,
             address,
-            signals,
             routes,
             phases,
             going,
@@ -305,33 +296,44 @@ impl Listening {
         })
     }
 
-    /// Returns what `ready` says of the server: where it listens.
-    pub(crate) fn readied(&self) -> Readied {
-        Readied::Serve(ServeReady {
-            url: format!("http://{}", self.address),
-        })
+    /// Returns the address at which the server listens, as `ready` says it.
+    pub(crate) fn url(&self) -> String {
+        format!("http://{}", self.address)
     }
 
-    /// Serves until `SIGINT` or `SIGTERM`, or until the Temporal runner's serving ends by itself, calling `beat` after each [`HEARTBEAT`] in which it did not, and returns once it holds no connection and its runner has ended, with the runner dropped, and the local runner's task with the runtime, as the module's head says.
+    /// Returns what `serve`'s `ready` says of the server: where it listens.
+    pub(crate) fn readied(&self) -> Readied {
+        Readied::Serve(ServeReady { url: self.url() })
+    }
+
+    /// Takes the signals that stop the server, `SIGINT` and `SIGTERM`, on its runtime, so that one that comes once they are taken is not lost; and returns what stops it once one comes: at once for `SIGINT`, and draining, for [`SERVING_ON`], for `SIGTERM`.
+    ///
+    /// # Errors
+    ///
+    /// [`Unserved::Failed`] where the system does not give them.
+    pub(crate) fn signals(&self) -> Result<impl Future<Output = Stop> + use<>, Unserved> {
+        let _entered = self.runtime.enter();
+        let mut interrupt = signal(SignalKind::interrupt()).map_err(unrun)?;
+        let mut terminate = signal(SignalKind::terminate()).map_err(unrun)?;
+        Ok(poll_fn(move |context| {
+            stopped(&mut interrupt, &mut terminate, context)
+        }))
+    }
+
+    /// Serves until `stop` gives how to stop, or until the Temporal runner's serving ends by itself, calling `beat` after each [`HEARTBEAT`] in which it did not, and returns once it holds no connection and its runner has ended, with the runner dropped, and the local runner's task with the runtime, as the module's head says.
     ///
     /// # Errors
     ///
     /// `runner_refused`, with what the serving said, where the Temporal runner's serving ended by itself.
-    pub(crate) fn serve(self, beat: impl FnMut()) -> Result<(), ProgramRefusal> {
-        let (mut interrupt, mut terminate) = self.signals;
+    pub(crate) fn serve(
+        self,
+        beat: impl FnMut(),
+        stop: impl Future<Output = Stop>,
+    ) -> Result<(), ProgramRefusal> {
         let routes = Arc::new(self.routes);
         let ended = match self.going {
             Going::Local(task) => {
                 self.runtime.spawn(task.go_on());
-                let stop = poll_fn(|context| {
-                    if interrupt.poll_recv(context).is_ready() {
-                        Poll::Ready(Stop::Now)
-                    } else if terminate.poll_recv(context).is_ready() {
-                        Poll::Ready(Stop::Draining(SERVING_ON))
-                    } else {
-                        Poll::Pending
-                    }
-                });
                 let served = listen::run(self.listener, routes, BOUNDS, self.phases, stop);
                 self.runtime.block_on(beating(served, HEARTBEAT, beat));
                 Ok(())
@@ -341,13 +343,14 @@ impl Listening {
                 let (refused, terminated) = (Notify::new(), Notify::new());
                 let stop = async {
                     let mut refusal = pin!(refused.notified());
+                    let mut asked = pin!(stop);
                     poll_fn(|context| {
-                        if interrupt.poll_recv(context).is_ready() {
-                            stopping.stop();
-                            Poll::Ready(Stop::Now)
-                        } else if terminate.poll_recv(context).is_ready() {
-                            terminated.notify_one();
-                            Poll::Ready(Stop::Draining(SERVING_ON))
+                        if let Poll::Ready(asked) = asked.as_mut().poll(context) {
+                            match asked {
+                                Stop::Now => stopping.stop(),
+                                Stop::Draining(_) => terminated.notify_one(),
+                            }
+                            Poll::Ready(asked)
                         } else if refusal.as_mut().poll(context).is_ready() {
                             Poll::Ready(Stop::Now)
                         } else {
@@ -378,6 +381,21 @@ impl Listening {
         };
         drop(self.runner);
         ended
+    }
+}
+
+/// Returns how to stop, where `interrupt` or `terminate` has come: at once for `SIGINT`, and draining for `SIGTERM`.
+fn stopped(
+    interrupt: &mut Signal,
+    terminate: &mut Signal,
+    context: &mut Context<'_>,
+) -> Poll<Stop> {
+    if interrupt.poll_recv(context).is_ready() {
+        Poll::Ready(Stop::Now)
+    } else if terminate.poll_recv(context).is_ready() {
+        Poll::Ready(Stop::Draining(SERVING_ON))
+    } else {
+        Poll::Pending
     }
 }
 

@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use graphs::{Finding, Name, Rule};
 use kinegraph_cli_runtime::{print_event, ready_event, refusal_line, result_line};
 use output::{
-    DocumentRefused, Event, Layer, LeafDescription, Line, Migrated, NotPassed, NotPassedScenario,
-    ProgramRefusal, Readied, RefusedScenario, ScenarioRefused, ServeReady, SettingRefusal,
-    SettingsRefused, StoreUnreachable, written_bytes,
+    DocumentRefused, Event, Layer, Leaf, LeafDescription, Line, Migrated, NotPassed,
+    NotPassedScenario, ProgramRefusal, Readied, RefusedScenario, ScenarioRefused, ServeReady,
+    SettingRefusal, SettingsRefused, StoreUnreachable, written_bytes,
 };
 use rehearsals::{Difference, ExpectedToken, ScenarioName, Unfit};
 use serde_json::{Map, Value, json};
@@ -389,13 +389,14 @@ fn a_list_fitted_to_its_line_s_last_byte_is_held_whole() {
     );
 }
 
-/// A leaf that stays opens with its `ready`, of the line's command, written as one line.
+/// A leaf that stays opens with its `ready`, of the line's command, written as one line, which holds `untrusted` where the leaf's description states it.
 ///
-/// Scenario: `serve`'s `ready` with its address is written on a stream that takes it, and on one that refuses every write.
+/// Scenario: `serve`'s `ready` with its address is written on a stream that takes it, and on one that refuses every write; then the `ready` of the same leaf whose description states `untrusted` is made.
 ///
 /// Expected behavior:
 /// - the stream holds `ready`, the line's version, `kinegraph serve` and the address as `url`, byte for byte, with its one line feed;
-/// - on the stream that refuses, what the system said is given back, and nothing is a fault.
+/// - on the stream that refuses, what the system said is given back, and nothing is a fault;
+/// - the `ready` of the leaf that states `untrusted` holds it, before `url`.
 #[test]
 fn a_leaf_that_stays_opens_with_its_ready_of_the_line_s_command() {
     let ready = ready_event(
@@ -416,4 +417,19 @@ fn a_leaf_that_stays_opens_with_its_ready_of_the_line_s_command() {
     );
     assert!(matches!(ready, Event::Ready(_)));
     assert_eq!(refused.unwrap_err().kind(), std::io::ErrorKind::BrokenPipe);
+    let stated = LeafDescription::new(Leaf {
+        untrusted: true,
+        ..planted("serve").leaf().clone()
+    })
+    .unwrap();
+    let held = ready_event(
+        &stated,
+        Readied::Serve(ServeReady {
+            url: "http://127.0.0.1:5463".to_owned(),
+        }),
+    );
+    assert_eq!(
+        held.text().unwrap(),
+        "{\"event\":\"ready\",\"format_version\":1,\"command\":\"kinegraph serve\",\"untrusted\":true,\"url\":\"http://127.0.0.1:5463\"}\n"
+    );
 }

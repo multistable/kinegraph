@@ -53,7 +53,7 @@ The parts of `error`:
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
 | `attempts` | whole number | present where the session has met this reason for the same invocation before: how many times, this one among them (§12) |
 
-A reason answers `server` only where nothing on the caller's side clears it. Every reason of a leaf that asks no server answers `caller`: whoever gave the invocation runs what it works on.
+A reason answers `server` only where nothing on the caller's side clears it. Every reason of a leaf that asks no server answers `caller`: whoever gave the invocation runs what it works on. `dev` alone has reasons that are not so, those of the calls that it makes of the server that it starts ([project](project.md) §5), and each answers as its row says (§5).
 
 Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word, in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one; but a name (§7), a leaf's path among them, stands as its words, each as one shell word, since `describe` takes every positional word after it as a word of the name: `kinegraph describe 'store'\''s' version` asks for **store's version**. A next action is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10). No next action holds `--yes`.
 
@@ -107,7 +107,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `unconfirmed` | `usage` | `caller` | a leaf whose effect is `destructive` (§7) was not given `--yes`. Its fix says how to confirm, and no next action holds `--yes` | `would`, what it would do |
 | `no_space` | `usage` | `caller` | a leaf that asks a server about a space was given none (§6) | |
 | `credential_unusable` | `usage` | `caller` | the file that is to hold the credential cannot be read, what it or the variable holds is not UTF-8, or it is no credential: it is empty, longer than 8 KiB, or holds white space inside or a control character | `source`, which is `variable` or `file`, and `why`. Neither holds the credential |
-| `no_file` | `not_found` | `caller` | a file that the invocation names is not there; a folder that a leaf which takes a folder alone is given is not there (§8); a folder holds none of the files that `check` or `test` takes of it (§8); or a project's folder holds no project file ([project](project.md) §2) | `path`, as the system resolves it |
+| `no_file` | `not_found` | `caller` | a file that the invocation names is not there; a folder that a leaf which takes a folder alone is given is not there (§8); a folder holds none of the files that `check` or `test` takes of it (§8); a project's folder holds no project file ([project](project.md) §2); or it holds no document, where `dev` looks for one ([project](project.md) §5) | `path`, as the system resolves it |
 | `read_refused` | `refused` | `caller` | the system refuses to read a file that the invocation names | `path`, as the system resolves it, and `why` |
 | `file_unreadable` | `invalid_input` | `caller` | a file that the invocation names is not text: it is a folder, or it is not UTF-8; or it is the file that `--config` names, or a project file ([project](project.md) §2), and is not TOML | `path`, and `why`. For a file that is not TOML, also `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being TOML |
 | `settings_refused` | `invalid_input` | `caller` | a leaf that reads a server's settings is given settings that do not pass ([settings](settings.md) §4) | `count`, how many settings do not pass, and `settings`, as many as fit (§10), each with the setting's name, the layer that its value came from and the change that it needs, as settings §4 says that a refusal names them |
@@ -156,7 +156,7 @@ A leaf may have reasons of its own beside these. Its description lists every rea
 
 ## 6. A leaf that asks a server
 
-Some leaves work where they are, on files, and ask no server: `check` and `test` are two. The others make calls of the [API](api.md), and are told three things:
+Some leaves work where they are, on files, and ask no server: `check` and `test` are two. `dev` is one of them, though it makes calls: they are of the server that it starts, as the development identity ([project](project.md) §5). So `dev` is told none of the three below, its description states no permission (§7), and its lines and events hold neither `server` nor `space` (§2). The others make calls of the [API](api.md), and are told three things:
 
 | What | Option | Variable | Where neither says |
 |---|---|---|---|

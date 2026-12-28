@@ -34,18 +34,19 @@ pub use generated::{
     scenario_schema, start_schema, worker_schema,
 };
 pub use line::{
-    Checked, Code, CredentialSource, CredentialUnusable, CredentialWhy, CutChanges, CutRecord,
-    CutRun, DeployResult, DeploymentResult, DocumentRefused, End, Ended, Event, EventName,
-    FileRefused, FileUnreadable, FirstWord, Group, Heartbeat, InvalidArgument, InvalidVariable,
-    InvalidWord, KindFrom, LaterPlace, Layer, LeafItem, LeafResult, LeafTimedOut, Line, LineError,
-    LineReason, ListedKind, ListedKinds, ListenRefused, ListenWhy, Listing, LockStale, LockedKinds,
-    ManifestsNotGiven, Migrated, Named, NextAction, NoFile, NoKind, NotALine, NotGivenWhy,
-    NotPassed, NotPassedScenario, Out, PathTaken, PlanResult, ProgramReason, ProgramRefusal,
-    ProjectRefused, Ran, ReadResult, Readied, Ready, Refused, RefusedScenario, ReplyUnread,
-    RunnerRefused, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
+    Checked, CheckedEvent, Code, CredentialSource, CredentialUnusable, CredentialWhy, CutChanges,
+    CutRecord, CutRun, DeployResult, Deployed, DeployedEvent, DeploymentResult, DevReady,
+    DocumentRefused, End, Ended, Event, EventName, FileRefused, FileUnreadable, FirstWord, Group,
+    Heartbeat, InvalidArgument, InvalidVariable, InvalidWord, KindFrom, LaterPlace, Layer,
+    LeafItem, LeafResult, LeafTimedOut, Line, LineError, LineReason, ListedKind, ListedKinds,
+    ListenRefused, ListenWhy, Listing, LockStale, LockedKinds, ManifestsNotGiven, Migrated, Named,
+    NextAction, NoFile, NoKind, NotALine, NotGivenWhy, NotPassed, NotPassedScenario, Out,
+    PathTaken, PlanResult, ProgramReason, ProgramRefusal, ProjectRefused, Ran, ReadResult, Readied,
+    Ready, Refused, RefusedEvent, RefusedScenario, ReloadedEvent, ReplyUnread, RunnerRefused, Said,
+    SaidEvent, SaidStream, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
     ServerUnverified, SettingRefusal, SettingsRefused, ShownKind, Source, SpaceAsked, Tested,
     UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten,
-    Version, WrittenProject, written_bytes, written_json,
+    Version, WorkerEvent, WrittenProject, written_bytes, written_json,
 };
 pub use problem::Problem;
 pub use problem_read::{ProblemRead, REPLY_SECONDS, ReplyRead, seconds_waited};

@@ -270,6 +270,20 @@ impl Client {
         })
     }
 
+    /// Returns the client of a leaf that asks the server that it started itself, at `url`, about `space`, as `dev` does (project §5): it presents no credential, whatever the variables of the credential hold, and its place holds neither the server nor the space, since such a leaf's lines and events hold neither (command line §6).
+    ///
+    /// # Errors
+    ///
+    /// `invalid_argument` of `--server`, where `url` is not an address that a server is asked at, which a server's own address always is.
+    pub fn own(url: &str, space: Space) -> Result<Self, ProgramRefusal> {
+        Ok(Self {
+            peer: Peer::new(server_option(url)?, &HashMap::new()),
+            space,
+            credential: None,
+            place: Place::default(),
+        })
+    }
+
     /// Returns where the leaf asks: the server and the space, as its line says them.
     #[must_use]
     pub const fn place(&self) -> &Place {

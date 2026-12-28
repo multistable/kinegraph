@@ -15,3 +15,10 @@ targets = [
 ]
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
+
+# The licence policy's exceptions (`deny.toml`), each for one crate that the program links.
+[notify]
+accepted = ["CC0-1.0"]
+
+[xxhash-rust]
+accepted = ["BSL-1.0"]

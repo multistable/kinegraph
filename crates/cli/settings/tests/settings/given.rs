@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kinegraph_settings::{Given, Layer, NotRead, Settings, read};
+use kinegraph_settings::{Given, Layer, NotRead, Settings, read, read_in_development};
 
 /// The variables of a `sqlite` store whose file is not in the tests' folder, which a start makes no refusal of: a server in production is given them, since it states its store (settings §4).
 pub(crate) const SQLITE: [(&str, &str); 2] = [
@@ -84,6 +84,27 @@ pub(crate) fn read_in(
         folder,
     };
     read(&given)
+}
+
+/// Returns the settings of a start that serves in development alone, as `dev` does, given the file that `text` holds, where it holds one, with the options `options` and the variables `variables`.
+pub(crate) fn in_development(
+    text: Option<&str>,
+    options: &[(&str, &str)],
+    variables: &[(&str, &str)],
+) -> Result<Settings, NotRead> {
+    let name = text.map(|text| written(text.as_bytes()));
+    let variables = |name: &str| {
+        (variables.iter())
+            .find(|(variable, _)| *variable == name)
+            .map(|(_, value)| OsString::from(value))
+    };
+    let given = Given {
+        config: name.as_deref().map(Path::new),
+        options,
+        variables: &variables,
+        folder: &|| Some(folder()),
+    };
+    read_in_development(&given)
 }
 
 /// Returns each refusal of `read` as its setting, its layer and its change, in their order.
