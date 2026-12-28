@@ -271,7 +271,7 @@
         {
           "type": "string",
           "const": "deployed",
-          "description": "Of `dev`: a deployment is made."
+          "description": "Of `dev`: a deployment of a change is made."
         },
         {
           "type": "string",

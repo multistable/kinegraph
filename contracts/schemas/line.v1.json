@@ -248,7 +248,7 @@
           ]
         },
         {
-          "description": "`deployed`: of `dev`, a deployment is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole.",
+          "description": "`deployed`: of `dev`, a deployment of a change is made: its number and its changes, or, past an event's bound, how many there are of each and the next action that reads it whole.",
           "properties": {
             "event": {
               "const": "deployed"

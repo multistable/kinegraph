@@ -241,7 +241,8 @@ fn a_scenario_that_a_link_reaches_and_that_is_not_text_is_refused_at_its_resolve
 /// Scenario: a folder holds a document whose run completes, `a.scenario.json`, which expects it to complete, and `b.scenario.json`, which expects it to fail; `test` is given the folder.
 ///
 /// Expected behavior:
-/// - it is refused as `not_passed`, of 1 passed and 1 not, whose one scenario is `b`'s, by its file, stopped as `ended`, with the difference of `/expect/status`, `failed` expected and `completed` found.
+/// - it is refused as `not_passed`, of 1 passed and 1 not, whose one scenario is `b`'s, by its file, stopped as `ended`, with the difference of `/expect/status`, `failed` expected and `completed` found;
+/// - its fix says to mend the document or the scenario, and, where a node's output differs, to give the node a stand-in or to change its kind's example and lock again.
 #[test]
 fn a_scenario_that_does_not_pass_is_not_passed_with_its_differences() {
     let folder = folder("astdnpinpwid");
@@ -267,6 +268,10 @@ fn a_scenario_that_does_not_pass_is_not_passed_with_its_differences() {
             "scenario": "b",
             "differences": [{"at": "/expect/status", "expected": "failed", "found": "completed"}],
         }]})
+    );
+    assert_eq!(
+        refused.reason().fix(),
+        "Read each scenario's differences, and mend the document or the scenario that is wrong; where a node's output is what differs, give the node a stand-in in the scenario, or change the example in its kind's code and write the lock file again with `kinds lock`."
     );
 }
 

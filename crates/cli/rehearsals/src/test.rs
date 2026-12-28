@@ -154,7 +154,7 @@ pub(crate) fn described() -> Fields {
     Fields {
         path: PATH.to_owned(),
         description:
-            "Rehearse each scenario that it is given, where it is, against the document that it names."
+            "Rehearse each scenario that it is given, where it is, against the document that it names, and run no worker's code: an effect or a process given no stand-in gets its kind's first example."
                 .to_owned(),
         template: format!("{PROGRAM} {PATH} [<path>...]"),
         parameters: parameters.as_object().cloned().unwrap_or_default(),

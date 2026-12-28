@@ -63,7 +63,7 @@ pub fn described(options: &[&str]) -> Fields {
         .chain(ANSWERED.into_iter().map(LeafError::Server));
     Fields {
         path: PATH.to_owned(),
-        description: "Serve a project on this machine, and bring the server to what the folder states when a file of it changes.".to_owned(),
+        description: "Serve a project on this machine, write `ready` once the folder is deployed and its workers' programs are started, and bring the server to what the folder states when a file of it changes.".to_owned(),
         template: format!("{PROGRAM} {PATH} [<folder>]{written}"),
         parameters: parameters.as_object().cloned().unwrap_or_default(),
         examples: vec![format!("{PROGRAM} {PATH}"), format!("{PROGRAM} {PATH} refunds")],
