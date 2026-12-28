@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! That the examples of the tree are one walk, the first session's: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, with an event that the workflow takes, given as a file only as `@refunds/event.json`, the event file that `init refunds` writes.
+//! That the examples of the tree are one walk, the first session's: each kind that an example names is the kind that `init refunds` writes, each folder or path that an example gives a leaf, `init`'s name among them, is the folder that it writes, or a file in it, and each example of `runs start` starts that folder's workflow, `refunds`, and gives `--event`, as a file only as `@refunds/event.json`, the event file that `init refunds` writes.
 
 use super::{commands, line};
 

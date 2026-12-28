@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-rehearsals"
-description = "The leaves of rehearsals, which ask no server: `test`, which takes each scenario of the files and folders that it is given, holds it to the document that it names, checked beside the lock file of the document's own folder, rehearses each that fits, with its description, and gives how many passed, with `dev` of the folder that its one path names, or that it was started in, where that folder is a project, or the scenarios that do not fit or do not pass."
+description = "The leaves of rehearsals, which ask no server: `test`, which takes each scenario of the files and folders that it is given, holds it to the document that it names, checked beside the lock file of the document's own folder, rehearses each that fits, with its description, and gives how many passed, with `dev` of the folder that its one path names, or, given no path, that it was started in, where that folder is a project, or the scenarios that do not fit or do not pass."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
