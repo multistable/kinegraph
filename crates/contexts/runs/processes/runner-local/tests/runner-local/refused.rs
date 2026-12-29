@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the task does where the store refuses a write of a run or does not serve a call: a step refused as not the next or as made from another record is made again from what the store holds, one refused because the run ended drops the run, a hand-out that is refused is left out of the reply, and a call that the store does not serve is made again when the task next wakes, at most a minute later.
+//! What the task does where the store refuses a write of a run or does not serve a call: a step refused as not the next or as made from another record is made again from what the store holds, one refused because the run ended drops the run, a hand-out that is refused is left out of the reply, and a call that the store does not serve is made again at most a minute later.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -99,7 +99,7 @@ fn a_hand_out_that_the_store_refuses_is_left_out_of_the_reply() {
     }
 }
 
-/// A read or a write that the store does not serve is made again when the task next wakes, at most a minute later.
+/// A read or a write that the store does not serve is made again at most a minute later.
 ///
 /// Scenario: a run of the two waits is started, which sets its timers 30 and 60 seconds on, and the clock is moved to the first, and then to when the task next wakes; the store does not serve, once each: the run's first step; the read of the timers that came; and the first timer's firing. Then a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, whose first step the store did not serve, and a second server that starts over the store, which does not serve, once each: its read of the live runs; its read of the run's record; and its read of the deployments, at every call, after which a third server starts over the store with them served. Then two such runs, the second started 30 seconds after the first, the store not serving the first step of each.
 ///
