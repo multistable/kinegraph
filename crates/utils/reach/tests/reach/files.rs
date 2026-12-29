@@ -58,8 +58,8 @@ fn a_path_names_a_file_that_is_read_nothing_or_what_is_no_file() {
 /// - the path is unreadable as what is not a file, and not by what the system says of opening it.
 #[test]
 fn a_socket_is_not_a_file_whatever_the_system_says_of_opening_it() {
-    // The system bounds a socket's path near 100 bytes, so its name is short.
-    let socket = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("s{}", std::process::id()));
+    // The system bounds a socket's path near 100 bytes, which the build's folder, as deep as the checkout, may pass.
+    let socket = std::env::temp_dir().join(format!("kinegraph-reach-{}", std::process::id()));
     let _listener = UnixListener::bind(&socket).unwrap();
 
     let why = unreadable(&socket);
