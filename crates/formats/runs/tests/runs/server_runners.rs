@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A server's runner against settings §2: the two words that `runner.kind` takes, each read back as its runner, and no other.
+//! A server's runner against settings §2: the two words that `runner.kind` takes, each read back as its runner, and no other; and a queue's name, as `runner.temporal.queues` gives one.
 
-use kinegraph_runs::ServerRunner;
+use kinegraph_runs::{ServerRunner, is_queue};
 
 /// Each server's runner is named by the word that settings §2 gives it, and that word reads back as that runner; any other text reads as none.
 ///
@@ -19,5 +19,22 @@ fn each_runner_s_name_reads_back_as_it_and_another_word_as_none() {
     assert_eq!(names.map(ServerRunner::named), ServerRunner::ALL.map(Some));
     for word in ["rehearsal", "Local", "temporal ", ""] {
         assert_eq!(ServerRunner::named(word), None, "{word:?}");
+    }
+}
+
+/// A queue's name is a text of one character or more that holds no `{` or `}` but in `{space}`, which stands for the job's space (settings §2).
+///
+/// Scenario: texts of each form are asked: with no brace, with `{space}` alone, beside other text and twice; then the empty text, and texts with another name in braces, one brace alone, `{space}` with a space in it, and a brace on each side of `{space}`.
+///
+/// Expected behavior:
+/// - each of the first four is a queue's name;
+/// - none of the others is.
+#[test]
+fn a_queue_s_name_holds_a_brace_in_the_mark_of_the_space_alone() {
+    for name in ["shop", "{space}", "shop-{space}.jobs", "{space}{space}"] {
+        assert!(is_queue(name), "{name:?}");
+    }
+    for name in ["", "{run}", "shop{", "}shop", "{ space}", "{{space}}"] {
+        assert!(!is_queue(name), "{name:?}");
     }
 }

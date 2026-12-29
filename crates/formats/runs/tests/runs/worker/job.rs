@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The job that a worker is handed for an attempt, as `Job::handed_out` makes it (worker §2, §5).
+//! The job that a worker is handed for an attempt, as `Job::handed_out` makes it (worker §2, §5), and how a line of a log names its attempt (security §4).
 
 use std::num::NonZeroU32;
 
 use access::Space;
 use graphs::{KindName, KindVersion, Name};
-use kinegraph_runs::{Attempt, AttemptKey, Instant, Job, JobKey, RunId, SecretRead, Tag, Work};
+use kinegraph_runs::{
+    Attempt, AttemptKey, Instant, Job, JobKey, RunId, SecretRead, Tag, Work, named,
+};
 use pointer::Pointer;
 use serde_json::json;
+
+use super::values::full_job;
 
 /// A job handed out holds its attempt's every member, with no connection.
 ///
@@ -71,4 +75,20 @@ fn a_job_handed_out_holds_its_attempt_s_every_member_with_no_connection() {
     assert_eq!(secrets, attempt.secrets);
     assert_eq!(handed_deadline, deadline);
     assert_eq!(handed_trace, trace);
+}
+
+/// A line of a log names an attempt by its run, its node and its tag's SHA-256, and by nothing else of the job.
+///
+/// Scenario: the job of an attempt at the node `refund` of the run `run-1`, whose tag is `[]`, with a connection and a secret read, is named.
+///
+/// Expected behavior:
+/// - the name is the run, the node and the SHA-256 of `[]`, whole: it holds neither the tag, nor the job's key, which holds the tag, nor the configuration, the connection or the secret's name.
+#[test]
+fn a_line_names_an_attempt_by_its_run_its_node_and_its_tag_s_sha_256_alone() {
+    let job = full_job("shop".parse().unwrap());
+
+    assert_eq!(
+        named(&job),
+        "run `run-1`, node `refund`, tag 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    );
 }

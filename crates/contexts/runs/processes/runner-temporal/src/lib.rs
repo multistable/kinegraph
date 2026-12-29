@@ -13,7 +13,7 @@
 //!
 //! **What is read of an activity's outcome** ([`read()`]). A completed activity's result, and an application failure's type, message, one detail, whether it is not to be tried again and its delay before a next try, are what the worker gave, which the machine judges. A worker names to Temporal's library one type for each kind and version that it carries, and the library fails at once a job of any other type that reaches it, as an application failure of the type `NotFoundError`, which is no error type: such a failure, read by its type alone, is `attempt.no_worker`, the failure that the engine makes where no worker that carries the kind and version was handed the attempt. A limit that ran out is the failure that the engine makes of an attempt past it, as the published language of runs writes it once ([`Timeout::failure`], [`runs::LimitFailure`]): `SCHEDULE_TO_START` as `attempt.no_worker`, `START_TO_CLOSE` as `attempt.timed_out`, and `HEARTBEAT` as `attempt.lost`. What cannot be read as a value or as a failure is [`Unread`], with its case, and the attempt is then failed as the engine fails it ([`taken`]): a result as `result.violated` and a failure as `failure.violated`, with the violation that says what was not read.
 //!
-//! **A value** crosses Temporal as one JSON text encoded as [`JSON_PLAIN`] ([`Encoded`]): written in its canonical form ([`encoded()`]), handed to Temporal as one payload of a raw value ([`raw()`]), and read as one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10) ([`value_of`]).
+//! **A value** crosses Temporal as one JSON text encoded as [`runs::JSON_PLAIN`] ([`Encoded`]): written in its canonical form ([`encoded()`]), handed to Temporal as one payload of a raw value ([`raw()`]), and read as one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10) ([`value_of`]).
 
 mod begun;
 mod crossing;
@@ -40,7 +40,7 @@ pub use server::{RECORD_WRITE, START_READ};
 pub use serving::runner::TemporalRunner;
 pub use serving::worker::{ServerWorker, StepTold, Stopped, WorkerRefused};
 pub use serving::{NotAnAddress, Serving, Stop};
-pub use values::{Encoded, JSON_PLAIN, Unread, encoded, one_value, value_of};
+pub use values::{Encoded, Unread, encoded, one_value, value_of};
 
 /// The longest wait before Temporal tries an activity of the server's own again, the wait doubling from a second at each try: a reading of a start, with its revision's graph, or a write of the record that the store, or what keeps the deployments, did not serve.
 pub const TRIED_AGAIN: Duration = Duration::from_mins(1);

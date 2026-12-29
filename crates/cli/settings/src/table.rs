@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The settings that a start reads, each with its name, its variable and its option (settings §2).
+//! The settings that a start reads, each with its name, its variable and its option (settings §2). The variable of `runner.kind`, and the five by which a worker is told Temporal too (worker §5), are named once, by `runs`.
+
+use runs::{
+    RUNNER_KIND_VARIABLE, TEMPORAL_ADDRESS_VARIABLE, TEMPORAL_API_KEY_FILE_VARIABLE,
+    TEMPORAL_CA_VARIABLE, TEMPORAL_NAMESPACE_VARIABLE, TEMPORAL_TLS_VARIABLE,
+};
 
 /// One setting: its name, and where beside the file it may be given.
 #[derive(Debug, PartialEq, Eq)]
@@ -50,42 +55,42 @@ pub(crate) const STORE_DATA: Setting = Setting {
 /// `runner.kind`: which runner serves the server's runs.
 pub(crate) const RUNNER_KIND: Setting = Setting {
     name: "runner.kind",
-    variable: Some("KINEGRAPH_RUNNER_KIND"),
+    variable: Some(RUNNER_KIND_VARIABLE),
     option: None,
 };
 
 /// `runner.temporal.address`: where Temporal is reached.
 pub(crate) const RUNNER_ADDRESS: Setting = Setting {
     name: "runner.temporal.address",
-    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_ADDRESS"),
+    variable: Some(TEMPORAL_ADDRESS_VARIABLE),
     option: None,
 };
 
 /// `runner.temporal.namespace`: the Temporal namespace that the server works in.
 pub(crate) const RUNNER_NAMESPACE: Setting = Setting {
     name: "runner.temporal.namespace",
-    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE"),
+    variable: Some(TEMPORAL_NAMESPACE_VARIABLE),
     option: None,
 };
 
 /// `runner.temporal.tls`: whether the server speaks TLS to Temporal.
 pub(crate) const RUNNER_TLS: Setting = Setting {
     name: "runner.temporal.tls",
-    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_TLS"),
+    variable: Some(TEMPORAL_TLS_VARIABLE),
     option: None,
 };
 
 /// `runner.temporal.ca`: the certificates against which Temporal's is verified.
 pub(crate) const RUNNER_CA: Setting = Setting {
     name: "runner.temporal.ca",
-    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_CA"),
+    variable: Some(TEMPORAL_CA_VARIABLE),
     option: None,
 };
 
 /// `runner.temporal.api_key_file`: the file that holds the API key that proves the server to Temporal.
 pub(crate) const RUNNER_API_KEY_FILE: Setting = Setting {
     name: "runner.temporal.api_key_file",
-    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE"),
+    variable: Some(TEMPORAL_API_KEY_FILE_VARIABLE),
     option: None,
 };
 

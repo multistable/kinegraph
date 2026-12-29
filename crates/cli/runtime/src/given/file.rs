@@ -5,10 +5,12 @@
 
 use std::fs::File;
 use std::io::{ErrorKind, Read};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use number::counted;
 use output::{FileRefused, FileUnreadable, NoFile};
+/// Exported again for the row's leaves, which read each path that the caller names by it.
+pub use reach::resolved;
 
 use super::cut_path;
 
@@ -21,15 +23,6 @@ pub enum NotText {
     ReadRefused(FileRefused),
     /// It is no text, since it is a folder or is not UTF-8, or, read as TOML, it is no TOML: `file_unreadable`.
     Unreadable(FileUnreadable),
-}
-
-/// Returns the file that `named` names: itself where it is absolute, and otherwise read from the folder that `folder` gives, which is asked for only then; none where that folder cannot be read.
-#[must_use]
-pub fn resolved(named: &Path, folder: &dyn Fn() -> Option<PathBuf>) -> Option<PathBuf> {
-    if named.is_absolute() {
-        return Some(named.to_owned());
-    }
-    folder().map(|folder| folder.join(named))
 }
 
 /// Returns the text that the file at `path` holds.

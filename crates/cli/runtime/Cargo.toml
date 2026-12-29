@@ -17,10 +17,12 @@ workspace = true
 # `serde_json` the arguments that the reader gives a leaf, and `number` writes a
 # word's index, and the line and the column of a file that is no TOML, as a published
 # count is written. `toml` reads the file that `--config` names and a project file, its
-# keys in the order they are written.
+# keys in the order they are written. `reach` reads a relative path from the folder that the
+# program was started in.
 [dependencies]
 number.workspace = true
 output.workspace = true
+reach.workspace = true
 serde_json.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 

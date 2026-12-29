@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 use access::{ConnectionName, SecretName, Space};
 use graphs::{KindName, KindVersion, Name};
 
-use crate::{Attempt, Instant, JobKey, RunId, Tag};
+use crate::{Attempt, Instant, JobKey, RunId, Tag, hashed};
 
 /// One attempt at a job, as a worker is handed it (worker §2).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,6 +53,24 @@ pub struct Job {
 #[must_use]
 pub fn trace_of(trace_id: NonZeroU128, parent_id: NonZeroU64) -> String {
     format!("00-{trace_id:032x}-{parent_id:016x}-00")
+}
+
+/// Returns how a line of a log names the attempt that `job` is for: its run, its node and its tag's SHA-256 (security §4), as [`hashed`] writes it.
+///
+/// A job's key holds its tag, and a tag may hold an id from outside the run, so no line writes either as it is, nor anything else of the job.
+#[must_use]
+pub fn named(job: &Job) -> String {
+    let Work::Effect {
+        kind: _,
+        version: _,
+        run,
+        node,
+        tag,
+        config: _,
+        connection: _,
+        secrets: _,
+    } = &job.work;
+    format!("run `{}`, node `{}`, tag {}", run.0, node.0, hashed(&tag.0))
 }
 
 /// The work that an attempt is for.

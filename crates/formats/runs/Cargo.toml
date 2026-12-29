@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runs"
-description = "The published language of runs: what a worker and the engine say in the worker's three calls, a failure, the violation that describes a value that does not pass or a configuration that its kind's own type refuses in a worker, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, why a start is refused, a client's calls `start` and `read`, and a server's runner by its word, what its settings say of the Temporal runner and the mark of a job's space in a queue's name."
+description = "The published language of runs: what a worker and the engine say in the worker's three calls, a failure, the violation that describes a value that does not pass or a configuration that its kind's own type refuses in a worker, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, why a start is refused, a client's calls `start` and `read`, and a server's runner by its word, what its settings say of the Temporal runner, the variable of a runner's word, those that tell a server and a worker where Temporal is, the Temporal namespace by default, a queue's name with the mark of a job's space in it, the encoding of a value that crosses Temporal, and how a line of a log names an attempt."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
