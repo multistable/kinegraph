@@ -38,7 +38,7 @@ const ENDS_WITHIN: Duration = Duration::from_secs(5);
 ///
 /// Work whose attempt's deadline comes is dropped too, and nothing is given back for it. An error with which Temporal's library ends its worker is given only once the work in hand on that queue has ended, which is at its deadline at the latest.
 ///
-/// A worker that carries no kind is told no queue, so it reaches Temporal and ends at once, with no error. Its caller refuses such a worker.
+/// A worker that carries no kind is told no queue, so it reaches Temporal and ends at once, with no error; and of two that `carried` holds under one kind and version, Temporal's library keeps the last. Its caller refuses either worker.
 ///
 /// Poll it on one thread, on a runtime of tokio's: it is no `Send` future.
 ///
@@ -99,7 +99,7 @@ impl<W: Work> Reaches for Library<W> {
     type Client = Client;
 
     async fn tried(&self, handed: Option<Handed>) -> Result<Client, Met> {
-        // The library's own limit ends with the socket's connection: it bounds neither TLS's opening nor the first call, which an address that takes the connection and answers nothing would leave open.
+        // The library's own limit ends with the socket's connection: it bounds no opening of TLS, which an address that takes the connection and answers nothing would leave open. The first call has a limit of the library's own, of 30 seconds.
         let connecting = Connection::connect(connection(&self.target, handed));
         let connection = timeout(TRY_LIMIT, connecting)
             .await
