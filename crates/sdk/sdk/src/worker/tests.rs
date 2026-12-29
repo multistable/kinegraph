@@ -6,7 +6,10 @@
 mod alone;
 mod answered;
 mod kept;
+#[cfg(feature = "temporal")]
+mod on_temporal;
 mod refused;
+mod runner;
 mod served;
 mod settled;
 mod started;
@@ -41,7 +44,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{NotRun, Pace, Worker};
-use crate::{Effect, Failed, Job, Refused, effect};
+use crate::{Effect, Failed, Job, NotStarted, Refused, effect};
 use desk::{Desk, PROBLEM, Reply, answered, problem};
 use given::{NAMED, beat_body, instant, job, ran, told};
 
@@ -245,6 +248,14 @@ pub(super) fn served(
 /// Returns the lines that the worker said on the test's thread, after installing the tests' logger where none is.
 pub(super) fn lines() -> Vec<String> {
     (said::said().into_iter()).map(|(_, line)| line).collect()
+}
+
+/// Returns the refusal of a start.
+pub(super) fn not_started(ended: Result<(), NotRun>) -> NotStarted {
+    match ended {
+        Err(NotRun::NotStarted(refused)) => refused,
+        other => panic!("the worker ended otherwise than not started: {other:?}"),
+    }
 }
 
 /// Returns the refusal that a worker ended with.

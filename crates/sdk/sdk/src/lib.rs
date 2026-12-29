@@ -3,7 +3,7 @@
 //!
 //! A manifest is worked out, never written by hand (manifest §5): its configuration is the schema of the type that the handler takes, as it is read, its port `main` the schema of the type that it gives, as it is written, and its failures those that the kind states, each with the schema of its details. The description, the kind and the examples are stated beside the handler, since no code says them. What no manifest can state is refused, with its reason, where the manifest is worked out.
 //!
-//! The library imports the published language and the plumbing alone (`crates/map.toml`), so a kind's author takes none of the engine's contexts or mechanisms with it.
+//! The library imports its own row, the published language and the plumbing alone (`crates/map.toml`), so a kind's author takes none of the engine's contexts or mechanisms with it. Its own row is its part for Temporal, `kinegraph-sdk-temporal`, with which a [`Worker`] serves the Temporal runner too, and which names Temporal's library: it comes with the feature `temporal`, off unless the author asks for it.
 
 mod attempt;
 mod described;
@@ -27,4 +27,6 @@ pub use output::{Class, Context};
 pub use secret::NotInForm;
 pub use server::{Answered, NotStarted, Refused, Server, Unstarted};
 pub use withheld::Withheld;
+#[cfg(feature = "temporal")]
+pub use worker::Temporal;
 pub use worker::{NotCarried, NotRun, Worker};

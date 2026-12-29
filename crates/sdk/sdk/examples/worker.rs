@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A worker's program: the kind that it carries, and its `main`, which owns the runtime and says why the worker ended.
 //!
-//! It carries one kind, `shop.remind@1`, which reminds a customer of an order once the time that its node gives has passed. Started with `--manifests` as its last argument, it writes its lock file and ends. Otherwise it is a worker, told its server, its space and its credential by its variables, until `SIGINT` or `SIGTERM`. It writes the worker's lines on standard error, through a logger of its own, as the library installs none. It ends with status 0 at its stop, and with status 1 and the reason on standard error otherwise.
+//! It carries one kind, `shop.remind@1`, which reminds a customer of an order once the time that its node gives has passed. Started with `--manifests` as its last argument, it writes its lock file and ends. Otherwise it is a worker, told by its variables, until `SIGINT` or `SIGTERM`. It writes the worker's lines on standard error, through a logger of its own, as the library installs none. It ends with status 0 at its stop, and with status 1 and the reason on standard error otherwise.
 //!
 //! The crate's tests start it in a process of its own, as `tests/sdk/worker.rs` says.
 
