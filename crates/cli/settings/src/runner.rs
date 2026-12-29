@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use reach::{HOST_AND_PORT, Probed, is_host_and_port, probed};
-use runs::{DEFAULT_TEMPORAL_NAMESPACE, ServerRunner, ServerTemporal, TemporalTls, is_queue};
+use runs::{
+    DEFAULT_TEMPORAL_NAMESPACE, QUEUE_NAME, ServerRunner, ServerTemporal, TemporalTls, is_queue,
+};
 
 use crate::file::as_written;
 use crate::layer::Read;
@@ -324,9 +326,7 @@ fn queued(
         }
         let name = value.as_str().filter(|name| is_queue(name));
         let Some(name) = name else {
-            let change = format!(
-                "Give `{written}` in `runner.temporal.queues` a queue's name: a text of one character or more that holds no `{{` or `}}` but in `{{space}}`, which stands for the job's space."
-            );
+            let change = format!("Give `{written}` in `runner.temporal.queues` {QUEUE_NAME}.");
             refusals.push(refused(change));
             continue;
         };

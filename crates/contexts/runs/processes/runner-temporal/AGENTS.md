@@ -1,4 +1,4 @@
-`crates/contexts/runs/processes/runner-temporal/` is the Temporal runner, as `docs/spec/temporal.md` says: the program that carries a run, `kinegraph.run`; the server's two activities, `kinegraph.start_read` and `kinegraph.record_write`, and the server's own worker of Temporal's, which carries both and the program; the runner, which starts a written run's program, and its serving; and its own plain values. This crate alone names Temporal's library (`deny.toml`). [The runs hub](../../AGENTS.md) and the hubs above it hold for it too.
+`crates/contexts/runs/processes/runner-temporal/` is the Temporal runner, as `docs/spec/temporal.md` says: the program that carries a run, `kinegraph.run`; the server's two activities, `kinegraph.start_read` and `kinegraph.record_write`, and the server's own worker of Temporal's, which carries both and the program; the runner, which starts a written run's program, and its serving; and its own plain values. This crate and `kinegraph-sdk-temporal` alone name Temporal's library (`deny.toml`). [The runs hub](../../AGENTS.md) and the hubs above it hold for it too.
 
 ## Rules
 

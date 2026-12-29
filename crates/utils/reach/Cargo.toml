@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-reach"
-description = "What a program is told of what it reaches, and how it tries: the forms of a host's name, a port, and a host and a port; what the path of a file that it is told names; and, for Temporal, the waits between two tries, the limit of one, the reading of the API key and the words of a try that failed."
+description = "What a program is told of what it reaches, and how it tries: the forms of a host's name, a port, and a host and a port; what a refusal says that a text, a boolean and a path are; what the path of a file that it is told names; and, for Temporal, the waits between two tries, the limit of one, the reading of the API key and the words of a try that failed."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

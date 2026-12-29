@@ -43,7 +43,7 @@ impl Takes for SocketAddr {
 }
 
 impl Takes for PathBuf {
-    const TAKES: &'static str = "a path";
+    const TAKES: &'static str = reach::PATH;
 
     fn text(text: &str) -> Option<Self> {
         (!text.is_empty()).then(|| Self::from(text))
@@ -51,7 +51,7 @@ impl Takes for PathBuf {
 }
 
 impl Takes for String {
-    const TAKES: &'static str = "a text of one character or more";
+    const TAKES: &'static str = reach::TEXT;
 
     fn text(text: &str) -> Option<Self> {
         (!text.is_empty()).then(|| text.to_owned())
@@ -59,7 +59,7 @@ impl Takes for String {
 }
 
 impl Takes for bool {
-    const TAKES: &'static str = "`true` or `false`";
+    const TAKES: &'static str = reach::BOOLEAN;
 
     fn text(text: &str) -> Option<Self> {
         match text {

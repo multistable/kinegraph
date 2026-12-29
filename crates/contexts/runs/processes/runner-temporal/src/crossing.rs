@@ -3,14 +3,12 @@
 
 use std::collections::HashMap;
 
+use runs::ENCODING;
 use serde_json::Value;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::protos::temporal::api::common::v1::Payload;
 
 use crate::{Encoded, Unread, encoded, one_value};
-
-/// The key of a payload's metadata that names its encoding.
-const ENCODING: &str = "encoding";
 
 /// Returns `encoded` as one payload of Temporal's.
 pub(crate) fn payload(encoded: Encoded) -> Payload {

@@ -2231,6 +2231,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-sdk-temporal"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "futures-util",
+ "kinegraph-access",
+ "kinegraph-exchange",
+ "kinegraph-graphs",
+ "kinegraph-reach",
+ "kinegraph-runs",
+ "log",
+ "serde_json",
+ "temporalio-client",
+ "temporalio-common",
+ "temporalio-sdk",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-settings"
 version = "0.1.0-alpha.0"
 dependencies = [
