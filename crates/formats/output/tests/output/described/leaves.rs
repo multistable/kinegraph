@@ -305,43 +305,35 @@ fn option_of(effect: &str) -> Map<String, Value> {
         .unwrap()
 }
 
-/// A leaf's errors write each reason with its parts in the order of §7's row, each the reason's own.
+/// A leaf's errors write each reason as its name and its exit class alone, in the order of §7's row.
 ///
 /// Scenario: one of the program's reasons and one of the API's are written as a leaf's errors, and the parts that §7's `errors` row names are read.
 ///
 /// Expected behavior:
-/// - the row names `reason`, `code`, `answers`, `exit` and `fix`, in that order, and each error writes those keys in it;
-/// - each writes its reason's code, who answers it, the code's exit class and its reason's fix.
+/// - the row's first sentence names `reason` and `exit`, in that order, and each error writes those keys in it, and no other;
+/// - each writes its reason's name and its code's exit class: `server_unreachable` with 7, and `forbidden` with 4.
 #[test]
 fn a_leaf_error_is_its_reasons() {
     let row = meaning("errors");
     let parts = quoted(row.split(". ").next().unwrap());
     let errors = [
-        LeafError::Program(ProgramReason::ServerUnverified),
+        LeafError::Program(ProgramReason::ServerUnreachable),
         LeafError::Server(Reason::Forbidden),
     ];
 
-    let written: Vec<Value> = errors
-        .iter()
-        .map(|error| serde_json::to_value(error).unwrap())
-        .collect();
+    let written = errors.map(|error| serde_json::to_value(error).unwrap());
 
-    assert_eq!(parts, ["reason", "code", "answers", "exit", "fix"]);
-    for (error, written) in errors.iter().zip(&written) {
+    assert_eq!(parts, ["reason", "exit"]);
+    for error in &errors {
         assert_eq!(keys(error), parts);
-        assert_eq!(
-            written,
-            &json!({
-                "reason": error.name(),
-                "code": error.code().name(),
-                "answers": error.answers().name(),
-                "exit": error.code().exit_class(),
-                "fix": error.fix(),
-            })
-        );
     }
-    assert_eq!(written[0]["answers"], "server");
-    assert_eq!(written[1]["exit"], 4);
+    assert_eq!(
+        written,
+        [
+            json!({"reason": "server_unreachable", "exit": 7}),
+            json!({"reason": "forbidden", "exit": 4})
+        ]
+    );
 }
 
 /// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition in each of the three answers of command line §7: `program`; `leaf`, with `senses` beside it; and `senses` alone. The schema reads past a member that a later build of version 1 may add to a leaf of either kind, a `result` and a `timeout_seconds` beside a leaf that stays and `events` beside one that does not; it refuses a fourth example, a path that is no path, an effect that is none of the three, which the page calls closed, a leaf without what §7 asks of a leaf that stays, or of one that does not, a permission of one that asks no server, and what `describe` gives holding both `program` and `leaf`, with a leaf out of form, or out of form.
