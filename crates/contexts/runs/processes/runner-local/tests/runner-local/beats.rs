@@ -147,8 +147,8 @@ fn a_beat_while_the_limits_are_unread_is_unavailable() {
                 let _ = runner.idle().await.unwrap();
                 assert_eq!(made(&server, &run), lost, "before a call");
             }
-            let last = beat(&runner, &job.key, job.attempt).await;
-            assert_eq!(last, Ok(BeatVerdict::Stop), "{seconds}");
+            let answer = beat(&runner, &job.key, job.attempt).await;
+            assert_eq!(answer, Ok(BeatVerdict::Stop), "{seconds}");
             assert_eq!(made(&server, &run), lost);
         });
     }
