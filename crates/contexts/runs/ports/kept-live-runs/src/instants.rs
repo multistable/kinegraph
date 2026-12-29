@@ -19,7 +19,7 @@ pub fn compared(instant: Instant) -> String {
 #[must_use]
 pub fn instant_of(text: &str) -> Option<Instant> {
     let (whole, fraction) = text.strip_suffix('Z')?.split_once('.')?;
-    if fraction.len() != DIGITS || !fraction.bytes().all(|digit| digit.is_ascii_digit()) {
+    if fraction.len() != DIGITS {
         return None;
     }
     let fraction = fraction.trim_end_matches('0');
