@@ -4,6 +4,7 @@
 extern crate sqlite as kinegraph_sqlite;
 
 #[cfg(test)]
+#[path = "shared/answer.rs"]
 mod answer;
 #[cfg(test)]
 #[path = "../../../../../../utils/sqlite/tests/sqlite/damaging.rs"]

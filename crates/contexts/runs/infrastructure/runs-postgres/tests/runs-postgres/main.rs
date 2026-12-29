@@ -6,7 +6,7 @@ extern crate postgres as kinegraph_postgres;
 #[cfg(test)]
 mod all_or_none;
 #[cfg(test)]
-#[path = "../../../runs-sqlite/tests/runs-sqlite/answer.rs"]
+#[path = "../../../runs-sqlite/tests/runs-sqlite/shared/answer.rs"]
 mod answer;
 #[cfg(test)]
 mod answers;
