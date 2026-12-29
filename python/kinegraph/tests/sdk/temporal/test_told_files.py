@@ -9,23 +9,13 @@ import os
 from pathlib import Path
 
 import pytest
+from settings import ADDRESS, CA, KEY, TLS, told
 
-from kinegraph.sdk.temporal.told import Named, Told
+from kinegraph.sdk.temporal.told import Named
 from kinegraph.server import NotStarted
-
-# The variables of the rows that these tests tell (settings §2).
-ADDRESS = "KINEGRAPH_RUNNER_TEMPORAL_ADDRESS"
-TLS = "KINEGRAPH_RUNNER_TEMPORAL_TLS"
-CA = "KINEGRAPH_RUNNER_TEMPORAL_CA"
-KEY = "KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE"
 
 # What a file named where TLS is `false` is to be.
 OFF = "no file where TLS is `false`"
-
-
-def told(named: Named | None = None, environ: dict[str, str] | None = None) -> Told:
-    """Returns what a worker of kinds of `shop` is told, by no variable but those given."""
-    return Told.read(named or Named(), {"shop"}, environ or {})
 
 
 @pytest.mark.parametrize(("variable", "argument"), [(CA, "ca"), (KEY, "api_key_file")])

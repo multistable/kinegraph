@@ -5,24 +5,22 @@ Each reads `Told.read` with the address told by its variable, and nothing else t
 """
 
 import pytest
+from settings import ADDRESS, HOST_AND_PORT, told
 
-from kinegraph.sdk.temporal.told import Named, Told
 from kinegraph.server import NotStarted
-
-ADDRESS = "KINEGRAPH_RUNNER_TEMPORAL_ADDRESS"
 
 
 def refused(address: str) -> tuple[str, dict[str, str]]:
     """Returns the reason and the details of the refusal of a start that is told an address."""
     with pytest.raises(NotStarted) as met:
-        Told.read(Named(), {"shop"}, {ADDRESS: address})
+        told(environ={ADDRESS: address})
     return met.value.reason, dict(met.value.details)
 
 
 # What each refusal of an address is.
 NO_HOST_AND_PORT = (
     "invalid_variable",
-    {"variable": ADDRESS, "expected": "a host and a port, as `127.0.0.1:7233`"},
+    {"variable": ADDRESS, "expected": HOST_AND_PORT},
 )
 
 
@@ -83,7 +81,7 @@ def test_a_host_and_port_at_the_edge_of_its_form_is_taken(address: str) -> None:
     Expected behavior:
     - the worker is told each address as it was written.
     """
-    assert Told.read(Named(), {"shop"}, {ADDRESS: address}).address == address
+    assert told(environ={ADDRESS: address}).address == address
 
 
 def test_a_host_that_ends_in_a_number_is_taken_only_as_an_ipv4_address_of_four_decimal_parts() -> (
@@ -122,7 +120,7 @@ def test_a_host_that_ends_in_a_number_is_taken_only_as_an_ipv4_address_of_four_d
     ]
 
     met = [refused(f"{host}:7233") for host in none]
-    read = [Told.read(Named(), {"shop"}, {ADDRESS: f"{host}:7233"}) for host in taken]
+    read = [told(environ={ADDRESS: f"{host}:7233"}) for host in taken]
 
     assert met == [NO_HOST_AND_PORT] * len(none)
     assert [each.address for each in read] == [f"{host}:7233" for host in taken]
