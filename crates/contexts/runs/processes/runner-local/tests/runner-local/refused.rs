@@ -13,7 +13,7 @@ use runs::{Instant, RunId};
 use crate::driver::{handed, is_live};
 use crate::keeping_deployments::{Fault, Keeping};
 use crate::kept::Store;
-use crate::limits::{after, timed};
+use crate::limits::{after, timed, warned};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread};
@@ -194,6 +194,35 @@ fn a_timer_whose_firing_is_not_served_fires_a_minute_later() {
     });
     assert_eq!(fired(), 1);
     assert!(!is_live(&server.record(&run)));
+}
+
+/// Each run that is not served is said once for each time that it waits to be read again, whichever other run waits at the same time.
+///
+/// Scenario: two runs of the thin workflow with an order of more than 100 cents, their refund taking 300 seconds, are started at one instant, and the store does not serve the first step of either; a minute on, as the task makes each again, the store does not serve it again.
+///
+/// Expected behavior:
+/// - after the first steps, one line at `warn` names each run;
+/// - a minute on, two lines name each.
+#[test]
+fn each_run_that_is_not_served_is_said_once_for_each_wait() {
+    listen();
+    let server = timed(300);
+    let at = server.now();
+    for number in 1..=4 {
+        let plant = Plant::Stepped(NotStepped::Unavailable);
+        server.store.plant(Method::Step, number, plant);
+    }
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let thin = case("thin_big");
+        let one = server.start(&runner, &thin).await;
+        let other = server.start(&runner, &thin).await;
+        let _ = runner.idle().await.unwrap();
+        assert_eq!([warned(&one), warned(&other)], [1, 1]);
+        server.move_to(after(at, 60));
+        let _ = runner.idle().await.unwrap();
+        assert_eq!([warned(&one), warned(&other)], [2, 2]);
+    });
 }
 
 /// Returns a server whose store holds a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, started at [`crate::AT`], whose first step it did not serve, and the run's id: the wait of the attempt that the step opens comes after each instant to which these tests move the clock.
