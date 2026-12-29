@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A value as it crosses Temporal (Temporal runner §10): one JSON text, in the form that Temporal's libraries call plain JSON, which they name by an encoding in what they hand beside the data. The runner writes each value in its canonical form (document §1), and reads one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10), so that no library of Temporal's turns a value into a type of its own on the way.
 
+use runs::JSON_PLAIN;
 use serde_json::Value;
-
-/// The encoding of one JSON text in plain JSON, as Temporal's libraries write it in the metadata's `encoding`: `json/plain`.
-pub const JSON_PLAIN: &[u8] = b"json/plain";
 
 /// A value as it crosses Temporal, as the runner's own plain value: the name of its encoding, the bytes of the metadata's `encoding`, empty where Temporal hands none, and its data.
 #[derive(Clone, Debug, PartialEq, Eq)]

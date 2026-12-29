@@ -3,13 +3,9 @@
 
 use std::net::Ipv6Addr;
 
+use reach::{is_host, is_port};
+
 use crate::takes::Takes;
-
-/// The longest name of a host, in characters, as the domain name system takes it.
-const LONGEST_HOST: usize = 253;
-
-/// The longest label of a host's name, in characters.
-const LONGEST_LABEL: usize = 63;
 
 /// The server's own address: `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it (settings §2). The origin rule compares a request's `Origin` header with this text as it is written, the case of letters apart (API §3), so an address is written as the browser shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,28 +37,8 @@ impl Takes for Address {
                 None => (Some(rest), None),
             },
         };
-        let named = host.is_none_or(is_name);
+        let named = host.is_none_or(is_host);
         let ported = port.is_none_or(|port| is_port(port, own));
         (named && ported).then(|| Self(text.to_owned()))
     }
-}
-
-/// Returns whether `host` is a host's name: labels of letters, digits and `-`, joined by dots, none empty and none opening or ending with `-`. An IPv4 address is one.
-pub(crate) fn is_name(host: &str) -> bool {
-    let label = |label: &str| {
-        (1..=LONGEST_LABEL).contains(&label.len())
-            && label
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-    };
-    host.len() <= LONGEST_HOST && host.split('.').all(label)
-}
-
-/// Returns whether `port` is a port written as a browser writes it, in digits with no leading zero, and is not `own`, the scheme's own, which a browser leaves out.
-pub(crate) fn is_port(port: &str, own: u16) -> bool {
-    !port.starts_with('0')
-        && port.bytes().all(|byte| byte.is_ascii_digit())
-        && port.parse::<u16>().is_ok_and(|port| port != own)
 }

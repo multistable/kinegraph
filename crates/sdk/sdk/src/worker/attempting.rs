@@ -12,7 +12,7 @@ use std::task::Poll;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use graphs::One;
-use runs::{Beat, BeatReplyRead, BeatVerdict, Instant, SettleReplyRead, Word, Work};
+use runs::{Beat, BeatReplyRead, BeatVerdict, Instant, SettleReplyRead, Word, named};
 
 use super::serving::{Either, Pace, Unmended, called, first, written};
 use super::{Attempted, Carried};
@@ -253,26 +253,4 @@ fn left_until(deadline: Instant) -> Duration {
         .as_f64()
         .unwrap_or(0.0);
     Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::MAX)
-}
-
-/// Returns how a line names an attempt: its run, its node and its tag's SHA-256 (security §4).
-///
-/// A job's key holds its tag, and a tag may hold an id from outside the run, so no line writes either as it is, nor anything else of the job.
-pub(super) fn named(job: &runs::Job) -> String {
-    let Work::Effect {
-        kind: _,
-        version: _,
-        run,
-        node,
-        tag,
-        config: _,
-        connection: _,
-        secrets: _,
-    } = &job.work;
-    format!(
-        "run `{}`, node `{}`, tag {}",
-        run.0,
-        node.0,
-        runs::hashed(&tag.0)
-    )
 }

@@ -5,8 +5,10 @@
 
 use std::path::{Path, PathBuf};
 
+use reach::{Probed, probed};
+
 use crate::layer::Read;
-use crate::readable::{Probed, no_folder, probed};
+use crate::readable::no_folder;
 use crate::table::{MODE, STORE_DATA, STORE_KIND};
 use crate::takes::Takes;
 use crate::{Layer, Mode, SettingRefusal};

@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: Apache-2.0
+//! runs' tables in one schema of a Postgres database, read through `kinegraph-postgres`, the one crate that names Postgres's library: the two moves that make them, and [`Tables`], the adapter of the port that keeps the runs of each space and of the port by which the Temporal runner reads back the starts that were written and lists the starts of pending runs; and what a server writes and reads of the store's runner, the second before the store is moved.
+//!
+//! **The moves.** [`make_tables`] makes runs' first eight tables, each named `runs_` and then what it holds; [`make_runner_table`], the move after it, makes `runs_runner`. A move names each table with its schema, so each is made for one: a host gives both the store's [`Schema`], puts the two texts, in that order, in the one list of moves that it hands [`forward`](postgres::forward), and hands [`Tables::new`] a pool of a database whose schema the list has moved; the adapter makes no table itself. They are the two moves that `kinegraph-runs-sqlite` gives as `MAKE_TABLES` and `MAKE_RUNNER_TABLE`, one for one, and their tables have its tables' names and hold what they hold, so that a list that holds one kind's in the places of the other's has the same count, and a store's version says the same of either kind (versions §3). Neither begins or ends a transaction, since `forward` does.
+//!
+//! - `runs_records` holds each run kept, by its space and its id: the digest of the revision that it runs, its record's number, from 1 to 2⁶³ − 1, and whether a write ended it.
+//! - `runs_keys` holds each start's key, by its space, its workflow and the key's SHA-256, `key_sha256`, with the run that it names. A start with no key has no row here. Its reference to the run is checked as the transaction commits, so that a start finds the run that its key names before it keeps its own.
+//! - `runs_started` holds the `started` of each run that has not ended, by its space and its id, written as the format writes an occurrence, with the instant at which the start was taken: together, the run's first occurrence. The write that ends the run takes its row away; its key stays.
+//! - `runs_parts` holds each part of a record, by its space, its run, its kind and its name, with its place, the record's number at the write that last changed it, and its text.
+//! - `runs_occurrences` holds each occurrence of a live run recorded after its start's `started`, by its space, its run and its number, from 2, with the instant at which it was recorded and its text, each as the format writes it.
+//! - `runs_progress` holds, of each live run that was stepped or given an occurrence, the number of the last occurrence that was taken and of the last that was given one; a live run with no row has taken none and been given only the start's `started`.
+//! - `runs_attempts` holds each attempt that a step opened, by its space and its key, with its run, its kind and its version, its ready instant, the instant at which it was handed out, null until it is, whether it ended, the limit that it passes first, `wait`, `lost` or `deadline`, with its instant, and its text as the format writes an attempt, null once its run has ended.
+//! - `runs_timers` holds each timer of a live run that is set and has not fired, by its space, its run and its key, with its instant.
+//! - `runs_runner` holds the store's runner, at most one row, under the key `store`, which is 1: its word, as `runner.kind` writes it (settings §2). [`make_runner_table`] writes `local` into a store that keeps a run, any row of `runs_records`, ended or not, since until the move only the local runner served a store; into one that keeps none, it writes nothing, and the first server that serves it writes its runner. A start that another commits beside the move, after its look at `runs_records`, leaves a store that keeps a run and names no runner, which [`runner_read`] reads as the local runner's.
+//!
+//! An attempt's ready instant and its first limit's instant, and a timer's instant, are written with nine digits of a fraction of a second, so that every such text has one width and two compare byte by byte as their instants do; every other instant is kept as the format writes it, so the starts of pending runs are sorted by their instants once they are read. The index `runs_parts_in_order` serves the parts in the order in which they are given, and `runs_attempts_of_a_run` the clearing of a run's attempts' texts as it ends; `runs_attempts_waiting`, `runs_attempts_by_first_limit` and `runs_timers_in_order` order the attempts that wait by their ready instants, those that have not ended by their first limits, and the timers by their instants. Of the occurrences, the progress, the attempts and the timers, the adapter's calls make their clearing at a run's end.
+//!
+//! **A start's key is kept as its SHA-256.** Postgres keeps no text that holds U+0000 and no row of an index past 2,704 bytes, and the port keeps a key of any length, so the column holds what `runs::hashed` writes of the key, 64 digits whatever the key is. No call gives a key back; and one who reads the table finds a run by its key with `key_sha256 = encode(sha256(convert_to('order-42', 'UTF8')), 'hex')`, the same digits of the key's UTF-8 bytes.
+//!
+//! **The database's encoding is UTF-8.** The crate is written for such a database, and promises nothing of a text that a database of another encoding cannot give or take as UTF-8.
+//!
+//! **What the tables hold.** A column is `text`, `bigint` or `boolean`, none is null but an attempt's `handed_out_at` and its text, and each text of a key, of a reference or of an index has the collation `C`, which compares bytes, whatever collation the database was made with: the port orders a record's parts so, and an index then serves the order. The tables' checks, keys and foreign keys refuse a record's number or a part's `changed` outside 1 to 2⁶³ − 1, whose end is a `bigint`'s own, a digest not of deployments §1's form, a key's SHA-256 that is not 64 lower-case hexadecimal digits, a key, a `started`, a part, an occurrence, a progress, an attempt or a timer of no run kept, an occurrence numbered below 2, a progress that took fewer than none, gave fewer than 1 or took more than it gave, an attempt's ready instant, its first limit's instant or a timer's instant that is not 30 characters of one byte each, a first limit other than `wait`, `lost` and `deadline`, a null in any column but the two, a second row of one key, and a key of the store's runner other than 1; and, of what those admit, nothing but a row that takes more than the 2,704 bytes that a row of an index holds at most, counted once Postgres has compressed its texts, as a long node's id can make one of a part, whose kind, place and name stand in one row of `runs_parts_in_order`, or a long workflow's name one of a key. Four things their types leave no way to write: a value of another type than its column's, an ended mark other than true and false, a text that is not UTF-8, and a text that holds U+0000. The database refuses the last (`22021`) wherever it is given it, and a row past an index's bound (`54000`): a start or a write that holds either keeps nothing and is unavailable. Of the texts that a runner's start and record hold, none that is not written in JSON, which escapes it, can hold U+0000; a run's id can as a caller asks for it, since any text is one, and a read of such a one is refused so too, and is unavailable.
+//!
+//! A key of no text is not refused: `key_sha256` admits the SHA-256 of the empty text as it admits any other, and no call writes it, since a start's key is a text of at least one character ([`StartKey`], starts §3). The runner's word is not checked: a word that this build does not know is another runner's, a runner that a later build serves, so the table keeps it. A `started`, an occurrence, a progress and a timer only for a run that has not ended, and an attempt's text exactly while its run has not ended, are made by the crate's writes alone: every way a run ends passes through the store's one end of a run, which clears them in the transaction that ends it. A record's number not below its parts' `changed` is kept by `RecordWrite::of`, which makes a write of a record with the `changed` that the record gives each part: the adapter keeps a write as it is given.
+//!
+//! **The calls.** Each call is one transaction on a connection of the pool, held for no longer; its values are bound as the driver's own types, and nothing is set for a session. A call of a transaction is one round trip, whatever it sends:
+//!
+//! | The call | Round trips |
+//! |---|---|
+//! | [`KeptRuns::named`], [`KeptRuns::parts`], [`KeptStarts::written`], [`KeptStarts::pending`] | 1 |
+//! | [`KeptRuns::start`] with no key | 1: the run, its `started`, its parts and the commit |
+//! | [`KeptRuns::start`] with a key | 2: the key and the run that it names, then the rest with its commit, or the rollback of one whose key names a run |
+//! | [`KeptRuns::write`] | 2: the run's row, locked and read, then the parts, the number and, where the write ends the run, its end, with the commit, or the rollback of one that writes nothing |
+//! | [`Tables::runner_written`] | 1: the runner's row where none is, the row, and the commit |
+//! | [`runner_read`] | 2: which of its two tables are there, then what they hold |
+//!
+//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction for as long as that one holds them: no bound is set on a statement.
+//!
+//! *A read* is one read of the wrapper ([`Connection::read`]), so it reads one state of the rows throughout, and one of the ports' is sent whole with its end and is ended before a row of it is judged. What that does not hold, of a table or a column that another changes whole meanwhile, the wrapper's doc says, and the moves keep to what it asks of them. [`runner_read`] looks for its tables in `pg_class`, as its one state holds it, since a function that looks a name up finds a table made after that state was taken, whose rows the read would not see.
+//!
+//! *A start* finds the run that its key names and keeps in one transaction. The insert of the key's row, `ON CONFLICT (space, workflow, key_sha256) DO NOTHING`, holds that of starts at once with one key one is kept: it waits where another has written the row and not ended, and writes none where that one was committed, and the read after it finds the run that that one kept. The one transaction holds that nothing stays of a start that is not kept. A start whose run's id is kept already in the space is refused by `runs_records`' key, and is unavailable, unless its key names a run, with which it is then answered.
+//!
+//! *A write* locks the run's row of `runs_records`, by `SELECT … FOR UPDATE`, before it judges, and a write of the same run waits for it there; so of two at once the second reads the number and the ended mark that the first left, and the two end as they would one after the other. A part is kept where its `changed` is greater than the one held, by the statement that keeps it. That statement takes each part once, as a record holds it: a write that named one part twice the database would refuse (`21000`), and it would be unavailable.
+//!
+//! No two calls can be ended as a deadlock on each other: a start takes the row of its key before that of its own run, and a write takes the row of its run before any other, each of that run. A start, or a write numbered greater than the record's of a run that has not ended, whose number or a part's `changed` is past 2⁶³ − 1, is unavailable, with nothing kept; an `after` past it holds no part.
+//!
+//! **What is answered where a call is not served.** Each [`Fault`] of the wrapper is one of the ports' two words, `Unreadable` where the database answered that what the store holds is not as it was kept, and `Unavailable` for any other cause:
+//!
+//! | The fault | Its cause, for the adapter | The word |
+//! |---|---|---|
+//! | `Failed`, a code of class `42`, or `3F000` | a table, a column, a key or the schema is gone or is not as the moves made it: the adapter's statements are fixed | `Unreadable` |
+//! | `Failed`, `XX001` or `XX002` | a page of a table or of an index is damaged | `Unreadable` |
+//! | `Failed`, any other code | a statement cancelled, no room, a row of a start or a write that a table refuses, a text that the database does not take | `Unavailable` |
+//! | `Failed`, no code | what the driver met on this side, such as a message that it cannot send | `Unavailable` |
+//! | `Unreachable` | no answer, or a connection lost | `Unavailable` |
+//! | `CannotServe` | a server starting, stopping or full | `Unavailable` |
+//! | `Unverified`, `Refused`, `PasswordUnread` | a connection that cannot be made, or a privilege that is lacked | `Unavailable` |
+//! | `Waited` | the pool's wait passed | `Unavailable` |
+//! | `Locked` | the database ended a deadlock: a call holds each table that it has named until it ends, and waits where another changes a whole table, as a move does, so the two can wait on each other. Nothing is wrong with what is kept, and the call asked again is served once the change is made | `Unavailable` |
+//! | `RootsUnread`, `Unmade`, `NotAStore`, `Newer`, `Unmoved` | none: a pool's making and the moves alone give them, and the adapter makes neither | `Unavailable` |
+//!
+//! A row that came and does not hold what was kept is `Unreadable` too, and nothing that the call read is given: a value that is null or of another type than its column's, where another has changed the column; a number or a `changed` below 1, held by the read and never by a cast; a digest not of its form; a `started` that is not an occurrence as the format writes one, nests past the deepest nesting or is followed by more; a start's first occurrence that is no `started`, or none of a live run; a start with no record of its run, or with one numbered below 1, which the starts of pending runs read too; a space that is not written as a space is; or an instant that is not one. The starts of pending runs are read from the table of the starts, so a live run numbered 1 whose `started` is gone is not among them, and what its start was kept with is unreadable. What another tool writes is outside what the ports promise. [`Tables::runner_written`] and [`runner_read`] answer what the database meets as the wrapper's [`Fault`], which a host refuses as a store's opening is refused.
+//!
+//! **A start or a write whose outcome is not known.** Where the connection is lost after a call's `COMMIT` was sent and before its answer came, or that answer cannot be read, the database may have kept what the call wrote, and the call answers [`NotKept::Unavailable`], as does one that kept nothing. It was kept whole or not at all; and where it was kept, the same start again is answered [`Keep::Named`] with its run where it has a key, and [`NotKept::Unavailable`] where it has none, since its run is kept already, and the same write again is answered as made. Every other refusal says that nothing of the call is kept.
+//!
+//! **The three modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts; `live` every statement of the tables of the occurrences, the progress, the attempts and the timers; and `runner` every statement of the table of the store's runner. The store makes one call into `live`, its clearing of a run, from its one end of a run.
+
+mod asked;
+mod live;
+mod moves;
+mod runner;
+mod store;
+mod unserved;
+
+use std::num::NonZeroU64;
+use std::sync::Arc;
+
+use access::Space;
+use graphs::WorkflowName;
+use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
+use kept_starts::{KeptStarts, Pending, Written};
+use postgres::{Connection, Fault, Pool, Schema};
+use runs::record::RecordWrite;
+use runs::{RunId, ServerRunner, StartKey};
+
+use crate::moves::Names;
+
+pub use crate::moves::{make_runner_table, make_tables};
+pub use crate::runner::Whose;
+
+/// runs' tables in one schema of a Postgres database, through a pool of its connections: the adapter of [`KeptRuns`] and of [`KeptStarts`], and the writing of the store's runner.
+pub struct Tables {
+    /// The pool, of which each call takes a connection for as long as its transaction lasts.
+    pool: Arc<Pool>,
+    /// The tables' names in the pool's schema.
+    names: Names,
+}
+
+impl Tables {
+    /// Returns the adapter over `pool`, whose schema [`make_tables`] and [`make_runner_table`] have moved, and which other contexts' adapters may take connections of too. It takes no connection itself, so it needs no runtime.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    ///
+    /// use kinegraph_runs_postgres::{Tables, make_runner_table, make_tables};
+    /// use postgres::{Database, Fault, Pool, forward};
+    ///
+    /// async fn tables(database: &Database) -> Result<Tables, Fault> {
+    ///     let schema = &database.schema;
+    ///     let moves = [make_tables(schema), make_runner_table(schema)];
+    ///     let pool = Arc::new(Pool::new(database)?);
+    ///     forward(pool.take().await?, schema, &moves.each_ref().map(String::as_str)).await?;
+    ///     Ok(Tables::new(pool))
+    /// }
+    /// ```
+    #[must_use]
+    pub fn new(pool: Arc<Pool>) -> Self {
+        Self {
+            names: Names::in_schema(pool.schema()),
+            pool,
+        }
+    }
+
+    /// Writes `runner` as the store's runner where none is written, and returns whose the store then is, as a server whose runner is `runner` finds it as it takes its store (local §1, temporal §1): [`Whose::This`] where `runner` is the one written, and [`Whose::Other`] where another is, or a word that this build does not know. Of servers that write their runners at once, the first's is written, and each finds it.
+    ///
+    /// # Errors
+    ///
+    /// The [`Fault`] that the wrapper gives of what the database met, as a store's opening is refused for it: among them [`Fault::Waited`] where no connection was had in the pool's time, and [`Fault::Failed`] where the table is not there. Where the connection is lost as the row is committed, the runner may be written all the same, and the same call again finds it.
+    pub async fn runner_written(&self, runner: ServerRunner) -> Result<Whose, Fault> {
+        runner::runner_written(&self.pool, &self.names, runner).await
+    }
+}
+
+/// Returns whose the store in `schema` of the database that `connection` reaches is, as a server whose runner is `runner` finds it before it moves the store (local §1, temporal §1), with the connection, clean: [`Whose::This`] where `runner` is written there, [`Whose::Other`] where another runner is, or a word that this build does not know, and, where none is written, [`Whose::This`] for the local runner and [`Whose::Other`] for the other where the store keeps a run, since such a store was the local runner's; and none where it names no runner and keeps no run, which is nobody's yet. It writes nothing, and reads a store at any version: `runs_runner` and `runs_records` are read only where the schema holds them, so a store that runs' moves have not reached, or a schema that is not there, names no runner and keeps no run.
+///
+/// # Errors
+///
+/// The [`Fault`] that the wrapper gives of what the database met, as a store's opening is refused for it.
+pub async fn runner_read(
+    connection: Connection,
+    schema: &Schema,
+    runner: ServerRunner,
+) -> Result<(Connection, Option<Whose>), Fault> {
+    runner::runner_read(connection, schema, runner).await
+}
+
+impl KeptRuns for Tables {
+    async fn named(
+        &self,
+        space: &Space,
+        workflow: &WorkflowName,
+        key: &StartKey,
+    ) -> Result<Option<RunId>, NotRead> {
+        store::named(&self.pool, &self.names, space, workflow, key).await
+    }
+
+    async fn start(&self, space: &Space, start: &KeptStart) -> Result<Keep, NotKept> {
+        store::start(&self.pool, &self.names, space, start).await
+    }
+
+    async fn parts(
+        &self,
+        space: &Space,
+        run: &RunId,
+        after: Option<NonZeroU64>,
+    ) -> Result<Option<KeptParts>, NotRead> {
+        store::parts(&self.pool, &self.names, space, run, after).await
+    }
+
+    async fn write(&self, space: &Space, run: &RunId, write: &RecordWrite) -> Result<(), NotKept> {
+        store::write(&self.pool, &self.names, space, run, write).await
+    }
+}
+
+impl KeptStarts for Tables {
+    async fn written(&self, space: &Space, run: &RunId) -> Result<Option<Written>, NotRead> {
+        store::start_written(&self.pool, &self.names, space, run).await
+    }
+
+    async fn pending(&self) -> Result<Vec<Pending>, NotRead> {
+        store::pending_starts(&self.pool, &self.names).await
+    }
+}

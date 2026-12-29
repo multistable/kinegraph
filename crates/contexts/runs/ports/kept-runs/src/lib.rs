@@ -7,7 +7,7 @@
 //!
 //! Beside the texts, an adapter keeps what a call of the port reads: the record's number, the key with the workflow that it names a run of, and that the run ended. It keeps also what the runner that goes on from the start reads, each runner through a port of its own, and no call of this port reads back: the revision's digest, for as long as the record is kept; and the start's `started` with the instant at which the start was taken, which together are the run's first occurrence. The write that ends the run takes the `started` and its instant away, which a run goes on from and nothing reads once it has ended (local §5, record §5); the revision's digest stays with the record, and the start's key stays. A run's workflow is kept for a key alone: every other reader has it in the run's own fields. [`suite`] holds none of the three: the suite of `kept-starts` holds what the Temporal runner reads of them (its clauses `Written` and `Ended`), and the suite of `kept-live-runs` what the local runner reads.
 //!
-//! Each adapter passes [`suite`], which it is handed empty. Three things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`] and [`NotKept::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`] and [`NotKept::Unreadable`], since only it can plant in its store what it cannot read; and, against its store with two connections, that of two starts at once with one key, one is kept, since [`suite`] awaits each start before the next. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
+//! Each adapter passes [`suite`], which it is handed empty. Four things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`] and [`NotKept::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`] and [`NotKept::Unreadable`], since only it can plant in its store what it cannot read; that a start or a write that it answers [`NotKept::Unavailable`] is kept whole or not at all, since only it can make its store fail one part of the way through; and, against its store with two connections, that of two starts at once with one key, one is kept, since [`suite`] awaits each start before the next. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod next;
 mod suite;
@@ -39,7 +39,7 @@ pub trait KeptRuns {
     ///
     /// # Errors
     ///
-    /// [`NotKept::Unavailable`] where the store did not serve the call, and [`NotKept::Unreadable`] where what it holds, of what the start reads, cannot be read back as it was kept. In each, nothing of the start is kept. A start is never answered [`NotKept::NoRun`] or [`NotKept::Ended`].
+    /// [`NotKept::Unavailable`] where the store did not serve the call, and [`NotKept::Unreadable`] where what it holds, of what the start reads, cannot be read back as it was kept. Where it is [`NotKept::Unreadable`], nothing of the start is kept. Where it is [`NotKept::Unavailable`], it is kept whole or not at all, and this answer does not say which, as where the answer to the store's last step is lost: where it was kept, the same start again is [`Keep::Named`] with its run where it has a key, and [`NotKept::Unavailable`] where it has none. A start is never answered [`NotKept::NoRun`] or [`NotKept::Ended`].
     ///
     /// A start whose run is kept already in the space keeps nothing, its key neither, and is [`NotKept::Unavailable`]: the server makes each run's id, and none twice. A caller that is answered [`NotKept::Unavailable`] does not know whether the start was kept, so it asks no second time with the same run: the client that asks again with the start's key is answered with the run that the key names, if the first was kept, and one that asks again with no key starts another run (starts §3).
     fn start(
@@ -60,7 +60,7 @@ pub trait KeptRuns {
     ///
     /// # Errors
     ///
-    /// [`NotKept::NoRun`] where no run of that id is kept in the space; [`NotKept::Ended`] where a write that ended the run was made and `write` is numbered past it; [`NotKept::Unavailable`] and [`NotKept::Unreadable`] as for [`KeptRuns::start`]. In each, nothing of the write is kept.
+    /// [`NotKept::NoRun`] where no run of that id is kept in the space; [`NotKept::Ended`] where a write that ended the run was made and `write` is numbered past it; [`NotKept::Unavailable`] and [`NotKept::Unreadable`] as for [`KeptRuns::start`]. Where it is [`NotKept::NoRun`], [`NotKept::Ended`] or [`NotKept::Unreadable`], nothing of the write is kept. Where it is [`NotKept::Unavailable`], it is kept whole or not at all, and this answer does not say which, as where the answer to the store's last step is lost: where it was kept, the same write again is answered as made.
     fn write(
         &self,
         space: &Space,
@@ -113,14 +113,14 @@ pub enum NotRead {
     Unreadable,
 }
 
-/// Why a start or a write is not kept.
+/// Why a start or a write is not answered as kept. Of [`NotKept::Unavailable`] alone, the start or the write may be kept all the same, as [`KeptRuns::start`] and [`KeptRuns::write`] say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotKept {
     /// No run of that id is kept in the space: a write's alone.
     NoRun,
     /// A write that ended the run was made, and this one is numbered past it: a write's alone (record law R4).
     Ended,
-    /// What keeps the runs did not serve the call, as [`NotRead::Unavailable`] says of a read.
+    /// What keeps the runs did not serve the call, as [`NotRead::Unavailable`] says of a read: the start or the write is kept whole or not at all, and this does not say which.
     Unavailable,
     /// What keeps the runs answered, and what it holds, of what the call reads, cannot be read back as it was kept, as [`NotRead::Unreadable`] says of a read.
     Unreadable,

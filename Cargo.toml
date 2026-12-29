@@ -34,6 +34,7 @@ members = [
     "crates/contexts/runs/application/starting",
     "crates/contexts/runs/domain/machine",
     "crates/contexts/runs/infrastructure/runs-clock",
+    "crates/contexts/runs/infrastructure/runs-postgres",
     "crates/contexts/runs/infrastructure/runs-sqlite",
     "crates/contexts/runs/ports/kept-live-runs",
     "crates/contexts/runs/ports/kept-runs",
@@ -63,6 +64,7 @@ members = [
     "crates/utils/own-members",
     "crates/utils/pointer",
     "crates/utils/postgres",
+    "crates/utils/reach",
     "crates/utils/sqlite",
     "crates/utils/ui-files",
     "tools/replay",
@@ -131,6 +133,7 @@ pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 postgres = { package = "kinegraph-postgres", path = "crates/utils/postgres" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
+reach = { package = "kinegraph-reach", path = "crates/utils/reach" }
 rehearsal = { package = "kinegraph-rehearsal", path = "crates/contexts/rehearsals/domain/rehearsal" }
 rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
 release-calls = { package = "kinegraph-release-calls", path = "crates/contexts/releases/api/release-calls" }

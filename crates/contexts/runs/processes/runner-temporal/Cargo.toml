@@ -32,7 +32,8 @@ workspace = true
 # activities and the worker's choice between serving and loading, and the serving's among its
 # tries, its worker, its look and its stop; `log` the server's lines; and Temporal's five crates
 # the program, its activities, the server's worker of Temporal's and the client that connects and
-# starts a program.
+# starts a program. `reach` gives the waits between the serving's tries, what each try reads and
+# the words of one that failed, and `runs` the encoding of a value that crosses Temporal too.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
@@ -47,6 +48,7 @@ log.workspace = true
 machine.workspace = true
 nesting.workspace = true
 pointer.workspace = true
+reach.workspace = true
 runner.workspace = true
 runs.workspace = true
 serde_json.workspace = true

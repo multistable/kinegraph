@@ -101,9 +101,9 @@ use access::Space;
 #[cfg(test)]
 use graphs::{KindName, KindVersion, Name};
 #[cfg(test)]
-use kinegraph_runner_temporal::{Encoded, JSON_PLAIN};
+use kinegraph_runner_temporal::Encoded;
 #[cfg(test)]
-use runs::{Attempt, AttemptKey, Instant, JobKey, Pointer, RunId, SecretRead, Tag};
+use runs::{Attempt, AttemptKey, Instant, JSON_PLAIN, JobKey, Pointer, RunId, SecretRead, Tag};
 #[cfg(test)]
 use serde_json::json;
 

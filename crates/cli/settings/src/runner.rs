@@ -4,16 +4,15 @@
 //! A start says every refusal that it finds (settings §4), and judges a rule only over settings that were read: each of `ca` and `api_key_file` is judged where the other was refused, a setting given where the runner is local is not judged for TLS, and a file where TLS is off is not opened. `runner.temporal.worker_deployment` and `runner.temporal.build` are not read yet, and the file refuses each as a key that names no setting.
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
 
-use runs::{SPACE_IN_A_QUEUE, ServerRunner, ServerTemporal, TemporalTls};
+use reach::{HOST_AND_PORT, Probed, is_host_and_port, probed};
+use runs::{DEFAULT_TEMPORAL_NAMESPACE, ServerRunner, ServerTemporal, TemporalTls, is_queue};
 
-use crate::address::{is_name, is_port};
 use crate::file::as_written;
 use crate::layer::Read;
 use crate::read::{Reading, Refused};
-use crate::readable::{Probed, no_folder, probed};
+use crate::readable::no_folder;
 use crate::store::is_given;
 use crate::table::{
     RUNNER_ADDRESS, RUNNER_API_KEY_FILE, RUNNER_CA, RUNNER_KIND, RUNNER_NAMESPACE, RUNNER_QUEUE,
@@ -21,9 +20,6 @@ use crate::table::{
 };
 use crate::takes::Takes;
 use crate::{Layer, Mode, SettingRefusal};
-
-/// The Temporal namespace that the server works in unless it is given another.
-const NAMESPACE: &str = "default";
 
 /// The server's queue unless it is given another.
 const QUEUE: &str = "kinegraph";
@@ -37,37 +33,15 @@ pub enum Runner {
     Temporal(ServerTemporal),
 }
 
-/// Where Temporal is reached: a host's name, an IPv4 address or an IPv6 address in brackets, a colon, and a port of 1 to 65535 in digits with no leading zero.
-///
-/// A host whose last label is a number, as the URL standard reads one, digits alone or `0x` and hexadecimal digits, is read by that standard as an IPv4 address, so it is taken only where the whole host is an IPv4 address of four decimal parts, as [`Ipv4Addr`] reads one: of `999.0.0.1`, `10.0.0.256` or `1.2.3.4.5`, no URL can be written, and `1.2.3` or `1.0x2` would name another address than it says.
+/// Where Temporal is reached: a host and a port, as [`is_host_and_port`] takes them.
 pub(crate) struct HostAndPort(String);
 
 impl Takes for HostAndPort {
-    const TAKES: &'static str = "a host and a port, as `127.0.0.1:7233`";
+    const TAKES: &'static str = HOST_AND_PORT;
 
     fn text(text: &str) -> Option<Self> {
-        let (host, port) = if let Some(bracketed) = text.strip_prefix('[') {
-            let (ip, after) = bracketed.split_once(']')?;
-            ip.parse::<Ipv6Addr>().ok()?;
-            (None, after.strip_prefix(':')?)
-        } else {
-            let (host, port) = text.split_once(':')?;
-            (Some(host), port)
-        };
-        let named = host.is_none_or(|host| is_name(host) && is_four_parts_where_a_number(host));
-        (named && is_port(port, 0)).then(|| Self(text.to_owned()))
+        is_host_and_port(text).then(|| Self(text.to_owned()))
     }
-}
-
-/// Returns whether `host`, a host's name, ends in no number as the URL standard reads one, or is an IPv4 address of four decimal parts, as [`Ipv4Addr`] reads one.
-fn is_four_parts_where_a_number(host: &str) -> bool {
-    let last = host.rsplit('.').next().unwrap_or(host);
-    let hexadecimal = last.strip_prefix("0x").or_else(|| last.strip_prefix("0X"));
-    let number = match hexadecimal {
-        Some(digits) => digits.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        None => last.bytes().all(|byte| byte.is_ascii_digit()),
-    };
-    !number || host.parse::<Ipv4Addr>().is_ok()
 }
 
 /// The settings of `runner` as a start reads them, each from its last layer, or refused.
@@ -151,7 +125,9 @@ impl Reading<'_, '_> {
         Told {
             kind: self.given(&RUNNER_KIND).map(or(kind)),
             address: self.given(&RUNNER_ADDRESS),
-            namespace: self.given(&RUNNER_NAMESPACE).map(or(text(NAMESPACE))),
+            namespace: self
+                .given(&RUNNER_NAMESPACE)
+                .map(or(text(DEFAULT_TEMPORAL_NAMESPACE))),
             tls: (self.given(&RUNNER_TLS)).and_then(|given| given.or(tls).ok_or(Refused)),
             ca: self.given(&RUNNER_CA),
             api_key_file: self.given(&RUNNER_API_KEY_FILE),
@@ -357,11 +333,6 @@ fn queued(
         named.insert(key.clone(), name.to_owned());
     }
     (refusals.len() == before).then_some(named)
-}
-
-/// Returns whether `name` is a queue's name of `runner.temporal.queues`: a text of one character or more that holds no `{` or `}` once each `{space}` is taken out of it.
-fn is_queue(name: &str) -> bool {
-    !name.is_empty() && !name.replace(SPACE_IN_A_QUEUE, "").contains(['{', '}'])
 }
 
 /// Returns the refusal of `runner.temporal.queues`, which the file alone writes, that needs `change`.
