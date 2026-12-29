@@ -23,7 +23,7 @@ Reads **row** as settings §2 writes one, a setting with its variable, **namespa
 Owns:
 
 - **told**, of a worker: what it takes from its variables and from its code of how it reaches Temporal and where it asks for jobs, judged; `NotTold` says why what it is told refuses its start.
-- **work**, as `Work`: a kind and version as whoever carries it does an attempt at one of its jobs.
+- **`Work`**: the trait of a kind and version, as whoever carries it does an attempt at one of its jobs. In small letters, work is the worker page's word, what is done for an attempt (worker §1, §4); and `runs::Work` is the formats' type, the work that an attempt is for.
 
 ## Commands
 

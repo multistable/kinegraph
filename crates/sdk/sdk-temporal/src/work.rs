@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The work that a worker for the Temporal runner hands its jobs to: one kind and version, as whoever carries it does an attempt at one of its jobs.
+//! [`Work`], which a worker for the Temporal runner hands its jobs to: one kind and version, as whoever carries it does an attempt at one of its jobs.
 
 use std::pin::Pin;
 
