@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 
 use access::Space;
 use deployments::Kept;
-use graphs::{Digest, Instant, KindAndVersion, Name, WorkflowName};
-use kept_deployments::{LiveKept, NotRead};
+use graphs::{Digest, Instant, WorkflowName};
+use kept_deployments::{LiveKept, NotRead, counted, digest_of, read_list, workflow_of};
 use releases::{Change, Deployment, Differs, Labels, Workflow};
 use serde_json::{Map, Value};
 use sqlite::{Connection, Error, OptionalExtension, Transaction, params, read, unreadable};
@@ -44,7 +44,7 @@ pub(crate) fn live(connection: &mut Connection, space: &Space) -> Result<LiveKep
     let mut revisions = Vec::with_capacity(live.len());
     for (workflow, digest) in live {
         let digest = digest_of(&digest)?;
-        let workflow = WorkflowName::written(&workflow).ok_or(NotRead::Unreadable)?;
+        let workflow = workflow_of(&workflow)?;
         let kept = revision(&reading, space, workflow, digest)?;
         revisions.push(kept.ok_or(NotRead::Unreadable)?);
     }
@@ -97,7 +97,7 @@ pub(crate) fn workflows(
     (rows.into_iter())
         .map(|(workflow, digest)| {
             Ok(Workflow {
-                name: WorkflowName::written(&workflow).ok_or(NotRead::Unreadable)?,
+                name: workflow_of(&workflow)?,
                 revision: digest.as_deref().map(digest_of).transpose()?,
             })
         })
@@ -215,7 +215,7 @@ fn changes(
     let mut differs = differs(reading, space, number)?;
     (changes.into_iter())
         .map(|(workflow, word, digest)| {
-            let named = WorkflowName::written(&workflow).ok_or(NotRead::Unreadable)?;
+            let named = workflow_of(&workflow)?;
             let revision = digest.as_deref().map(digest_of).transpose()?;
             let differs = differs.remove(&workflow);
             match (word.as_str(), revision, differs) {
@@ -281,20 +281,7 @@ fn differs(
             fields: Vec::new(),
             kinds: Vec::new(),
         });
-        match list.as_str() {
-            "nodes" => {
-                of.nodes = (names.iter())
-                    .map(|name| Name::written(name).ok_or(NotRead::Unreadable))
-                    .collect::<Result<_, _>>()?;
-            }
-            "fields" => of.fields = names,
-            "kinds" => {
-                of.kinds = (names.iter())
-                    .map(|kind| KindAndVersion::written(kind).ok_or(NotRead::Unreadable))
-                    .collect::<Result<_, _>>()?;
-            }
-            _ => return Err(NotRead::Unreadable),
-        }
+        read_list(of, &list, names)?;
     }
     Ok(differs)
 }
@@ -324,13 +311,7 @@ pub(crate) fn last(connection: &Connection, space: &Space) -> Result<Option<NonZ
             |row| row.get(0),
         )
         .map_err(|error| failed(&error))?;
-    greatest
-        .map(|number| {
-            (u32::try_from(number).ok())
-                .and_then(NonZeroU32::new)
-                .ok_or(NotRead::Unreadable)
-        })
-        .transpose()
+    greatest.map(counted).transpose()
 }
 
 /// Returns the revision kept in `space` of `workflow` under `digest`, with its manifests in their places, or none where it is not kept.
@@ -379,9 +360,4 @@ fn revision(
         document,
         manifests,
     }))
-}
-
-/// Returns the digest that `text` writes, or [`NotRead::Unreadable`] where it is not written as deployments §1 writes one.
-fn digest_of(text: &str) -> Result<Digest, NotRead> {
-    text.parse().map_err(|_| NotRead::Unreadable)
 }

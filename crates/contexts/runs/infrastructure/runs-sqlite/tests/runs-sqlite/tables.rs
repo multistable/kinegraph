@@ -8,15 +8,10 @@ use sqlite::{Connection, ErrorCode, memory};
 
 use crate::files::{MOVES, in_memory};
 use crate::made::{COMPARED, key, orders, shop, start};
+use crate::nullable::NULLABLE;
 
 mod runner;
 mod runner_read;
-
-/// The two columns that hold NULL: an attempt's instant of its hand-out, before it is handed out, and its text, once its run has ended.
-const NULLABLE: [(&str, &str); 2] = [
-    ("runs_attempts", "handed_out_at"),
-    ("runs_attempts", "attempt"),
-];
 
 /// A digest of deployments §1's form.
 const DIGEST: &str = "sha256:0707070707070707070707070707070707070707070707070707070707070707";

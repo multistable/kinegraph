@@ -21,6 +21,9 @@ mod losing;
 #[path = "../../../runs-sqlite/tests/runs-sqlite/made.rs"]
 mod made;
 #[cfg(test)]
+#[path = "../../../runs-sqlite/tests/runs-sqlite/shared/nullable.rs"]
+mod nullable;
+#[cfg(test)]
 mod one_state;
 #[cfg(test)]
 mod one_step;

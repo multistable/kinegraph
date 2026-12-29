@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use at_once::at_once;
 use kept_runs::KeptRuns;
-use kinegraph_runs_sqlite::{MAKE_TABLES, Tables, Whose, runner_read};
-use runs::ServerRunner;
+use kinegraph_runs_sqlite::{MAKE_TABLES, Tables, runner_read};
+use runs::{ServerRunner, Whose};
 use sqlite::{Fault, forward, make};
 
 use crate::files::{MOVES, connection};

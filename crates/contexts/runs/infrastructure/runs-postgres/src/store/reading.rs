@@ -5,7 +5,7 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::{Digest, WorkflowName};
-use kept_runs::{KeptParts, NotRead};
+use kept_runs::{KeptParts, NotRead, counted};
 use kept_starts::{Pending, Written};
 use postgres::{Pool, Row};
 use runs::record::{PartKind, PartText};
@@ -200,13 +200,6 @@ pub(crate) fn keeps_a_run(names: &Names) -> String {
         "SELECT EXISTS (SELECT FROM {records})",
         records = names.records
     )
-}
-
-/// Returns the number that `number` writes, a record's or a part's `changed`, or [`NotRead::Unreadable`] where it is below 1, as none is written: held to its range here, whatever the table's own check admits.
-pub(super) fn counted(number: i64) -> Result<NonZeroU64, NotRead> {
-    (u64::try_from(number).ok())
-        .and_then(NonZeroU64::new)
-        .ok_or(NotRead::Unreadable)
 }
 
 /// Returns the instant that `text` writes, or [`NotRead::Unreadable`] where it writes none.

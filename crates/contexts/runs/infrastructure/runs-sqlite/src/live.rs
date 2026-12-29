@@ -3,8 +3,6 @@
 //!
 //! Each write of the port is one transaction that takes the write lock at its start (local §3, J1). A step and a hand-out read, through the store, the run's digest and ended mark; then this module's rows; then they write the record through the store, made only from the number that the store holds; then their own rows; and, where a step ends the run, the store's end of it, which clears this module's rows. A beat writes no record and reads no table of the store's: an attempt with no text is one of a run that ended. A recording of a settlement or of a firing writes no record: its statements, in their order, are the crate's head's, under "The calls". Each read of more than one statement is one transaction that reads one state of the database.
 
-mod instants;
-mod limits;
 mod reading;
 mod writing;
 

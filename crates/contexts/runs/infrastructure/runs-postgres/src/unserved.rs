@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the adapter answers where the database does not serve a call: each fault of the wrapper as one of the ports' two words, by the table of the crate's head; and what it answers of a value that a row does not hold as it was kept.
 
-use kept_runs::{NotKept, NotRead};
+use kept_runs::NotRead;
 use postgres::{Error, Fault};
 
 /// The class of the database's codes that refuse a statement for the names and the types that it states. The adapter's statements are fixed and are answered over the tables that its moves make, so a refusal of this class says that a table, a column or a key is not there as they made it. `42501`, a privilege, is of the class and is [`Fault::Refused`].
@@ -49,14 +49,6 @@ pub(crate) fn unserved(fault: &Fault) -> NotRead {
             sqlstate: _,
             said: _,
         } => NotRead::Unavailable,
-    }
-}
-
-/// Returns why a start or a write is not kept, where the store did not serve it, or what it reads was not read, as `not_read` says.
-pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
-    match not_read {
-        NotRead::Unavailable => NotKept::Unavailable,
-        NotRead::Unreadable => NotKept::Unreadable,
     }
 }
 

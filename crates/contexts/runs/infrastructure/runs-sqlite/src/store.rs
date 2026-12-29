@@ -21,14 +21,14 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::Digest;
-use kept_runs::{NotKept, NotRead};
+use kept_runs::NotRead;
 use runs::record::PartText;
 use runs::{Instant, Occurrence, RunId};
 use sqlite::{Error, OptionalExtension, Transaction, params, unreadable};
 
-pub(crate) use self::keeping::{start, whole, write};
+pub(crate) use self::keeping::{start, write};
 pub(crate) use self::reading::{
-    counted, ended_of, keeps_a_run, named, parts, pending_starts, start_written,
+    ended_of, keeps_a_run, named, parts, pending_starts, start_written,
 };
 
 use self::keeping::{numbered, parts_kept};
@@ -40,14 +40,6 @@ pub(crate) fn failed(error: &Error) -> NotRead {
         NotRead::Unreadable
     } else {
         NotRead::Unavailable
-    }
-}
-
-/// Returns why a start or a write is not kept, where what it reads was not read as `not_read` says.
-pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
-    match not_read {
-        NotRead::Unavailable => NotKept::Unavailable,
-        NotRead::Unreadable => NotKept::Unreadable,
     }
 }
 

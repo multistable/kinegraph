@@ -87,7 +87,7 @@ pub(crate) const RUNNER_CA: Setting = Setting {
     option: None,
 };
 
-/// `runner.temporal.api_key_file`: the file that holds the API key that proves the server to Temporal.
+/// `runner.temporal.api_key_file`: the file that holds the API key that proves the server to Temporal, read at each try to connect to Temporal (settings §1).
 pub(crate) const RUNNER_API_KEY_FILE: Setting = Setting {
     name: "runner.temporal.api_key_file",
     variable: Some(TEMPORAL_API_KEY_FILE_VARIABLE),
