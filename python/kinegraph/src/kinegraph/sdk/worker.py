@@ -3,12 +3,23 @@
 
 A program carries its kinds in one `Worker`, and calls `run()`. Started with `--manifests` as its
 last argument, the program writes the lock file of its kinds' manifests and ends (manifest §5),
-before it reads anything that a worker is told. Otherwise it is a worker (worker §1 to §5). It is
-told its server, its space and its credential where it starts, and asks the server for jobs of its
-kinds; for each job it is handed, it does one attempt, beats for it while the work runs, and settles
-it.
+before it reads anything that a worker is told. Otherwise it is a worker (worker §1 to §5), for the
+runner that `KINEGRAPH_RUNNER_KIND` names. For the local runner it is told its server, its space
+and its credential where it starts, and asks the server for jobs of its kinds; for each job it is
+handed, it does one attempt, beats for it while the work runs, and settles it. For the Temporal
+runner it hands its kinds to `kinegraph.sdk.temporal`, whose head says that worker's laws.
 
-Laws:
+Laws of the runner that a worker serves:
+- `KINEGRAPH_RUNNER_KIND` is read as a server reads it (settings §2): `local`, which it is where it
+  is not set, or `temporal`, and any other value, an empty one among them, does not start the
+  worker;
+- a worker told `temporal` where Temporal's library is not installed does not start, and says what
+  installs it;
+- a worker reads nothing that it is told for the other runner, by a variable or by its code: for
+  the Temporal runner no server, no space and no credential, and for the local runner nothing of
+  Temporal's rows (settings §2), nor does it load Temporal's library.
+
+Laws of a worker for the local runner:
 - a job is asked for only where a slot is free, and a slot counts until its attempt is over: its
   settlement answered, or its work ended where it settles nothing;
 - the work of an attempt whose beat is answered `stop`, `unknown` or a verdict that this build
@@ -57,14 +68,18 @@ it for 90 seconds loses them all (worker §4).
 
 import asyncio
 import os
-import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Literal
 
-from kinegraph.sdk.carried import Carried, kinds, manifests, unstarted
+from kinegraph.sdk.carried import Carried, judged
 from kinegraph.sdk.serving import NotServed, Serving
-from kinegraph.server import Server
+from kinegraph.server import NotStarted, Server
 
 __all__ = ["NotServed", "Worker"]
+
+# The variable that names the runner, the one of `runner.kind` (settings §2), and what it takes.
+_RUNNER_KIND = "KINEGRAPH_RUNNER_KIND"
+_RUNNERS = "`local` or `temporal`"
 
 
 class Worker:
@@ -73,6 +88,11 @@ class Worker:
     A program makes one of its kinds' handlers, each an `Effect`, and calls `run()`:
 
         Worker([refund, fee]).run()
+
+    It serves the runner that `KINEGRAPH_RUNNER_KIND` names. For the Temporal runner it is told
+    Temporal by its variables alone (worker §5), and asks on the queue of each namespace of its
+    kinds, by the namespace's own name. A program whose server names its queues is written with
+    `kinegraph.sdk.temporal.Worker`, which takes `queues`.
     """
 
     def __init__(
@@ -87,10 +107,14 @@ class Worker:
 
         Args:
             handlers: The kinds, one for each kind and version.
-            server: The server's address, which wins over `KINEGRAPH_SERVER`.
-            space: The space whose jobs the worker takes, which wins over `KINEGRAPH_SPACE`.
+            server: The server's address, which wins over `KINEGRAPH_SERVER`. A worker for the
+                Temporal runner does not read it.
+            space: The space whose jobs the worker takes, which wins over `KINEGRAPH_SPACE`. A
+                worker for the Temporal runner does not read it, since a queue of its namespace's
+                own name serves every space (temporal §5, "Which queue").
             max_jobs: How many attempts the worker holds at once, within the bounds that `Take`
-                states for its `max_jobs`.
+                states for its `max_jobs`: over HTTP in all, and for the Temporal runner on each
+                of its queues (worker §5).
 
         """
         self._handlers = tuple(handlers)
@@ -109,24 +133,72 @@ class Worker:
         program's main thread, as it ends the program: from another thread, `SystemExit` ends that
         thread alone, and a program that carries two of one kind ends with status 0 and no word.
 
-        Started otherwise, it is a worker until `SIGINT` or `SIGTERM` stops it, and then returns.
+        Started otherwise, it is a worker for the runner that `KINEGRAPH_RUNNER_KIND` names, until
+        `SIGINT` or `SIGTERM` stops it, and then returns.
         It finds its jobs' secrets under the folder that `KINEGRAPH_SECRETS` names, read once here,
         a relative path from the folder that it runs in now, and judged at each attempt that reads
         a secret; none is named where the variable is unset or empty (worker §2).
 
         Raises:
             NotStarted: Where it carries no kind, or `max_jobs` is not within the bounds that
-                `Take` states for it, each as `invalid_argument`, or where what the worker is
-                told would refuse a leaf of the command line.
+                `Take` states for it, each as `invalid_argument`; where `KINEGRAPH_RUNNER_KIND`
+                names no runner, or names `temporal` and Temporal's library is not installed, each
+                as `invalid_variable`; or where what the worker is told would refuse a leaf of the
+                command line, or, for the Temporal runner, would refuse a server of that runner.
             NotServed: Where the server refused a `take` in a way that asking again does not
                 mend; a job not in form, or a `take` reply that holds a job that this build cannot
                 read, is a reply that is not read. What a `beat` or a `settle` meets ends its
                 attempt alone.
+            RuntimeError: As `kinegraph.sdk.temporal.Worker` raises it, for the Temporal runner.
+            ValueError: As `kinegraph.sdk.temporal.Worker` raises it, for the Temporal runner.
 
         """
-        carried = kinds(self._handlers)
-        if sys.argv[1:][-1:] == ["--manifests"]:
-            manifests(carried)
-        unstarted(carried, self._max_jobs)
-        told = Server.told(self._server, self._space, os.environ)
-        asyncio.run(Serving(told, carried, self._max_jobs).served())
+        carried = judged(self._handlers, self._max_jobs)
+        match _runner(os.environ):
+            case "local":
+                told = Server.told(self._server, self._space, os.environ)
+                asyncio.run(Serving(told, carried, self._max_jobs).served())
+            case "temporal":
+                _served_on_temporal(carried, self._max_jobs)
+
+
+def _runner(environ: Mapping[str, str]) -> Literal["local", "temporal"]:
+    """Returns the runner that the variable names, or the local one where it is not set.
+
+    Raises:
+        NotStarted: As `invalid_variable`, where it holds anything but one of the two words.
+
+    """
+    told = environ.get(_RUNNER_KIND)
+    if told is None or told == "local":
+        return "local"
+    if told == "temporal":
+        return "temporal"
+    why = f"{_RUNNER_KIND} holds what it does not take: set it to {_RUNNERS}, or unset it"
+    details = {"variable": _RUNNER_KIND, "expected": _RUNNERS}
+    raise NotStarted(why, reason="invalid_variable", details=details)
+
+
+def _served_on_temporal(carried: Sequence[Carried], max_jobs: int) -> None:
+    """Serves the Temporal runner, told by its variables alone, until a signal stops the worker.
+
+    Raises:
+        NotStarted: As `invalid_variable`, where Temporal's library is not installed, and as
+            `kinegraph.sdk.temporal.serve` raises it.
+        ModuleNotFoundError: Where another module is missing, as Python says it.
+
+    """
+    try:
+        from kinegraph.sdk.temporal import serve  # noqa: PLC0415 -- it loads Temporal's library, which only a worker told `temporal` needs and which may not be installed
+    except ModuleNotFoundError as missing:
+        if missing.name is None or missing.name.partition(".")[0] != "temporalio":
+            raise
+        why = (
+            f"{_RUNNER_KIND} is `temporal`, and Temporal's library is not installed: write "
+            "`kinegraph[temporal]` in place of `kinegraph` in the file that names the project's "
+            "dependencies, such as `pyproject.toml`, and install them again"
+        )
+        expected = "`local`, or `temporal` where `kinegraph[temporal]` is installed"
+        details = {"variable": _RUNNER_KIND, "expected": expected}
+        raise NotStarted(why, reason="invalid_variable", details=details) from missing
+    serve(carried, max_jobs)
