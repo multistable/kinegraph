@@ -5,17 +5,27 @@ use kept_live_runs::NotStepped;
 use kept_runs::NotRead;
 use kinegraph_runner::{Unavailable, observed};
 use kinegraph_runner_local::NotAnswered;
+use log::Level;
 use runs::{BeatVerdict, RunId, SettleReply};
 
 use crate::driver::{MOVES, asked, handed, is_live, ran, settled, take};
 use crate::limits::{after, beat, made, timed};
 use crate::plants::{Method, Plant};
+use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, shop};
 
 /// Returns how many writes of `run` by `method` the tables of `server` keep.
 fn kept(server: &Server, run: &RunId, method: Method) -> usize {
     (server.store.written().iter())
         .filter(|written| written.method == method && written.run == *run)
+        .count()
+}
+
+/// Returns how many lines at `warn` the server said since `listen` that name `run` and its space, `shop`.
+fn warned(run: &RunId) -> usize {
+    let named = format!("the run {} of the space shop", run.0);
+    (said_with(&named).into_iter())
+        .filter(|(level, _)| *level == Level::Warn)
         .count()
 }
 
@@ -32,10 +42,12 @@ fn attempts(server: &Server, run: &RunId) -> Vec<u32> {
 ///
 /// Expected behavior:
 /// - the first `settle` is answered unavailable, and the second `ended`;
+/// - the server says one line at `warn` that names the run and its space, once the first is answered, and none before;
 /// - a minute on, the run has ended as the case says, by two steps, the start's and the settlement's;
 /// - the tables keep one settlement of the run.
 #[test]
 fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
+    listen();
     let server = Server::new();
     let at = server.now();
     let plant = Plant::AnswerLost;
@@ -46,8 +58,10 @@ fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
         let run = server.start(&runner, &big).await;
         let job = handed(&runner).await.remove(0);
         let body = settled(&big, &job).unwrap();
+        assert_eq!(warned(&run), 0);
         let first = runner.settle(&shop(), &body).await;
         assert_eq!(first, Err(NotAnswered::Unavailable));
+        assert_eq!(warned(&run), 1);
         let second = runner.settle(&shop(), &body).await;
         assert_eq!(second, Ok(SettleReply::Ended));
         let _ = runner.idle().await.unwrap();
@@ -67,10 +81,12 @@ fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
 ///
 /// Expected behavior:
 /// - the first `take` is answered unavailable;
+/// - the server says one line at `warn` that names the run and its space, once that `take` is answered, and none before;
 /// - a minute on, the run has gone on from one `attempt.lost`, recorded 90 seconds on, and asks for its second attempt;
 /// - the second `take` is handed that attempt.
 #[test]
 fn a_limit_s_failure_kept_and_not_answered_is_taken_with_no_restart() {
+    listen();
     let server = timed(300);
     let at = server.now();
     let plant = Plant::AnswerLost;
@@ -79,9 +95,11 @@ fn a_limit_s_failure_kept_and_not_answered_is_taken_with_no_restart() {
         let (runner, _task) = server.going();
         let run = server.start(&runner, &case("thin_big")).await;
         assert_eq!(handed(&runner).await.len(), 1);
+        assert_eq!(warned(&run), 0);
         server.move_to(after(at, 90));
         let first = runner.take(&shop(), &take(None)).await;
         assert_eq!(first, Err(Unavailable));
+        assert_eq!(warned(&run), 1);
         server.move_to(after(at, 150));
         let _ = runner.idle().await.unwrap();
         let lost = vec![("attempt.lost".to_owned(), after(at, 90))];
@@ -244,10 +262,12 @@ fn a_step_not_answered_that_opens_no_attempt_has_no_limit_read() {
 ///
 /// Expected behavior:
 /// - the `take` is answered unavailable;
+/// - the server says one line at `warn` that names the run and its space, once the `take` is answered, and none before;
 /// - a minute on, nothing is recorded of the attempt, and the task next wakes 90 seconds after the hand-out;
 /// - `attempt.lost` is recorded then, and the run asks for its second attempt.
 #[test]
 fn an_attempt_whose_hand_out_was_kept_and_not_answered_is_lost_on_time() {
+    listen();
     let server = timed(300);
     let at = server.now();
     server.store.plant(Method::HandOut, 1, Plant::AnswerLost);
@@ -255,8 +275,10 @@ fn an_attempt_whose_hand_out_was_kept_and_not_answered_is_lost_on_time() {
         let (runner, _task) = server.going();
         let run = server.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
+        assert_eq!(warned(&run), 0);
         let reply = runner.take(&shop(), &take(None)).await;
         assert_eq!(reply, Err(Unavailable));
+        assert_eq!(warned(&run), 1);
         assert_eq!(kept(&server, &run, Method::HandOut), 1);
         server.move_to(after(at, 60));
         let wake = runner.idle().await.unwrap();
