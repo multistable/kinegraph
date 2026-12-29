@@ -331,8 +331,8 @@ type = "layers"
 containers = ["kinegraph.sdk"]
 exhaustive = true
 layers = [
-    "worker | temporal",
-    "serving",
+    "worker",
+    "serving | temporal",
     "carried",
     "handlers",
     "manifested",
