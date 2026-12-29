@@ -233,14 +233,19 @@ impl Rig {
             .unwrap();
     }
 
-    /// Waits until the program of `run` has ended, and fails where it did not end by its end, saying what Temporal answered of its result.
+    /// Waits until the program of `run` has ended, and fails as [`Rig::ended_of`] does, naming the program.
     pub(crate) async fn ended(&self, run: &RunId) {
+        self.ended_of("the program", run).await;
+    }
+
+    /// Waits until the program of `run`, which `of` names, has ended, and fails where it did not end by its end, saying `of` and what Temporal answered of its result.
+    pub(crate) async fn ended_of(&self, of: &str, run: &RunId) {
         begins("the wait for the end of a run's program");
         let id = ProgramId::of(&shop(), run).as_str().to_owned();
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
         let result = handle.get_result(WorkflowGetResultOptions::default());
         if let Err(answered) = result.await {
-            panic!("the program did not end by its end: Temporal answered {answered:?}");
+            panic!("{of} did not end by its end: Temporal answered {answered:?}");
         }
     }
 
