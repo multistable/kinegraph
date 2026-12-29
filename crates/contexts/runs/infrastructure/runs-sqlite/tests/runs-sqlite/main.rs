@@ -18,6 +18,9 @@ mod kept_at_once;
 #[cfg(test)]
 mod made;
 #[cfg(test)]
+#[path = "shared/nullable.rs"]
+mod nullable;
+#[cfg(test)]
 mod order;
 #[cfg(test)]
 #[path = "../../../../../../utils/sqlite/tests/sqlite/racing.rs"]

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt's first limit, worked out in the one place that works it out: as it waits, as it is handed out to a worker or to none, and at a beat.
+//! An attempt's first limit, worked out in the one place that works it out: as it waits, as it is handed out to a worker or to none, and at a beat; and the word that a store writes for each limit.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use access::Space;
 use kinegraph_kept_live_runs::walking::{Kit, Walk};
-use kinegraph_kept_live_runs::{FirstLimit, Limit, deadline};
+use kinegraph_kept_live_runs::{FirstLimit, Limit, deadline, limit_of};
 use runs::record::Worker;
 use runs::{Attempt, Instant, LimitFailure};
 
@@ -241,4 +241,20 @@ fn a_limit_past_the_last_instant_is_the_last_instant() {
         ),
         (last, first(Limit::Deadline, last))
     );
+}
+
+/// Each limit has its word, which reads back as that limit, and a text that is no limit's word reads as none.
+///
+/// Scenario: the words of the wait, the 90 seconds and the deadline, and `Lost` and an empty text, each read back.
+///
+/// Expected behavior:
+/// - the words are `wait`, `lost` and `deadline`;
+/// - each word reads back as its limit;
+/// - `Lost` and the empty text read as none.
+#[test]
+fn each_limit_s_word_reads_back_as_that_limit() {
+    let limits = [Limit::Wait, Limit::Lost, Limit::Deadline];
+    assert_eq!(limits.map(Limit::word), ["wait", "lost", "deadline"]);
+    assert_eq!(limits.map(|limit| limit_of(limit.word())), limits.map(Some));
+    assert_eq!([limit_of("Lost"), limit_of("")], [None, None]);
 }

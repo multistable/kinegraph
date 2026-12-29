@@ -7,6 +7,8 @@
 //!
 //! Beside the texts, an adapter keeps what a call of the port reads: the record's number, the key with the workflow that it names a run of, and that the run ended. It keeps also what the runner that goes on from the start reads, each runner through a port of its own, and no call of this port reads back: the revision's digest, for as long as the record is kept; and the start's `started` with the instant at which the start was taken, which together are the run's first occurrence. The write that ends the run takes the `started` and its instant away, which a run goes on from and nothing reads once it has ended (local §5, record §5); the revision's digest stays with the record, and the start's key stays. A run's workflow is kept for a key alone: every other reader has it in the run's own fields. [`suite`] holds none of the three: the suite of `kept-starts` holds what the Temporal runner reads of them (its clauses `Written` and `Ended`), and the suite of `kept-live-runs` what the local runner reads.
 //!
+//! What two adapters say alike of the port's types, this crate says once for both: a number of a record as a store keeps a whole number, [`whole`], and back, [`counted`]; and a [`NotKept`] made from the [`NotRead`] of what a start or a write reads.
+//!
 //! Each adapter passes [`suite`], which it is handed empty. Four things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`] and [`NotKept::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`] and [`NotKept::Unreadable`], since only it can plant in its store what it cannot read; that a start or a write that it answers [`NotKept::Unavailable`] is kept whole or not at all, since only it can make its store fail one part of the way through; and, against its store with two connections, that of two starts at once with one key, one is kept, since [`suite`] awaits each start before the next. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod next;
@@ -124,4 +126,34 @@ pub enum NotKept {
     Unavailable,
     /// What keeps the runs answered, and what it holds, of what the call reads, cannot be read back as it was kept, as [`NotRead::Unreadable`] says of a read.
     Unreadable,
+}
+
+/// Why a start or a write is not kept, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotKept {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// Returns `number`, a record's, a part's `changed` or an occurrence's, as a store keeps a whole number: in 64 bits with a sign.
+///
+/// # Errors
+///
+/// [`NotRead::Unavailable`] where it is past 2⁶³ − 1, the last that such a number reaches.
+pub fn whole(number: NonZeroU64) -> Result<i64, NotRead> {
+    i64::try_from(number.get()).map_err(|_| NotRead::Unavailable)
+}
+
+/// Returns the number that `number`, a whole number that a store keeps, writes: a record's, a part's `changed`, an occurrence's or the last given. It is held to its range here, whatever the store's own check admits.
+///
+/// # Errors
+///
+/// [`NotRead::Unreadable`] where it is below 1, as none is written.
+pub fn counted(number: i64) -> Result<NonZeroU64, NotRead> {
+    (u64::try_from(number).ok())
+        .and_then(NonZeroU64::new)
+        .ok_or(NotRead::Unreadable)
 }

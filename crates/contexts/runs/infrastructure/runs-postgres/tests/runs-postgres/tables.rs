@@ -4,6 +4,7 @@
 use postgres::{Found, Pool};
 
 use crate::made::COMPARED;
+use crate::nullable::NULLABLE;
 use crate::place::{Place, database, plain, run, stands};
 use crate::store::{placed, planted, rows, store, texts};
 
@@ -254,12 +255,6 @@ async fn refused(place: &Place, pool: &Pool, text: &str) -> Option<String> {
         Ok(_) => None,
     }
 }
-
-/// The two columns that hold NULL: an attempt's instant of its hand-out, before it is handed out, and its text, once its run has ended.
-const NULLABLE: [(&str, &str); 2] = [
-    ("runs_attempts", "handed_out_at"),
-    ("runs_attempts", "attempt"),
-];
 
 /// Returns `row`, a table's name and then the values of a row, as a statement that writes it: `$noughts` in it is 64 digits, and `$at` an instant with nine digits of a fraction.
 fn written(row: &str) -> String {

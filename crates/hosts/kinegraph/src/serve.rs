@@ -33,9 +33,8 @@ use output::{
 };
 use runner_local::{LocalRunner, Task};
 use runner_temporal::{NotAnAddress, Serving, Stopped, TemporalRunner};
-use runs::ServerRunner;
+use runs::{ServerRunner, Whose};
 use runs_clock::SystemClock;
-use runs_sqlite::Whose;
 use settings::Settings;
 use starting::{CHECKED_GRAPHS, CheckedGraphs, Waiters};
 use tokio::net::TcpListener;

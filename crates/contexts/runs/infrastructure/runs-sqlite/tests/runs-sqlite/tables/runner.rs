@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use at_once::at_once;
 use kept_runs::KeptRuns;
-use kinegraph_runs_sqlite::{MAKE_TABLES, Tables, Whose};
+use kinegraph_runs_sqlite::{MAKE_TABLES, Tables};
 use runs::record::RecordWrite;
-use runs::{RunId, ServerRunner};
+use runs::{RunId, ServerRunner, Whose};
 use sqlite::{Fault, OptionalExtension, forward, make};
 
 use crate::damaging::damaged_past_its_schema;

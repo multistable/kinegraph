@@ -4,16 +4,16 @@
 use std::num::NonZeroU64;
 
 use access::Space;
-use kept_runs::{Keep, KeptStart, NotKept, NotRead};
+use kept_runs::{Keep, KeptStart, NotKept, NotRead, counted, whole};
 use postgres::{Fault, Pool, Row, Transaction};
 use runs::record::{PartText, RecordWrite};
 use runs::{Occurrence, RunId, StartKey, hashed};
 
-use super::reading::{counted, naming, run_named};
+use super::reading::{naming, run_named};
 use super::{Run, run_ended};
 use crate::asked::{Asked, Value, parameters, statements};
 use crate::moves::Names;
-use crate::unserved::{held, not_kept, unserved};
+use crate::unserved::{held, unserved};
 
 /// Keeps `start` in `space`, all of it or none of it, or answers the run that its key names.
 ///
@@ -41,7 +41,7 @@ pub(crate) async fn start(
         Ok(asked) => committed(writing, &asked).await.map(|()| Keep::Kept),
         Err(not_read) => {
             drop(writing.rollback().await);
-            Err(not_kept(not_read))
+            Err(not_read.into())
         }
     }
 }
@@ -140,13 +140,11 @@ pub(crate) async fn write(
     let (writing, answers) =
         (writing.send(&statements(&asked, &parameters)).await).map_err(failed)?;
     let judged = match standing(answers.first().map_or(&[], Vec::as_slice)) {
-        Err(not_read) => Err(Err(not_kept(not_read))),
+        Err(not_read) => Err(Err(not_read.into())),
         Ok(None) => Err(Err(NotKept::NoRun)),
         Ok(Some((number, _))) if write.number <= number => Err(Ok(())),
         Ok(Some((_, true))) => Err(Err(NotKept::Ended)),
-        Ok(Some((_, false))) => {
-            written(names, run, write).map_err(|not_read| Err(not_kept(not_read)))
-        }
+        Ok(Some((_, false))) => written(names, run, write).map_err(|not_read| Err(not_read.into())),
     };
     match judged {
         Ok(asked) => committed(writing, &asked).await,
@@ -227,10 +225,5 @@ async fn committed(writing: Transaction, asked: &[Asked<'_>]) -> Result<(), NotK
     reason = "each call hands it the fault that it takes from its own result"
 )]
 fn failed(fault: Fault) -> NotKept {
-    not_kept(unserved(&fault))
-}
-
-/// Returns `number` as a `bigint` holds it, or [`NotRead::Unavailable`] where it is past 2⁶³ − 1, which none holds.
-fn whole(number: NonZeroU64) -> Result<i64, NotRead> {
-    i64::try_from(number.get()).map_err(|_| NotRead::Unavailable)
+    unserved(&fault).into()
 }
