@@ -5,7 +5,7 @@ use kinegraph_reach::{is_host, is_host_and_port, is_port};
 
 /// A host and a port at the edge of its form is taken, and one just past it is not.
 ///
-/// Scenario: `a:1` and `a:65535`; a host of 253 characters and a label of 63; `a-b.c1:7233` and `[::1]:7233`; then the port 0, 65536, with a leading zero, with a sign, empty, and with no colon; no host, a host of 254 characters and a label of 64; a label that opens or ends with `-`, an empty one, and one with `_`; and an IPv6 address with no bracket that closes it, with a zone, with no colon before its port, and with no port.
+/// Scenario: `a:1` and `a:65535`; a host of 253 characters and a label of 63; `a-b.c1:7233` and `[::1]:7233`; then the port 0, 65536, with a leading zero, with a sign, empty, and with no colon; no host, a host of 254 characters and a label of 64; a label that opens or ends with `-`, an empty one, one with `_`, and one with a letter beyond ASCII; and an IPv6 address with no bracket that closes it, with a zone, with no colon before its port, and with no port.
 ///
 /// Expected behavior:
 /// - each of the first six is taken;
@@ -37,6 +37,7 @@ fn a_host_and_port_at_the_edge_of_its_form_is_taken() {
         "a-:7233".to_owned(),
         "a..b:7233".to_owned(),
         "a_b:7233".to_owned(),
+        "é.example:7233".to_owned(),
         "[::1:7233".to_owned(),
         "[fe80::1%en0]:7233".to_owned(),
         "[::1]7233".to_owned(),
