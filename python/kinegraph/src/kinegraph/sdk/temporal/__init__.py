@@ -113,15 +113,15 @@ class Worker:
 
         """
         carried = judged(self._handlers, self._max_jobs)
-        serve(carried, self._max_jobs, **self._named)
+        serve(carried, self._max_jobs, self._named)
 
 
-def serve(carried: Sequence[Carried], max_jobs: int, **named: Unpack[Named]) -> None:
+def serve(carried: Sequence[Carried], max_jobs: int, named: Named | None) -> None:
     """Serves the Temporal runner with kinds that are judged, until a signal stops the worker.
 
     `carried` and `max_jobs` are those that `kinegraph.sdk.carried.judged` let through, and `named`
-    is what the code names of what the worker is told, which is nothing for a `kinegraph.Worker`.
-    It raises what `Worker.run` raises once its kinds are judged.
+    is what the code names of what the worker is told, or none where it can name nothing, as that of
+    a `kinegraph.Worker`. It raises what `Worker.run` raises once its kinds are judged.
     """
     namespaces = {handler.kind.partition(".")[0] for handler in carried}
     told = Told.read(named, namespaces, os.environ)

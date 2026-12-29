@@ -201,4 +201,4 @@ def _served_on_temporal(carried: Sequence[Carried], max_jobs: int) -> None:
         expected = "`local`, or `temporal` where `kinegraph[temporal]` is installed"
         details = {"variable": _RUNNER_KIND, "expected": expected}
         raise NotStarted(why, reason="invalid_variable", details=details) from missing
-    serve(carried, max_jobs)
+    serve(carried, max_jobs, named=None)

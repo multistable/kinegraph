@@ -18,7 +18,7 @@ import temporalio.worker
 from desk import Desk
 from jobs import ENDING, by_call, calls, served
 from programs import environment, program
-from settings import ADDRESS, CA, KEY, NAMESPACE, TLS
+from settings import ADDRESS, CA, HOST_AND_PORT, KEY, NAMESPACE, TLS
 from shop import EXAMPLES, ORDER, plain
 from temporal import Stood, connects, ran
 
@@ -197,6 +197,34 @@ def test_a_worker_told_another_runner_does_not_start_and_names_both(
     assert str(refused.value) == (
         "KINEGRAPH_RUNNER_KIND holds what it does not take: set it to `local` or `temporal`, or "
         "unset it"
+    )
+
+
+def test_a_worker_told_temporal_and_no_address_is_refused_by_its_variable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker whose code can name nothing of Temporal is told to set variables, and those alone.
+
+    Scenario: a worker is run with `KINEGRAPH_RUNNER_KIND` as `temporal` and no address told.
+
+    Expected behavior:
+    - the start is refused as `invalid_variable`, with the address's variable and its form;
+    - the message names the two variables that mend it, and no argument.
+    """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    monkeypatch.setenv(RUNNER, "temporal")
+    monkeypatch.delenv(ADDRESS, raising=False)
+
+    with pytest.raises(NotStarted) as refused:
+        Worker([ORDER]).run()
+
+    assert (refused.value.reason, refused.value.details) == (
+        "invalid_variable",
+        {"variable": ADDRESS, "expected": HOST_AND_PORT},
+    )
+    assert str(refused.value) == (
+        "no address of Temporal is told: set KINEGRAPH_RUNNER_TEMPORAL_ADDRESS to a host and a "
+        "port, as `127.0.0.1:7233`, or KINEGRAPH_RUNNER_KIND to `local`"
     )
 
 
