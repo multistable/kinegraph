@@ -16,7 +16,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 
 **A list and a table are written in the file alone.** They have no variable and no option.
 
-**A path that is not absolute is read from the folder in which the program was started,** as the system resolves it, whichever layer gave it. So the default `.kinegraph/dev.db` is in that folder.
+**A path that is not absolute is read from the folder in which the program was started,** as the system resolves it, whichever layer gave it. So the default `.kinegraph/dev.db` is in that folder, but for `dev`, which keeps it in the project's folder ([project](project.md) §5).
 
 **No setting holds a secret.** A password, a client's secret and a key are each named by the file that holds it. The server reads that file each time it needs what the file holds, so a secret that is changed there needs no new start. A listed credential is listed by its SHA-256 (principals §2.3). So a server's settings can be shown whole.
 
