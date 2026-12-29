@@ -13,7 +13,7 @@ use runs::{Beat, BeatReply, BeatVerdict, Instant, Job, JobKey, Occurrence, RunId
 use runs::{SettleReply, Settled, Settlement};
 use serde_json::{Value, json};
 
-use crate::driver::{asked, handed, settle_of, take};
+use crate::driver::{asked, handed, settle_of, take, take_of};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, shop, workflow_of};
@@ -254,4 +254,65 @@ fn the_task_wakes_of_itself_at_each_limit_and_not_before() {
             assert_eq!(numbers, [1, 2], "{error_type}");
         });
     }
+}
+
+/// A hand-out leaves the limit of another attempt as it is where that comes sooner than its own.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started; a second later a second such run is started, its refund taking 60 seconds; then a worker takes one job, with no wait.
+///
+/// Expected behavior:
+/// - it is handed the first run's attempt;
+/// - the task next wakes at the end of the second attempt's wait, 61 seconds on, and not at the limit of the first, 90 seconds after its hand-out.
+#[test]
+fn a_hand_out_leaves_a_sooner_limit_as_it_is() {
+    let server = timed(300);
+    let at = server.now();
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        make_live(&server, 60);
+        server.move_to(after(at, 1));
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        let reply = runner.take(&shop(), &take_of(None, 1)).await.unwrap();
+        let jobs: Vec<JobKey> = reply.jobs.into_iter().map(|job| job.key).collect();
+        assert_eq!(jobs, [asked(&server, &run).remove(0).job]);
+        let wake = runner.idle().await.unwrap();
+        assert_eq!(wake, Some(after(at, 61)));
+    });
+}
+
+/// A failure that the engine makes of an attempt at its limit, and that is not recorded, leaves the limit of another attempt as it is where that comes sooner than a minute on.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once, and a second such run 10 seconds on; the store does not serve the record of the first attempt's failure, 90 seconds on; then the clock is moved to when the task next wakes.
+///
+/// Expected behavior:
+/// - after the record that is not served, the task next wakes at the second attempt's limit, 100 seconds on, and not a minute on;
+/// - `attempt.lost` is then recorded of each attempt, 100 seconds on.
+#[test]
+fn a_failure_that_is_not_recorded_leaves_a_sooner_limit_as_it_is() {
+    let server = timed(300);
+    let at = server.now();
+    let refused = Plant::Settled(NotSettled::Unavailable);
+    server.store.plant(Method::RecordSettled, 1, refused);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let first = server.start(&runner, &case("thin_big")).await;
+        assert_eq!(handed(&runner).await.len(), 1);
+        server.move_to(after(at, 10));
+        let second = server.start(&runner, &case("thin_big")).await;
+        assert_eq!(handed(&runner).await.len(), 1);
+        server.move_to(after(at, 90));
+        let wake = runner.idle().await.unwrap();
+        assert_eq!(made(&server, &first), Vec::new());
+        assert_eq!(wake, Some(after(at, 100)));
+        server.move_to(after(at, 100));
+        let _ = runner.idle().await.unwrap();
+        let lost = vec![("attempt.lost".to_owned(), after(at, 100))];
+        assert_eq!(
+            [made(&server, &first), made(&server, &second)],
+            [lost.clone(), lost]
+        );
+    });
 }
