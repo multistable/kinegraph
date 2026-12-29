@@ -110,7 +110,7 @@ impl<W: Work> Reaches for Library<W> {
 /// Returns what one try connects to `target` with, over TLS with what `handed` holds where it is some.
 fn connection(target: &Url, handed: Option<Handed>) -> ConnectionOptions {
     let mut options = ConnectionOptions::new(target.clone())
-        // It bounds the opening of a connection's socket, also of one that the library opens again once a try has reached Temporal. It bounds no opening of TLS: a try's own limit bounds the first connection's, and nothing bounds a later one's.
+        // It bounds the opening of a connection's socket, also of one that the library opens again once a try has reached Temporal. It bounds no opening of TLS: a try's own limit bounds the first connection's, and nothing here bounds a later one's.
         .connect_timeout(TRY_LIMIT)
         .build();
     if let Some(Handed { ca, api_key }) = handed {
