@@ -98,7 +98,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the hand-out, or the read of the run's record that it makes, which is then left out of the reply too.
+    /// [`Unavailable`] where the store did not serve the hand-out, or the read of the run's record that it makes, which is then left out of the reply too. A hand-out that was not served may have been kept, and its attempt is then handed to no worker and is lost at its limit: the run is read again, with the limits, as [`Task::befall`] says.
     async fn hand_out(
         &mut self,
         space: &Space,
@@ -136,11 +136,7 @@ where
             }
             Err(NotHandedOut::NotWaiting | NotHandedOut::OtherRecord) => return Ok(None),
             Err(NotHandedOut::Unavailable) => {
-                log::warn!(
-                    "the store did not serve the hand-out of an attempt of the run {} of the space {}: it is left out of the reply",
-                    run.1.0,
-                    space.as_str()
-                );
+                self.befall(&run, Befell::Unavailable);
                 return Err(Unavailable);
             }
             Err(NotHandedOut::Unreadable) => {

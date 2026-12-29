@@ -18,7 +18,7 @@ use crate::TRIED_AGAIN;
 use crate::handle::{Beating, NotAnswered, Settling};
 use crate::refused::{Befell, Case, unchecked};
 use crate::stepping::Known;
-use crate::task::{RunOf, Task, earliest};
+use crate::task::{RunOf, Task};
 
 impl<S, D, C> Task<S, D, C>
 where
@@ -34,7 +34,7 @@ where
         let _ = reply.send(answer);
     }
 
-    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict, in the steps that [`LocalRunner::settle`](crate::LocalRunner::settle) says: the attempt is read, and not answered where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction.
+    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict, in the steps that [`LocalRunner::settle`](crate::LocalRunner::settle) says: the attempt is read, and not answered where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction. Where the store does not serve that record, which it may have kept, the run is read again, as [`Task::befall`] says.
     async fn settled(
         &mut self,
         space: &Space,
@@ -88,8 +88,7 @@ where
         let graph = match graph {
             Ok(graph) => graph,
             Err(not_checked) => {
-                self.befall(&run, unchecked(revision, not_checked));
-                return Err(self.unanswered(&run));
+                return Err(self.unanswered(&run, unchecked(revision, not_checked)));
             }
         };
         self.runs.put(run.clone(), known);
@@ -115,16 +114,16 @@ where
             }
             Err(NotSettled::Unknown) => Ok(SettleReply::Unknown),
             Err(NotSettled::Ended) => Ok(SettleReply::Ended),
-            Err(NotSettled::Unavailable) => Err(NotAnswered::Unavailable),
+            Err(NotSettled::Unavailable) => Err(self.unanswered(&run, Befell::Unavailable)),
             Err(NotSettled::Unreadable) => {
-                self.befall(&run, Befell::Aside(Case::Unreadable));
-                Err(NotAnswered::Unreadable)
+                Err(self.unanswered(&run, Befell::Aside(Case::Unreadable)))
             }
         }
     }
 
-    /// Returns how a call of `run` is answered that stops where the store or the deployments did not serve it, or where it set the run aside: unreadable where the run is set aside, and else unavailable.
-    fn unanswered(&self, run: &RunOf) -> NotAnswered {
+    /// Answers what befell `run` at a call of it that stops where the store or the deployments did not serve it, or where it sets the run aside, as [`Task::befall`] says, and returns how the call is answered: unreadable where the run is set aside, and else unavailable.
+    fn unanswered(&mut self, run: &RunOf, befell: Befell) -> NotAnswered {
+        self.befall(run, befell);
         if self.aside.contains(run) {
             NotAnswered::Unreadable
         } else {
@@ -145,7 +144,7 @@ where
                 Err(NotBeaten::Ended) => Ok(BeatVerdict::Stop),
                 Err(NotBeaten::Unavailable) => {
                     log::warn!(
-                        "the store did not serve a beat of an attempt of the space {}: nothing of it is written",
+                        "the store did not serve a beat of an attempt of the space {}: it is not known whether the beat is written",
                         space.as_str()
                     );
                     Err(NotAnswered::Unavailable)
@@ -163,7 +162,7 @@ where
         let _ = reply.send(answer.map(|verdict| BeatReply { verdict }));
     }
 
-    /// Fires each timer whose instant came by `now`, in the order of their instants (local §2, §6), each recorded as its run's next occurrence at `now`, and learns the instant of the next. Where the store does not serve the read, or a timer's firing, the timers are read again at most [`TRIED_AGAIN`] later.
+    /// Fires each timer whose instant came by `now`, in the order of their instants (local §2, §6), each recorded as its run's next occurrence at `now`, and learns the instant of the next. Where the store does not serve the read, the timers are read again at most [`TRIED_AGAIN`] later; where it does not serve a timer's firing, which it may have kept, the timer's run is read again too, as [`Task::befall`] says.
     pub(crate) async fn fire(&mut self, now: Instant) {
         let timers = match self.store.timers(now).await {
             Ok(timers) => timers,
@@ -191,10 +190,7 @@ where
                 }
                 Err(NotFired::Ended) => self.befall(&run, Befell::Gone),
                 Err(NotFired::NotSet) => {}
-                Err(NotFired::Unavailable) => {
-                    let again = Some(now.later_by(TRIED_AGAIN));
-                    self.next_timer = earliest(self.next_timer, again);
-                }
+                Err(NotFired::Unavailable) => self.befall(&run, Befell::Unavailable),
                 Err(NotFired::Unreadable) => self.befall(&run, Befell::Aside(Case::Unreadable)),
             }
             yield_now().await;
