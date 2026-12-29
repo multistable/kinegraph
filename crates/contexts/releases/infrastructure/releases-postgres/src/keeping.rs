@@ -165,7 +165,7 @@ fn given<'d>(names: &Names, key: Key<'d>, text: String) -> Asked<'d> {
     )
 }
 
-/// Returns what keeps each revision of `live` in the space of `key` where it is not kept yet, with its manifests in their places, and makes it its workflow's live revision.
+/// Returns what keeps each revision of `live` in the space of `key` where it is not kept already, with its manifests in their places, and makes it its workflow's live revision.
 ///
 /// A revision kept already is left as it is, and so are its manifests: `added` holds the rows written here alone, and a manifest is written only of one of them.
 fn made_live<'d>(names: &Names, key: Key<'d>, live: &'d [Kept]) -> [Asked<'d>; 2] {

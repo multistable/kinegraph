@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A keep is one step: of two kept at once over one `after`, through two connections of one pool, one is kept and the other has moved; and nothing of a keep is there for another before all of it is.
+//! A keep is one step: of two kept at once over one `after`, through two connections of one pool, one is kept and the other has moved; nothing of a keep is there for another before all of it is; and one that has moved leaves its connection clean.
 
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroUsize};
+use std::sync::Arc;
 
 use kept_deployments::{KeptDeployments, LiveKept, NotKept};
+use kinegraph_releases_postgres::Tables;
 use postgres::Pool;
 
-use crate::place::{both, database, row, run};
+use crate::place::{both, database, process, row, run};
 use crate::store::{over, revision, shop, store};
 use crate::waiting::{committed, standing, waited_on};
 
@@ -111,5 +113,34 @@ fn nothing_of_a_keep_is_read_before_all_of_it_is_kept() {
                 revisions: vec![made],
             })
         );
+    });
+}
+
+/// A keep that has moved is rolled back and gives its connection back to the pool.
+///
+/// Scenario: a deployment is kept through a pool of one connection, whose process in the database is read; another is asked for over none, and the process of the pool's connection is read again.
+///
+/// Expected behavior:
+/// - the second has moved;
+/// - the pool's connection is served by the same process, so none was closed and made again.
+#[test]
+fn a_keep_that_has_moved_gives_its_connection_back() {
+    let Some(mut place) = database("given_back") else {
+        return;
+    };
+    run(async {
+        store(&place).await;
+        place.connections = NonZeroUsize::MIN;
+        let pool = Arc::new(Pool::new(&place).unwrap());
+        let tables = Tables::new(Arc::clone(&pool));
+        let made = revision("orders", 1, "{}", &[]);
+        tables.keep(&shop(), &over(0, &[&made])).await.unwrap();
+        let (connection, before) = process(pool.take().await.unwrap()).await;
+        drop(connection);
+
+        let moved = tables.keep(&shop(), &over(0, &[&made])).await;
+
+        let (_, after) = process(pool.take().await.unwrap()).await;
+        assert_eq!((moved, after), (Err(NotKept::Moved), before));
     });
 }

@@ -43,7 +43,7 @@ fn a_revisions_manifests_are_read_back_in_their_places() {
 
 /// A revision made live again with other manifests' texts keeps those that it was first kept with.
 ///
-/// Scenario: a revision is kept with two manifests; a later deployment makes another revision of its workflow live; a third makes the first live again, given with its manifests written otherwise and one more.
+/// Scenario: a revision is kept with two manifests; a second deployment makes another revision of its workflow live; a third makes the first live again, given with its manifests written otherwise and one more.
 ///
 /// Expected behavior:
 /// - what is live is the first revision, with the two manifests' texts that it was first kept with.

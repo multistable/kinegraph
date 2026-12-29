@@ -56,7 +56,7 @@ pub trait KeptDeployments {
     ///
     /// # Errors
     ///
-    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, below it or above it; [`NotKept::Unavailable`] where the store did not serve the call, as where the space's last number is the largest that a number can be, after which there is none; and [`NotKept::Unreadable`] where what it holds, of what the keep reads, cannot be read back as it was kept. In each, nothing of it is kept.
+    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, below it or above it; [`NotKept::Unavailable`] where the store did not serve the call, as where the space's last number is the largest that a number can be, after which there is none; and [`NotKept::Unreadable`] where what it holds, of what the keep reads, cannot be read back as it was kept. Where it is [`NotKept::Moved`] or [`NotKept::Unreadable`], nothing of it is kept. Where it is [`NotKept::Unavailable`], it is kept whole or not at all, and this answer does not say which, as where the answer to the store's last step is lost: where it was kept, the next keep over the same `after` is [`NotKept::Moved`].
     fn keep(
         &self,
         space: &Space,

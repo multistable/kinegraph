@@ -28,6 +28,7 @@ postgres.workspace = true
 releases.workspace = true
 serde_json.workspace = true
 
-# `tokio` is the runtime on which the tests' pools are taken from.
+# `tokio` gives the tests the runtime from which a pool is taken, and the sockets of the
+# listener that loses a connection.
 [dev-dependencies]
 tokio.workspace = true

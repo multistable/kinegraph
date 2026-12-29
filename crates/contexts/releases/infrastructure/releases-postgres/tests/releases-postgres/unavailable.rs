@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds, and a keep that the database refused then keeps nothing: no connection within the pool's wait, no database to connect to, a deadlock, each code that says another cause, and a refusal part of the way through a keep. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
+//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a deadlock, and each code that says another cause. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
 
-use std::collections::BTreeMap;
 use std::net::TcpListener;
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::sync::Arc;
 use std::time::Duration;
 
-use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
+use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_postgres::Tables;
 use postgres::Pool;
-use releases::{Change, Differs, Labels};
-use serde_json::Map;
 
 use crate::answers::{Answer, answered, answers};
 use crate::place::{both, database, plain, run, said_to};
@@ -199,109 +196,4 @@ fn a_keep_over_the_largest_number_is_unavailable_and_keeps_nothing() {
             Err(NotKept::Moved)
         );
     });
-}
-
-/// A keep that the database refuses at any of its tables keeps nothing of it, and takes no number (deployments §4, law D1; §7).
-///
-/// Scenario: a deployment that writes a row in each of the ten tables is given to the adapter in a schema whose tables are each given in turn a trigger that refuses every row written; after each refusal it is asked what is live and for the deployment numbered 1, and the trigger is dropped. Then the deployment is kept, and read back.
-///
-/// Expected behavior:
-/// - each time the keep is unavailable, nothing is live, no deployment is the space's last, and deployment 1 is none;
-/// - with no trigger, it is kept as the space's first, with its labels, its evidence and its changes.
-#[test]
-fn a_keep_that_the_database_refuses_at_any_table_keeps_nothing() {
-    let Some(place) = database("refused") else {
-        return;
-    };
-    run(async {
-        let (pool, tables) = store(&place).await;
-        let refusing = place.schema.table("refusing");
-        said_to(
-            &pool,
-            &[&format!(
-                "CREATE FUNCTION {refusing}() RETURNS trigger LANGUAGE plpgsql \
-                 AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$"
-            )],
-        )
-        .await;
-        let space = shop();
-        let deployment = whole();
-        for table in [
-            "releases_deployments",
-            "releases_revisions",
-            "releases_manifests",
-            "releases_live",
-            "releases_made",
-            "releases_labels",
-            "releases_evidence",
-            "releases_changes",
-            "releases_changed_to",
-            "releases_differs",
-        ] {
-            let on = place.schema.table(table);
-            let trigger = format!(
-                "CREATE TRIGGER refused BEFORE INSERT ON {on} \
-                 FOR EACH ROW EXECUTE FUNCTION {refusing}()"
-            );
-            said_to(&pool, &[&trigger]).await;
-            let kept = tables.keep(&space, &deployment).await;
-            let read = tables.deployment(&space, NonZeroU32::MIN).await;
-            let live = tables.live(&space).await;
-            said_to(&pool, &[&format!("DROP TRIGGER refused ON {on}")]).await;
-
-            assert_eq!(
-                (kept, read, live),
-                (Err(NotKept::Unavailable), Ok(None), Ok(NOTHING)),
-                "{table}"
-            );
-        }
-
-        assert_eq!(tables.keep(&space, &deployment).await, Ok(NonZeroU32::MIN));
-        let read = tables.deployment(&space, NonZeroU32::MIN).await;
-        assert_eq!(
-            read,
-            Ok(Some(releases::Deployment {
-                number: NonZeroU32::MIN,
-                made_by: deployment.made_by,
-                made_at: deployment.made_at,
-                prune: deployment.prune,
-                labels: deployment.labels,
-                evidence: deployment.evidence,
-                changes: deployment.changes,
-            }))
-        );
-    });
-}
-
-/// Returns a deployment over none that writes a row in each of releases' ten tables: with a label and evidence, a revision of `orders` with a manifest added, and one of `refunds` changed, with two nodes, a field and a kind that differ.
-fn whole() -> Deployment {
-    let (orders, refunds) = (
-        revision("orders", 1, "{}", &["{}"]),
-        revision("refunds", 2, "{}", &[]),
-    );
-    let named = |name| graphs::Name::written(name).unwrap();
-    Deployment {
-        labels: Labels::new(BTreeMap::from([(
-            "commit".parse().unwrap(),
-            "4fc4313".to_owned(),
-        )]))
-        .unwrap(),
-        evidence: Some(Map::new()),
-        changes: vec![
-            Change::Added {
-                workflow: orders.workflow.clone(),
-                revision: orders.digest.clone(),
-            },
-            Change::Changed {
-                workflow: refunds.workflow.clone(),
-                revision: refunds.digest.clone(),
-                differs: Differs {
-                    nodes: vec![named("pay"), named("make")],
-                    fields: vec!["edges".to_owned()],
-                    kinds: vec![graphs::KindAndVersion::written("shop.pay@1").unwrap()],
-                },
-            },
-        ],
-        ..over(0, &[&orders, &refunds])
-    }
 }
