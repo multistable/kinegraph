@@ -10,7 +10,7 @@ use kinegraph_runner_local::TRIED_AGAIN;
 use log::Level;
 use runs::{Instant, RunId};
 
-use crate::driver::handed;
+use crate::driver::{handed, is_live};
 use crate::keeping_deployments::{Fault, Keeping};
 use crate::kept::Store;
 use crate::plants::{Method, Plant};
@@ -95,10 +95,11 @@ fn a_hand_out_that_the_store_refuses_is_left_out_of_the_reply() {
 
 /// A read or a write that the store does not serve is made again when the task next wakes, at most a minute later.
 ///
-/// Scenario: a run of the two waits is started, which sets its timers 30 and 60 seconds on, and the clock is moved to the first; the store does not serve, once each: the run's first step; the read of the timers that came; and the first timer's firing. Then a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, whose first step the store did not serve, and a second server that starts over the store, which does not serve, once each: its read of the live runs; its read of the run's record; and its read of the deployments, at every call, after which a third server starts over the store with them served. Then two such runs, the second started 30 seconds after the first, the store not serving the first step of each.
+/// Scenario: a run of the two waits is started, which sets its timers 30 and 60 seconds on, and the clock is moved to the first, and then to when the task next wakes; the store does not serve, once each: the run's first step; the read of the timers that came; and the first timer's firing. Then a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, whose first step the store did not serve, and a second server that starts over the store, which does not serve, once each: its read of the live runs; its read of the run's record; and its read of the deployments, at every call, after which a third server starts over the store with them served. Then two such runs, the second started 30 seconds after the first, the store not serving the first step of each.
 ///
 /// Expected behavior:
-/// - of the step, the task next wakes a minute after its refusal, and then makes it and fires the two timers that it sets, whose instants have come by then;
+/// - of each of the three, the task first wakes at the first timer's instant, 30 seconds on, of the step too, which the store may have kept;
+/// - of the step, which was not kept, it finds no timer there and next wakes a minute after the step's refusal, and then makes it and fires the two timers that it sets, whose instants have come by then;
 /// - of the read of the timers, it next wakes a minute after the refusal, and then fires both;
 /// - of the firing, it next wakes at the second timer's instant, which is earlier, and then fires both;
 /// - of the live runs and of the record, the second server next wakes a minute after it starts, and then steps the run; of the deployments, it next wakes a minute after it starts, steps nothing and says nothing at `error`, and the third server steps the run;
@@ -133,11 +134,10 @@ fn a_call_that_the_store_does_not_serve_is_made_again_at_most_a_minute_later() {
         let (wake, fired) = on_one_thread(async {
             let (runner, _task) = server.going();
             let _ = server.start(&runner, &case("two_waits")).await;
-            let mut wake = runner.idle().await.unwrap();
-            if method != Method::Step {
-                server.move_to(at(30));
-                wake = runner.idle().await.unwrap();
-            }
+            let first = runner.idle().await.unwrap();
+            assert_eq!(first, Some(at(30)), "{method:?}");
+            server.move_to(at(30));
+            let wake = runner.idle().await.unwrap();
             server.move_to(wake.unwrap());
             let _ = runner.idle().await.unwrap();
             let written = server.store.written();
@@ -155,6 +155,39 @@ fn a_call_that_the_store_does_not_serve_is_made_again_at_most_a_minute_later() {
     starting_unserved();
     unserved_deployments();
     two_refusals();
+}
+
+/// A timer whose firing the store does not serve, and does not keep, fires a minute later, where no other timer is set.
+///
+/// Scenario: a run of the thin workflow with an order of 100 cents or less waits on its one timer; the clock is moved to its instant, where the store does not serve its firing; then the clock is moved to when the task next wakes.
+///
+/// Expected behavior:
+/// - at the timer's instant no firing is kept, and the task next wakes a minute on;
+/// - the timer's firing is kept then, and the run has ended.
+#[test]
+fn a_timer_whose_firing_is_not_served_fires_a_minute_later() {
+    let server = Server::new();
+    let plant = Plant::Fired(NotFired::Unavailable);
+    server.store.plant(Method::RecordFired, 1, plant);
+    let fired = || {
+        (server.store.written().iter())
+            .filter(|written| written.method == Method::RecordFired)
+            .count()
+    };
+    let run = on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &case("thin_small")).await;
+        let timer = runner.idle().await.unwrap().unwrap();
+        server.move_to(timer);
+        let wake = runner.idle().await.unwrap();
+        let again = timer.later_by(TRIED_AGAIN);
+        assert_eq!((wake, fired()), (Some(again), 0));
+        server.move_to(again);
+        let _ = runner.idle().await.unwrap();
+        run
+    });
+    assert_eq!(fired(), 1);
+    assert!(!is_live(&server.record(&run)));
 }
 
 /// Returns a server whose store holds a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, started at [`crate::AT`], whose first step it did not serve, and the run's id: the wait of the attempt that the step opens comes after each instant to which these tests move the clock.

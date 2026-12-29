@@ -11,7 +11,7 @@ use tokio::task::yield_now;
 use crate::TRIED_AGAIN;
 use crate::recording::number_at;
 use crate::refused::{Befell, Case};
-use crate::task::Task;
+use crate::task::{Task, earliest};
 
 impl<S, D, C> Task<S, D, C>
 where
@@ -65,6 +65,8 @@ where
                 Err(NotSettled::Unknown | NotSettled::Ended) => {}
                 Err(NotSettled::Unavailable) => {
                     self.limits_owed = true;
+                    let again = Some(now.later_by(TRIED_AGAIN));
+                    self.next_limit = earliest(self.next_limit, again);
                     self.befall(&run, Befell::Unavailable);
                 }
                 Err(NotSettled::Unreadable) => self.befall(&run, Befell::Aside(Case::Unreadable)),

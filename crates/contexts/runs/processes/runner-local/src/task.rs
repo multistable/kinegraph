@@ -53,9 +53,9 @@ pub struct Task<S, D, C> {
     pub(crate) again_at: Option<Instant>,
     /// Whether the list of live runs was read.
     listed: bool,
-    /// The instant at which the next timer is due, as far as the task knows, or at which the timers are read again after a call that was not served; none where none is set.
+    /// The instant at which the next timer is due, as far as the task knows, or at which the timers are read again after a read of them or a firing that was not served: a step lowers it, one that was not served too, since it may have been kept; none where none is set.
     pub(crate) next_timer: Option<Instant>,
-    /// The instant at which the next attempt's limit comes, as far as the task knows: a hand-out, a step's opened attempt and a call that was not served lower it, and nothing raises it but a read of the limits; none where none is kept.
+    /// The instant at which the next attempt's limit comes, as far as the task knows, or at which the limits are read again after a read of them or a failure's record that was not served: a hand-out and a step's opened attempt lower it, those that were not served too, since they may have been kept, and nothing raises it but a read of the limits; none where none is kept.
     pub(crate) next_limit: Option<Instant>,
     /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded: a `take`, a `settle` and a `beat` are then unavailable.
     pub(crate) limits_owed: bool,
@@ -222,12 +222,10 @@ where
 }
 
 impl<S, D, C: Clock> Task<S, D, C> {
-    /// Sets the instant at which what the store did not serve is tried again, at most [`TRIED_AGAIN`] from now, and brings the reads of the timers and of the limits down to it, as [`Task::go_on`] sets both as it begins: a write that was not served may have been kept, and the timers that it set and the limits that it moved are then found by those reads alone.
+    /// Sets the instant at which what the store did not serve is tried again, at most [`TRIED_AGAIN`] from now. The next timer and the next limit stay as they are: a write that was not served and that moves either brings it down where it is made, as it does where it is kept.
     pub(crate) fn try_again_later(&mut self) {
-        let at = Some(self.clock.now().later_by(TRIED_AGAIN));
-        self.again_at = earliest(self.again_at, at);
-        self.next_timer = earliest(self.next_timer, at);
-        self.next_limit = earliest(self.next_limit, at);
+        let at = self.clock.now().later_by(TRIED_AGAIN);
+        self.again_at = earliest(self.again_at, Some(at));
     }
 }
 

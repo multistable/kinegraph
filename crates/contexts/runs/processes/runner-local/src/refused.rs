@@ -17,7 +17,7 @@ pub(crate) enum Befell {
     Gone,
     /// The store holds another record of the run than the one that the step was made from, or the step's occurrence is not the next to take: the run is read again, at the back of the queue.
     Behind,
-    /// The store, or what keeps the deployments, did not serve the call, which, where it is a write, may have been kept: the run is read again, with the timers and the limits, at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later.
+    /// The store, or what keeps the deployments, did not serve the call, which, where it is a write, may have been kept: the run is read again at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later.
     Unavailable,
     /// A step of the run cannot be made, for the case given (local §7): the run is set aside.
     Aside(Case),

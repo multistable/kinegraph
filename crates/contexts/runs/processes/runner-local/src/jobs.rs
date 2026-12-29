@@ -94,11 +94,11 @@ where
             .collect()
     }
 
-    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply. Where the run's record does not hold the attempt as waiting to be handed out, the run is set aside (local §7). Once it is handed out, the next limit is no later than its first.
+    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply. Where the run's record does not hold the attempt as waiting to be handed out, the run is set aside (local §7). Once it is handed out, and where the store did not serve the hand-out and may have kept it, the next limit is no later than its first.
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the hand-out, or the read of the run's record that it makes, which is then left out of the reply too. A hand-out that was not served may have been kept, and its attempt is then handed to no worker and is lost at its limit: the run is read again, with the limits, as [`Task::befall`] says.
+    /// [`Unavailable`] where the store did not serve the hand-out, or the read of the run's record that it makes, which is then left out of the reply too. The attempt of a hand-out that was not served and was kept is handed to no worker, and is lost at its limit; the run is read again, as [`Task::befall`] says.
     async fn hand_out(
         &mut self,
         space: &Space,
@@ -128,14 +128,16 @@ where
             self.runs.put(run, known);
             return Ok(None);
         };
+        let limit = earliest(self.next_limit, Some(hand_out.first_limit().at));
         match self.store.hand_out(space, &hand_out).await {
-            Ok(()) => {}
+            Ok(()) => self.next_limit = limit,
             Err(NotHandedOut::Ended) => {
                 self.befall(&run, Befell::Gone);
                 return Ok(None);
             }
             Err(NotHandedOut::NotWaiting | NotHandedOut::OtherRecord) => return Ok(None),
             Err(NotHandedOut::Unavailable) => {
+                self.next_limit = limit;
                 self.befall(&run, Befell::Unavailable);
                 return Err(Unavailable);
             }
@@ -145,7 +147,6 @@ where
             }
         }
         self.waiters.written(space, &run.1, after.number);
-        self.next_limit = earliest(self.next_limit, Some(hand_out.first_limit().at));
         let job = job(space, &run.1, &ready.attempt, now, trace);
         let steps = known.steps;
         self.runs.put(

@@ -18,7 +18,7 @@ use crate::TRIED_AGAIN;
 use crate::handle::{Beating, NotAnswered, Settling};
 use crate::refused::{Befell, Case, unchecked};
 use crate::stepping::Known;
-use crate::task::{RunOf, Task};
+use crate::task::{RunOf, Task, earliest};
 
 impl<S, D, C> Task<S, D, C>
 where
@@ -162,7 +162,7 @@ where
         let _ = reply.send(answer.map(|verdict| BeatReply { verdict }));
     }
 
-    /// Fires each timer whose instant came by `now`, in the order of their instants (local §2, §6), each recorded as its run's next occurrence at `now`, and learns the instant of the next. Where the store does not serve the read, the timers are read again at most [`TRIED_AGAIN`] later; where it does not serve a timer's firing, which it may have kept, the timer's run is read again too, as [`Task::befall`] says.
+    /// Fires each timer whose instant came by `now`, in the order of their instants (local §2, §6), each recorded as its run's next occurrence at `now`, and learns the instant of the next. Where the store does not serve the read, or a timer's firing, the timers are read again at most [`TRIED_AGAIN`] later; where it is a firing, which the store may have kept, the timer's run is read again too, as [`Task::befall`] says.
     pub(crate) async fn fire(&mut self, now: Instant) {
         let timers = match self.store.timers(now).await {
             Ok(timers) => timers,
@@ -190,7 +190,11 @@ where
                 }
                 Err(NotFired::Ended) => self.befall(&run, Befell::Gone),
                 Err(NotFired::NotSet) => {}
-                Err(NotFired::Unavailable) => self.befall(&run, Befell::Unavailable),
+                Err(NotFired::Unavailable) => {
+                    let again = Some(now.later_by(TRIED_AGAIN));
+                    self.next_timer = earliest(self.next_timer, again);
+                    self.befall(&run, Befell::Unavailable);
+                }
                 Err(NotFired::Unreadable) => self.befall(&run, Befell::Aside(Case::Unreadable)),
             }
             yield_now().await;
