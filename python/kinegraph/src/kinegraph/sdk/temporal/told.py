@@ -7,8 +7,12 @@ with its row's default where the variable says nothing. What the code that makes
 over the variable, which is then not read. It is not made where settings §4 would refuse a server
 of the Temporal runner that is told the same, and `NotStarted` says why by the command line's own
 reason (command line §5), in the order that `kinegraph.server` keeps: `invalid_variable`, then
-`invalid_argument`, then `no_space`, then `credential_unusable`. It reads no variable of a server's
-address or of a credential of kinegraph's.
+`invalid_argument`, then `no_space`. It reads no variable of a server's address or of a credential
+of kinegraph's.
+
+The file of certificates and the file of the API key are found here, as a start of a server finds
+them: each is a file that this machine can open, or the start is refused. What either holds refuses
+no start: `kinegraph.sdk.temporal.connect` reads both at each try to connect.
 
 It asks on the queue of each namespace of the kinds that it carries: the namespace's own name,
 unless the code names another, as `runner.temporal.queues` names one for a server. A name that
@@ -17,15 +21,16 @@ or else from `KINEGRAPH_SPACE`, as `kinegraph.formats.access.space` writes one.
 """
 
 import ipaddress
+import os
+import stat
+import string
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, NoReturn, TypedDict
 
-from temporalio.service import TLSConfig
-
 from kinegraph.formats.access import space as spaces
-from kinegraph.server import NotStarted, UnusableError, credential_of
+from kinegraph.server import NotStarted
 
 # What `runner.temporal.queues` writes for the job's space in a queue's name.
 _SPACE = "{space}"
@@ -37,8 +42,9 @@ _DEFAULT_NAMESPACE = "default"
 _LONGEST_HOST = 253
 _LONGEST_LABEL = 63
 
-# The last port that a host has.
+# The last port that a host has, and how many digits it is written in.
 _LAST_PORT = 65535
+_PORT_DIGITS = 5
 
 # What each row takes, said in each refusal of it, in the settings' words (settings §2).
 _HOST_AND_PORT = "a host and a port, as `127.0.0.1:7233`"
@@ -46,6 +52,7 @@ _TEXT = "a text of one character or more"
 _BOOLEAN = "`true` or `false`"
 _PATH = "a path"
 _CERTIFICATES = "a file of certificates that this machine reads"
+_API_KEY = "a file of the API key that this machine reads"
 _NAMESPACE = "a namespace of kinds: a lower-case letter, then lower-case letters, digits and `_`"
 _QUEUE = (
     "a queue's name: a text of one character or more that holds no `{` or `}` but in `{space}`, "
@@ -86,9 +93,9 @@ Came = Literal["argument", "variable"]
 
 @dataclass(frozen=True)
 class _Source:
-    """A file that a row names, and whether the code or the variable named it."""
+    """A file that a row names, by its path as it was given, and what named it."""
 
-    path: Path
+    path: str
     row: _Row
     came: Came
 
@@ -97,13 +104,16 @@ class _Source:
 class Told:
     """What a worker for the Temporal runner is told, judged: how it reaches Temporal, and where.
 
-    `queues` holds each queue that it asks on, once, with the space's name in place of `{space}`.
+    `ca` and `api_key_file` are absolute paths of files that could be opened at the start, and none
+    where no file is told, as where `tls` is `False`. `queues` holds each queue that it asks on,
+    once, with the space's name in place of `{space}`.
     """
 
     address: str
     temporal_namespace: str
-    tls: bool | TLSConfig
-    api_key: str | None
+    tls: bool
+    ca: Path | None
+    api_key_file: Path | None
     queues: tuple[str, ...]
 
     @classmethod
@@ -148,12 +158,17 @@ class Told:
             )
             if source is not None
         ]
-        certificates = None
-        for source in (source for source in files if source.came == "variable"):
-            certificates = _held(source, tls=tls, tls_came=came) or certificates
+        found = {
+            source.row.argument: _found(source, tls=tls, tls_came=came)
+            for source in files
+            if source.came == "variable"
+        }
         _arguments(named)
-        for source in (source for source in files if source.came == "argument"):
-            certificates = _held(source, tls=tls, tls_came=came) or certificates
+        found |= {
+            source.row.argument: _found(source, tls=tls, tls_came=came)
+            for source in files
+            if source.came == "argument"
+        }
         address = named.get("address")
         address = address if address is not None else read.get("address")
         if address is None:
@@ -164,7 +179,6 @@ class Told:
             details = {"argument": "address", "expected": _HOST_AND_PORT}
             raise NotStarted(why, reason="invalid_argument", details=details)
         space = _space(named, environ) if spaced else ""
-        key = next((_key(source) for source in files if source.row is _KEY), None)
         return cls(
             address=address,
             temporal_namespace=(
@@ -172,8 +186,9 @@ class Told:
                 or read.get("temporal_namespace")
                 or _DEFAULT_NAMESPACE
             ),
-            tls=tls if certificates is None else TLSConfig(server_root_ca_cert=certificates),
-            api_key=key,
+            tls=tls,
+            ca=found.get(_CA.argument),
+            api_key_file=found.get(_KEY.argument),
             queues=tuple(sorted({queue.replace(_SPACE, space) for queue in queued.values()})),
         )
 
@@ -198,22 +213,22 @@ def _variable(environ: Mapping[str, str], row: _Row) -> str | None:
 def _file(argument: Path | None, variable: str | None, row: _Row) -> _Source | None:
     """Returns the file that a row names, from the code or else from its variable, or none."""
     if argument is not None:
-        return _Source(argument, row, "argument")
+        return _Source(str(argument), row, "argument")
     if variable is not None:
-        return _Source(Path(variable), row, "variable")
+        return _Source(variable, row, "variable")
     return None
 
 
-def _held(source: _Source, *, tls: bool, tls_came: Came) -> bytes | None:
-    """Refuses a file where TLS is `false`, and returns the certificates where it holds them.
+def _found(source: _Source, *, tls: bool, tls_came: Came) -> Path:
+    """Returns a file's absolute path, or refuses it where TLS is `false` or it cannot be read.
 
     `tls_came` says whether the code named TLS, or its variable or the row's default said it, so
     that the fix of a file named by its variable names what turns TLS on.
 
     Raises:
         NotStarted: As `invalid_variable` where the variable named the file, and
-            `invalid_argument` where the code did, for a file named where TLS is `false`, or a
-            file of certificates that cannot be read (settings §4).
+            `invalid_argument` where the code did, for a file named where TLS is `false`, or one
+            that cannot be read (settings §4). Neither repeats the path.
 
     """
     row = source.row
@@ -231,19 +246,40 @@ def _held(source: _Source, *, tls: bool, tls_came: Came) -> bytes | None:
         why = f"drop `{row.argument}`, or name `tls` as `True`: {_OFF_WHY[row.argument]}"
         details = {"argument": row.argument, "expected": _OFF}
         raise NotStarted(why, reason="invalid_argument", details=details)
-    if row is not _CA:
-        return None
+    probed = _probed(source.path)
+    if isinstance(probed, Path):
+        return probed
+    if source.came == "variable":
+        why = f"the file that {row.variable} names cannot be read: {probed}"
+        details = {"variable": row.variable, "expected": _READ[row.argument]}
+        raise NotStarted(why, reason="invalid_variable", details=details)
+    why = f"the file that `{row.argument}` names cannot be read: {probed}"
+    details = {"argument": row.argument, "expected": _READ[row.argument]}
+    raise NotStarted(why, reason="invalid_argument", details=details)
+
+
+def _probed(path: str) -> Path | str:
+    """Returns the absolute path of a file that this machine can open, or why it is none.
+
+    It is asked as a server's start asks it of a file that a setting names: a path whose text ends
+    in no name names a folder; a relative one is read from the folder that the program runs in;
+    and what the path names is asked before it is opened, so that nothing is opened that is no
+    regular file. Nothing of the file is read, and why it is none never repeats the path.
+    """
+    if os.path.basename(path) in {"", ".", ".."}:  # noqa: PTH119 -- `Path` drops a last `/` or `.`
+        return "it names a folder, not a file"
     try:
-        return source.path.read_bytes()
+        file = Path.cwd() / path
+        if file.is_dir():
+            return "it is a folder"
+        if not stat.S_ISREG(file.stat().st_mode):
+            return "it is not a file"
+        with file.open("rb"):
+            return file
     except OSError as error:
-        said = error.strerror or str(error)
-        if source.came == "variable":
-            why = f"the file that {row.variable} names cannot be read: {said}"
-            details = {"variable": row.variable, "expected": _CERTIFICATES}
-            raise NotStarted(why, reason="invalid_variable", details=details) from error
-        why = f"the file that `{row.argument}` names cannot be read: {said}"
-        details = {"argument": row.argument, "expected": _CERTIFICATES}
-        raise NotStarted(why, reason="invalid_argument", details=details) from error
+        return error.strerror or "the system does not say why"
+    except ValueError:
+        return "its path holds a character that no path holds"
 
 
 def _arguments(named: Named) -> None:
@@ -317,29 +353,11 @@ def _judged_space(told: str, came: str) -> str:
     raise NotStarted(why, reason="invalid_argument", details=details)
 
 
-def _key(given: _Source | None) -> str | None:
-    """Returns the API key that its file holds, read once, or none where no file is named.
-
-    Raises:
-        NotStarted: As `credential_unusable`, where the file cannot be read, or holds no
-            credential by the form of `kinegraph.server`.
-
-    """
-    if given is None:
-        return None
-    try:
-        return credential_of(given.path)
-    except UnusableError as error:
-        why = f"the file of the API key {error}: name a file that holds the API key alone"
-        details = {"source": "file", "why": error.why}
-        raise NotStarted(why, reason="credential_unusable", details=details) from error
-
-
 def _host_and_port(text: str) -> bool:
     """Returns whether a text is a host and a port, as the settings read Temporal's address.
 
-    The host is a host's name, an IPv4 address or an IPv6 address in brackets with no zone, and
-    the port is from 1 to 65535, in digits with no leading zero.
+    The host is a host's name, an IPv4 address of four decimal parts or an IPv6 address in brackets
+    with no zone, and the port is from 1 to 65535, in digits with no leading zero (settings §7).
     """
     if text.startswith("["):
         inside, _, after = text[1:].partition("]")
@@ -352,14 +370,40 @@ def _host_and_port(text: str) -> bool:
         named, port = after.startswith(":"), after[1:]
     else:
         host, colon, port = text.partition(":")
-        named = bool(colon) and len(host) <= _LONGEST_HOST and all(map(_label, host.split(".")))
+        named = (
+            bool(colon)
+            and len(host) <= _LONGEST_HOST
+            and all(map(_label, host.split(".")))
+            and _four_parts_where_a_number(host)
+        )
     return (
         named
         and port.isascii()
         and port.isdigit()
         and not port.startswith("0")
+        and len(port) <= _PORT_DIGITS
         and int(port) <= _LAST_PORT
     )
+
+
+def _four_parts_where_a_number(host: str) -> bool:
+    """Returns whether a host's name ends in no number, or is an IPv4 address of four decimal parts.
+
+    A last label of digits alone, or of `0x` and hexadecimal digits or nothing, is a number as the
+    URL standard reads one, and that standard reads such a host as an IPv4 address: one that is
+    none, or another than the text says, but for one of four decimal parts.
+    """
+    last = host.rpartition(".")[2].lower()
+    number = (
+        all(c in string.hexdigits for c in last[2:]) if last.startswith("0x") else last.isdigit()
+    )
+    if not number:
+        return True
+    try:
+        ipaddress.IPv4Address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def _label(label: str) -> bool:
@@ -414,6 +458,9 @@ _ROWS = (
 _TLS = _ROWS[2]
 _CA = _ROWS[3]
 _KEY = _ROWS[4]
+
+# What each row that names a file takes, where its file cannot be read, by the row's argument.
+_READ = {"ca": _CERTIFICATES, "api_key_file": _API_KEY}
 
 # Why a file is refused where TLS is `false`, by its row's argument (settings §4).
 _OFF_WHY = {

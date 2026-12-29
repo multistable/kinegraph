@@ -26,7 +26,9 @@ from kinegraph import effect
 from kinegraph.sdk import worker as http
 from kinegraph.sdk.carried import Carried
 from kinegraph.sdk.temporal import Worker
+from kinegraph.sdk.temporal import connect as connecting
 from kinegraph.sdk.temporal.activity import RAW, Activity, options
+from kinegraph.sdk.temporal.connect import TRY_LIMIT
 from kinegraph.server import NotStarted
 
 # A program that loads every module of the package but `kinegraph.sdk.temporal`, as a worker over
@@ -249,6 +251,19 @@ class Stood:
         self._stopped.set()
 
 
+def ran(worker: Worker, stop: signal.Signals) -> None:
+    """Runs a worker until it returns, where a signal that it does not hear ends no other test."""
+
+    def heard(_number: int, _frame: FrameType | None) -> None:
+        """Hears a signal that the worker does not."""
+
+    before = signal.signal(stop, heard)
+    try:
+        worker.run()
+    finally:
+        signal.signal(stop, before)
+
+
 @pytest.mark.parametrize("stop", [signal.SIGTERM, signal.SIGINT], ids=["SIGTERM", "SIGINT"])
 def test_a_worker_serves_each_queue_until_a_signal_shuts_every_one_down(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stop: signal.Signals
@@ -263,7 +278,8 @@ def test_a_worker_serves_each_queue_until_a_signal_shuts_every_one_down(
 
     Expected behavior:
     - Temporal's client is connected once, with the address, the Temporal namespace, the API key
-      and TLS that the worker is told, and the converter that hands every value raw;
+      and TLS that the worker is told, the limit of a try, and the converter that hands every
+      value raw;
     - the activities are made once, of the kinds that the worker carries, by kind and version,
       and of the folder that `KINEGRAPH_SECRETS` names;
     - one worker of Temporal's is made for each queue, with that client and the options of the
@@ -308,22 +324,162 @@ def test_a_worker_serves_each_queue_until_a_signal_shuts_every_one_down(
         api_key_file=key,
     )
 
-    def heard(_number: int, _frame: FrameType | None) -> None:
-        """Hears a signal that the worker does not, so that it ends no test but its own."""
-
-    before = signal.signal(stop, heard)
-    try:
-        worker.run()
-    finally:
-        signal.signal(stop, before)
+    ran(worker, stop)
 
     assert connected == [
         (
             "127.0.0.1:7233",
-            {"namespace": "prod", "api_key": INVENTED, "tls": True, "data_converter": RAW},
+            {
+                "namespace": "prod",
+                "api_key": INVENTED,
+                "tls": True,
+                "connect_timeout": TRY_LIMIT,
+                "data_converter": RAW,
+            },
         )
     ]
     assert asked == [([desk, ORDER], secrets)]
     queued = [options(queue, [attempted, attempted], 2) for queue in ("desk", "shop")]
     assert [(each.client, each.options) for each in made] == [(client, each) for each in queued]
     assert [each.shut for each in made] == [True, True]
+
+
+def test_a_worker_whose_code_names_no_slots_holds_one_on_each_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker holds one attempt at once on each of its queues where its code names no number.
+
+    Scenario: a worker that carries kinds of `desk` and `shop`, and whose code names no slots, is
+    run with Temporal's client and worker stood in for, until a signal stops it.
+
+    Expected behavior:
+    - Temporal's worker of each of the two queues is made to hold one attempt at once.
+    """
+    made: list[Stood] = []
+
+    async def connect(_address: str, **_given: object) -> object:
+        return object()
+
+    monkeypatch.setattr(temporalio.client.Client, "connect", connect)
+    monkeypatch.setattr(temporalio.worker, "Worker", Stood(made, 2, signal.SIGTERM))
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    desk = effect("desk.order@1", examples=EXAMPLES)(plain)
+
+    ran(Worker([ORDER, desk], address="127.0.0.1:7233"), signal.SIGTERM)
+
+    held = [
+        (each.options["task_queue"], each.options["max_concurrent_activities"]) for each in made
+    ]
+    assert held == [("desk", 1), ("shop", 1)]
+
+
+def test_a_worker_tries_again_until_it_connects_and_then_serves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker that cannot reach Temporal tries again, and serves once it has (worker §5).
+
+    Scenario: a worker is run where Temporal's library cannot connect twice, and then connects,
+    with no wait between two tries; once its queue's worker runs, a signal stops it.
+
+    Expected behavior:
+    - the library is asked to connect three times;
+    - one worker of Temporal's is made, with the client of the third, and it is shut down.
+    """
+    monkeypatch.setattr(connecting, "FIRST_TRY_AGAIN", 0.0)
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    client = object()
+    failures = [RuntimeError("Failed client connect"), RuntimeError("Failed client connect")]
+    tries: list[str] = []
+    made: list[Stood] = []
+
+    async def connect(address: str, **_given: object) -> object:
+        tries.append(address)
+        if failures:
+            raise failures.pop()
+        return client
+
+    monkeypatch.setattr(temporalio.client.Client, "connect", connect)
+    monkeypatch.setattr(temporalio.worker, "Worker", Stood(made, 1, signal.SIGTERM))
+
+    ran(Worker([ORDER], address="127.0.0.1:7233"), signal.SIGTERM)
+
+    assert tries == ["127.0.0.1:7233"] * 3
+    assert [(each.client, each.shut) for each in made] == [(client, True)]
+
+
+@pytest.mark.parametrize("stop", [signal.SIGTERM, signal.SIGINT], ids=["SIGTERM", "SIGINT"])
+@pytest.mark.parametrize("trying", [True, False], ids=["in-a-try", "in-a-wait"])
+def test_a_signal_ends_a_worker_that_has_not_connected(
+    monkeypatch: pytest.MonkeyPatch, stop: signal.Signals, *, trying: bool
+) -> None:
+    """A signal ends a worker that has not reached Temporal, in a try or in a wait (worker §5).
+
+    Scenario: a worker is run where Temporal's library does not answer its one try, or cannot
+    connect, so that the worker waits a minute; the program is then sent `SIGTERM`, or `SIGINT`.
+
+    Expected behavior:
+    - `run()` returns, within the test's time, after one try;
+    - the try that did not end is cancelled;
+    - no worker of Temporal's is made.
+    """
+    monkeypatch.setattr(connecting, "FIRST_TRY_AGAIN", 60.0)
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    tries: list[str] = []
+    cancelled: list[bool] = []
+    made: list[Stood] = []
+
+    async def connect(address: str, **_given: object) -> object:
+        tries.append(address)
+        asyncio.get_running_loop().call_later(0.02, os.kill, os.getpid(), stop)
+        if not trying:
+            why = "Failed client connect"
+            raise RuntimeError(why)
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.append(True)
+            raise
+
+    monkeypatch.setattr(temporalio.client.Client, "connect", connect)
+    monkeypatch.setattr(temporalio.worker, "Worker", Stood(made, 1, stop))
+
+    ran(Worker([ORDER], address="127.0.0.1:7233"), stop)
+
+    assert tries == ["127.0.0.1:7233"]
+    assert cancelled == ([True] if trying else [])
+    assert made == []
+
+
+def test_an_error_of_temporal_s_worker_ends_run_and_is_not_tried_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An error of Temporal's worker, once connected, ends `run()` with it (worker §5).
+
+    Scenario: a worker is run where Temporal's library connects, and ends the queue's worker with
+    `RuntimeError`, as it does where Temporal holds no Temporal namespace of the name told.
+
+    Expected behavior:
+    - `run()` raises that error, as it came;
+    - the library was asked to connect once, and the queue's worker was shut down.
+    """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    tries: list[str] = []
+    made: list[Stood] = []
+    refused = RuntimeError("Worker validation failed")
+
+    async def connect(address: str, **_given: object) -> object:
+        tries.append(address)
+        return object()
+
+    async def ends(_worker: Stood) -> None:
+        raise refused
+
+    monkeypatch.setattr(Stood, "run", ends)
+    monkeypatch.setattr(temporalio.client.Client, "connect", connect)
+    monkeypatch.setattr(temporalio.worker, "Worker", Stood(made, 1, signal.SIGTERM))
+
+    with pytest.raises(RuntimeError) as ended:
+        Worker([ORDER], address="127.0.0.1:7233").run()
+
+    assert ended.value is refused
+    assert (tries, [each.shut for each in made]) == (["127.0.0.1:7233"], [True])
