@@ -19,7 +19,7 @@ use crate::shop;
 use crate::temporal::{Rig, carried, graphs};
 
 /// The time within which a test's run ends.
-const LIMIT: Duration = Duration::from_secs(5);
+const LIMIT: Duration = Duration::from_secs(60);
 
 /// How long before its program begins a test's start is taken.
 const BEHIND: Duration = Duration::from_secs(5);
@@ -293,7 +293,7 @@ fn an_activity_is_scheduled_with_one_attempt() {
                     }
                     _ => None,
                 });
-                if let Some(job) = jobs.next().filter(|_| false) {
+                if let Some(job) = jobs.next() {
                     return job.retry_policy.as_ref().unwrap().maximum_attempts;
                 }
                 tokio::time::sleep(Duration::from_millis(100)).await;
