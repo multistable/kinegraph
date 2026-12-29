@@ -151,7 +151,7 @@ impl DevProcess {
         self.child().try_wait().unwrap()
     }
 
-    /// Returns how the server stands, as a test that fails says it: its port, whether its process runs or how it ended, and the last [`LINES`] lines of what it wrote.
+    /// Returns how the server stands, as a test that fails says it: its port, whether its process runs or how it ended, and the last [`LINES`] lines of what it wrote, which are where to look and not by themselves the cause: a server that is well may write lines at the level `error` too as it starts, of its queue readers.
     pub(crate) fn stands(&self) -> String {
         let process = match self.ended() {
             Some(status) => format!("ended with {status}"),
