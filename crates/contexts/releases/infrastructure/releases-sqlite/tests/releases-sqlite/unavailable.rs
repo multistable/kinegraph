@@ -153,7 +153,7 @@ fn a_keep_whose_live_revision_sqlite_refuses_keeps_nothing() {
     );
 }
 
-/// A keep that SQLite refuses at one of the rows of what the deployment changed keeps nothing of it, neither its number nor who made it, though those are written first (deployments §4, law D1).
+/// A keep that SQLite refuses at one of the rows of what the deployment changed keeps nothing of it, neither its number nor who made it, though those are written first (deployments §5, law D1).
 ///
 /// Scenario: on a new database, another connection makes a trigger that refuses every write of a change; the adapter is asked to keep a deployment over none in one space, which writes the deployment, who made it and its revision before its change; then it is asked what is live, and for the deployment numbered 1.
 ///

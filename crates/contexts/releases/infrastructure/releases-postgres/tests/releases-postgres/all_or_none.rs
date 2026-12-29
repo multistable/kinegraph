@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A deployment is kept all of it or none of it (deployments §4, law D1): where the database refuses one text of it, where the database refuses a row of any of its tables, and where the connection is lost at its commit, when the adapter is not told which.
+//! A deployment is kept all of it or none of it (deployments §5, law D1): where the database refuses one text of it, where the database refuses a row of any of its tables, and where the connection is lost at its commit, when the adapter is not told which.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -161,7 +161,7 @@ fn a_keep_whose_commit_is_not_answered_is_kept_whole_or_not_at_all() {
     }
 }
 
-/// A keep that the database refuses at any of its tables keeps nothing of it, and takes no number (deployments §4, law D1; §7).
+/// A keep that the database refuses at any of its tables keeps nothing of it, and takes no number (deployments §5, law D1; §7).
 ///
 /// Scenario: a deployment that writes a row in each of the ten tables is given to the adapter in a schema whose tables are each given in turn a trigger that refuses every row written; after each refusal it is asked what is live and for the deployment numbered 1, and the trigger is dropped. Then the deployment is kept, and read back.
 ///
