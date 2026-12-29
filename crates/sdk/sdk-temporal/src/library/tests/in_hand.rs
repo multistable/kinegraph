@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use futures_util::future::join;
+use log::Level;
 use reach::temporal::Met;
 use runs::{Job, MaxJobs};
 use temporalio_client::callback_based::{
@@ -16,11 +17,17 @@ use temporalio_client::callback_based::{
 use temporalio_client::tonic::Status;
 use temporalio_client::tonic::codegen::http::HeaderMap;
 use temporalio_client::{Client, ClientOptions, Connection, ConnectionOptions, GrpcCompression};
-use temporalio_common::data_converters::{PayloadConverter, ProstSerializable, RawValue};
+use temporalio_common::data_converters::{
+    PayloadConverter, ProstSerializable, RawValue, TemporalSerializable,
+};
 use temporalio_common::protos::temporal::api::common::v1::{
     ActivityType, Payloads, WorkflowExecution,
 };
-use temporalio_common::protos::temporal::api::workflowservice::v1::PollActivityTaskQueueResponse;
+use temporalio_common::protos::temporal::api::namespace::v1::NamespaceInfo;
+use temporalio_common::protos::temporal::api::namespace::v1::namespace_info::Capabilities;
+use temporalio_common::protos::temporal::api::workflowservice::v1::{
+    DescribeNamespaceResponse, PollActivityTaskQueueResponse,
+};
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
 use tokio::sync::Notify;
@@ -30,7 +37,7 @@ use super::super::{Activities, Library, Taking, target};
 use super::{Never, told};
 use crate::activity::Stop;
 use crate::connect::{Handed, Reaches};
-use crate::given::{argument, ends, job, ran};
+use crate::given::{argument, ends, job, ran, said};
 use crate::serving::{Ended, Temporal, served};
 use crate::{Attempted, Work};
 
@@ -75,6 +82,8 @@ enum Answers {
     NoJob,
     /// Each poll is refused, as where the API key is revoked, and so is each heartbeat.
     Refused,
+    /// Each call is answered that Temporal is unavailable, by a Temporal namespace that said before that its server ends a stopped worker's polls itself.
+    Away,
 }
 
 /// What stands in for a server of Temporal's.
@@ -92,25 +101,45 @@ struct Server {
 impl Server {
     /// Returns the reply to one call, in the bytes of its message.
     async fn answered(&self, call: &str) -> Result<Vec<u8>, Status> {
-        let refused = matches!(self.answers, Answers::Refused);
-        match call {
-            "PollActivityTaskQueue" if !self.handed_out.swap(true, Ordering::SeqCst) => {
-                Ok(self.task())
-            }
-            "PollActivityTaskQueue" | "RecordActivityTaskHeartbeat" if refused => {
+        if call.starts_with("RespondActivityTask") {
+            self.settled.store(true, Ordering::SeqCst);
+        }
+        if !self.handed_out.load(Ordering::SeqCst) {
+            return Ok(match call {
+                "DescribeNamespace" => self.described(),
+                "PollActivityTaskQueue" => {
+                    self.handed_out.store(true, Ordering::SeqCst);
+                    self.task()
+                }
+                _ => Vec::new(),
+            });
+        }
+        match (self.answers, call) {
+            (Answers::Away, _) => Err(Status::unavailable("The server is away.")),
+            (Answers::Refused, "PollActivityTaskQueue" | "RecordActivityTaskHeartbeat") => {
                 Err(Status::permission_denied("Request unauthorized."))
             }
-            "PollActivityTaskQueue" => {
+            (Answers::NoJob, "PollActivityTaskQueue") => {
                 sleep(Duration::from_mins(1)).await;
                 Ok(Vec::new())
             }
-            _ => {
-                if call.starts_with("RespondActivityTask") {
-                    self.settled.store(true, Ordering::SeqCst);
-                }
-                Ok(Vec::new())
-            }
+            (Answers::NoJob | Answers::Refused, _) => Ok(Vec::new()),
         }
+    }
+
+    /// Returns the reply that describes its Temporal namespace.
+    fn described(&self) -> Vec<u8> {
+        let capabilities = Capabilities {
+            worker_poll_complete_on_shutdown: matches!(self.answers, Answers::Away),
+            ..Capabilities::default()
+        };
+        written(&ProstSerializable(DescribeNamespaceResponse {
+            namespace_info: Some(NamespaceInfo {
+                capabilities: Some(capabilities),
+                ..NamespaceInfo::default()
+            }),
+            ..DescribeNamespaceResponse::default()
+        }))
     }
 
     /// Returns its one job, as a poll is answered with it.
@@ -139,10 +168,14 @@ impl Server {
             attempt: 1,
             ..PollActivityTaskQueueResponse::default()
         };
-        let mut written =
-            RawValue::from_value(&ProstSerializable(task), &PayloadConverter::default());
-        written.payloads.remove(0).data
+        written(&ProstSerializable(task))
     }
+}
+
+/// Returns the bytes of a message, as Temporal's library writes one.
+fn written(message: &(impl TemporalSerializable + 'static)) -> Vec<u8> {
+    let mut raw = RawValue::from_value(message, &PayloadConverter::default());
+    raw.payloads.remove(0).data
 }
 
 /// The worker's part of Temporal's library, but that its client calls `server` in place of an address.
@@ -272,6 +305,35 @@ fn a_stop_ends_the_work_in_hand_whatever_temporal_s_library_delivers() {
         assert_eq!(matches!(went.ended, Err(Ended::Stopped(_))), fails);
         assert_eq!(went.ended.is_ok(), !fails);
     }
+}
+
+/// A stopped worker ends within five seconds of its stop, though Temporal's library does not end its worker.
+///
+/// Scenario: a worker whose work never ends is stopped 5 minutes after the work begins, with an hour to the attempt's deadline. The Temporal namespace says that its server ends a stopped worker's polls itself, so that Temporal's library waits for the server to end them; and Temporal is away from the work's start, so that the library asks again with no limit.
+///
+/// Expected behavior:
+/// - the work is dropped at the stop;
+/// - the worker ends five seconds after the stop, and not sooner or later, with no error;
+/// - it says once at warning that Temporal's worker did not end in that time;
+/// - Temporal is told nothing of the attempt.
+#[test]
+fn a_stopped_worker_ends_within_five_seconds_though_temporal_is_away() {
+    let before = said().len();
+
+    let went = went(
+        Answers::Away,
+        Duration::from_hours(1),
+        Some(Duration::from_mins(5)),
+    );
+
+    assert_eq!((went.dropped, went.took), (300, 305));
+    assert_eq!(went.ended, Ok(()));
+    let line =
+        "Temporal's worker did not end within 5 s of the worker's stop: it is waited for no longer";
+    let mut lines = said().split_off(before);
+    lines.retain(|(_, said)| said.starts_with("Temporal's worker"));
+    assert_eq!(lines, [(Level::Warn, line.to_owned())]);
+    assert!(!went.settled);
 }
 
 /// The work in hand ends at its attempt's deadline, and an error of Temporal's worker ends the serving then.

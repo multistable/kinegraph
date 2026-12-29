@@ -35,7 +35,7 @@ impl Stop {
     }
 
     /// Ends once the worker is stopped.
-    async fn heard(&self) {
+    pub(crate) async fn heard(&self) {
         let mut stopped = self.0.subscribe();
         // The sender is held here, so the wait ends with the stop alone.
         let _ = stopped.wait_for(|stopped| *stopped).await;

@@ -5,10 +5,11 @@
 
 use std::cell::RefCell;
 use std::marker::PhantomData;
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use futures_util::future::BoxFuture;
+use futures_util::future::{BoxFuture, Either, select};
 use reach::temporal::{Met, TRY_LIMIT};
 use runs::MaxJobs;
 use temporalio_client::errors::{ClientConnectError, ClientNewError};
@@ -23,14 +24,17 @@ use temporalio_sdk::runtime::RuntimeOptions;
 use temporalio_sdk::runtime::worker_tuner::{FixedSizeSlotSupplier, TunerHolder};
 use temporalio_sdk::{Runtime, Worker, WorkerOptions};
 use tokio::time::error::Elapsed;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::activity::{Attempt, Stop, attempted};
 use crate::connect::{Handed, Reaches};
 use crate::serving::{Ended, Queue, Temporal, served};
 use crate::{Told, Work};
 
-/// Serves the Temporal runner with the kinds of `carried`, as `told` says, until `stop` ends: on each queue it holds at most `max_jobs` attempts at once, and it sends a heartbeat for each at each `beat`. It tries to reach Temporal until it does, saying at `warn` each try that did not. Once stopped it takes nothing more, drops the work of its attempts, whatever Temporal's library delivers, and gives nothing back for any, as a worker that dies gives nothing back.
+/// How long a stopped worker waits for Temporal's worker of a queue to end. The work of every attempt is dropped by then, so what is left is Temporal's library's own: its polls, and what it is sending of attempts that ended before. A Temporal that answers ends a stopped worker's polls well within this. One that is away may never, since the library then asks again with no limit. A program that `kinegraph dev` stops is given ten seconds, and the worker ends by itself in less.
+const ENDS_WITHIN: Duration = Duration::from_secs(5);
+
+/// Serves the Temporal runner with the kinds of `carried`, as `told` says, until `stop` ends: on each queue it holds at most `max_jobs` attempts at once, and it sends a heartbeat for each at each `beat`. It tries to reach Temporal until it does, saying at `warn` each try that did not. Once stopped it takes nothing more, drops the work of its attempts, whatever Temporal's library delivers, and gives nothing back for any, as a worker that dies gives nothing back. It ends then, or within five seconds where Temporal's library does not end its worker, as where Temporal is away, which it says at `warn`.
 ///
 /// Work whose attempt's deadline comes is dropped too, and nothing is given back for it. An error with which Temporal's library ends its worker is given only once the work in hand on that queue has ended, which is at its deadline at the latest.
 ///
@@ -174,8 +178,23 @@ impl Queue for Taking {
         }
     }
 
-    async fn serve(mut self) -> Result<(), Ended> {
-        (self.worker.run().await).map_err(|error| Ended::Stopped(error.to_string()))
+    async fn serve(self) -> Result<(), Ended> {
+        let Self { mut worker, stop } = self;
+        let running = pin!(worker.run());
+        let left = pin!(async {
+            stop.heard().await;
+            sleep(ENDS_WITHIN).await;
+        });
+        match select(running, left).await {
+            Either::Left((ended, _)) => ended.map_err(|error| Ended::Stopped(error.to_string())),
+            Either::Right(((), _)) => {
+                log::warn!(
+                    "Temporal's worker did not end within {} s of the worker's stop: it is waited for no longer",
+                    ENDS_WITHIN.as_secs()
+                );
+                Ok(())
+            }
+        }
     }
 }
 
