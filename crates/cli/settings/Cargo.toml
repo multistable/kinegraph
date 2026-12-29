@@ -18,8 +18,9 @@ workspace = true
 # so that its refusals come in that order too. `cli-runtime` reads the file that the
 # caller names, as TOML, and cuts a text that the caller gave, a key or a path, as a line
 # carries it (command line §10). `runs` names a server's runner by its word, holds what
-# the settings say of the Temporal runner, names the variables that a worker is told by
-# too and the Temporal namespace by default, and says which text is a queue's name; and
+# the settings say of the Temporal runner, names the variable of `runner.kind`, the five by
+# which a worker is told Temporal too and the Temporal namespace by default, and says which
+# text is a queue's name; and
 # `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`. `reach` takes a host
 # and a port, and says what a path that a setting gives names.
 [dependencies]
