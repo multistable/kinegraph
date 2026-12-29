@@ -130,7 +130,7 @@ fn tls_without_a_file_of_certificates_verifies_by_this_machine_s_own() {
 
 /// Each row's variable is refused where it holds what the row does not take.
 ///
-/// Scenario: the Temporal namespace is empty, TLS is neither `true` nor `false`, or a file's path is empty.
+/// Scenario: the Temporal namespace is empty, TLS is neither `true` nor `false`, a `true` in another case among them, or a file's path is empty.
 ///
 /// Expected behavior:
 /// - the start is refused as `invalid_variable`, naming the variable and what its row takes.
@@ -140,6 +140,8 @@ fn each_other_row_refuses_a_variable_that_it_does_not_take() {
         (NAMESPACE, "", TEXT),
         (TLS, "yes", "`true` or `false`"),
         (TLS, "", "`true` or `false`"),
+        (TLS, "True", "`true` or `false`"),
+        (TLS, "TRUE", "`true` or `false`"),
         (CA, "", "a path"),
         (KEY, "", "a path"),
     ] {
@@ -319,6 +321,26 @@ fn of_several_refused_variables_the_first_is_said() {
         assert_eq!(held(count).unwrap_err().of, of_variable(variable, takes));
     }
     assert!(held(refused.len()).is_ok());
+}
+
+/// What the code names that does not fit is said before what is missing (command line §5).
+///
+/// Scenario: TLS is on, the code names a file of certificates that is not there, and no address is told.
+///
+/// Expected behavior:
+/// - the start is refused as `invalid_argument` of the code's file, and not of the address.
+#[test]
+fn a_file_of_the_code_s_that_is_not_there_refuses_the_start_before_no_address() {
+    let named = Named {
+        tls: Some(true),
+        ca: Some(folder("before-no-address").join("gone")),
+        ..Named::default()
+    };
+
+    let refused = told(&named, &[]).unwrap_err();
+
+    let takes = "a file of certificates that this machine reads";
+    assert_eq!(refused.of, of_argument("ca", takes));
 }
 
 /// A worker told neither an address nor a space is refused for the address first.

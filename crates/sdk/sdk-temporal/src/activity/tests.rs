@@ -301,8 +301,20 @@ impl Comes {
     }
 }
 
-/// Returns what the activity ends with where its work waits, and `comes` comes once it has begun, or nothing does, with whether the work was over as the activity ended, and how long that took.
-fn ended(comes: Option<Comes>) -> (Result<RawValue, ActivityError>, bool, Duration) {
+/// How the activity ended where its work waited.
+struct Ended {
+    /// What it ended with.
+    with: Result<RawValue, ActivityError>,
+    /// Whether the work was over then.
+    over: bool,
+    /// How long it took.
+    took: Duration,
+    /// How many heartbeats were sent.
+    beats: usize,
+}
+
+/// Returns how the activity ends where its work waits, and `comes` comes once it has begun, or nothing does.
+fn ended(comes: Option<Comes>) -> Ended {
     let kind = Kind::that(Goes::Waits);
     ran(async {
         let from = Instant::now();
@@ -315,8 +327,13 @@ fn ended(comes: Option<Comes>) -> (Result<RawValue, ActivityError>, bool, Durati
             }
         };
         let ending = async {
-            let ended = attempted(&kind, &argument, &at, BEAT, &stop).await;
-            (ended, kind.over.load(Ordering::SeqCst), from.elapsed())
+            let with = attempted(&kind, &argument, &at, BEAT, &stop).await;
+            Ended {
+                with,
+                over: kind.over.load(Ordering::SeqCst),
+                took: from.elapsed(),
+                beats: at.beats().len(),
+            }
         };
         futures_util::future::join(ending, coming).await.0
     })
@@ -346,35 +363,51 @@ fn a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back() {
     for comes in [Comes::Stop, Comes::Both] {
         let before = said().len();
 
-        let (ended, over, took) = ended(Some(comes));
+        let ended = ended(Some(comes));
 
         assert!(
-            matches!(ended, Err(ActivityError::WillCompleteAsync)),
+            matches!(ended.with, Err(ActivityError::WillCompleteAsync)),
             "{comes:?}"
         );
-        assert!(over);
-        assert_eq!(took, Duration::ZERO);
+        assert!(ended.over);
+        assert_eq!(ended.took, Duration::ZERO);
         assert_eq!(said()[before..], [dropped("the worker stopped")]);
     }
 }
 
 /// The work of an attempt whose deadline (worker §4) passes is dropped, and it settles nothing, as over HTTP.
 ///
-/// Scenario: the work of an attempt that Temporal gives 100 seconds never ends, the worker is not stopped, and Temporal's library delivers nothing.
+/// Scenario: the work of an attempt that Temporal gives 100 seconds never ends, at a beat of 10 seconds, the worker is not stopped, and Temporal's library delivers nothing.
 ///
 /// Expected behavior:
 /// - the activity ends 100 seconds after its start, and the work is over then;
+/// - nine heartbeats were sent, and none at the instant of the deadline;
 /// - the activity gives nothing back, and the worker says so at warning.
 #[test]
 fn an_attempt_past_its_deadline_is_cancelled() {
     said();
 
-    let (ended, over, took) = ended(None);
+    let ended = ended(None);
 
-    assert!(matches!(ended, Err(ActivityError::WillCompleteAsync)));
-    assert!(over);
-    assert_eq!(took.as_secs(), 100);
+    assert!(matches!(ended.with, Err(ActivityError::WillCompleteAsync)));
+    assert!(ended.over);
+    assert_eq!((ended.took.as_secs(), ended.beats), (100, 9));
     assert_eq!(said(), [dropped("its deadline passed")]);
+}
+
+/// Work that ends at the instant of its attempt's deadline gives its result: only work that has not ended by then is dropped (worker §4).
+///
+/// Scenario: Temporal gives an attempt 100 seconds, and its work ends 100 seconds after its start.
+///
+/// Expected behavior:
+/// - the activity gives the work's result.
+#[test]
+fn work_that_ends_at_the_instant_of_its_deadline_gives_its_result() {
+    let kind = Kind::that(Goes::Ends(TIME));
+
+    let (given, _) = done(&kind, &argument(&job("k1")), Some(ends()));
+
+    assert_eq!(given.unwrap().payloads, argument(&slip("k1")).payloads);
 }
 
 /// A cancel of Temporal's own ends the work, and is answered as a cancel (Temporal runner §5).
@@ -388,13 +421,13 @@ fn an_attempt_past_its_deadline_is_cancelled() {
 fn a_cancel_of_temporal_s_own_ends_the_work_and_is_raised_as_it_came() {
     said();
 
-    let (ended, over, _) = ended(Some(Comes::Cancel));
+    let ended = ended(Some(Comes::Cancel));
 
     assert!(matches!(
-        ended,
+        ended.with,
         Err(ActivityError::Cancelled { details: None })
     ));
-    assert!(over);
+    assert!(ended.over);
     assert_eq!(said(), []);
 }
 
