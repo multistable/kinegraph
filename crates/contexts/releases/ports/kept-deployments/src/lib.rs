@@ -7,7 +7,7 @@
 //!
 //! A deployment is kept whole, as deployments §5 says: its number, who made it and when, whether it pruned, its labels, its evidence, its changes, and the revisions that it made live; the workflows that it retired have no live revision after it, and their revisions stay kept. [`KeptDeployments::deployment`] reads it back by its number, as it was kept, evidence as the value that it was given. A deployment kept by a build before this one was kept with its number and what it made live alone, so it has no record of who made it: [`KeptDeployments::deployment`] gives none for its number, as for a number that names no deployment, since a release before the first promises nothing of what an earlier one kept (versions, its opening). And such a build, side by side with this one over one store, lists the live workflows alone, a retired one not among them.
 //!
-//! Each adapter passes [`suite`], which it is handed empty. Three things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`], since only it can plant in its store what it cannot read; and, against its store with two connections, that of two keeps at once over one `after`, one is kept, since [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
+//! Each adapter passes [`suite`], which it is handed empty. Four things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`], since only it can plant in its store what it cannot read; that a deployment whose keep it answers [`NotKept::Unavailable`] is kept whole or not at all, since only it can make its store fail a keep part of the way through; and, against its store with two connections, that of two keeps at once over one `after`, one is kept, since [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod suite;
 
@@ -110,12 +110,12 @@ pub enum NotRead {
     Unreadable,
 }
 
-/// Why a deployment is not kept.
+/// Why a keep gives no number. Of [`NotKept::Unavailable`] alone, the deployment may be kept all the same, as [`KeptDeployments::keep`] says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotKept {
     /// Another deployment was kept in the space since the one that it was judged against.
     Moved,
-    /// What keeps the deployments did not serve the call, as [`NotRead::Unavailable`] says of a read.
+    /// What keeps the deployments did not serve the call, as [`NotRead::Unavailable`] says of a read: the deployment is kept whole or not at all, and this does not say which.
     Unavailable,
     /// What keeps the deployments answered, and what it holds, of what the keep reads, cannot be read back as it was kept, as [`NotRead::Unreadable`] says of a read.
     Unreadable,
