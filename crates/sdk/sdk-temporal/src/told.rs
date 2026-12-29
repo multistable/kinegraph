@@ -18,18 +18,14 @@ use access::Space;
 use exchange::SPACE_VARIABLE;
 use reach::{BOOLEAN, HOST_AND_PORT, PATH, TEXT, is_host_and_port};
 use runs::{
-    DEFAULT_TEMPORAL_NAMESPACE, QUEUE_NAME, SPACE_IN_A_QUEUE, TEMPORAL_ADDRESS_VARIABLE,
-    TEMPORAL_API_KEY_FILE_VARIABLE, TEMPORAL_CA_VARIABLE, TEMPORAL_NAMESPACE_VARIABLE,
-    TEMPORAL_TLS_VARIABLE, is_queue,
+    DEFAULT_TEMPORAL_NAMESPACE, NAMESPACE_OF_KINDS, QUEUE_NAME, SPACE_IN_A_QUEUE,
+    TEMPORAL_ADDRESS_VARIABLE, TEMPORAL_API_KEY_FILE_VARIABLE, TEMPORAL_CA_VARIABLE,
+    TEMPORAL_NAMESPACE_VARIABLE, TEMPORAL_TLS_VARIABLE, is_queue,
 };
 
 use files::{API_KEY_FILE, CA, Files, Spoken};
 pub use refused::{NotTold, Of};
 use refused::{argument, variable};
-
-/// What a namespace of kinds is, as a refusal of a text that is none says it.
-const NAMESPACE: &str =
-    "a namespace of kinds: a lower-case letter, then lower-case letters, digits and `_`";
 
 /// What the code that makes a worker for the Temporal runner names, each none where it is not named. Each wins over its variable, which is then not read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -260,7 +256,7 @@ fn judged(named: &Named) -> Result<(), NotTold> {
     }
     for (namespace, queue) in &named.queues {
         if !graphs::is_namespace(namespace) {
-            return refused("queues", NAMESPACE);
+            return refused("queues", NAMESPACE_OF_KINDS);
         }
         if !is_queue(queue) {
             return refused("queues", QUEUE_NAME);

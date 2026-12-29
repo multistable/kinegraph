@@ -8,7 +8,8 @@ use std::path::PathBuf;
 
 use reach::{HOST_AND_PORT, Probed, is_host_and_port, probed};
 use runs::{
-    DEFAULT_TEMPORAL_NAMESPACE, QUEUE_NAME, ServerRunner, ServerTemporal, TemporalTls, is_queue,
+    DEFAULT_TEMPORAL_NAMESPACE, NAMESPACE_OF_KINDS, QUEUE_NAME, ServerRunner, ServerTemporal,
+    TemporalTls, is_queue,
 };
 
 use crate::file::as_written;
@@ -320,7 +321,7 @@ fn queued(
         let written = cli_runtime::cut(&as_written("", key));
         if !graphs::is_namespace(key) {
             let change = format!(
-                "Write each key of `runner.temporal.queues` as a namespace of kinds, a lower-case letter and then lower-case letters, digits and `_`: `{written}` is none."
+                "Write each key of `runner.temporal.queues` as {NAMESPACE_OF_KINDS}. `{written}` is none."
             );
             refusals.push(refused(change));
         }
