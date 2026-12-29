@@ -13,6 +13,7 @@ use runs::{Instant, RunId};
 use crate::driver::{handed, is_live};
 use crate::keeping_deployments::{Fault, Keeping};
 use crate::kept::Store;
+use crate::limits::{after, timed};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread};
@@ -67,10 +68,11 @@ fn a_step_refused_as_ended_drops_the_run() {
 
 /// A hand-out that the store refuses is left out of the reply, and the attempt is handed out by a later `take`.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt; the store refuses its hand-out, once with each of `ended`, `not_waiting` and `other_record`; and a worker takes twice, with no wait.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; the store refuses its hand-out, once with each of `ended`, `not_waiting` and `other_record`; and a worker takes twice, with no wait.
 ///
 /// Expected behavior:
-/// - the first `take` is handed nothing, and the second is handed the attempt.
+/// - the first `take` is handed nothing, and the second is handed the attempt;
+/// - after the first, the task next wakes at the end of the attempt's wait, 300 seconds on, and not 90 seconds on, where the limit of a hand-out would come.
 #[test]
 fn a_hand_out_that_the_store_refuses_is_left_out_of_the_reply() {
     let refusals = [
@@ -79,15 +81,19 @@ fn a_hand_out_that_the_store_refuses_is_left_out_of_the_reply() {
         NotHandedOut::OtherRecord,
     ];
     for refused in refusals {
-        let server = Server::new();
+        let server = timed(300);
+        let wait = after(server.now(), 300);
         server
             .store
             .plant(Method::HandOut, 1, Plant::HandedOut(refused));
-        let (first, second) = on_one_thread(async {
+        let (first, wake, second) = on_one_thread(async {
             let (runner, _task) = server.going();
             let _ = server.start(&runner, &case("thin_big")).await;
-            (handed(&runner).await, handed(&runner).await)
+            let first = handed(&runner).await;
+            let wake = runner.idle().await.unwrap();
+            (first, wake, handed(&runner).await)
         });
+        assert_eq!(wake, Some(wait), "{refused:?}");
         assert!(first.is_empty(), "{refused:?}");
         assert_eq!(second.len(), 1, "{refused:?}");
     }
@@ -192,7 +198,7 @@ fn a_timer_whose_firing_is_not_served_fires_a_minute_later() {
 
 /// Returns a server whose store holds a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, started at [`crate::AT`], whose first step it did not serve, and the run's id: the wait of the attempt that the step opens comes after each instant to which these tests move the clock.
 fn unstepped() -> (Server, RunId) {
-    let first = crate::limits::timed(300);
+    let first = timed(300);
     let plant = Plant::Stepped(NotStepped::Unavailable);
     first.store.plant(Method::Step, 1, plant);
     let run = on_one_thread(async {
@@ -265,7 +271,7 @@ fn unserved_deployments() {
 
 /// Of two runs whose first steps the store does not serve, 30 seconds apart, the task next wakes a minute after the first refusal, and steps the first run then. Their refund takes 300 seconds, so that the wait of the first's attempt has not come then.
 fn two_refusals() {
-    let server = crate::limits::timed(300);
+    let server = timed(300);
     for number in [1, 2] {
         let plant = Plant::Stepped(NotStepped::Unavailable);
         server.store.plant(Method::Step, number, plant);
