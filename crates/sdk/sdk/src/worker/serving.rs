@@ -13,14 +13,14 @@ use std::time::Duration;
 
 use graphs::{KindAndVersion, One};
 use output::{Class, Context};
-use runs::{MaxJobs, Take, TakeReply, WaitSeconds, Work};
+use runs::{MaxJobs, Take, TakeReply, WaitSeconds, Work, named};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::task::{JoinError, JoinSet};
 
 use super::Carried;
-use super::attempting::{Attempt, named};
+use super::attempting::Attempt;
 use crate::{Refused, Server};
 
 /// How often a worker beats for an attempt, and how long it waits before it asks a refused call again: the first wait, which doubles at each refusal, and the last.

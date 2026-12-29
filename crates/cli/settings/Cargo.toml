@@ -18,14 +18,18 @@ workspace = true
 # so that its refusals come in that order too. `cli-runtime` reads the file that the
 # caller names, as TOML, and cuts a text that the caller gave, a key or a path, as a line
 # carries it (command line §10). `runs` names a server's runner by its word, holds what
-# the settings say of the Temporal runner, and gives the mark of a job's space in a
-# queue's name; and `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`.
+# the settings say of the Temporal runner, names the variable of `runner.kind`, the five by
+# which a worker is told Temporal too and the Temporal namespace by default, and says which
+# text is a queue's name; and
+# `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`. `reach` takes a host
+# and a port, and says what a path that a setting gives names.
 [dependencies]
 access.workspace = true
 cli-runtime.workspace = true
 graphs.workspace = true
 output.workspace = true
 principals.workspace = true
+reach.workspace = true
 runs.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 
