@@ -16,8 +16,10 @@ Laws:
   writes the kind, and none that takes any type: Temporal's library fails at once a job of any
   other type, as an application failure of the type `NotFoundError`, which the runner settles as
   `attempt.no_worker` (temporal §5);
-- where Temporal cannot be reached it tries again, as a server does, until it is reached or the
-  worker is stopped, and once it is reached an error of Temporal's worker ends `run()` (worker §5);
+- where Temporal's library cannot make a connection the worker tries again, as a server does, until
+  Temporal is reached or the worker is stopped (worker §5);
+- any other error of the library's, as of an address of which it can write no URL, and an error of
+  Temporal's worker, once Temporal is reached, end `run()` as they came;
 - on each of its queues it holds at most `max_jobs` attempts at once, and one where the code names
   none (worker §5);
 - a job that it cannot read is said in its log, given nothing back and sent no heartbeat, and the
@@ -103,6 +105,8 @@ class Worker:
                 no space's name.
             RuntimeError: Where Temporal's library, once connected, refuses the worker or ends
                 it, as where Temporal holds no Temporal namespace of the name told, as that
+                library raises it, with its own message.
+            ValueError: Where Temporal's library can write no URL of the address told, as that
                 library raises it, with its own message.
 
         """

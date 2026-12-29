@@ -271,14 +271,15 @@ def test_an_error_that_is_no_failure_to_connect_is_raised(
 ) -> None:
     """An error that Temporal's library raises of what it is handed is raised, and not tried again.
 
-    Scenario: Temporal's library raises `ValueError`, as it does of an option that it cannot read.
+    Scenario: Temporal's library raises `ValueError`, as it does of an address of which it can
+    write no URL.
 
     Expected behavior:
     - the error is raised as it came, after one try and no wait.
     """
-    tried = Tried(monkeypatch, fails=1, raised=ValueError("no option"))
+    tried = Tried(monkeypatch, fails=1, raised=ValueError("invalid target URL"))
 
-    with pytest.raises(ValueError, match="no option"):
+    with pytest.raises(ValueError, match="invalid target URL"):
         tried.reached()
 
     assert (len(tried.handed), tried.waited.waits) == (1, [])

@@ -10,8 +10,12 @@ Laws:
   connected;
 - the key is what its file holds without the line endings at its end, and nothing else is taken
   off or judged but that a request's header may hold it;
-- whatever keeps Temporal's library from connecting is a try that has not reached Temporal, and is
-  tried again, after a wait of one second that doubles after each try up to a minute;
+- a connection that Temporal's library cannot make, which it raises as `RuntimeError`, is a try
+  that has not reached Temporal;
+- a try that has not reached Temporal is tried again, after a wait of one second that doubles after
+  each try up to a minute;
+- any other error of the library's, as of an address of which it can write no URL, is raised as it
+  came, and is not tried again;
 - each try that has not reached Temporal is said at warning in fixed words, which hold no path, no
   address, nothing of what a file holds and no text of the system's or of Temporal's library
   (security §4);
@@ -58,6 +62,10 @@ async def reached(told: Told, stopping: asyncio.Task[object]) -> temporalio.clie
 
     `stopping` ends where the worker is stopped, and what is being tried or waited for is then
     cancelled.
+
+    Raises:
+        ValueError: Where Temporal's library can write no URL of the address, as it raises it.
+
     """
     connecting = asyncio.create_task(_connected(told))
     await asyncio.wait({connecting, stopping}, return_when=asyncio.FIRST_COMPLETED)
@@ -90,7 +98,7 @@ def tried_again_after(wait: float) -> float:
 async def _tried(told: Told) -> temporalio.client.Client | Unreached:
     """Tries once, with what the files that are told hold as it starts.
 
-    Temporal's library raises `RuntimeError` for whatever keeps it from connecting. Its text may
+    Temporal's library raises `RuntimeError` for a connection that it cannot make. Its text may
     hold the address, so it is not said.
     """
     tls: bool | TLSConfig = told.tls

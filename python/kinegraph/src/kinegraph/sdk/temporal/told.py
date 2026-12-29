@@ -262,14 +262,28 @@ def _probed(path: str) -> Path | str:
     """Returns the absolute path of a file that this machine can open, or why it is none.
 
     It is asked as a server's start asks it of a file that a setting names: a path whose text ends
-    in no name names a folder; a relative one is read from the folder that the program runs in;
-    and what the path names is asked before it is opened, so that nothing is opened that is no
-    regular file. Nothing of the file is read, and why it is none never repeats the path.
+    in `/` or `.` names a folder; and a relative one is read from the folder that the program runs
+    in, which is asked for only then. Why it is none never repeats the path.
     """
-    if os.path.basename(path) in {"", ".", ".."}:  # noqa: PTH119 -- `Path` drops a last `/` or `.`
+    if os.path.basename(path) in {"", "."}:  # noqa: PTH119 -- `Path` drops a last `/` or `.`
         return "it names a folder, not a file"
+    file = Path(path)
+    if file.is_absolute():
+        return _opened(file)
     try:
-        file = Path.cwd() / path
+        folder = Path.cwd()
+    except OSError:
+        return "its path is relative, and the folder that the program runs in is gone"
+    return _opened(folder / file)
+
+
+def _opened(file: Path) -> Path | str:
+    """Returns the absolute path given, of a file that this machine can open, or why it is none.
+
+    What the path names is asked before it is opened, so that nothing is opened that is no regular
+    file. Nothing of the file is read.
+    """
+    try:
         if file.is_dir():
             return "it is a folder"
         if not stat.S_ISREG(file.stat().st_mode):

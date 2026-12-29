@@ -71,8 +71,9 @@ def test_a_ca_or_an_api_key_file_that_cannot_be_read_is_refused(
     """A file of certificates or of the API key that cannot be read refuses the start (settings §4).
 
     Scenario: TLS is on, and the variable of the file names what is not there, a folder, a file by
-    a path that ends in `/`, which names a folder, the null device, and a file that no one may
-    read; and the code names the file that is not there.
+    a path that ends in `/` and by one that ends in `/.`, each of which names a folder, a path that
+    holds a NUL, the null device, and a file that no one may read; and the code names the file that
+    is not there.
 
     Expected behavior:
     - by the variable, each start is refused as `invalid_variable`, and by the code as
@@ -87,6 +88,8 @@ def test_a_ca_or_an_api_key_file_that_cannot_be_read_is_refused(
         str(tmp_path / "gone"): "No such file or directory",
         str(tmp_path): "it is a folder",
         f"{there}/": "it names a folder, not a file",
+        f"{there}/.": "it names a folder, not a file",
+        f"{there}\0": "its path holds a character that no path holds",
         os.devnull: "it is not a file",
         str(shut): "Permission denied",
     }
@@ -155,3 +158,44 @@ def test_a_relative_file_is_found_from_the_folder_that_the_program_runs_in(
     read = told(Named(address="127.0.0.1:7233", tls=True, ca=Path("ca.pem")), environ={KEY: "key"})
 
     assert (read.ca, read.api_key_file) == (ca, key)
+
+
+def test_only_a_relative_file_needs_the_folder_that_the_program_runs_in(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Where the program's folder is gone, an absolute file is taken and a relative one is refused.
+
+    Scenario: TLS is on, and the folder that the program runs in is removed. The two files are told
+    by their absolute paths, one by its variable and one by the code; then one is told by a
+    relative path, by its variable, and then by the code.
+
+    Expected behavior:
+    - the worker is told the two absolute paths;
+    - each relative one refuses the start, saying that the folder is gone, and not that the file
+      is missing.
+    """
+    ca, key = tmp_path / "ca.pem", tmp_path / "key"
+    ca.write_bytes(b"held")
+    key.write_bytes(b"held")
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    monkeypatch.chdir(folder)
+    folder.rmdir()
+    variables = {ADDRESS: "127.0.0.1:7233", TLS: "true"}
+
+    read = told(Named(ca=ca), environ=variables | {KEY: str(key)})
+    with pytest.raises(NotStarted) as by_variable:
+        told(environ=variables | {KEY: "key"})
+    with pytest.raises(NotStarted) as by_code:
+        told(Named(ca=Path("ca.pem")), environ=variables)
+
+    assert (read.ca, read.api_key_file) == (ca, key)
+    gone = "cannot be read: its path is relative, and the folder that the program runs in is gone"
+    assert (by_variable.value.reason, str(by_variable.value)) == (
+        "invalid_variable",
+        f"the file that {KEY} names {gone}",
+    )
+    assert (by_code.value.reason, str(by_code.value)) == (
+        "invalid_argument",
+        f"the file that `ca` names {gone}",
+    )
