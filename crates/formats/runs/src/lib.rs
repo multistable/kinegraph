@@ -183,7 +183,7 @@ pub struct ServerTemporal {
 pub struct TemporalTls {
     /// The file of certificates against which Temporal's is verified, in place of the system's own, read from the folder that the program was started in where `runner.temporal.ca` is relative.
     pub ca: Option<PathBuf>,
-    /// The file that holds the API key that proves the server to Temporal, read as `ca` is.
+    /// The file that holds the API key that proves the server to Temporal, its path read as `ca`'s is, and the file at each try to connect to Temporal (settings §1).
     pub api_key_file: Option<PathBuf>,
 }
 

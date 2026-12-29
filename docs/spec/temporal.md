@@ -21,6 +21,8 @@ While the store cannot be reached, no start is taken, and a live run goes on: th
 
 **A server whose worker of Temporal's is refused ends.** Where Temporal's library does not make the server's worker of Temporal's, or ends it, the runner can carry out no command of the server's runs, and the server ends: its `end` event holds the reason `runner_refused` (command line §5), with what the runner said. A Temporal that cannot be reached is no such case: the server tries again, as above.
 
+**Once Temporal is reached, a changed API key is taken at a start.** Each server and each worker reads the key's file as it connects ([settings](settings.md) §1, [worker](worker.md) §5). So whoever changes the key writes the new one to the file, starts each server, an old build's among them (§7), and each worker again, sees with Temporal's own tools that each one is asking on a queue again, and ends the old key only then: until then both keys are good.
+
 ## 2. A run is a program
 
 One *program* of Temporal's carries a run. Its type is `kinegraph.run`: kinegraph's own code, which drives the machine. Its id is the space's name, `/` and the run's id, so the runs of two spaces never meet, and a person who looks at Temporal finds a space's runs by the head of their ids. It runs on the *server's queue*, which the settings name, and the server's own workers of Temporal's carry it.
