@@ -53,14 +53,14 @@ fn a_host_and_port_at_the_edge_of_its_form_is_taken() {
 
 /// A host that ends in a number, as the URL standard reads one, is taken with its port only where it is an IPv4 address of four decimal parts; as a host's name alone, it is one.
 ///
-/// Scenario: `10.0.0.255`, `7a.example` and `123.example`, then `999.0.0.1`, `1.2.3`, `1.0x2`, `example.0X1F` and `example.0x`, each on the port 7233 and as a host's name alone.
+/// Scenario: `10.0.0.255`, `7a.example`, `123.example` and `example.0xg`, then `999.0.0.1`, `1.2.3`, `1.0x2`, `example.0X1F` and `example.0x`, each on the port 7233 and as a host's name alone.
 ///
 /// Expected behavior:
-/// - each of the first three is taken with its port, and none of the last five;
-/// - each of the eight is a host's name.
+/// - each of the first four is taken with its port, and none of the last five;
+/// - each of the nine is a host's name.
 #[test]
 fn a_host_that_ends_in_a_number_is_taken_with_a_port_only_as_an_ipv4_address() {
-    let taken = ["10.0.0.255", "7a.example", "123.example"];
+    let taken = ["10.0.0.255", "7a.example", "123.example", "example.0xg"];
     let refused = ["999.0.0.1", "1.2.3", "1.0x2", "example.0X1F", "example.0x"];
 
     for host in taken {
