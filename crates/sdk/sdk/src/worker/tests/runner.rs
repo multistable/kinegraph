@@ -5,13 +5,13 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
-use std::future::{Pending, pending};
+use std::future::{Pending, ready};
 use std::os::unix::ffi::OsStringExt as _;
 use std::pin::Pin;
 
 use super::desk::Desk;
 use super::given::{ran, told};
-use super::{by_call, calls, ending, not_started, order, refusal, served};
+use super::{by_call, calls, ending, order, refusal, refused_start, served};
 use crate::worker::{NotCarried, NotRun};
 use crate::{Unstarted, Worker};
 
@@ -83,7 +83,7 @@ fn a_worker_told_another_runner_does_not_start_and_names_both() {
         let variables = HashMap::from([(OsString::from(RUNNER), word.clone())]);
         let worker = Worker::default().carry(order());
 
-        let refused = not_started(ran(worker.serve(&variables, pending::<()>())));
+        let refused = refused_start(&worker, &variables);
 
         assert_eq!(
             (refused.reason, refused.to_string().as_str()),
@@ -108,11 +108,10 @@ fn a_worker_told_another_runner_does_not_start_and_names_both() {
 fn no_kind_and_no_slot_are_refused_before_the_runner_is_read() {
     for runner in ["temporal", "remote"] {
         let variables = told(&[(RUNNER, runner)]);
-        let ended = |worker: Worker| ran(worker.serve(&variables, pending::<()>()));
-
-        let no_kind = not_started(ended(Worker::default()));
-        let no_slot = not_started(ended(Worker::default().carry(order()).max_jobs(0)));
-        let twice = ended(Worker::default().carry(order()).carry(order()));
+        let no_kind = refused_start(&Worker::default(), &variables);
+        let no_slot = refused_start(&Worker::default().carry(order()).max_jobs(0), &variables);
+        let doubled = Worker::default().carry(order()).carry(order());
+        let twice = ran(doubled.serve(&variables, ready(())));
 
         for (refused, argument) in [(no_kind, "carry"), (no_slot, "max_jobs")] {
             assert_eq!(refused.reason, Unstarted::InvalidArgument, "{runner}");
@@ -138,9 +137,7 @@ fn no_kind_and_no_slot_are_refused_before_the_runner_is_read() {
 fn a_worker_told_temporal_without_its_part_does_not_start_and_names_the_feature() {
     let worker = Worker::default().carry(order());
 
-    let refused = not_started(ran(
-        worker.serve(&told(&[(RUNNER, "temporal")]), pending::<()>())
-    ));
+    let refused = refused_start(&worker, &told(&[(RUNNER, "temporal")]));
 
     assert_eq!(
         (refused.reason, refused.to_string().as_str()),

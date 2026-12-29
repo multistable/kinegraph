@@ -36,6 +36,8 @@ mod replies;
 mod said;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::ffi::OsString;
 use std::future::pending;
 use std::time::Duration;
 
@@ -248,6 +250,18 @@ pub(super) fn served(
 /// Returns the lines that the worker said on the test's thread, after installing the tests' logger where none is.
 pub(super) fn lines() -> Vec<String> {
     (said::said().into_iter()).map(|(_, line)| line).collect()
+}
+
+/// How long a worker whose start is to be refused serves where it is not refused, before its test stops it and fails.
+const UNREFUSED: Duration = Duration::from_secs(5);
+
+/// Returns the refusal of the start of a worker told the variables given; fails where it starts.
+pub(super) fn refused_start(
+    worker: &Worker,
+    variables: &HashMap<OsString, OsString>,
+) -> NotStarted {
+    let stop = async { tokio::time::sleep(UNREFUSED).await };
+    not_started(ran(worker.serve(variables, stop)))
 }
 
 /// Returns the refusal of a start.

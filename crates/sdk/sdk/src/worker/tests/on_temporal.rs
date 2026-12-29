@@ -3,7 +3,6 @@
 //!
 //! `a_worker_for_the_local_runner_reads_nothing_of_temporal_s` is the twin of Python's `test_a_worker_for_the_local_runner_reads_and_loads_nothing_of_temporal_s`, since a Rust program loads no library as it runs. Python's `test_a_worker_told_temporal_and_no_address_is_refused_by_its_variable` has no twin, since the code of a Rust worker can name the address, and `a_worker_told_no_address_is_not_started` is the twin of the test of the worker whose code can. Of a failure that crosses, that its text in a log names the attempt alone is held in `kinegraph-sdk-temporal`, which writes it.
 
-use std::future::pending;
 use std::net::TcpListener;
 use std::path::Path;
 use std::sync::Arc;
@@ -11,7 +10,7 @@ use std::thread;
 use std::time::Duration;
 
 use graphs::KindAndVersion;
-use runs::Settle;
+use runs::{NAMESPACE_OF_KINDS, Settle};
 use schemars::JsonSchema;
 use sdk_temporal::Work as _;
 use serde::{Deserialize, Serialize};
@@ -19,7 +18,7 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 
 use super::given::{Folder, ran, told};
-use super::{Slip, job, not_started, order};
+use super::{Slip, job, order, refused_start};
 use crate::worker::on_temporal::handed;
 use crate::worker::{Carried, Kinds};
 use crate::{
@@ -47,7 +46,7 @@ const INVENTED: &str = "an-invented-key";
 /// Returns the refusal of the start of a worker of `shop.order@1` whose code names `temporal`, told the variables given.
 fn refused(temporal: Temporal, variables: &[(&str, &str)]) -> NotStarted {
     let worker = Worker::default().carry(order()).temporal(temporal);
-    not_started(ran(worker.serve(&told(variables), pending::<()>())))
+    refused_start(&worker, &told(variables))
 }
 
 /// A worker for the local runner reads nothing of Temporal's, of its variables or of its code.
@@ -146,26 +145,33 @@ fn each_thing_that_the_code_names_of_temporal_is_judged_and_refused_by_its_reaso
     let runner = [(RUNNER, "temporal")];
     let here = || Temporal::default().address("127.0.0.1:7233");
     let file = Path::new("/there/is/no/file");
+    let off = "no file where TLS is `false`";
     let rows = [
-        (Temporal::default().address("no port"), "address"),
-        (here().temporal_namespace(""), "temporal_namespace"),
-        (here().tls(false).ca(file), "ca"),
-        (here().tls(false).api_key_file(file), "api_key_file"),
-        (here().queue("Shop", "shop"), "queues"),
+        (
+            Temporal::default().address("no port"),
+            "address",
+            HOST_AND_PORT,
+        ),
+        (
+            here().temporal_namespace(""),
+            "temporal_namespace",
+            "a text of one character or more",
+        ),
+        (here().tls(false).ca(file), "ca", off),
+        (here().tls(false).api_key_file(file), "api_key_file", off),
+        (here().queue("Shop", "shop"), "queues", NAMESPACE_OF_KINDS),
     ];
-    for (temporal, argument) in rows {
+    for (temporal, argument, expected) in rows {
         let refused = refused(temporal, &runner);
 
         assert_eq!(refused.reason, Unstarted::InvalidArgument, "{argument}");
         assert_eq!(refused.details["argument"], argument);
-        assert!(!refused.details["expected"].is_empty(), "{argument}");
+        assert_eq!(refused.details["expected"], expected, "{argument}");
     }
 
     let spaced = || here().queue("shop", "shop-{space}");
     let worker = Worker::default().carry(order()).space("Not A Space");
-    let bad = not_started(ran(
-        (worker.temporal(spaced())).serve(&told(&runner), pending::<()>())
-    ));
+    let bad = refused_start(&worker.temporal(spaced()), &told(&runner));
     assert_eq!(
         (bad.reason, bad.details["argument"].as_str()),
         (Unstarted::InvalidArgument, "space")
