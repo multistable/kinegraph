@@ -110,7 +110,7 @@ impl<W: Work> Reaches for Library<W> {
 /// Returns what one try connects to `target` with, over TLS with what `handed` holds where it is some.
 fn connection(target: &Url, handed: Option<Handed>) -> ConnectionOptions {
     let mut options = ConnectionOptions::new(target.clone())
-        // A connection that the library opens again, once a try has reached Temporal, has a try's limit too.
+        // It bounds the opening of a connection's socket, also of one that the library opens again once a try has reached Temporal. It bounds no opening of TLS: a try's own limit bounds the first connection's, and nothing bounds a later one's.
         .connect_timeout(TRY_LIMIT)
         .build();
     if let Some(Handed { ca, api_key }) = handed {
@@ -211,7 +211,7 @@ struct Carried<W> {
 }
 
 thread_local! {
-    /// The kind and version whose activity this thread is naming to Temporal's library. The library asks an activity its name by its type of Rust's, through [`ExecutableActivity::definition`], which is handed nothing, and one type here is of every kind; it asks as the activity is registered, on the thread that registers it, and never after.
+    /// The kind and version whose activity this thread is naming to Temporal's library. The library asks an activity its name by its type of Rust's, through [`ExecutableActivity::definition`], which is handed nothing, and one type here is of every kind; it asks as the activity is registered, on the thread that registers it. It asks again only for the text of an error, where an interceptor hands the activity arguments of another type, and this worker has no interceptor.
     static NAMING: RefCell<String> = const { RefCell::new(String::new()) };
 }
 

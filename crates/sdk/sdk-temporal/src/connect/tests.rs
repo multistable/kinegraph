@@ -18,7 +18,7 @@ use crate::given::{folder, ran, said};
 /// What one try is handed, and when on the clock it is made.
 type Try = (Option<Handed>, Duration);
 
-/// What stands in for Temporal's library: its tries meet that Temporal is not reached, as many times as `fails` says, and then connect. It keeps each try, and does `between` after each.
+/// What stands in for Temporal's library: its tries meet that Temporal is not reached, as many times as `fails` says, and then connect. It keeps each try.
 struct Stood {
     /// How many tries do not reach Temporal.
     fails: usize,

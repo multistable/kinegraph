@@ -358,7 +358,7 @@ fn a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back() {
     }
 }
 
-/// The work of an attempt whose deadline passes is dropped, and it settles nothing, as over HTTP (worker §4).
+/// The work of an attempt whose deadline (worker §4) passes is dropped, and it settles nothing, as over HTTP.
 ///
 /// Scenario: the work of an attempt that Temporal gives 100 seconds never ends, the worker is not stopped, and Temporal's library delivers nothing.
 ///
