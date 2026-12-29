@@ -3,7 +3,7 @@
 //!
 //! It holds three things. The forms of a host and a port that a program is told: [`is_host`], [`is_port`] and [`is_host_and_port`], with [`HOST_AND_PORT`], the sentence of the last. The probe of a file that it is told: [`probed`], what a path names, as a start asks before it takes the path (settings §1, §4.8), over [`resolved`], which reads a relative path from the folder that the program was started in. And [`temporal`], how a program that has not reached Temporal tries again (Temporal runner §1): the waits, the limit of one try, the reading of the key and the words of a try that failed.
 //!
-//! It names no setting, no variable and no refusal: a caller words each failure as its own. It names nothing of Temporal's library, makes no connection, waits for nothing and logs nothing.
+//! It makes no refusal and no line of a log: it gives words that a caller puts in its own, what a host and a port is, why a path is no file, and what a try met. It names no setting, no variable and no type of Temporal's library, connects to nothing, waits for nothing and logs nothing.
 
 mod file;
 mod host;
