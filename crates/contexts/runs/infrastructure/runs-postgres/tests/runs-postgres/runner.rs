@@ -10,7 +10,7 @@ use runs::ServerRunner;
 
 use crate::made::{shop, start, write};
 use crate::place::{Place, both, database, moving, run};
-use crate::store::{moves, placed, planted, run_of, store, texts};
+use crate::store::{moves, passed_over, placed, planted, run_of, store, texts};
 use crate::waiting::{committed, standing, waited_on};
 
 /// Returns the words of the store's runner that the schema of `place` holds.
@@ -243,5 +243,35 @@ fn what_the_database_meets_as_a_runner_is_written_or_read_is_its_fault() {
             other => panic!("{other:?}"),
         });
         assert_eq!(codes, [Some("42P01".to_owned()), Some("42703".to_owned())]);
+    });
+}
+
+/// A runner whose row was not written, and is not there, is a failure with no code: a server never takes a store in which no runner is written as its own.
+///
+/// Scenario: in a schema that holds no runner, another tool makes the table of the runner pass over each row that is inserted into it, and a server whose runner is local writes it.
+///
+/// Expected behavior:
+/// - the answer is a failure with no code, which says that the store's runner was taken away as it was written;
+/// - the store holds no runner.
+#[test]
+fn a_runner_that_was_not_written_and_is_not_there_is_a_failure_with_no_code() {
+    let Some(place) = database("runner_passed") else {
+        return;
+    };
+    run(async {
+        let (pool, tables) = store(&place).await;
+        passed_over(&place, &pool, "runs_runner").await;
+
+        let written = tables.runner_written(ServerRunner::Local).await;
+
+        let said = "the store's runner was taken away as it was written".to_owned();
+        assert_eq!(
+            written,
+            Err(Fault::Failed {
+                sqlstate: None,
+                said
+            })
+        );
+        assert_eq!(words(&place, &pool).await, own(&[]));
     });
 }

@@ -39,6 +39,17 @@ pub(crate) async fn planted(place: &Place, pool: &Pool, texts: &[&str]) {
     said_to(pool, &texts.iter().map(String::as_str).collect::<Vec<_>>()).await;
 }
 
+/// Makes `table` pass over each row that is inserted into it, in the schema of `place`, as another tool's trigger may: the insert is answered as made, with no row of it written.
+pub(crate) async fn passed_over(place: &Place, pool: &Pool, table: &str) {
+    let passing = "CREATE FUNCTION @passing() RETURNS trigger LANGUAGE plpgsql \
+                   AS $$ BEGIN RETURN NULL; END $$";
+    let passed = format!(
+        "CREATE TRIGGER passed BEFORE INSERT ON @{table} \
+         FOR EACH ROW EXECUTE FUNCTION @passing()"
+    );
+    planted(place, pool, &[passing, &passed]).await;
+}
+
 /// Returns the rows that `text` answers, in a read of its own.
 pub(crate) async fn rows(pool: &Pool, text: &str) -> Vec<Row> {
     let connection = pool.take().await.unwrap();

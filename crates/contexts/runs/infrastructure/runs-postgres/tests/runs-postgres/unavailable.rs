@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a password that cannot be read, a connection that cannot be verified, one that the driver cannot ask for, a deadlock, and each code that says another cause. A start and a write answer so too where the adapter refuses them itself, for a number past 2⁶³ − 1, and a start where its run's id is kept already in its space.
+//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a password that cannot be read, a connection that cannot be verified, one that the driver cannot ask for, a deadlock, and each code that says another cause. A start and a write answer so too where the adapter refuses them itself, for a number past 2⁶³ − 1, and a start where its run's id is kept already in its space, or where its key was not written and names no run.
 
 use std::net::TcpListener;
 use std::num::{NonZeroU64, NonZeroUsize};
@@ -15,7 +15,7 @@ use crate::answer::Answer;
 use crate::answers::{answered, answers};
 use crate::made::{key, numbered, orders, part, shop, start, write};
 use crate::place::{both, database, plain, run, said_to};
-use crate::store::{as_started, planted, run_of, store};
+use crate::store::{as_started, passed_over, planted, run_of, store, texts};
 use crate::waiting::{standing, waited_on};
 
 /// Each call that has no connection within the pool's wait answers that it is unavailable.
@@ -293,5 +293,34 @@ fn a_start_whose_run_is_kept_already_is_unavailable_and_keeps_nothing() {
                 Ok(Some(as_started())),
             )
         );
+    });
+}
+
+/// A start whose key was not written, and names no run, is unavailable and keeps nothing: it is never kept with no key, by which a second start with that key would make a second run.
+///
+/// Scenario: another tool makes the table of the keys pass over each row that is inserted into it; the adapter is asked to keep a start of `a` with the key `order-42`; then the runs of each row of the tables of the records, the keys and the starts are read.
+///
+/// Expected behavior:
+/// - the start answers that it is unavailable;
+/// - none of the three tables holds a row.
+#[test]
+fn a_start_whose_key_was_not_written_and_names_no_run_is_unavailable_and_keeps_nothing() {
+    let Some(place) = database("passed_over") else {
+        return;
+    };
+    run(async {
+        let (pool, tables) = store(&place).await;
+        passed_over(&place, &pool, "runs_keys").await;
+
+        let kept = tables.start(&shop(), &start("a", Some("order-42"))).await;
+
+        let held = texts(
+            &place,
+            &pool,
+            "SELECT run FROM @runs_records UNION ALL SELECT run FROM @runs_keys \
+             UNION ALL SELECT run FROM @runs_started",
+        )
+        .await;
+        assert_eq!((kept, held), (Err(NotKept::Unavailable), Vec::new()));
     });
 }
