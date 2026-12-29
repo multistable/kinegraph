@@ -47,7 +47,7 @@ pub fn version_of(moves: &[&str]) -> u32 {
     u32::try_from(moves.len()).unwrap_or(u32::MAX)
 }
 
-/// Returns what stands in `schema` of the database that `connection` reaches, in a transaction that reads and writes nothing, with the connection, clean. It costs three round trips on a store, two where none stands: the look at the schema with `BEGIN`, the version where the schema holds its table, and the `COMMIT`.
+/// Returns what stands in `schema` of the database that `connection` reaches, in a transaction that reads and writes nothing, with the connection, clean. It costs three round trips on a store, two where none stands: the look at the schema with `BEGIN`, the version where the schema holds its table, and the `COMMIT`. The look and the version are of one state of the database, as [`Connection::read`] holds it.
 ///
 /// # Errors
 ///
@@ -62,7 +62,7 @@ pub async fn found(connection: Connection, schema: &Schema) -> Result<(Connectio
 
 /// Applies to the store in `schema` of the database that `connection` reaches each of `moves` past its version, in order, and returns the connection, clean, with the version that it found and the version that it left: the count of `moves`. Where the database has no schema of that name, it makes the schema; where the schema holds nothing, it makes the table of the version in it, at 0.
 ///
-/// `moves` is every move, in their one order, each the text of its statements, which name each table with its schema ([`Schema::table`]): the version is how many of them the store holds. Each move is applied with the version's step to the next in one transaction that first takes a lock of its own, transaction-scoped and named by the schema, and reads what stands and the version inside it; Postgres makes and changes tables inside a transaction. So a move is made whole or not at all, two that move one store at once apply each move once, the second waiting for the first's lock, and one that is stopped leaves a version from which the next goes on. A store at the count of `moves` is left as it is. A move's text begins and ends no transaction, since `forward` does both: one that does is not made whole, which a reader holds.
+/// `moves` is every move, in their one order, each the text of its statements, which name each table with its schema ([`Schema::table`]): the version is how many of them the store holds. Each move is applied with the version's step to the next in one transaction that first takes a lock of its own, transaction-scoped and named by the schema, and reads what stands and the version inside it; Postgres makes and changes tables inside a transaction. So a move is made whole or not at all, two that move one store at once apply each move once, the second waiting for the first's lock and then reading the version that the first left, which rests on a write's isolation, `READ COMMITTED`, and one that is stopped leaves a version from which the next goes on. A store at the count of `moves` is left as it is. A move's text begins and ends no transaction, since `forward` does both: one that does is not made whole, which a reader holds.
 ///
 /// The version is kept in the one row of the table `store_version` of the schema, `version` a `bigint` from 0 to 2^32 − 1, beside `one`, its key, which is always true, so the table holds one row at most; [`version_of`] counts the moves, and nothing but `forward` writes it.
 ///
