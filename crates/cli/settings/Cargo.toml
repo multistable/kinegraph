@@ -20,13 +20,15 @@ workspace = true
 # carries it (command line §10). `runs` names a server's runner by its word, holds what
 # the settings say of the Temporal runner, names the variables that a worker is told by
 # too and the Temporal namespace by default, and says which text is a queue's name; and
-# `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`.
+# `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`. `reach` takes a host
+# and a port, and says what a path that a setting gives names.
 [dependencies]
 access.workspace = true
 cli-runtime.workspace = true
 graphs.workspace = true
 output.workspace = true
 principals.workspace = true
+reach.workspace = true
 runs.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 

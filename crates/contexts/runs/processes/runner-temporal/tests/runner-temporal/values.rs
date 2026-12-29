@@ -2,7 +2,6 @@
 //! A value as it crosses Temporal (Temporal runner §10): written in its canonical form as plain JSON, and read as one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10).
 
 use kinegraph_runner_temporal::{Unread, encoded, value_of};
-use runs::JSON_PLAIN;
 use serde_json::{Value, json};
 
 use crate::{BINARY, encoded_as, plain};
@@ -24,7 +23,7 @@ fn a_value_is_written_in_its_canonical_form_as_plain_json() {
     ];
     for (value, text) in rows {
         let written = encoded(&value).unwrap();
-        assert_eq!(written.encoding, JSON_PLAIN, "{text}");
+        assert_eq!(written.encoding, b"json/plain", "{text}");
         assert_eq!(String::from_utf8(written.data).unwrap(), text);
     }
 }
