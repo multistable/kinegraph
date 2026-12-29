@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-releases-postgres"
+description = "releases' tables in a schema of a Postgres database: the moves that make them, and the adapter of the port that keeps the deployments of each space and of access's port that names the spaces in which something was deployed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `kept-deployments` and `deployed-spaces` are the two ports that it adapts; `access` gives
+# a space's name, `deployments` a revision as it is kept, `graphs` a workflow's name, a
+# digest, a kind and an instant, and `releases` a workflow as `workflows` lists it and a
+# deployment, its labels and its changes; `serde_json` writes a deployment's evidence as text
+# and reads it back. `postgres` is the one crate that names Postgres's library, through which
+# it reaches a database.
+[dependencies]
+access.workspace = true
+deployed-spaces.workspace = true
+deployments.workspace = true
+graphs.workspace = true
+kept-deployments.workspace = true
+postgres.workspace = true
+releases.workspace = true
+serde_json.workspace = true
+
+# `tokio` gives the tests the runtime from which a pool is taken, and the sockets of the
+# listener that loses a connection.
+[dev-dependencies]
+tokio.workspace = true

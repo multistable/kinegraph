@@ -10,7 +10,8 @@ use at_once::at_once;
 use kept_deployments::{KeptDeployments, NotKept};
 use kinegraph_releases_sqlite::Tables;
 
-use crate::files::{connection, database, over, revision};
+use crate::files::{connection, database};
+use crate::kept::{over, revision};
 use crate::racing::{inside, raced};
 use crate::shared::PATIENT;
 

@@ -11,12 +11,12 @@ use kept_deployments::{Deployment, KeptDeployments, NotKept, NotRead};
 use releases::{Deploy, DeployReply, Refusal, StatedWorkflow};
 use serde_json::{Map, Value};
 
-/// Why `deploy` keeps no deployment.
+/// Why `deploy` returns no number. Of [`NotDeployed::Unavailable`] alone, the deployment may be kept all the same.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotDeployed {
     /// The deployment is refused, by the first stage that finds a reason (deployments §8).
     Refused(Refusal),
-    /// What keeps the deployments did not serve the call.
+    /// What keeps the deployments did not serve a call. Where that call was the keep, the deployment may be kept all the same, whole, as [`KeptDeployments::keep`] says.
     Unavailable,
     /// What keeps the deployments cannot read back what it holds, or gave back texts that the domain's `deploy` answers as [`Unmade::KeptAstray`], which says which texts those are; or a text that the use case wrote of a stated object is not read back by the check's parse, or is not found by its digest for a revision that the deployment makes live: a fault of the server's own.
     Unreadable,
