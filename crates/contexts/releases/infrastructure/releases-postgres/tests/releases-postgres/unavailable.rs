@@ -15,14 +15,8 @@ use crate::answer::Answer;
 use crate::answers::{answered, answers};
 use crate::kept::{over, revision};
 use crate::place::{both, database, plain, run, said_to};
-use crate::store::{shop, store};
+use crate::store::{NOTHING, shop, store};
 use crate::waiting::{standing, waited_on};
-
-/// What a space in which nothing was kept has live.
-const NOTHING: LiveKept = LiveKept {
-    last: None,
-    revisions: Vec::new(),
-};
 
 /// Each call that has no connection within the pool's wait answers that it is unavailable.
 ///

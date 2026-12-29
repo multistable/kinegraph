@@ -14,13 +14,7 @@ use serde_json::Map;
 use crate::kept::{over, revision};
 use crate::losing::{Lost, losing};
 use crate::place::{database, run, said_to};
-use crate::store::{shop, store};
-
-/// What a space in which nothing was kept has live.
-const NOTHING: LiveKept = LiveKept {
-    last: None,
-    revisions: Vec::new(),
-};
+use crate::store::{NOTHING, shop, store};
 
 /// Returns labels of `texts`, each a name and its text.
 fn labels(texts: &[(&str, &str)]) -> Labels {

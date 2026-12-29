@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests share beside `place`, which gives each test a schema of its own: the adapter over that schema with releases' tables made in it, by both of its moves, and the space `shop`.
+//! What the tests share beside `place`, which gives each test a schema of its own: the adapter over that schema with releases' tables made in it, by both of its moves, the space `shop`, and what one in which nothing was kept has live.
 
 use std::sync::Arc;
 
 use access::Space;
+use kept_deployments::LiveKept;
 use kinegraph_releases_postgres::{Tables, keep_deployments, make_tables};
 use postgres::{Pool, Schema};
 
@@ -23,6 +24,12 @@ pub(crate) async fn store(place: &Place) -> (Arc<Pool>, Tables) {
         .unwrap();
     (Arc::clone(&pool), Tables::new(pool))
 }
+
+/// What a space in which nothing was kept has live.
+pub(crate) const NOTHING: LiveKept = LiveKept {
+    last: None,
+    revisions: Vec::new(),
+};
 
 /// Returns the space `shop`.
 pub(crate) fn shop() -> Space {
