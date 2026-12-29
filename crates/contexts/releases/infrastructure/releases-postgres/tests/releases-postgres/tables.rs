@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! releases' tables: each is named for releases, each refuses what its types, checks and keys do not admit, each name that is ordered or keyed is compared byte by byte, and the two moves leave a store at version 2.
+//! releases' tables: each is named for releases, each refuses what its types, checks and keys do not admit, each is keyed by the columns that name its row, each name that is ordered or keyed is compared byte by byte, and the two moves leave a store at version 2.
 
 use postgres::{Found, Pool, Row, Schema};
 
@@ -100,6 +100,54 @@ fn every_text_of_a_key_is_compared_byte_by_byte() {
         assert_eq!((by_a_language, keyed.len()), (Vec::new(), 22));
     });
 }
+
+/// Each table's key is the columns that name its row, and no other: a column more would admit two rows of one thing, such as two revisions live after one change.
+///
+/// Scenario: in a schema with releases' tables, the columns of each table's primary key are read from the catalog, in the key's order.
+///
+/// Expected behavior:
+/// - they are those of [`KEYS`], of ten tables.
+#[test]
+fn each_table_is_keyed_by_the_columns_that_name_its_row() {
+    let Some(place) = database("keys") else {
+        return;
+    };
+    run(async {
+        let (pool, _) = store(&place).await;
+        let keys = names(
+            &pool,
+            &format!(
+                "SELECT c.relname || ': ' || string_agg(a.attname, ', ' ORDER BY keyed.place) \
+                 FROM pg_catalog.pg_constraint AS k \
+                 CROSS JOIN LATERAL unnest(k.conkey) WITH ORDINALITY AS keyed (number, place) \
+                 JOIN pg_catalog.pg_class AS c ON c.oid = k.conrelid \
+                 JOIN pg_catalog.pg_attribute AS a \
+                 ON a.attrelid = k.conrelid AND a.attnum = keyed.number \
+                 WHERE k.contype = 'p' AND c.relname LIKE 'releases\\_%' AND k.connamespace = \
+                 (SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = '{}') \
+                 GROUP BY c.relname ORDER BY c.relname",
+                place.schema.name()
+            ),
+        )
+        .await;
+
+        assert_eq!(keys, KEYS);
+    });
+}
+
+/// The columns of each table's key, in the key's order, after the table's name.
+const KEYS: [&str; 10] = [
+    "releases_changed_to: space, number, workflow",
+    "releases_changes: space, number, workflow",
+    "releases_deployments: space, number",
+    "releases_differs: space, number, workflow, list, place",
+    "releases_evidence: space, number",
+    "releases_labels: space, number, name",
+    "releases_live: space, workflow",
+    "releases_made: space, number",
+    "releases_manifests: space, workflow, digest, place",
+    "releases_revisions: space, workflow, digest",
+];
 
 /// Each table refuses a value of another type than its column's, a number out of its range, a digest not of its form, a place below 0, a manifest or a live revision of no revision kept, a record, a label, evidence or a change of no deployment, a change's word or a list of what differs other than its three, a revision changed to of no change or of no revision kept, a name of what differs of no change, a NULL in any column, and a second row of one key; and a text that is not UTF-8 or that holds a NUL is no text of the database's.
 ///
@@ -221,6 +269,7 @@ fn refusals() -> Vec<(&'static str, String)> {
         "'sha256:' || replace('$noughts', '0', 'A')",
         "'x$kept'",
         "E'$kept\\n'",
+        "'sha256:' || replace('$noughts', '0', 'g')",
     ]
     .map(|text| ("23514", digest(text)))
     .to_vec();
