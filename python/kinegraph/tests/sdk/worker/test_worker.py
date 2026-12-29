@@ -135,8 +135,6 @@ def test_a_program_not_asked_for_its_manifests_as_its_last_argument_writes_none(
     - it writes nothing to standard output.
     """
     monkeypatch.setattr(sys, "argv", argv)
-    for name in [name for name in os.environ if name.startswith("KINEGRAPH_")]:
-        monkeypatch.delenv(name)
 
     with pytest.raises(NotStarted) as refused:
         Worker([effect("shop.refund@1", examples=EXAMPLES)(plain)]).run()

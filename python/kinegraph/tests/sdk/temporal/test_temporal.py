@@ -13,7 +13,6 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from types import FrameType
 
 import pytest
 import temporalio.client
@@ -21,6 +20,7 @@ import temporalio.worker
 from programs import environment, program
 from settings import ADDRESS, HOST_AND_PORT
 from shop import EXAMPLES, INVENTED, ORDER, plain
+from temporal import Stood, connects, ran
 from temporalio.common import RawValue
 
 from kinegraph import effect
@@ -52,15 +52,9 @@ print(sorted(name for name in sys.modules if name.split(".")[0] == "temporalio")
 WITHOUT = """
 import sys
 
+from programs import hide
 
-class Missing:
-    def find_spec(self, name, path=None, target=None):
-        if name.split(".")[0] == sys.argv[1]:
-            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
-        return None
-
-
-sys.meta_path.insert(0, Missing())
+hide(sys.argv[1])
 try:
     import kinegraph.sdk.temporal
 except ModuleNotFoundError as missing:
@@ -208,58 +202,30 @@ def test_a_worker_told_no_address_is_not_started(monkeypatch: pytest.MonkeyPatch
     assert refused.value.details == {"argument": "address", "expected": HOST_AND_PORT}
 
 
-# How long a stood-in worker of Temporal's runs before it is shut down, in seconds, at most: less
-# than the time that a test is given.
-ALLOWED = 2.0
+def test_the_worker_of_temporal_s_own_module_reads_no_runner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A program that names the worker of `kinegraph.sdk.temporal` has chosen the Temporal runner.
 
+    Scenario: a worker of `kinegraph.sdk.temporal` whose code names an address is run, with
+    Temporal's client and worker stood in for, until a signal stops it: once with
+    `KINEGRAPH_RUNNER_KIND` as `local`, and once as the name of no runner.
 
-class Stood:
-    """Temporal's worker of one queue, stood in for: made with a client and its options.
-
-    It runs until it is shut down. The last of `queues` to run stops the program with `stop`.
+    Expected behavior:
+    - each time, one worker of Temporal's serves the kind's queue and is shut down;
+    - each time, Temporal's client is connected at the address that the code names.
     """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    connected = connects(monkeypatch)
+    for told in ("local", "remote"):
+        made: list[Stood] = []
+        monkeypatch.setenv("KINEGRAPH_RUNNER_KIND", told)
+        monkeypatch.setattr(temporalio.worker, "Worker", Stood(made, 1, signal.SIGTERM))
 
-    def __init__(self, made: "list[Stood]", queues: int, stop: signal.Signals) -> None:
-        """Holds where the workers made are recorded, how many queues there are, and the stop."""
-        self._made = made
-        self._queues = queues
-        self._stop = stop
-        self.client: object = None
-        self.options: dict[str, object] = {}
-        self.shut = False
-        self._stopped = asyncio.Event()
+        ran(Worker([ORDER], address="127.0.0.1:7233"), signal.SIGTERM)
 
-    def __call__(self, client: object, **given: object) -> "Stood":
-        """Returns a worker of one queue, made as Temporal's worker is made, and records it."""
-        made = Stood(self._made, self._queues, self._stop)
-        made.client, made.options = client, given
-        self._made.append(made)
-        return made
-
-    async def run(self) -> None:
-        """Runs until shut down, and sends the stop where every queue's worker runs."""
-        running = sum(1 for made in self._made if made.options) == self._queues
-        if running and self._made[-1] is self:
-            os.kill(os.getpid(), self._stop)
-        await asyncio.wait_for(self._stopped.wait(), ALLOWED)
-
-    async def shutdown(self) -> None:
-        """Shuts the worker down, which ends its `run`."""
-        self.shut = True
-        self._stopped.set()
-
-
-def ran(worker: Worker, stop: signal.Signals) -> None:
-    """Runs a worker until it returns, where a signal that it does not hear ends no other test."""
-
-    def heard(_number: int, _frame: FrameType | None) -> None:
-        """Hears a signal that the worker does not."""
-
-    before = signal.signal(stop, heard)
-    try:
-        worker.run()
-    finally:
-        signal.signal(stop, before)
+        assert [(each.options["task_queue"], each.shut) for each in made] == [("shop", True)]
+    assert [address for address, _ in connected] == ["127.0.0.1:7233"] * 2
 
 
 @pytest.mark.parametrize("stop", [signal.SIGTERM, signal.SIGINT], ids=["SIGTERM", "SIGINT"])
@@ -354,11 +320,7 @@ def test_a_worker_whose_code_names_no_slots_holds_one_on_each_queue(
     - Temporal's worker of each of the two queues is made to hold one attempt at once.
     """
     made: list[Stood] = []
-
-    async def connect(_address: str, **_given: object) -> object:
-        return object()
-
-    monkeypatch.setattr(temporalio.client.Client, "connect", connect)
+    connects(monkeypatch)
     monkeypatch.setattr(temporalio.worker, "Worker", Stood(made, 2, signal.SIGTERM))
     monkeypatch.setattr(sys, "argv", ["worker"])
     desk = effect("desk.order@1", examples=EXAMPLES)(plain)

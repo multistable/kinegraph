@@ -5,6 +5,7 @@ It stands beside `tests/` and not in it, as that folder holds as many files of c
 may.
 """
 
+import os
 from collections.abc import Iterator
 
 import pytest
@@ -12,6 +13,13 @@ from desk import FIRST_WAIT, Desk, serving
 
 from kinegraph import server
 from kinegraph.sdk import carried
+
+
+@pytest.fixture(autouse=True)
+def untold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tells no test what the environment that the tests run in holds in kinegraph's variables."""
+    for name in [name for name in os.environ if name.startswith("KINEGRAPH_")]:
+        monkeypatch.delenv(name)
 
 
 @pytest.fixture

@@ -7,25 +7,34 @@ cancels the activity as Temporal's library would. Where the activity gives nothi
 Temporal's `raise_complete_async`, which a test replaces with one that records the call. The type
 that Temporal's library names an activity by is read from its definition, as the library reads it
 when its worker is made (`named`).
+
+Where a worker serves, Temporal's client (`connects`) and Temporal's worker of each queue (`Stood`)
+are stood in for, and `ran` runs the worker until a signal stops it.
 """
 
 import asyncio
 import dataclasses
 import json
+import os
+import signal
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import FrameType
 from typing import NoReturn
 
 import pytest
 import temporalio.activity
+import temporalio.client
 from pydantic import JsonValue, TypeAdapter
 from temporalio.api.common.v1 import Payload
 from temporalio.common import RawValue
 from temporalio.testing import ActivityEnvironment
 
+from kinegraph import Worker
 from kinegraph.sdk.carried import Carried
+from kinegraph.sdk.temporal import Worker as OnTemporal
 from kinegraph.sdk.temporal.activity import Activity, carrying
 
 # The instant at which the tests' attempts start, as Temporal keeps it, and the job's deadline
@@ -121,3 +130,72 @@ def value(raw: RawValue) -> JsonValue:
     """Returns the JSON value that a value crosses as, judged to be one text in plain JSON."""
     assert raw.payload.metadata["encoding"] == b"json/plain"
     return TypeAdapter(JsonValue).validate_json(raw.payload.data)
+
+
+# How long a stood-in worker of Temporal's runs before it is shut down, in seconds, at most: less
+# than the time that a test is given.
+ALLOWED = 2.0
+
+
+class Stood:
+    """Temporal's worker of one queue, stood in for: made with a client and its options.
+
+    It runs until it is shut down. The last of `queues` to run stops the program with `stop`.
+    """
+
+    def __init__(self, made: "list[Stood]", queues: int, stop: signal.Signals) -> None:
+        """Holds where the workers made are recorded, how many queues there are, and the stop."""
+        self._made = made
+        self._queues = queues
+        self._stop = stop
+        self.client: object = None
+        self.options: dict[str, object] = {}
+        self.shut = False
+        self._stopped = asyncio.Event()
+
+    def __call__(self, client: object, **given: object) -> "Stood":
+        """Returns a worker of one queue, made as Temporal's worker is made, and records it."""
+        made = Stood(self._made, self._queues, self._stop)
+        made.client, made.options = client, given
+        self._made.append(made)
+        return made
+
+    async def run(self) -> None:
+        """Runs until shut down, and sends the stop where every queue's worker runs."""
+        running = sum(1 for made in self._made if made.options) == self._queues
+        if running and self._made[-1] is self:
+            os.kill(os.getpid(), self._stop)
+        await asyncio.wait_for(self._stopped.wait(), ALLOWED)
+
+    async def shutdown(self) -> None:
+        """Shuts the worker down, which ends its `run`."""
+        self.shut = True
+        self._stopped.set()
+
+
+def ran(worker: Worker | OnTemporal, stop: signal.Signals) -> None:
+    """Runs a worker until it returns, where a signal that it does not hear ends no other test."""
+
+    def heard(_number: int, _frame: FrameType | None) -> None:
+        """Hears a signal that the worker does not."""
+
+    before = signal.signal(stop, heard)
+    try:
+        worker.run()
+    finally:
+        signal.signal(stop, before)
+
+
+def connects(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
+    """Stands in for Temporal's client, which connects at once.
+
+    Returns where the address and the Temporal namespace of each connection are recorded.
+    """
+    connected: list[tuple[str, object]] = []
+
+    async def connect(address: str, **given: object) -> object:
+        connected.append((address, given["namespace"]))
+        return object()
+
+    monkeypatch.setattr(temporalio.client.Client, "connect", connect)
+    return connected
