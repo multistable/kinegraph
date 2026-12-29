@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use graphs::KindAndVersion;
 use runs::Settle;
 use schemars::JsonSchema;
 use sdk_temporal::Work as _;
@@ -19,8 +20,8 @@ use tokio::time::timeout;
 
 use super::given::{Folder, ran, told};
 use super::{Slip, job, not_started, order};
-use crate::worker::Carried;
-use crate::worker::on_temporal::Served;
+use crate::worker::on_temporal::handed;
+use crate::worker::{Carried, Kinds};
 use crate::{
     Effect, Failed, Job, NotStarted, Retryable, StatedFailure, Temporal, Unstarted, Worker, effect,
 };
@@ -232,17 +233,17 @@ fn crossed(
 ) -> Result<Value, sdk_temporal::NotInForm> {
     let folder = Folder::new();
     folder.holds("desk", INVENTED.as_bytes());
-    let served = Served {
-        kind: name.to_owned(),
-        carried: Arc::new(kind),
-        secrets: Some(Arc::from(folder.path())),
-    };
+    let variables = told(&[("KINEGRAPH_SECRETS", folder.path().to_str().unwrap())]);
+    let kinds: Kinds = vec![(KindAndVersion(name.to_owned()), Arc::new(kind))];
+    let served = handed(kinds, &variables, Ok(folder.path()))
+        .unwrap()
+        .remove(0);
     let config = json!({"order_id": "o1", "key": null});
-    let handed = job("k1", name, None, Some(config), &[("desk", at)]);
-    let handed = serde_json::from_value::<runs::Job>(handed).unwrap();
+    let job = job("k1", name, None, Some(config), &[("desk", at)]);
+    let job = serde_json::from_value::<runs::Job>(job).unwrap();
 
     assert_eq!(served.kind(), name);
-    ran(served.attempt(&handed)).map(|body| {
+    ran(served.attempt(&job)).map(|body| {
         let body: &Settle = body.as_ref();
         serde_json::to_value(body).unwrap()
     })

@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -96,18 +97,28 @@ pub(super) async fn served(
     let folder = || started_in.as_ref().ok().cloned();
     let told = Told::read(&named, &namespaces, variables, &folder)
         .map_err(|refused| NotRun::NotStarted(not_started(refused)))?;
-    let secrets = secrets_folder(variables, started_in.as_deref())
-        .map_err(NotRun::NotStarted)?
-        .map(Arc::from);
-    let carried = (kinds.into_iter())
-        .map(|(kind, carried)| Served {
-            kind: kind.0,
-            carried,
-            secrets: secrets.clone(),
-        })
-        .collect();
-    let serving = sdk_temporal::serve(&told, carried, max_jobs, worker.pace.beat, stop);
+    let handed = handed(kinds, variables, started_in.as_deref()).map_err(NotRun::NotStarted)?;
+    let serving = sdk_temporal::serve(&told, handed, max_jobs, worker.pace.beat, stop);
     (serving.await).map_err(|ended| NotRun::Ended(ended.to_string()))
+}
+
+/// Returns each of `kinds` as the worker for Temporal hands it a job, each with the folder of secrets that `variables` name.
+///
+/// # Errors
+///
+/// Where that folder cannot be named, as [`secrets_folder`] says.
+pub(super) fn handed(
+    kinds: Kinds,
+    variables: &HashMap<OsString, OsString>,
+    started_in: Result<&Path, &io::Error>,
+) -> Result<Vec<Served>, NotStarted> {
+    let secrets = secrets_folder(variables, started_in)?.map(Arc::from);
+    let handed = kinds.into_iter().map(|(kind, carried)| Served {
+        kind: kind.0,
+        carried,
+        secrets: secrets.clone(),
+    });
+    Ok(handed.collect())
 }
 
 /// Returns the refusal of a start as the library says one, by the command line's reason.
@@ -129,11 +140,11 @@ fn not_started(refused: NotTold) -> NotStarted {
 /// A kind that the worker carries, as the worker for Temporal hands it a job.
 pub(super) struct Served {
     /// The kind and version, as a node writes them.
-    pub(super) kind: String,
+    kind: String,
     /// The kind.
-    pub(super) carried: Arc<dyn Carried>,
+    carried: Arc<dyn Carried>,
     /// The folder of secrets, where one is named.
-    pub(super) secrets: Option<Arc<Path>>,
+    secrets: Option<Arc<Path>>,
 }
 
 /// The body that settles an attempt, each secret's value withheld from it.
