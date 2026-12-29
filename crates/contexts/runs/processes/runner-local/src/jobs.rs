@@ -25,14 +25,14 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, or the limits are owed, it is answered that the runner is unavailable.
+    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, or the limits stop the call, as [`Task::limits_stop`] says, it is answered that the runner is unavailable.
     ///
     /// The store is asked for the ready attempts of the runs of the space that are not set aside. Where a hand-out sets a run aside and fewer jobs are handed out than were asked for, while the store gave as many attempts as it was asked for, the store is asked again for the rest, leaving that run out too. Each such ask follows one that set at least one more run aside, and the runs of a space are finite, so the asking ends.
     pub(crate) async fn take(&mut self, taking: Taking, until: Option<Instant>, now: Instant) {
         if taking.reply.is_closed() {
             return;
         }
-        if self.limits_owed {
+        if self.limits_stop(now).await {
             let _ = taking.reply.send(Err(Unavailable));
             return;
         }

@@ -19,7 +19,15 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Settles as failed, at `now`, each attempt whose first limit came at or before it, in the order in which the store gives them, each recorded as its run's next occurrence at `now` (local §2, §4, §6), and learns the instant of the next limit. An attempt of a run that is set aside is left as it is. Where the store does not serve the read, or a failure's record, or cannot read back what it holds of the limits, the limits are read again at most [`TRIED_AGAIN`] later, and until then the limits are owed; where it is a failure's record, which the store may have kept, the attempt's run is read again too, as [`Task::befall`] says. That the store cannot read back what it holds of the limits is a fault of what the store holds (local §7): it is said once at `error`, with no value in the line, and not again until a read of the limits answers.
+    /// Returns whether a worker's call at `now` is unavailable for the limits: where they are owed, they are read and settled again first, as [`Task::settle_limits`] says, and the call is unavailable where they are owed after that too. So one read that the store does not serve refuses no call that comes once the store serves again. Where none is owed, nothing is read.
+    pub(crate) async fn limits_stop(&mut self, now: Instant) -> bool {
+        if self.limits_owed {
+            self.settle_limits(now).await;
+        }
+        self.limits_owed
+    }
+
+    /// Settles as failed, at `now`, each attempt whose first limit came at or before it, in the order in which the store gives them, each recorded as its run's next occurrence at `now` (local §2, §4, §6), and learns the instant of the next limit. An attempt of a run that is set aside is left as it is. Where the store does not serve the read, or a failure's record, or cannot read back what it holds of the limits, the limits are owed, and are read again at the next call of a worker, as [`Task::limits_stop`] says, and at most [`TRIED_AGAIN`] later; where it is a failure's record, which the store may have kept, the attempt's run is read again too, as [`Task::befall`] says. That the store cannot read back what it holds of the limits is a fault of what the store holds (local §7): it is said once at `error`, with no value in the line, and not again until a read of the limits answers, however often they are read.
     pub(crate) async fn settle_limits(&mut self, now: Instant) {
         let limits = match self.store.limits(now).await {
             Ok(limits) => limits,

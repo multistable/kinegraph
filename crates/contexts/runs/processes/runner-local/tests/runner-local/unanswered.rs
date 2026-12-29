@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the task does where the store keeps a write and its answer is lost, so that the write is answered `Unavailable` (local §2, §3, §4): the task reads the run again at most a minute later, wakes for each timer and each limit that the write set, as for one that was answered, and goes on from what was kept, with no server started again. Each such test plants `AnswerLost` at one write: a settlement, a limit's failure, a timer's firing, a step that sets a timer, one that opens an attempt, and a hand-out; and one plants a step that is not kept, which has the limits read no sooner.
+//! What the task does where the store keeps a write and its answer is lost, so that the write is answered `Unavailable` (local §2, §3, §4): the task reads the run again at most a minute later, wakes for each timer and each limit that the write set, as for one that was answered, and goes on from what was kept, with no server started again. Each such test plants `AnswerLost` at one write: a settlement, a limit's failure, a timer's firing, a step that sets a timer, one that opens an attempt, and a hand-out; and one plants a step that is not kept, which has the limits read no sooner. Two more plant a step that is not kept and a read of the limits that is not served, at the end of the wait of the attempt that the step would have opened: the worker's calls are served as soon as the store serves again.
 
-use kept_live_runs::NotStepped;
+use kept_live_runs::{NotBeaten, NotStepped};
 use kept_runs::NotRead;
 use kinegraph_runner::{Unavailable, observed};
 use kinegraph_runner_local::NotAnswered;
@@ -9,10 +9,21 @@ use log::Level;
 use runs::{BeatVerdict, RunId, SettleReply};
 
 use crate::driver::{MOVES, asked, handed, is_live, ran, settled, take};
-use crate::limits::{after, beat, made, timed};
+use crate::limits::{after, beat, made, make_live, timed};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, shop};
+
+/// A call of a worker.
+#[derive(Clone, Copy, Debug)]
+enum Call {
+    /// A `take` with no wait.
+    Take,
+    /// A `beat`.
+    Beat,
+    /// A `settle`.
+    Settle,
+}
 
 /// Returns how many writes of `run` by `method` the tables of `server` keep.
 fn kept(server: &Server, run: &RunId, method: Method) -> usize {
@@ -77,10 +88,10 @@ fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
 
 /// A failure that the engine makes of an attempt at its limit, and that was kept and not answered, is taken with no restart, and a worker's calls are served again.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; 90 seconds on, as its 90 seconds with no beat come, the tables keep the record of the failure that the engine makes of it, which is answered `Unavailable`; a worker takes then, and again a minute on.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; 90 seconds on, as its 90 seconds with no beat come, the tables keep the record of the failure that the engine makes of it, which is answered `Unavailable`; a worker takes then, once the store serves, and again a minute on.
 ///
 /// Expected behavior:
-/// - the first `take` is answered unavailable;
+/// - the first `take` is handed nothing, since it reads the limits again and finds the attempt ended, and the run's next step is not made;
 /// - a minute on, the run has gone on from one `attempt.lost`, recorded 90 seconds on, and asks for its second attempt;
 /// - the second `take` is handed that attempt;
 /// - the server has said one line at `warn` that names the run and its space, and none before the limit came.
@@ -97,8 +108,8 @@ fn a_limit_s_failure_kept_and_not_answered_is_taken_with_no_restart() {
         assert_eq!(handed(&runner).await.len(), 1);
         assert_eq!(warned(&run), 0);
         server.move_to(after(at, 90));
-        let first = runner.take(&shop(), &take(None)).await;
-        assert_eq!(first, Err(Unavailable));
+        assert_eq!(handed(&runner).await, []);
+        assert_eq!(attempts(&server, &run), [1]);
         server.move_to(after(at, 150));
         let _ = runner.idle().await.unwrap();
         let lost = vec![("attempt.lost".to_owned(), after(at, 90))];
@@ -292,4 +303,108 @@ fn an_attempt_whose_hand_out_was_kept_and_not_answered_is_lost_on_time() {
         assert_eq!(attempts(&server, &run), [1, 2]);
         assert_eq!(warned(&run), 1);
     });
+}
+
+/// An attempt whose worker beats it outlives a minute in which the store serves nothing, though a step of another run, which would open an attempt, was not served as that minute began: once the store serves, each beat is taken.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; its worker beats it 4 seconds on, then every 10 seconds from 14 seconds on to 64, and from 67 seconds on to 127; the store serves nothing from 5 seconds on until after 65: not the first step of a second run, started 5 seconds on, whose attempt would wait 60 seconds, nor a beat, nor the read of the limits at the end of that wait, nor the second run's record, read again at the same instant.
+///
+/// Expected behavior:
+/// - the beats while the store serves nothing are each answered unavailable, and the limits are read once in that time, 65 seconds on;
+/// - each beat from 67 seconds on to 127 is answered `go_on`, and the engine makes no failure of the first run's attempt.
+#[test]
+fn an_attempt_outlives_a_minute_in_which_the_store_serves_nothing() {
+    let server = timed(300);
+    let at = server.now();
+    let unread = || Plant::Unread(NotRead::Unavailable);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &case("thin_big")).await;
+        let job = handed(&runner).await.remove(0);
+        server.move_to(after(at, 4));
+        let first = beat(&runner, &job.key, job.attempt).await;
+        assert_eq!(first, Ok(BeatVerdict::GoOn));
+        make_live(&server, 60);
+        server.move_to(after(at, 5));
+        let step = server.store.calls(Method::Step) + 1;
+        let plant = Plant::Stepped(NotStepped::Unavailable);
+        server.store.plant(Method::Step, step, plant);
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        for seconds in (14..=64).step_by(10) {
+            let number = server.store.calls(Method::Beat) + 1;
+            let plant = Plant::Beaten(NotBeaten::Unavailable);
+            server.store.plant(Method::Beat, number, plant);
+            server.move_to(after(at, seconds));
+            let away = beat(&runner, &job.key, job.attempt).await;
+            assert_eq!(away, Err(NotAnswered::Unavailable), "{seconds}");
+        }
+        let reads = server.store.calls(Method::Limits);
+        server.store.plant(Method::Limits, reads + 1, unread());
+        let parts = server.store.calls(Method::Parts);
+        server.store.plant(Method::Parts, parts + 1, unread());
+        server.move_to(after(at, 65));
+        let _ = runner.idle().await.unwrap();
+        assert_eq!(server.store.calls(Method::Limits), reads + 1);
+        for seconds in (67..=127).step_by(10) {
+            server.move_to(after(at, seconds));
+            let beaten = beat(&runner, &job.key, job.attempt).await;
+            assert_eq!(beaten, Ok(BeatVerdict::GoOn), "{seconds}");
+        }
+        assert_eq!(made(&server, &run), Vec::new());
+    });
+}
+
+/// A worker's first call once the store serves is served, be it a `take`, a `beat` or a `settle`, after a read of the limits that was not served, at the end of the wait of an attempt that a step that was not served would have opened.
+///
+/// Scenario: apart for each of the three calls, a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once, and beaten 24 seconds on; the store does not serve the first step of a second run, started 25 seconds on, whose attempt would wait 10 seconds, nor the read of the limits 35 seconds on; a second later the worker makes the call.
+///
+/// Expected behavior:
+/// - the `take` is answered with no job, the `beat` with `go_on`, and the `settle` with `accepted`;
+/// - the limits are read once more, at that call.
+#[test]
+fn a_worker_s_call_is_served_once_the_store_serves_the_limits_again() {
+    for call in [Call::Take, Call::Beat, Call::Settle] {
+        let server = timed(300);
+        let at = server.now();
+        let big = case("thin_big");
+        on_one_thread(async {
+            let (runner, _task) = server.going();
+            let _ = server.start(&runner, &big).await;
+            let job = handed(&runner).await.remove(0);
+            server.move_to(after(at, 24));
+            let first = beat(&runner, &job.key, job.attempt).await;
+            assert_eq!(first, Ok(BeatVerdict::GoOn));
+            make_live(&server, 10);
+            server.move_to(after(at, 25));
+            let step = server.store.calls(Method::Step) + 1;
+            let plant = Plant::Stepped(NotStepped::Unavailable);
+            server.store.plant(Method::Step, step, plant);
+            let _ = server.start(&runner, &big).await;
+            let _ = runner.idle().await.unwrap();
+            let read = server.store.calls(Method::Limits) + 1;
+            let plant = Plant::Unread(NotRead::Unavailable);
+            server.store.plant(Method::Limits, read, plant);
+            server.move_to(after(at, 35));
+            let _ = runner.idle().await.unwrap();
+            assert_eq!(server.store.calls(Method::Limits), read);
+            server.move_to(after(at, 36));
+            match call {
+                Call::Take => {
+                    let reply = runner.take(&shop(), &take(None)).await;
+                    assert_eq!(reply.map(|reply| reply.jobs), Ok(Vec::new()));
+                }
+                Call::Beat => {
+                    let verdict = beat(&runner, &job.key, job.attempt).await;
+                    assert_eq!(verdict, Ok(BeatVerdict::GoOn));
+                }
+                Call::Settle => {
+                    let body = settled(&big, &job).unwrap();
+                    let answer = runner.settle(&shop(), &body).await;
+                    assert_eq!(answer, Ok(SettleReply::Accepted));
+                }
+            }
+            assert_eq!(server.store.calls(Method::Limits), read + 1);
+        });
+    }
 }
