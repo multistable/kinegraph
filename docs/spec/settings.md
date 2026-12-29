@@ -18,7 +18,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 
 **A path that is not absolute is read from the folder in which the program was started,** as the system resolves it, whichever layer gave it. So the default `.kinegraph/dev.db` is in that folder, but for `dev`, which keeps it in the project's folder ([project](project.md) §5).
 
-**No setting holds a secret.** A password, a client's secret and a key are each named by the file that holds it. The server reads that file each time it needs what the file holds, so a secret that is changed there needs no new start. A listed credential is listed by its SHA-256 (principals §2.3). So a server's settings can be shown whole.
+**No setting holds a secret.** A password, a client's secret and a key are each named by the file that holds it. The server reads that file each time it needs what the file holds, so a secret that is changed there needs no new start. The one apart is the API key that proves the server to Temporal (`runner.temporal.api_key_file`): the server reads its file at each try to connect to Temporal, and once it has reached Temporal it sends the key that it read then with each request until it ends, so a key that is changed there after that is taken at the server's next start. A listed credential is listed by its SHA-256 (principals §2.3). So a server's settings can be shown whole.
 
 `kinegraph config check` reads and checks the settings as a start does, and starts no server. `kinegraph config show` gives each setting's value and the layer that it came from. Each answers with one line, as every leaf that does not stay does ([command line](cli.md) §1).
 
@@ -45,7 +45,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `runner.temporal.namespace` | a text | `default` | | `KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE` | | The Temporal namespace that the server works in (Temporal runner §1) |
 | `runner.temporal.tls` | `true` or `false` | `false` | `true` | `KINEGRAPH_RUNNER_TEMPORAL_TLS` | | Whether the server speaks TLS to Temporal, and verifies its certificate and its name |
 | `runner.temporal.ca` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_CA` | | A file of certificates, in PEM, against which Temporal's certificate is verified, in place of the system's own |
-| `runner.temporal.api_key_file` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE` | | The file that holds the API key that proves the server to Temporal: one line of text, which the server sends with each request. A server with none presents nothing. No certificate of the server's own is presented |
+| `runner.temporal.api_key_file` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE` | | The file that holds the API key that proves the server to Temporal: one line of text, read at each try to connect to Temporal (§1), which the server sends with each request. A server with none presents nothing. No certificate of the server's own is presented |
 | `runner.temporal.queue` | a text | `kinegraph` | | `KINEGRAPH_RUNNER_TEMPORAL_QUEUE` | | The server's queue (Temporal runner §2) |
 | `runner.temporal.worker_deployment` | a text | the server's queue's name | | `KINEGRAPH_RUNNER_TEMPORAL_WORKER_DEPLOYMENT` | | The worker deployment that the server's workers of Temporal's tell Temporal (Temporal runner §7) |
 | `runner.temporal.build` | a text | the program's version | | `KINEGRAPH_RUNNER_TEMPORAL_BUILD` | | The build that the server's workers of Temporal's tell Temporal (Temporal runner §7, versions §4) |
@@ -174,7 +174,7 @@ Never said, with what is said instead:
 
 **Why a file that is read strictly.** A key that is misspelt and passed over leaves a server on a default that nobody chose, and nothing says so until the default does harm. A refusal at the start costs one look at one line.
 
-**Why no setting holds a secret.** A value in a variable or among an invocation's words is read by whatever lists a machine's programs, and a value in the settings file is read by everyone who may see how a server is set. A file of its own can be handed to the server alone, and changed with no new start. And settings with no secret in them can be shown, compared and kept in a repository.
+**Why no setting holds a secret.** A value in a variable or among an invocation's words is read by whatever lists a machine's programs, and a value in the settings file is read by everyone who may see how a server is set. A file of its own can be handed to the server alone, and a change of it is taken with no new start, but for the one that §1 sets apart. And settings with no secret in them can be shown, compared and kept in a repository.
 
 **Why a list is written in the file alone.** A list in a variable needs a second notation, with its own rules for what may be written in it, for something that is written once.
 

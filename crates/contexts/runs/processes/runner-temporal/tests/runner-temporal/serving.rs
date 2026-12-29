@@ -21,6 +21,7 @@ use temporalio_client::Client;
 
 use crate::deployed::Deployed;
 use crate::dev_server::DevServer;
+use crate::limits::{begins, within};
 use crate::moved::MovedClock;
 use crate::said::{listen, said_with};
 use crate::stored::Stored;
@@ -95,6 +96,7 @@ fn a_start_that_no_server_carried_out_is_started_by_the_look_once() {
             rig.skip_time(&run).await;
             rig.ended(&run).await;
             stop.stop();
+            begins("the stop of the serving");
             started
         };
         let (outcome, started) = Box::pin(join(serving.serve(), looked)).await;
@@ -145,8 +147,10 @@ fn a_held_read_is_answered_at_a_write_of_its_run_s_record() {
         let (_, serving) = made(&rig, server.address(), &graphs, &clock).unwrap();
         let stop = serving.stop();
         let held = async {
+            begins("a held read");
             let reply = read(&*rig.store, &rig.waiters, &*clock, &shop(), &body).await;
             stop.stop();
+            begins("the stop of the serving");
             reply.unwrap()
         };
         let (reply, outcome) = Box::pin(join(held, serving.serve())).await;
@@ -192,6 +196,7 @@ fn a_start_taken_while_temporal_is_away_runs_once_temporal_is_back() {
             rig.skip_time(&run).await;
             rig.ended(&run).await;
             stop.stop();
+            begins("the stop of the serving");
             back
         };
         let (outcome, _back) = Box::pin(join(serving.serve(), away)).await;
@@ -302,6 +307,7 @@ fn a_worker_that_temporal_s_library_ends_ends_the_serving_and_says_why() {
             &clock,
         )
         .unwrap();
+        begins("the wait for the serving's end");
         assert!(serving.serve().await.is_err());
         let said = said_with("the serving in Temporal ends");
         let ended: Vec<_> = (said.iter())
@@ -317,13 +323,13 @@ fn a_worker_that_temporal_s_library_ends_ends_the_serving_and_says_why() {
     });
 }
 
-/// Runs `test` on tokio's runtime of one thread, and fails where it has not ended within [`LIMIT`].
+/// Runs `test` on tokio's runtime of one thread, and fails as [`within`] does where it has not ended within [`LIMIT`].
 fn on_one_thread<F: Future<Output = ()>>(test: impl FnOnce() -> F) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
-    runtime.block_on(async { tokio::time::timeout(LIMIT, test()).await.unwrap() });
+    runtime.block_on(async { within(LIMIT, "the test", test()).await });
 }
 
 /// Returns a rig over `client`, a store with no fault and no deployment, the server's queue `kinegraph` and none of a namespace's own.
