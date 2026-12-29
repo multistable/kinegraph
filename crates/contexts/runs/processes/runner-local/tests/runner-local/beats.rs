@@ -54,9 +54,11 @@ fn a_beat_is_answered_by_what_the_store_holds_of_its_attempt() {
 /// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it while the store does not serve the beat, and then once more.
 ///
 /// Expected behavior:
-/// - the first is answered unavailable, and the second `go_on`.
+/// - the first is answered unavailable, and the second `go_on`;
+/// - the server says at `warn`, naming the space `shop`, that it is not known whether the beat is written.
 #[test]
 fn a_beat_that_the_store_does_not_serve_is_unavailable() {
+    listen();
     let server = Server::new();
     let plant = Plant::Beaten(NotBeaten::Unavailable);
     server.store.plant(Method::Beat, 1, plant);
@@ -73,6 +75,9 @@ fn a_beat_that_the_store_does_not_serve_is_unavailable() {
             Ok(BeatVerdict::GoOn)
         );
     });
+    let line = "did not serve a beat of an attempt of the space shop: it is not known whether the beat is written";
+    let warned = said_with(line);
+    assert!(warned.iter().any(|(level, _)| *level == Level::Warn));
 }
 
 /// A `beat` whose attempt the store cannot read back is answered unreadable, and the worker may beat again; each such beat is said at `error`, naming the space, the SHA-256 of the attempt's key in lower-case hexadecimal and the case, and no line writes the key as it is (security §4).

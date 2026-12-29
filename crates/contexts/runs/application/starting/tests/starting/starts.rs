@@ -226,7 +226,7 @@ fn a_start_that_the_machine_refuses_is_refused_at_its_step_and_keeps_nothing() {
 ///
 /// Expected behavior:
 /// - it is `started`, and its record is kept, numbered 1;
-/// - one line names the run, at the level of a warning, and names `shop`.
+/// - one line names the run, at the level of a warning, and names `shop`, and says that the Temporal runner carries the run out at its next look, and the local runner when a server starts next.
 #[test]
 fn a_kept_start_that_the_runner_does_not_carry_out_at_once_is_started_and_said() {
     listen();
@@ -240,6 +240,8 @@ fn a_kept_start_that_the_runner_does_not_carry_out_at_once_is_started_and_said()
     assert_eq!(said.len(), 1, "{said:?}");
     assert_eq!(said[0].0, Level::Warn);
     assert!(said[0].1.contains("shop"), "{said:?}");
+    let by = "the Temporal runner carries it out at its next look, and the local runner when a server starts next";
+    assert!(said[0].1.contains(by), "{said:?}");
 }
 
 /// A start whose key names a run is answered with that run before anything else is read: what keeps the deployments is asked nothing, whether or not its workflow has a live revision, and whether or not that store answers (starts §2, §3).
