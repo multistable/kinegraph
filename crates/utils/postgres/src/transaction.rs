@@ -14,8 +14,8 @@ use crate::fault::{Fault, fault, lost, words};
 /// What a write transaction begins with: Postgres's default isolation, stated, so that no setting of the database's changes it.
 const WRITE: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ WRITE";
 
-/// What a read transaction begins with: the same isolation, and no write.
-const READ: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ ONLY";
+/// What a read transaction begins with: the isolation under which every statement sees the rows as they stood when the first began, stated too, and no write.
+const READ: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
 /// A connection taken from a [`Pool`](crate::Pool), which goes back to it as it is dropped, unless it is not clean.
 ///
@@ -62,7 +62,13 @@ impl Connection {
         }
     }
 
-    /// Begins a transaction that reads and writes nothing, under the same isolation as [`Connection::write`].
+    /// Begins a transaction that reads and writes nothing, under the isolation `REPEATABLE READ`: every statement of it sees the rows of the database as they stood when its first statement began, whatever others commit meanwhile. It never has a serialization conflict with another transaction (`40001`), since it writes nothing.
+    ///
+    /// That one state is of rows. The tables and the columns that a statement names are found as they are when it names them. So one that another has dropped or renamed is refused as not there, where no other stands under its name. A table is read as empty, with no fault, where another empties it by `TRUNCATE`, rewrites it by a form of `ALTER TABLE` that does so, or makes it, be it under the name of one that was there, and commits after the read's state was taken. And a column that another adds under the name of one that was there, in a change that commits so, is read in every row as null, or as its constant default, with no fault, whatever the change filled it with and though it is `NOT NULL`. The first statement can meet each of these too, and so can a read of one statement alone: its state is taken before it waits for a table's lock, and the change that it waited for commits after.
+    ///
+    /// None of this comes to a table that the read has read, which it holds until it ends: a change that takes the whole table, such as `TRUNCATE`, `DROP TABLE` and most forms of `ALTER TABLE`, waits for it. So a read that waits on such a change of one table while it holds another can be ended as a deadlock, [`Fault::Locked`]; and a read is kept short, since each later read of a table waits behind the change that waits for this one.
+    ///
+    /// Nothing is sent until its first call, as for [`Connection::write`].
     #[must_use]
     pub const fn read(self) -> Transaction {
         Transaction {

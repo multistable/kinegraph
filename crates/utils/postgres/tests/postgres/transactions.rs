@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A transaction's call sends its statements together and reads their answers together, `BEGIN` and `COMMIT` among them: one round trip; and a read writes nothing.
+//! A transaction's call sends its statements together and reads their answers together, `BEGIN` and `COMMIT` among them: one round trip; a read sees one state throughout and writes nothing, and a write sees what is committed between its statements.
 
 use std::io::{Read as _, Write as _};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
-use kinegraph_postgres::{Database, Fault, Pool, Statement, ToSql, Type};
+use kinegraph_postgres::{Connection, Database, Fault, Pool, Statement, ToSql, Transaction, Type};
 
-use crate::place::{database, plain, row, run, said_to};
+use crate::place::{database, first, plain, row, run, said_to};
 
 /// Which way a piece of bytes went through the relay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +48,73 @@ fn a_read_transaction_writes_nothing() {
         matches!(&written, Err(Fault::Failed { sqlstate: Some(sqlstate), said: _ }) if sqlstate == "25006"),
         "{written:?}"
     );
+}
+
+/// A read sees the rows of the database in one state throughout, while another connection changes one and commits.
+///
+/// Scenario: a table holds one row, 1; a read sends a statement that reads the row; another connection changes the row to 2 and commits; the same read sends the statement again; and a read begun after reads the row.
+///
+/// Expected behavior:
+/// - the read finds 1, and then 1 again;
+/// - the read begun after finds 2.
+#[test]
+fn a_read_sees_one_state_throughout() {
+    let Some(tests) = database("onestate") else {
+        return;
+    };
+
+    let (seen, after) = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        let table = tests.schema.table("kept");
+        let seen = around_a_change(&pool, &table, Connection::read).await;
+        let after: i32 = row(&pool, &format!("SELECT k FROM {table}")).await.get(0);
+        (seen, after)
+    });
+
+    assert_eq!(seen, (1, 1));
+    assert_eq!(after, 2);
+}
+
+/// A write sees, at each of its statements, what was committed before that statement began.
+///
+/// Scenario: a table holds one row, 1; a write sends a statement that reads the row; another connection changes the row to 2 and commits; and the same write sends the statement again.
+///
+/// Expected behavior:
+/// - the write finds 1, and then 2.
+#[test]
+fn a_write_sees_what_is_committed_between_its_statements() {
+    let Some(tests) = database("between") else {
+        return;
+    };
+
+    let seen = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        around_a_change(&pool, &tests.schema.table("kept"), Connection::write).await
+    });
+
+    assert_eq!(seen, (1, 2));
+}
+
+/// Makes `table` with one row, 1, and returns what a transaction that `begin` begins reads of the row before and after another connection of `pool` changes it to 2 and commits.
+async fn around_a_change(
+    pool: &Pool,
+    table: &str,
+    begin: fn(Connection) -> Transaction,
+) -> (i32, i32) {
+    let reading = format!("SELECT k FROM {table}");
+    said_to(
+        pool,
+        &[
+            &format!("CREATE TABLE {table} (k integer)"),
+            &format!("INSERT INTO {table} VALUES (1)"),
+        ],
+    )
+    .await;
+    let transaction = begin(pool.take().await.unwrap());
+    let (transaction, before) = transaction.send(&[plain(&reading)]).await.unwrap();
+    said_to(pool, &[&format!("UPDATE {table} SET k = 2")]).await;
+    let (_, after) = transaction.commit(&[plain(&reading)]).await.unwrap();
+    (first(&before).get(0), first(&after).get(0))
 }
 
 /// A call whose statement the driver cannot send sends nothing after it, `COMMIT` among them, so nothing of the call is committed, and is `Failed` with no code.
