@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the activity does with each job, each the twin of the test of its name in `python/kinegraph/tests/sdk/temporal/test_activity.py`, over an attempt and a kind that are stood in for. `crossing`'s tests hold what a failure crosses as.
+//! What the activity does with each job, over an attempt and a kind that are stood in for. Each that has a twin in `python/kinegraph/tests/sdk/temporal/test_activity.py` bears its name, and the one of the deadline that of its twin over HTTP, in `crates/sdk/sdk/src/worker/tests/served.rs`. `crossing`'s tests hold what a failure crosses as.
 
 use std::future::pending;
 use std::num::NonZeroU32;

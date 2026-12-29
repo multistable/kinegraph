@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker for the Temporal runner is told, and what refuses its start, each the twin of the test of its name in `python/kinegraph/tests/sdk/temporal/test_told.py`.
+//! What a worker for the Temporal runner is told, and what refuses its start. Each that has a twin in `python/kinegraph/tests/sdk/temporal/test_told.py` bears its name.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -266,6 +266,59 @@ fn each_refusal_of_the_start_comes_in_the_command_line_s_order() {
 
         assert_eq!(&told(&named, pairs).unwrap_err().of, of);
     }
+}
+
+/// Of several variables refused, the first in the order of the rows is said, then the space's, then the first file that cannot be read.
+///
+/// Scenario: a queue's name holds `{space}`, and each of the five variables and `KINEGRAPH_SPACE` holds what it does not take; each is mended in turn, but that the variables of the two files then name files that are not there, which are made last, one after the other.
+///
+/// Expected behavior:
+/// - each start is refused as `invalid_variable` of the first that is not mended: the address, the Temporal namespace, TLS, the file of certificates, the file of the API key, the space, and then the two files that are not there, the certificates' first;
+/// - once all are mended, the worker starts.
+#[test]
+fn of_several_refused_variables_the_first_is_said() {
+    let folder = folder("several");
+    let [gone, ca, key] = ["gone", "ca.pem", "key"].map(|name| {
+        let file = folder.join(name);
+        file.to_str().unwrap().to_owned()
+    });
+    std::fs::write(&ca, "held").unwrap();
+    std::fs::write(&key, "held").unwrap();
+    let mended = [
+        (ADDRESS, THERE),
+        (NAMESPACE, "prod"),
+        (TLS, "true"),
+        (CA, &ca),
+        (KEY, &key),
+        (SPACE, "team"),
+    ];
+    let refused = [
+        (ADDRESS, "localhost", HOST_AND_PORT),
+        (NAMESPACE, "", TEXT),
+        (TLS, "yes", "`true` or `false`"),
+        (CA, "", "a path"),
+        (KEY, "", "a path"),
+        (SPACE, "Team", SPACE_NAME),
+        (CA, &gone, "a file of certificates that this machine reads"),
+        (KEY, &gone, "a file of the API key that this machine reads"),
+    ];
+    let named = Named {
+        address: None,
+        ..queued("shop-{space}")
+    };
+    // The variables with the first `count` refusals mended: of a variable that is refused twice, the first refusal that is left stands.
+    let held = |count: usize| {
+        let left = refused[count..].iter().rev();
+        let pairs: Vec<_> = (mended.into_iter())
+            .chain(left.map(|(variable, holds, _)| (*variable, *holds)))
+            .collect();
+        told(&named, &pairs)
+    };
+
+    for (count, (variable, _, takes)) in refused.iter().enumerate() {
+        assert_eq!(held(count).unwrap_err().of, of_variable(variable, takes));
+    }
+    assert!(held(refused.len()).is_ok());
 }
 
 /// A worker told neither an address nor a space is refused for the address first.
