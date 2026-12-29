@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """A worker for the Temporal runner: the kinds that a program carries, from Temporal's queues.
 
-A program carries its kinds in one `Worker` of this package, as it would in `kinegraph.Worker`,
-and calls `run()`. Started with `--manifests` as its last argument, it writes the same lock file
-and ends (manifest §5). Otherwise it is a worker for the Temporal runner (worker §5): it is told
-Temporal as `kinegraph.sdk.temporal.told` says, reaches it as `kinegraph.sdk.temporal.connect`
-says, asks on the queue of each namespace of its kinds, and does each job that Temporal's library
-hands it as `kinegraph.sdk.temporal.activity` says. It is built with Temporal's library, which the
-extra `kinegraph[temporal]` installs; the rest of the package neither needs nor loads it.
+A program whose code names what it is told of Temporal carries its kinds in one `Worker` of this
+package, and calls `run()`: it serves the Temporal runner, whatever `KINEGRAPH_RUNNER_KIND` holds,
+which it does not read. A `kinegraph.Worker` that is told `temporal` is served here too, by `serve`,
+and is told Temporal by the variables alone. Started with `--manifests` as its last argument, it
+writes the same lock file and ends (manifest §5). Otherwise it is a worker for the Temporal runner
+(worker §5): it is told Temporal as `kinegraph.sdk.temporal.told` says, reaches it as
+`kinegraph.sdk.temporal.connect` says, asks on the queue of each namespace of its kinds, and does
+each job that Temporal's library hands it as `kinegraph.sdk.temporal.activity` says. It is built
+with Temporal's library, which the extra `kinegraph[temporal]` installs; the rest of the package
+needs none of it, and loads this package only where a `kinegraph.Worker` is told `temporal`.
 
 Laws:
 - one `run` is one attempt of Temporal's, and a kind's code is the same as over HTTP: what it is
@@ -46,7 +49,7 @@ Temporal's library validates nothing of what crosses: the runner alone does (tem
 try:
     import temporalio.worker
 except ModuleNotFoundError as missing:
-    if missing.name is not None and missing.name.split(".")[0] == "temporalio":
+    if missing.name == "temporalio":
         why = "`kinegraph.sdk.temporal` needs Temporal's library: install `kinegraph[temporal]`."
         raise ModuleNotFoundError(why, name=missing.name) from missing
     raise
@@ -54,11 +57,10 @@ except ModuleNotFoundError as missing:
 import asyncio
 import os
 import signal
-import sys
 from collections.abc import Sequence
 from typing import Unpack
 
-from kinegraph.sdk.carried import Carried, kinds, manifests, secrets, unstarted
+from kinegraph.sdk.carried import Carried, judged, secrets
 from kinegraph.sdk.temporal.activity import carrying, options
 from kinegraph.sdk.temporal.connect import reached
 from kinegraph.sdk.temporal.told import Named, Told
@@ -110,13 +112,20 @@ class Worker:
                 library raises it, with its own message.
 
         """
-        carried = kinds(self._handlers)
-        if sys.argv[1:][-1:] == ["--manifests"]:
-            manifests(carried)
-        unstarted(carried, self._max_jobs)
-        namespaces = {handler.kind.partition(".")[0] for handler in carried}
-        told = Told.read(self._named, namespaces, os.environ)
-        asyncio.run(_served(told, carried, self._max_jobs))
+        carried = judged(self._handlers, self._max_jobs)
+        serve(carried, self._max_jobs, self._named)
+
+
+def serve(carried: Sequence[Carried], max_jobs: int, named: Named | None) -> None:
+    """Serves the Temporal runner with kinds that are judged, until a signal stops the worker.
+
+    `carried` and `max_jobs` are those that `kinegraph.sdk.carried.judged` let through, and `named`
+    is what the code names of what the worker is told, or none where it can name nothing, as that of
+    a `kinegraph.Worker`. It raises what `Worker.run` raises once its kinds are judged.
+    """
+    namespaces = {handler.kind.partition(".")[0] for handler in carried}
+    told = Told.read(named, namespaces, os.environ)
+    asyncio.run(_served(told, carried, max_jobs))
 
 
 async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None:

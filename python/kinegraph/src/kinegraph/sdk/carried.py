@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a worker carries, under either runner: its kinds, its folder of secrets and its lines.
 
-A worker over HTTP, `kinegraph.sdk.worker`, and one for the Temporal runner,
-`kinegraph.sdk.temporal`, carry the same kinds in the same way. Each takes its handlers sorted by
-kind and then by version, and ends the program where two are of one kind and version; each answers
-`--manifests` with the same lock file; each refuses to start with no kind or with a number of slots
-that a `take` cannot ask for; each finds its secrets under the folder that `KINEGRAPH_SECRETS` named
-at its start; each beats at one pace; and each names an attempt in its lines by its run, its node
-and its tag's SHA-256 alone (security §4). This module holds those once, below both loops.
+A worker over HTTP, which `kinegraph.sdk.serving` runs, and one for the Temporal runner, which
+`kinegraph.sdk.temporal` runs, carry the same kinds in the same way. Each takes its handlers sorted
+by kind and then by version, and ends the program where two are of one kind and version; each
+answers `--manifests` with the same lock file; each refuses to start with no kind or with a number
+of slots that a `take` cannot ask for; each finds its secrets under the folder that
+`KINEGRAPH_SECRETS` named at its start; each beats at one pace; and each names an attempt in its
+lines by its run, its node and its tag's SHA-256 alone (security §4). This module holds those once,
+below both loops.
 """
 
 import asyncio
@@ -63,6 +64,25 @@ class Carried(Protocol):
     ) -> dict[str, JsonValue]:
         """Does one attempt with the folder of secrets, and gives its body or raises `NotInForm`."""
         ...
+
+
+def judged(handlers: Sequence[Carried], max_jobs: int) -> list[Carried]:
+    """Returns the kinds that a program carries, sorted, once what its arguments ask is answered.
+
+    Two handlers of one kind and version end the program first; then `--manifests`, as the last
+    argument, is answered, which ends it too; then a worker of no kind, or of a number of slots
+    that a `take` cannot ask for, is refused. Nothing that a worker is told is read.
+
+    Raises:
+        SystemExit: Where the program ends, as `kinds` and `manifests` end it.
+        NotStarted: As `unstarted` refuses the worker.
+
+    """
+    carried = kinds(handlers)
+    if sys.argv[1:][-1:] == ["--manifests"]:
+        manifests(carried)
+    unstarted(carried, max_jobs)
+    return carried
 
 
 def kinds(handlers: Sequence[Carried]) -> list[Carried]:

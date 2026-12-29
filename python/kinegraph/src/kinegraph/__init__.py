@@ -10,8 +10,9 @@ A user imports from three paths. `kinegraph` gives what a handler is written wit
 `effect`, `Effect`, `Example`, `Takes`, `StatedFailure`, `Job`, `NotAnEffect`, `Worker`,
 `NotServed`, and `NotStarted`, which a worker or a client raises where what it is told would not
 start it. `kinegraph.client` gives the client, the models of what it answers, and its refusals.
-`kinegraph.sdk.temporal` gives `Worker`, the worker for the Temporal runner, which the package does
-not import: it is built with Temporal's library, which the extra `kinegraph[temporal]` installs.
+`kinegraph.sdk.temporal` gives `Worker`, a worker for the Temporal runner whose code names what it
+is told of Temporal. The package loads it only where a `Worker` of its own is told `temporal`: it is
+built with Temporal's library, which the extra `kinegraph[temporal]` installs.
 """
 
 from kinegraph.sdk.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect

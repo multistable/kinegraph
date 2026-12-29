@@ -117,8 +117,10 @@ class Told:
     queues: tuple[str, ...]
 
     @classmethod
-    def read(cls, named: Named, namespaces: set[str], environ: Mapping[str, str]) -> "Told":
+    def read(cls, named: Named | None, namespaces: set[str], environ: Mapping[str, str]) -> "Told":
         """Returns what a worker that carries kinds of the namespaces given is told, judged.
+
+        `named` is none where the code can name nothing, and a refusal then names variables alone.
 
         Raises:
             NotStarted: Where settings §4 would refuse a server that is told the same, of the
@@ -126,20 +128,16 @@ class Told:
                 told, or what is told is no space's name.
 
         """
+        nameable, named = named is not None, named or Named()
         queued = {
             namespace: (named.get("queues") or {}).get(namespace, namespace)
             for namespace in namespaces
         }
         spaced = any(_SPACE in queue for queue in queued.values())
-        given: dict[str, object] = {
-            "address": named.get("address"),
-            "temporal_namespace": named.get("temporal_namespace"),
-            "tls": named.get("tls"),
-            "ca": named.get("ca"),
-            "api_key_file": named.get("api_key_file"),
-        }
         read = {
-            row.argument: _variable(environ, row) for row in _ROWS if given[row.argument] is None
+            row.argument: _variable(environ, row)
+            for row in _ROWS
+            if named.get(row.argument) is None
         }
         if (
             spaced
@@ -169,15 +167,9 @@ class Told:
             for source in files
             if source.came == "argument"
         }
-        address = named.get("address")
-        address = address if address is not None else read.get("address")
+        address = named.get("address") or read.get("address")
         if address is None:
-            why = (
-                "no address of Temporal is told: name `address` where the worker is made, or set "
-                f"{_ROWS[0].variable} to {_HOST_AND_PORT}"
-            )
-            details = {"argument": "address", "expected": _HOST_AND_PORT}
-            raise NotStarted(why, reason="invalid_argument", details=details)
+            _no_address(nameable=nameable)
         space = _space(named, environ) if spaced else ""
         return cls(
             address=address,
@@ -191,6 +183,25 @@ class Told:
             api_key_file=found.get(_KEY.argument),
             queues=tuple(sorted({queue.replace(_SPACE, space) for queue in queued.values()})),
         )
+
+
+def _no_address(*, nameable: bool) -> NoReturn:
+    """Refuses a start told no address of Temporal, naming an argument only where the code has one.
+
+    Raises:
+        NotStarted: As `invalid_argument` of `address` where the code can name one, and else as
+            `invalid_variable` of the address's variable.
+
+    """
+    variable = _ROWS[0].variable
+    fix = f"set {variable} to {_HOST_AND_PORT}"
+    if nameable:
+        why = f"no address of Temporal is told: name `address` where the worker is made, or {fix}"
+        details = {"argument": "address", "expected": _HOST_AND_PORT}
+        raise NotStarted(why, reason="invalid_argument", details=details)
+    why = f"no address of Temporal is told: {fix}, or KINEGRAPH_RUNNER_KIND to `local`"
+    details = {"variable": variable, "expected": _HOST_AND_PORT}
+    raise NotStarted(why, reason="invalid_variable", details=details)
 
 
 def _variable(environ: Mapping[str, str], row: _Row) -> str | None:
