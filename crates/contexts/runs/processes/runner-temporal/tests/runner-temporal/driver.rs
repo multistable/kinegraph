@@ -40,7 +40,7 @@ const SHOP: &str = "shop";
 /// The longest that the driver waits for one case's run to end, its server's start counted, before the test fails, as [`within`] does.
 pub(crate) const DEADLINE: Duration = Duration::from_secs(30);
 
-/// Drives each case on a development server of its own, which is stopped once the case's run has ended. A case whose run's program does not end by its end is not answered [`Unfinished`]: it fails the test where it stands, with the case's name and what Temporal answered, and its server says how it stands.
+/// Drives each case on a development server of its own, which is stopped once the case's run has ended. A case whose run's program does not end by its end is not answered [`Unfinished`]: it fails the test where it stands, with the case's name and what Temporal answered, or, where the program is still live at [`DEADLINE`], with the case's name and the last step of the rig that it began and no answer of Temporal's, and its server says how it stands.
 pub(crate) struct OnTemporal;
 
 impl Driver for OnTemporal {
