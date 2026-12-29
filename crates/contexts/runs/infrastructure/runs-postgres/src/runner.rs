@@ -2,7 +2,7 @@
 //! The runner's module: every statement of `runs_runner`, the table of the store's runner, and no other table's. A store is one runner's (local §1, temporal §1): the first server that serves it writes its runner there, and the row, once written, is never changed. A store that keeps a run and names no runner was the local runner's, since until the move that makes the table only the local runner served a store, and a build before that move serves a store at the next version as it stands and writes runs into it with no runner's row (versions §3).
 
 use postgres::{Connection, Fault, Pool, Row, Schema, fault};
-use runs::{ServerRunner, Whose};
+use runs::{ServerRunner, Whose, whose};
 
 use crate::asked::{Asked, Value, parameters, statements};
 use crate::moves::Names;
@@ -105,13 +105,4 @@ fn written_word(rows: Option<&Vec<Row>>) -> Result<Option<String>, Fault> {
 /// Returns the truth that `row` holds at `place`.
 fn truth(row: &Row, place: usize) -> Result<bool, Fault> {
     row.try_get(place).map_err(|error| fault(&error))
-}
-
-/// Returns whose a store of the runner `named`, or of a word of no runner that this build knows, is, as a server whose runner is `runner` finds it.
-fn whose(named: Option<ServerRunner>, runner: ServerRunner) -> Whose {
-    if named == Some(runner) {
-        Whose::This
-    } else {
-        Whose::Other
-    }
 }
