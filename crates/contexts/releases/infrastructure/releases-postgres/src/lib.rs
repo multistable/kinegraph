@@ -38,7 +38,7 @@
 //! | `Failed`, a code of class `42`, or `3F000` | a table, a column, a key or the schema is gone or is not as the moves made it: the adapter's statements are fixed | `Unreadable` |
 //! | `Failed`, `XX001` or `XX002` | a page of a table or of an index is damaged | `Unreadable` |
 //! | `Failed`, any other code | a statement cancelled, no room, a row of a keep that a table refuses | `Unavailable` |
-//! | `Failed`, no code | what the driver met on this side | `Unavailable` |
+//! | `Failed`, no code | what the driver met on this side, such as a message that it cannot send | `Unavailable` |
 //! | `Unreachable` | no answer, or a connection lost | `Unavailable` |
 //! | `CannotServe` | a server starting, stopping or full | `Unavailable` |
 //! | `Unverified`, `Refused`, `PasswordUnread` | a connection that cannot be made, or a privilege that is lacked | `Unavailable` |

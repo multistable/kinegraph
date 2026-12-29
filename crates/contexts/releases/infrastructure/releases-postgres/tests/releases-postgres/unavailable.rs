@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a deadlock, and each code that says another cause. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
+//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a password that cannot be read, a connection that cannot be verified, one that the driver cannot ask for, a deadlock, and each code that says another cause. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
 
 use std::net::TcpListener;
 use std::num::{NonZeroU32, NonZeroUsize};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_postgres::Tables;
-use postgres::Pool;
+use postgres::{Database, Encryption, Fault, Pool, Roots, Unverified};
 
 use crate::answer::Answer;
 use crate::answers::{answered, answers};
@@ -65,6 +66,61 @@ fn each_call_with_no_database_to_reach_is_unavailable() {
         let tables = Tables::new(Arc::new(Pool::new(&place).unwrap()));
 
         assert_eq!(answers(&tables).await, [Answer::Unavailable; 7]);
+    });
+}
+
+/// Each call whose connection cannot be made, whatever keeps it from being made, answers that it is unavailable.
+///
+/// Scenario: an adapter is asked each call of both ports over the tests' database with one thing of it changed: its password's file is one that is not there; its connections are to be verified against the machine's certificates, and it offers no encryption; its user's name holds U+0000, which the driver cannot send. From each pool a connection is first taken, to see the fault that the calls meet.
+///
+/// Expected behavior:
+/// - the faults are, in turn, the password's file that cannot be read, a connection that is not verified, and a failure with no code;
+/// - each call answers that it is unavailable, over each.
+#[test]
+fn each_call_whose_connection_cannot_be_made_is_unavailable() {
+    let Some(place) = database("unmade") else {
+        return;
+    };
+    let given: Database = (*place).clone();
+    let no_password = Database {
+        password_file: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("no-such-password")),
+        ..given.clone()
+    };
+    let verified = Database {
+        encryption: Encryption::Verified(Roots::Machine),
+        ..given.clone()
+    };
+    let unsent = Database {
+        user: "a\0b".to_owned(),
+        ..given
+    };
+    run(async {
+        let mut met = Vec::new();
+        for database in [&no_password, &verified, &unsent] {
+            let pool = Arc::new(Pool::new(database).unwrap());
+            met.push(pool.take().await.err().unwrap());
+
+            assert_eq!(
+                answers(&Tables::new(pool)).await,
+                [Answer::Unavailable; 7],
+                "{met:?}"
+            );
+        }
+
+        assert!(
+            matches!(
+                met.as_slice(),
+                [
+                    Fault::PasswordUnread { said: _ },
+                    Fault::Unverified(Unverified::NoEncryption),
+                    Fault::Failed {
+                        sqlstate: None,
+                        said: _
+                    },
+                ]
+            ),
+            "{met:?}"
+        );
     });
 }
 
