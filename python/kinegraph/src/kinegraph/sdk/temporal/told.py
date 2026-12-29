@@ -261,11 +261,11 @@ def _found(source: _Source, *, tls: bool, tls_came: Came) -> Path:
 def _probed(path: str) -> Path | str:
     """Returns the absolute path of a file that this machine can open, or why it is none.
 
-    It is asked as a server's start asks it of a file that a setting names: a path whose text ends
-    in `/` or `.` names a folder; and a relative one is read from the folder that the program runs
-    in, which is asked for only then. Why it is none never repeats the path.
+    It is asked as a server's start asks it of a file that a setting names: a path that ends in
+    `/`, or whose last part is `.`, names a folder; and a relative one is read from the folder that
+    the program runs in, which is asked for only then. Why it is none never repeats the path.
     """
-    if os.path.basename(path) in {"", "."}:  # noqa: PTH119 -- `Path` drops a last `/` or `.`
+    if os.path.basename(path) in {"", "."}:  # noqa: PTH119 -- `Path` drops a last part of either
         return "it names a folder, not a file"
     file = Path(path)
     if file.is_absolute():
