@@ -56,6 +56,8 @@ fn a_limit_that_passes_names_the_last_step_that_the_test_began() {
 /// Expected behavior:
 /// - the first says its port, and that it still runs;
 /// - the second says its port and its exit status, and, of what it wrote, that it could not take the port.
+///
+/// The exit status 1, and the port's number in what the server wrote, are the pinned `temporal`'s own: another version of it may change either, with no fault of the rig's.
 #[test]
 #[expect(
     clippy::disallowed_methods,
