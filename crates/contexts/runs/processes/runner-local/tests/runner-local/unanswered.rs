@@ -42,9 +42,9 @@ fn attempts(server: &Server, run: &RunId) -> Vec<u32> {
 ///
 /// Expected behavior:
 /// - the first `settle` is answered unavailable, and the second `ended`;
-/// - the server says one line at `warn` that names the run and its space, once the first is answered, and none before;
 /// - a minute on, the run has ended as the case says, by two steps, the start's and the settlement's;
-/// - the tables keep one settlement of the run.
+/// - the tables keep one settlement of the run;
+/// - the server has said one line at `warn` that names the run and its space, and none before the first `settle`.
 #[test]
 fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
     listen();
@@ -61,7 +61,6 @@ fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
         assert_eq!(warned(&run), 0);
         let first = runner.settle(&shop(), &body).await;
         assert_eq!(first, Err(NotAnswered::Unavailable));
-        assert_eq!(warned(&run), 1);
         let second = runner.settle(&shop(), &body).await;
         assert_eq!(second, Ok(SettleReply::Ended));
         let _ = runner.idle().await.unwrap();
@@ -73,6 +72,7 @@ fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
     assert_eq!(observed(&ran(&server, &run)), big.expected);
     assert_eq!(kept(&server, &run, Method::Step), 2);
     assert_eq!(kept(&server, &run, Method::RecordSettled), 1);
+    assert_eq!(warned(&run), 1);
 }
 
 /// A failure that the engine makes of an attempt at its limit, and that was kept and not answered, is taken with no restart, and a worker's calls are served again.
@@ -81,9 +81,9 @@ fn a_settlement_kept_and_not_answered_is_taken_with_no_restart() {
 ///
 /// Expected behavior:
 /// - the first `take` is answered unavailable;
-/// - the server says one line at `warn` that names the run and its space, once that `take` is answered, and none before;
 /// - a minute on, the run has gone on from one `attempt.lost`, recorded 90 seconds on, and asks for its second attempt;
-/// - the second `take` is handed that attempt.
+/// - the second `take` is handed that attempt;
+/// - the server has said one line at `warn` that names the run and its space, and none before the limit came.
 #[test]
 fn a_limit_s_failure_kept_and_not_answered_is_taken_with_no_restart() {
     listen();
@@ -99,7 +99,6 @@ fn a_limit_s_failure_kept_and_not_answered_is_taken_with_no_restart() {
         server.move_to(after(at, 90));
         let first = runner.take(&shop(), &take(None)).await;
         assert_eq!(first, Err(Unavailable));
-        assert_eq!(warned(&run), 1);
         server.move_to(after(at, 150));
         let _ = runner.idle().await.unwrap();
         let lost = vec![("attempt.lost".to_owned(), after(at, 90))];
@@ -108,6 +107,7 @@ fn a_limit_s_failure_kept_and_not_answered_is_taken_with_no_restart() {
         let second = runner.take(&shop(), &take(None)).await.unwrap();
         let numbers: Vec<u32> = (second.jobs.iter()).map(|job| job.attempt.get()).collect();
         assert_eq!(numbers, [2]);
+        assert_eq!(warned(&run), 1);
     });
 }
 
@@ -216,12 +216,12 @@ fn an_attempt_opened_by_a_step_kept_and_not_answered_fails_at_its_wait() {
     });
 }
 
-/// A step that is not answered and that opens no attempt has the limits read no sooner, so that a store that does not serve that read a minute on does not stop the beats of an attempt of another run.
+/// A step that is not answered and that opens no attempt has the limits read no sooner, and the timers no sooner than the one that it sets, so that a store that does not serve the read of the limits a minute on does not stop the beats of an attempt of another run.
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; 10 seconds on, a run of an order of 100 cents or less is started, whose first step, which sets a timer alone, the store does not serve; the worker beats its attempt 40 seconds on; from then on the store does not serve the next read of the limits; the clock is moved to 70 seconds on, a minute after the step, and the worker beats 71 seconds on.
 ///
 /// Expected behavior:
-/// - a minute after the step, the second run's step is made, and the limits are not read;
+/// - a minute after the step, the second run's step is made, and neither the limits nor the timers are read;
 /// - each beat is answered `go_on`, and the engine makes no failure of the attempt.
 #[test]
 fn a_step_not_answered_that_opens_no_attempt_has_no_limit_read() {
@@ -240,12 +240,14 @@ fn a_step_not_answered_that_opens_no_attempt_has_no_limit_read() {
         server.move_to(after(at, 40));
         let first = beat(&runner, &job.key, job.attempt).await;
         let reads = server.store.calls(Method::Limits);
+        let timers = server.store.calls(Method::Timers);
         let plant = Plant::Unread(NotRead::Unavailable);
         server.store.plant(Method::Limits, reads + 1, plant);
         server.move_to(after(at, 70));
         let _ = runner.idle().await.unwrap();
         assert_eq!(kept(&server, &other, Method::Step), 1);
         assert_eq!(server.store.calls(Method::Limits), reads, "read sooner");
+        assert_eq!(server.store.calls(Method::Timers), timers, "read sooner");
         server.move_to(after(at, 71));
         let second = beat(&runner, &job.key, job.attempt).await;
         assert_eq!(
@@ -262,9 +264,9 @@ fn a_step_not_answered_that_opens_no_attempt_has_no_limit_read() {
 ///
 /// Expected behavior:
 /// - the `take` is answered unavailable;
-/// - the server says one line at `warn` that names the run and its space, once the `take` is answered, and none before;
 /// - a minute on, nothing is recorded of the attempt, and the task next wakes 90 seconds after the hand-out;
-/// - `attempt.lost` is recorded then, and the run asks for its second attempt.
+/// - `attempt.lost` is recorded then, and the run asks for its second attempt;
+/// - the server has said one line at `warn` that names the run and its space, and none before the `take`.
 #[test]
 fn an_attempt_whose_hand_out_was_kept_and_not_answered_is_lost_on_time() {
     listen();
@@ -278,7 +280,6 @@ fn an_attempt_whose_hand_out_was_kept_and_not_answered_is_lost_on_time() {
         assert_eq!(warned(&run), 0);
         let reply = runner.take(&shop(), &take(None)).await;
         assert_eq!(reply, Err(Unavailable));
-        assert_eq!(warned(&run), 1);
         assert_eq!(kept(&server, &run, Method::HandOut), 1);
         server.move_to(after(at, 60));
         let wake = runner.idle().await.unwrap();
@@ -289,5 +290,6 @@ fn an_attempt_whose_hand_out_was_kept_and_not_answered_is_lost_on_time() {
         let lost = vec![("attempt.lost".to_owned(), after(at, 90))];
         assert_eq!(made(&server, &run), lost);
         assert_eq!(attempts(&server, &run), [1, 2]);
+        assert_eq!(warned(&run), 1);
     });
 }
