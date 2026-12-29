@@ -5,12 +5,9 @@ use kept_runs::{Keep, KeptRuns};
 use kept_starts::KeptStarts;
 use postgres::Pool;
 
-use crate::made::{key, orders, part, shop, start, write};
+use crate::made::{COMPARED, key, orders, part, shop, start, write};
 use crate::place::{Place, database, run};
 use crate::store::{planted, run_of, store, texts};
-
-/// An instant as a statement compares it, with nine digits of a fraction.
-const COMPARED: &str = "2026-12-23T12:00:00.000000000Z";
 
 /// Writes in the schema of `place`, as another tool does, what the live run `run` of `shop` goes on from: an occurrence, its progress, a timer, and two attempts, one waiting and one handed out and ended.
 async fn made_live(place: &Place, pool: &Pool, run: &str) {

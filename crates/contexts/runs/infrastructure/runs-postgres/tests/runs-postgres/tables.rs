@@ -3,6 +3,7 @@
 
 use postgres::{Found, Pool};
 
+use crate::made::COMPARED;
 use crate::place::{Place, database, plain, run, stands};
 use crate::store::{placed, planted, rows, store, texts};
 
@@ -269,7 +270,7 @@ fn written(row: &str) -> String {
 /// Returns `text` with 64 digits in the place of `$noughts`, and an instant with nine digits of a fraction in that of `$at`.
 fn filled(text: &str) -> String {
     text.replace("$noughts", &"0".repeat(64))
-        .replace("$at", "2026-12-23T12:00:00.000000000Z")
+        .replace("$at", COMPARED)
 }
 
 /// A row in each table, all of the run `a` of `shop`.

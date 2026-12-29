@@ -7,13 +7,10 @@ use runs::RunId;
 use sqlite::{Connection, ErrorCode, memory};
 
 use crate::files::{MOVES, in_memory};
-use crate::made::{key, orders, shop, start};
+use crate::made::{COMPARED, key, orders, shop, start};
 
 mod runner;
 mod runner_read;
-
-/// An instant as a statement compares it, with nine digits of a fraction.
-const COMPARED: &str = "2026-12-23T12:00:00.000000000Z";
 
 /// The two columns that hold NULL: an attempt's instant of its hand-out, before it is handed out, and its text, once its run has ended.
 const NULLABLE: [(&str, &str); 2] = [
