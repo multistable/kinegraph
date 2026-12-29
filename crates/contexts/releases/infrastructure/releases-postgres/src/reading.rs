@@ -95,7 +95,7 @@ pub(crate) async fn revisions(
     kept(&revisions, &manifests)
 }
 
-/// Returns the workflows of `space` past `after`, each that has a revision kept or a live one, with the digest of its live revision or none, in the order of their names, at most `limit` of them. Where no `after` is given they are asked past the empty text, which every name follows.
+/// Returns the workflows of `space` past `after`, each that has a revision kept or a live one, with the digest of its live revision or none, in the order of their names, at most `limit` of them. Where no `after` is given they are asked from the empty text on, so that every row is met, one named by the empty text among them, which no workflow is.
 pub(crate) async fn workflows(
     pool: &Pool,
     names: &Names,
@@ -103,10 +103,11 @@ pub(crate) async fn workflows(
     after: Option<&WorkflowName>,
     limit: NonZeroU8,
 ) -> Result<Vec<Workflow>, NotRead> {
+    let past = if after.is_some() { ">" } else { ">=" };
     let text = format!(
         "SELECT named.workflow, live.digest FROM ( \
-             SELECT workflow FROM {revisions} WHERE space = $1 AND workflow > $2 \
-             UNION SELECT workflow FROM {live} WHERE space = $1 AND workflow > $2 \
+             SELECT workflow FROM {revisions} WHERE space = $1 AND workflow {past} $2 \
+             UNION SELECT workflow FROM {live} WHERE space = $1 AND workflow {past} $2 \
          ) AS named \
          LEFT JOIN {live} AS live ON live.space = $1 AND live.workflow = named.workflow \
          ORDER BY named.workflow LIMIT $3",
