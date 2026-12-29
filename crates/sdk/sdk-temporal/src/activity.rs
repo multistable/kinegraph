@@ -14,14 +14,14 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use futures_util::future::{Either, select};
-use runs::{Instant, JSON_PLAIN, Job, named, read_json};
+use runs::{ENCODING, Instant, JSON_PLAIN, Job, named, read_json};
 use serde_json::{Map, Value};
 use temporalio_common::data_converters::RawValue;
 use temporalio_sdk::activities::ActivityError;
 use tokio::sync::watch;
 use tokio::time::sleep;
 
-use crate::crossing::{ENCODING, crossed};
+use crate::crossing::crossed;
 use crate::{NotInForm, Work};
 
 /// The stop of a worker, heard by every attempt that it holds, whatever Temporal's library delivers.

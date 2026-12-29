@@ -6,15 +6,12 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use runs::{JSON_PLAIN, Settle, Settlement};
+use runs::{ENCODING, JSON_PLAIN, Settle, Settlement};
 use serde_json::Value;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::error::ApplicationFailure;
 use temporalio_common::protos::temporal::api::common::v1::Payload;
 use temporalio_sdk::activities::ActivityError;
-
-/// The key of a payload's metadata that names its encoding.
-pub(crate) const ENCODING: &str = "encoding";
 
 /// The longest wait before a next try that a failure crosses with, where the range of a protobuf `Duration`, a delay of Temporal's, ends: 315,576,000,000 seconds. A longer wait crosses as this most, since the next attempt's earliest instant is then the last instant either way (types §2.6).
 pub(crate) const MOST_WAIT: Duration = Duration::from_hours(87_660_000);
