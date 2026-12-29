@@ -6,7 +6,6 @@
 use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use futures_util::future::BoxFuture;
@@ -26,12 +25,18 @@ use temporalio_sdk::{Runtime, Worker, WorkerOptions};
 use tokio::time::error::Elapsed;
 use tokio::time::timeout;
 
-use crate::activity::{Attempt, attempted};
+use crate::activity::{Attempt, Stop, attempted};
 use crate::connect::{Handed, Reaches};
 use crate::serving::{Ended, Queue, Temporal, served};
 use crate::{Told, Work};
 
-/// Serves the Temporal runner with the kinds of `carried`, as `told` says, until `stop` ends: on each queue it holds at most `max_jobs` attempts at once, and it sends a heartbeat for each at each `beat`. It tries to reach Temporal until it does, saying at `warn` each try that did not. Once stopped it takes nothing more, drops the work of its attempts, and gives nothing back for any, as a worker that dies gives nothing back. Poll it on one thread, on a runtime of tokio's: it is no `Send` future.
+/// Serves the Temporal runner with the kinds of `carried`, as `told` says, until `stop` ends: on each queue it holds at most `max_jobs` attempts at once, and it sends a heartbeat for each at each `beat`. It tries to reach Temporal until it does, saying at `warn` each try that did not. Once stopped it takes nothing more, drops the work of its attempts, whatever Temporal's library delivers, and gives nothing back for any, as a worker that dies gives nothing back.
+///
+/// Work whose attempt's deadline comes is dropped too, and nothing is given back for it. An error with which Temporal's library ends its worker is given only once the work in hand on that queue has ended, which is at its deadline at the latest.
+///
+/// A worker that carries no kind is told no queue, so it reaches Temporal and ends at once, with no error. Its caller refuses such a worker.
+///
+/// Poll it on one thread, on a runtime of tokio's: it is no `Send` future.
 ///
 /// # Errors
 ///
@@ -52,7 +57,7 @@ pub async fn serve<W: Work>(
         activities: Activities {
             carried: carried.into_iter().map(Arc::new).collect(),
             beat,
-            stopped: Arc::new(AtomicBool::new(false)),
+            stop: Stop::default(),
         },
     };
     served(&library, told, stop).await
@@ -124,7 +129,7 @@ impl<W: Work> Temporal for Library<W> {
             .map_err(|error| Ended::NotMade(error.to_string()))?;
         Ok(Taking {
             worker,
-            stopped: Arc::clone(&self.activities.stopped),
+            stop: self.activities.stop.clone(),
         })
     }
 }
@@ -154,17 +159,18 @@ fn options<W: Work>(queue: &str, max_jobs: MaxJobs, activities: &Activities<W>) 
 struct Taking {
     /// Temporal's worker.
     worker: Worker,
-    /// Set once the worker is stopped, before Temporal's library is told so.
-    stopped: Arc<AtomicBool>,
+    /// The worker's stop.
+    stop: Stop,
 }
 
 impl Queue for Taking {
     fn stopper(&self) -> impl Fn() + use<> {
-        let stopped = Arc::clone(&self.stopped);
-        let stop = self.worker.shutdown_handle();
+        let stop = self.stop.clone();
+        let shut_down = self.worker.shutdown_handle();
         move || {
-            stopped.store(true, Ordering::SeqCst);
-            stop();
+            // The attempts hear the stop before Temporal's library cancels them for it.
+            stop.stop();
+            shut_down();
         }
     }
 
@@ -179,8 +185,8 @@ struct Activities<W> {
     carried: Vec<Arc<W>>,
     /// How often a heartbeat is sent for an attempt.
     beat: Duration,
-    /// Holds once the worker is stopped.
-    stopped: Arc<AtomicBool>,
+    /// The worker's stop.
+    stop: Stop,
 }
 
 impl<W> Activities<W> {
@@ -189,7 +195,7 @@ impl<W> Activities<W> {
         Carried {
             work: Arc::clone(work),
             beat: self.beat,
-            stopped: Arc::clone(&self.stopped),
+            stop: self.stop.clone(),
         }
     }
 }
@@ -200,8 +206,8 @@ struct Carried<W> {
     work: Arc<W>,
     /// How often a heartbeat is sent for an attempt.
     beat: Duration,
-    /// Holds once the worker is stopped.
-    stopped: Arc<AtomicBool>,
+    /// The worker's stop.
+    stop: Stop,
 }
 
 thread_local! {
@@ -254,12 +260,8 @@ impl<W: Work> ExecutableActivity for OneKind<W> {
             let Some(carried) = receiver else {
                 return Err(ActivityError::WillCompleteAsync);
             };
-            let Carried {
-                work,
-                beat,
-                stopped,
-            } = &*carried;
-            attempted(&**work, &given, &context, *beat, stopped).await
+            let Carried { work, beat, stop } = &*carried;
+            attempted(&**work, &given, &context, *beat, stop).await
         })
     }
 }
@@ -271,6 +273,10 @@ impl Attempt for ActivityContext {
 
     fn program(&self) -> Option<&str> {
         self.info().workflow_id.as_deref()
+    }
+
+    fn started(&self) -> Option<SystemTime> {
+        self.info().started_time
     }
 
     fn deadline(&self) -> Option<SystemTime> {

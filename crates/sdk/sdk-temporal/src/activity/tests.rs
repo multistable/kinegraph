@@ -16,18 +16,21 @@ use temporalio_sdk::activities::ActivityError;
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
-use super::{Attempt, attempted};
+use super::{Attempt, Stop, attempted};
 use crate::given::{argument, ends, job, payload, ran, said};
 use crate::{Attempted, NotInForm, Work};
 
 /// How often a heartbeat is sent here.
 const BEAT: Duration = Duration::from_secs(10);
 
-/// An attempt that stands in for Temporal's.
+/// How long Temporal gives an attempt here.
+const TIME: Duration = Duration::from_secs(100);
+
+/// An attempt that stands in for Temporal's, which gives it [`TIME`].
 struct Stood {
     /// The instant by which it must end.
     deadline: Option<SystemTime>,
-    /// Told once it is cancelled.
+    /// Told once Temporal cancels it.
     cancel: Notify,
     /// When on the clock each heartbeat was sent.
     beats: Mutex<Vec<Instant>>,
@@ -56,6 +59,10 @@ impl Attempt for Stood {
 
     fn program(&self) -> Option<&str> {
         Some("shop/r1")
+    }
+
+    fn started(&self) -> Option<SystemTime> {
+        self.deadline.map(|deadline| deadline - TIME)
     }
 
     fn deadline(&self) -> Option<SystemTime> {
@@ -158,7 +165,7 @@ fn done(
 ) -> (Result<RawValue, ActivityError>, Stood) {
     ran(async {
         let at = Stood::by(by);
-        let given = attempted(kind, given, &at, BEAT, &AtomicBool::new(false)).await;
+        let given = attempted(kind, given, &at, BEAT, &Stop::default()).await;
         (given, at)
     })
 }
@@ -258,7 +265,7 @@ fn the_work_sends_a_heartbeat_at_the_pace_of_a_beat() {
         let from = Instant::now();
         let at = Stood::by(Some(ends()));
         let argument = argument(&job("k1"));
-        let given = attempted(&kind, &argument, &at, BEAT, &AtomicBool::new(false)).await;
+        let given = attempted(&kind, &argument, &at, BEAT, &Stop::default()).await;
         let beats: Vec<_> = at
             .beats()
             .iter()
@@ -271,47 +278,103 @@ fn the_work_sends_a_heartbeat_at_the_pace_of_a_beat() {
     assert_eq!(beats, [10, 20, 30]);
 }
 
-/// Returns what the activity ends with where its work, which waits, is cancelled once it has begun, and whether the work was over as the activity ended; `stopped` says whether the worker's stop is what cancelled it.
-fn cancelled(stopped: &AtomicBool) -> (Result<RawValue, ActivityError>, bool) {
+/// What ends the work of an attempt here before it is done.
+#[derive(Clone, Copy, Debug)]
+enum Comes {
+    /// The worker's stop, with nothing of Temporal's library's.
+    Stop,
+    /// A cancel of Temporal's own.
+    Cancel,
+    /// The worker's stop, and the cancel that Temporal's library makes of it.
+    Both,
+}
+
+impl Comes {
+    /// Makes it come to the attempt `at` of the worker that `stop` stops.
+    fn come(self, at: &Stood, stop: &Stop) {
+        if matches!(self, Self::Stop | Self::Both) {
+            stop.stop();
+        }
+        if matches!(self, Self::Cancel | Self::Both) {
+            at.cancel.notify_one();
+        }
+    }
+}
+
+/// Returns what the activity ends with where its work waits, and `comes` comes once it has begun, or nothing does, with whether the work was over as the activity ended, and how long that took.
+fn ended(comes: Option<Comes>) -> (Result<RawValue, ActivityError>, bool, Duration) {
     let kind = Kind::that(Goes::Waits);
     ran(async {
-        let at = Stood::by(Some(ends()));
+        let from = Instant::now();
+        let (at, stop) = (Stood::by(Some(ends())), Stop::default());
         let argument = argument(&job("k1"));
-        let cancelling = async {
+        let coming = async {
             kind.begun.notified().await;
-            at.cancel.notify_one();
+            if let Some(comes) = comes {
+                comes.come(&at, &stop);
+            }
         };
         let ending = async {
-            let ended = attempted(&kind, &argument, &at, BEAT, stopped).await;
-            (ended, kind.over.load(Ordering::SeqCst))
+            let ended = attempted(&kind, &argument, &at, BEAT, &stop).await;
+            (ended, kind.over.load(Ordering::SeqCst), from.elapsed())
         };
-        futures_util::future::join(ending, cancelling).await.0
+        futures_util::future::join(ending, coming).await.0
     })
+}
+
+/// Returns the line of an attempt at the job `k1` whose work is dropped for `why`.
+fn dropped(why: &str) -> (Level, String) {
+    let mut whole = job("k1");
+    whole["deadline"] = json!("2026-12-21T10:00:30.25Z");
+    let named = named(&serde_json::from_value(whole).unwrap());
+    let line = format!(
+        "the work of the attempt at {named} is cancelled: {why}, and the worker gives nothing back for the attempt"
+    );
+    (Level::Warn, line)
 }
 
 /// A stopped worker drops the work in hand, and gives nothing back for it.
 ///
-/// Scenario: the worker stops while the work of an attempt waits, and Temporal's library cancels the activity for the stop.
+/// Scenario: the worker stops while the work of an attempt waits, and Temporal's library delivers nothing, or cancels the activity for the stop.
 ///
 /// Expected behavior:
-/// - the work is over when the activity ends;
+/// - the activity ends at the stop, and the work is over then;
 /// - the activity gives nothing back, so that nothing reports the stop as the attempt's end;
 /// - the worker says so at warning, naming the attempt by its run, its node and its tag's SHA-256.
 #[test]
 fn a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back() {
+    for comes in [Comes::Stop, Comes::Both] {
+        let before = said().len();
+
+        let (ended, over, took) = ended(Some(comes));
+
+        assert!(
+            matches!(ended, Err(ActivityError::WillCompleteAsync)),
+            "{comes:?}"
+        );
+        assert!(over);
+        assert_eq!(took, Duration::ZERO);
+        assert_eq!(said()[before..], [dropped("the worker stopped")]);
+    }
+}
+
+/// The work of an attempt whose deadline passes is dropped, and it settles nothing, as over HTTP (worker §4).
+///
+/// Scenario: the work of an attempt that Temporal gives 100 seconds never ends, the worker is not stopped, and Temporal's library delivers nothing.
+///
+/// Expected behavior:
+/// - the activity ends 100 seconds after its start, and the work is over then;
+/// - the activity gives nothing back, and the worker says so at warning.
+#[test]
+fn an_attempt_past_its_deadline_is_cancelled() {
     said();
 
-    let (ended, over) = cancelled(&AtomicBool::new(true));
+    let (ended, over, took) = ended(None);
 
     assert!(matches!(ended, Err(ActivityError::WillCompleteAsync)));
     assert!(over);
-    let mut whole = job("k1");
-    whole["deadline"] = json!("2026-12-21T10:00:30.25Z");
-    let line = format!(
-        "the work of the attempt at {} is cancelled: the worker stopped, and gives nothing back for the attempt",
-        named(&serde_json::from_value(whole).unwrap())
-    );
-    assert_eq!(said(), [(Level::Warn, line)]);
+    assert_eq!(took.as_secs(), 100);
+    assert_eq!(said(), [dropped("its deadline passed")]);
 }
 
 /// A cancel of Temporal's own ends the work, and is answered as a cancel (Temporal runner §5).
@@ -325,7 +388,7 @@ fn a_stop_with_work_in_hand_cancels_it_and_gives_nothing_back() {
 fn a_cancel_of_temporal_s_own_ends_the_work_and_is_raised_as_it_came() {
     said();
 
-    let (ended, over) = cancelled(&AtomicBool::new(false));
+    let (ended, over, _) = ended(Some(Comes::Cancel));
 
     assert!(matches!(
         ended,
@@ -337,25 +400,23 @@ fn a_cancel_of_temporal_s_own_ends_the_work_and_is_raised_as_it_came() {
 
 /// Work that ends as its attempt is cancelled gives nothing back.
 ///
-/// Scenario: the worker is stopped and the attempt cancelled before the activity starts, and the work ends at once.
+/// Scenario: the worker is stopped, or Temporal cancels the attempt, before the activity starts, and the work ends at once.
 ///
 /// Expected behavior:
-/// - the activity gives nothing back, and the kind's result does not cross.
+/// - the activity gives nothing back for the stop, and answers the cancel as one, and the kind's result does not cross.
 #[test]
 fn work_that_ends_as_its_attempt_is_cancelled_gives_nothing_back() {
-    let ended = ran(async {
-        let at = Stood::by(Some(ends()));
-        at.cancel.notify_one();
-        let kind = Kind::that(Goes::Ends(Duration::ZERO));
-        attempted(
-            &kind,
-            &argument(&job("k1")),
-            &at,
-            BEAT,
-            &AtomicBool::new(true),
-        )
-        .await
-    });
+    let ended = |comes: Comes| {
+        ran(async {
+            let (at, stop) = (Stood::by(Some(ends())), Stop::default());
+            comes.come(&at, &stop);
+            let kind = Kind::that(Goes::Ends(Duration::ZERO));
+            attempted(&kind, &argument(&job("k1")), &at, BEAT, &stop).await
+        })
+    };
 
-    assert!(matches!(ended, Err(ActivityError::WillCompleteAsync)));
+    let (stopped, cancelled) = (ended(Comes::Stop), ended(Comes::Cancel));
+
+    assert!(matches!(stopped, Err(ActivityError::WillCompleteAsync)));
+    assert!(matches!(cancelled, Err(ActivityError::Cancelled { .. })));
 }

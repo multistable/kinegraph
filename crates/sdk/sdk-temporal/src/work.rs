@@ -22,6 +22,6 @@ pub trait Work: Send + Sync + 'static {
     /// Returns the kind and version, as a node writes them, such as `shop.refund@1`.
     fn kind(&self) -> &str;
 
-    /// Does one attempt at `job`. The work is dropped where Temporal cancels the attempt, or the worker stops. Whoever does it catches its panic, as over HTTP, and gives a body for it: Temporal's library would write the panic's text into what Temporal is sent.
+    /// Does one attempt at `job`. The work is dropped where Temporal cancels the attempt, its deadline comes, or the worker stops. Whoever does it catches its panic, as over HTTP, and gives a body for it: Temporal's library would write the panic's text into what Temporal is sent.
     fn attempt<'a>(&'a self, job: &'a Job) -> Attempted<'a, Self::Body>;
 }

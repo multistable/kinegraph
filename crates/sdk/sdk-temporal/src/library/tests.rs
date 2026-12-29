@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the worker hands Temporal's library: what a try connects with and its limit, what Temporal's worker of a queue is made with, and the types that it names. What needs a server of Temporal's, `tests/sdk-temporal/served.rs` holds.
+//! What the worker hands Temporal's library: what a try connects with and its limit, what Temporal's worker of a queue is made with, and the types that it names. How a worker ends with work in hand, whatever Temporal's library delivers, `in_hand` holds. What needs a server of Temporal's, `tests/sdk-temporal/served.rs` holds.
+
+mod in_hand;
 
 use std::future::pending;
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use futures_util::future::{Either, select};
@@ -18,6 +19,7 @@ use tokio::net::TcpListener;
 use tokio::time::{Instant, timeout};
 
 use super::{Activities, Library, connection, options, target};
+use crate::activity::Stop;
 use crate::connect::{Handed, Reaches as _};
 use crate::{Attempted, NotInForm, Tls, Told, Work};
 
@@ -50,7 +52,7 @@ fn activities(kinds: &[&'static str]) -> Activities<Kind> {
     Activities {
         carried: kinds.iter().map(|kind| Arc::new(Kind(kind))).collect(),
         beat: Duration::from_secs(10),
-        stopped: Arc::new(AtomicBool::new(false)),
+        stop: Stop::default(),
     }
 }
 

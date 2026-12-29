@@ -49,14 +49,14 @@ pub(crate) trait Temporal: Reaches {
 
 /// Temporal's worker of one queue.
 pub(crate) trait Queue {
-    /// Returns what stops it: it takes nothing more, and cancels the work of its attempts at once.
+    /// Returns what stops it: it takes nothing more, and the work of its attempts is dropped at once, whether or not Temporal's library goes on.
     fn stopper(&self) -> impl Fn() + use<Self>;
 
     /// Serves the queue until it is stopped, and every attempt that it holds has ended.
     ///
     /// # Errors
     ///
-    /// [`Ended::Stopped`] where Temporal's library ends it with an error.
+    /// [`Ended::Stopped`] where Temporal's library ends it with an error, once the work that it holds has ended.
     fn serve(self) -> impl Future<Output = Result<(), Ended>>;
 }
 

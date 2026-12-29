@@ -33,9 +33,10 @@ serde_json.workspace = true
 temporalio-client.workspace = true
 temporalio-common.workspace = true
 temporalio-sdk.workspace = true
-tokio.workspace = true
+# `sync`: the worker's stop, which each attempt hears.
+tokio = { workspace = true, features = ["sync"] }
 
-# tokio's `test-util` lets a test stop the clock, so that a wait of a minute passes at once;
-# `macros` writes a test that awaits, and `sync` what one waits on.
+# tokio's `test-util` lets a test stop the clock, so that a wait of a minute passes at once, and
+# `macros` writes a test that awaits.
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "sync", "test-util"] }
+tokio = { workspace = true, features = ["macros", "test-util"] }
