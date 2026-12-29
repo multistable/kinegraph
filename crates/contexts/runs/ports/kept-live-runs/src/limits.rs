@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with [`Limit::failure`]'s, as [`LimitFailure::made`] makes it. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own; it writes which limit it is by [`Limit::word`], one word for each case, which its table admits alone, and reads it back by [`limit_of`].
+//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with [`Limit::failure`]'s, as [`LimitFailure::made`] makes it. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own; it writes which limit it is by [`Limit::word`], `wait`, `lost` or `deadline`, and reads it back by [`limit_of`], which reads no other word.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
