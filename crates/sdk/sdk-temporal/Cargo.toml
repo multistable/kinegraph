@@ -13,12 +13,29 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space's name and its form; `exchange` the variable that names a space; `graphs`
-# the form of a namespace of kinds; `reach` the form of a host and a port, the probe of a file and
-# what a path, a boolean and a text are said to be; and `runs` the variables of Temporal's rows,
-# the form of a queue's name and the mark of a space in one.
+# the form of a namespace of kinds; `reach` the form of a host and a port, the probe of a file,
+# what a path, a boolean and a text are said to be, and how a worker that has not reached Temporal
+# tries again; and `runs` the variables of Temporal's rows, the form of a queue's name and the
+# mark of a space in one, the job that an attempt is for, the body that settles it, how a line
+# names it and the encoding of a value that crosses Temporal. `serde_json` reads a job and writes
+# what crosses; `futures-util` chooses between the work of an attempt, its beat and its cancel,
+# and among the workers of the queues; `log` says the worker's lines; and Temporal's three crates
+# are the client that connects, Temporal's worker of each queue and the types of what crosses.
 [dependencies]
 access.workspace = true
 exchange.workspace = true
+futures-util = { workspace = true, features = ["alloc"] }
 graphs.workspace = true
+log.workspace = true
 reach.workspace = true
 runs.workspace = true
+serde_json.workspace = true
+temporalio-client.workspace = true
+temporalio-common.workspace = true
+temporalio-sdk.workspace = true
+tokio.workspace = true
+
+# tokio's `test-util` lets a test stop the clock, so that a wait of a minute passes at once;
+# `macros` writes a test that awaits, and `sync` what one waits on.
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "sync", "test-util"] }

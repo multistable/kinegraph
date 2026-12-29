@@ -54,22 +54,22 @@ pub struct Named {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Told {
     /// Where Temporal is reached.
-    address: String,
+    pub(crate) address: String,
     /// The Temporal namespace.
-    temporal_namespace: String,
+    pub(crate) temporal_namespace: String,
     /// How the worker speaks TLS to Temporal, or none where it speaks none.
-    tls: Option<Tls>,
+    pub(crate) tls: Option<Tls>,
     /// Each queue that the worker asks on, once, with the space's name in place of `{space}`.
-    queues: BTreeSet<String>,
+    pub(crate) queues: BTreeSet<String>,
 }
 
 /// How a worker speaks TLS to Temporal, verifying its certificate and its name: each file by a path that holds in any folder where the program's own was known.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tls {
     /// The file of certificates against which Temporal's is verified, in place of the machine's own.
-    ca: Option<PathBuf>,
+    pub(crate) ca: Option<PathBuf>,
     /// The file that holds the API key that proves the worker to Temporal.
-    api_key_file: Option<PathBuf>,
+    pub(crate) api_key_file: Option<PathBuf>,
 }
 
 impl Told {
