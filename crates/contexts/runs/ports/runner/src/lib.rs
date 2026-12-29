@@ -3,7 +3,7 @@
 //!
 //! A start is written before it is carried out: with its `started`, in one transaction of the server's store, under either runner (local §2, Temporal runner §2). [`Runner::carry_out`] is what follows the write. The local runner and the Temporal runner each implement it, from `processes`, and the host hands runs' application the local runner.
 //!
-//! A start that is not carried out at once is carried out still. Under the local runner its `started` was recorded with the start, and what is recorded is taken (local §2); under the Temporal runner, the runner's look at its runs carries it out (Temporal runner §2, §8). So the start's caller is answered `started` once the start is written, whatever [`Runner::carry_out`] returns.
+//! A start that is written and not carried out at once is carried out with no call asking again. Under the local runner, a start that the runner was never handed, or did not take, is carried out by the server that starts next, which goes on with each live run of its store, and by nothing sooner (local §6); under the Temporal runner, the runner's look at its runs carries it out (Temporal runner §2, §8). So the start's caller is answered `started` once the start is written, whatever [`Runner::carry_out`] returns.
 //!
 //! [`suite`] is what each runner's tests run, the rehearsal's among them, which implements no [`Runner`]: the cases of the thin workflow and of two waits, run whole through the runner by a [`Driver`] of the runner's own tests, which give the observations of foundations §3 and the commands in their order. This crate's own tests run it over the machine's steps with no runner around them, the rehearsal's tests over the rehearsal, and the local runner's over the local runner, and the Temporal runner's over the Temporal runner. The local runner holds in its own tests what [`suite`] cannot: of its laws (local §8), J1 and J2. The suite holds no clause of R2 with a write lost at each step (record §8) for the runners that the tree holds: the local runner writes a run's record in its step's transaction (local §3), the rehearsal writes none through a store, and the Temporal runner's writes are activities, which can be lost and made again, so its own tests hold R2 for it, in `processes/runner-temporal`, by `each_write_whose_first_try_is_lost_is_made_again`.
 
@@ -27,7 +27,7 @@ pub trait Runner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`]. The start stays written, and it is carried out with no call asking again: under the local runner what is recorded is taken, by this server or by the one that starts next (local §2, §6); under the Temporal runner, by the runner's look at its runs (Temporal runner §8).
+    /// [`Unavailable`]. The start stays written, and it is carried out with no call asking again: under the local runner, by the server that starts next, and by nothing sooner (local §6); under the Temporal runner, by the runner's look at its runs (Temporal runner §8).
     fn carry_out(
         &self,
         space: &Space,

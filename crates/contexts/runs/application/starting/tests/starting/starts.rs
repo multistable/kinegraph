@@ -220,7 +220,7 @@ fn a_start_that_the_machine_refuses_is_refused_at_its_step_and_keeps_nothing() {
     assert_eq!(server.runner.carried(), []);
 }
 
-/// A kept start that the runner does not carry out at once is `started` still, since the runner's own way back carries it out, and the server says so at the level of a warning, with the run's id and its space (local §2, Temporal runner §8).
+/// A kept start that the runner does not carry out at once is `started` all the same, since the start is kept, and the server says so at the level of a warning, with the run's id and its space (local §6, Temporal runner §8).
 ///
 /// Scenario: in `shop`, the runner answers that it did not reach what it carries runs on, and `orders` is started.
 ///
