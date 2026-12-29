@@ -13,9 +13,9 @@ use postgres::{Database, Encryption, Fault, Pool, Roots, Unverified};
 
 use crate::answer::Answer;
 use crate::answers::{answered, answers};
-use crate::made::{key, numbered, orders, part, shop, start, write};
+use crate::made::{as_started, key, numbered, orders, part, shop, start, write};
 use crate::place::{both, database, plain, run, said_to};
-use crate::store::{as_started, passed_over, planted, run_of, store, texts};
+use crate::store::{passed_over, planted, run_of, store, texts};
 use crate::waiting::{standing, waited_on};
 
 /// Each call that has no connection within the pool's wait answers that it is unavailable.

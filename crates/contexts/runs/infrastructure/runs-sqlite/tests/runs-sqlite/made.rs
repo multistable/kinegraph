@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests keep: a start in the space `shop`, with a key or none, and the writes and parts of its record. It names no type of the adapter's, so the store's module's own tests read it too, by its path.
+//! What the tests of runs' adapters keep: a start in the space `shop`, with a key or none, the record that it alone keeps, and the writes and parts of its record. It names no type of an adapter's, so the store's module's own tests take it too, and so do the tests of the adapter over Postgres, `kinegraph-runs-postgres`, each by its path.
 
 use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::{Digest, Name, WorkflowName};
-use kept_runs::KeptStart;
+use kept_runs::{KeptParts, KeptStart};
 use runs::record::{PartKind, PartText, RecordWrite};
 use runs::{RunId, StartKey, Started};
 use serde_json::json;
@@ -45,6 +45,14 @@ pub(crate) fn start(run: &str, key: Option<&str>) -> KeptStart {
         },
         at: "2026-12-23T12:00:00Z".parse().unwrap(),
         record: write(1, vec![part("run", "", "", 1)]),
+    }
+}
+
+/// Returns the record of a run as its start alone keeps it.
+pub(crate) fn as_started() -> KeptParts {
+    KeptParts {
+        number: numbered(1),
+        parts: vec![part("run", "", "", 1)],
     }
 }
 

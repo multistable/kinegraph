@@ -3,12 +3,10 @@
 
 use std::sync::Arc;
 
-use kept_runs::KeptParts;
 use kinegraph_runs_postgres::{Tables, make_runner_table, make_tables};
 use postgres::{Pool, Row, Schema};
 use runs::{RunId, hashed};
 
-use crate::made::{numbered, part};
 use crate::place::{Place, moving, plain, said_to};
 
 /// Returns runs' two moves for a store in `schema`, in their order.
@@ -67,14 +65,6 @@ pub(crate) async fn texts(place: &Place, pool: &Pool, text: &str) -> Vec<String>
 /// Returns the run `id`.
 pub(crate) fn run_of(id: &str) -> RunId {
     RunId(id.to_owned())
-}
-
-/// Returns the record of a run as its start alone keeps it.
-pub(crate) fn as_started() -> KeptParts {
-    KeptParts {
-        number: numbered(1),
-        parts: vec![part("run", "", "", 1)],
-    }
 }
 
 /// Returns a text of `length` digits and letters that no compression shortens past half: the SHA-256 of one number after another, whose digits repeat nothing.

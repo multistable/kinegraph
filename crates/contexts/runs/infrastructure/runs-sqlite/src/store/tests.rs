@@ -16,7 +16,7 @@ use super::{
     Written, first_occurrence, live_runs, named, parts, record_written, run_ended, run_of, start,
 };
 use crate::MAKE_TABLES;
-use made::{key, numbered, part, revision, shop, start as started};
+use made::{as_started, key, numbered, part, revision, shop, start as started};
 
 /// Returns a database in memory with runs' tables, in which the run `a` was started with the key `order-42`.
 fn with_a() -> Connection {
@@ -107,10 +107,7 @@ fn the_record_s_write_of_a_run_that_has_ended_writes_nothing() {
     assert_eq!(answers, [Ok(Written::Ended), Ok(Written::Ended)]);
     assert_eq!(
         parts(&mut connection, &space, &run, None),
-        Ok(Some(KeptParts {
-            number: numbered(1),
-            parts: vec![part("run", "", "", 1)],
-        }))
+        Ok(Some(as_started()))
     );
 }
 

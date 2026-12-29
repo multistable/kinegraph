@@ -9,9 +9,9 @@ use kinegraph_runs_postgres::Tables;
 use postgres::Pool;
 use runs::record::RecordWrite;
 
-use crate::made::{key, numbered, orders, part, shop, start, write};
+use crate::made::{as_started, key, numbered, orders, part, shop, start, write};
 use crate::place::{Place, both, database, process, run};
-use crate::store::{as_started, placed, run_of, store, texts};
+use crate::store::{placed, run_of, store, texts};
 use crate::waiting::{committed, standing, waited_on};
 
 /// Returns how many rows each of runs' tables of the records, the keys and the starts holds, in that order.

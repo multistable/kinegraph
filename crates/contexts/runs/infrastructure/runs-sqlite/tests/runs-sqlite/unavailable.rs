@@ -10,21 +10,13 @@ use kinegraph_runs_sqlite::Tables;
 use runs::RunId;
 
 use crate::files::{connection, database};
-use crate::made::{key, numbered, orders, part, shop, start, write};
+use crate::made::{as_started, key, numbered, orders, part, shop, start, write};
 use crate::shared::{HASTY, PATIENT};
 use crate::whole::stopped_at_each_instruction;
 
 /// Returns the run `a`.
 fn a() -> RunId {
     RunId("a".to_owned())
-}
-
-/// Returns the record of the run `a` as its start alone keeps it.
-fn as_started() -> KeptParts {
-    KeptParts {
-        number: numbered(1),
-        parts: vec![part("run", "", "", 1)],
-    }
 }
 
 /// Each call that SQLite interrupts answers that it is unavailable.

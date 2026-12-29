@@ -9,9 +9,9 @@ use postgres::Pool;
 use runs::record::RecordWrite;
 
 use crate::losing::{Lost, losing};
-use crate::made::{key, numbered, orders, part, shop, start, write};
+use crate::made::{as_started, key, numbered, orders, part, shop, start, write};
 use crate::place::{Place, database, run};
-use crate::store::{as_started, planted, run_of, store, texts};
+use crate::store::{planted, run_of, store, texts};
 
 /// Returns the adapter over the database of `place`, reached through a listener that loses its connection as `lost` says.
 async fn through(place: &Place, lost: Lost) -> Tables {

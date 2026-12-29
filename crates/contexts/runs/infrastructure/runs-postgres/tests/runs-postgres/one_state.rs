@@ -8,9 +8,9 @@ use kept_starts::{KeptStarts, Written};
 use kinegraph_runs_postgres::Tables;
 use postgres::Pool;
 
-use crate::made::{revision, shop, start};
+use crate::made::{as_started, revision, shop, start};
 use crate::place::{Place, both, database, run};
-use crate::store::{as_started, placed, run_of, store};
+use crate::store::{placed, run_of, store};
 use crate::waiting::{committed, standing, waited_on};
 
 /// Returns what `asked` answers where another holds `table` whole, in the schema of `place`, until `asked` waits for it, and then commits `writes`.
