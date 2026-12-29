@@ -224,7 +224,7 @@ A leaf, under `leaf`:
 | `server` | whether the leaf asks a server (§6) |
 | `stays` | whether the leaf stays (§1) |
 | `events` | of a leaf that stays: the names of the events that it writes (§1) |
-| `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its `answers`, its exit class as `exit`, and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
+| `errors` | the reasons that an invocation of this leaf can meet, each with its `reason` and its exit class as `exit`. The rest of a reason, its `code`, its `answers` and its `fix`, is given where the reason is described by its name (the table above), and by the refusal that carries it (§2). Of a leaf that asks a server, the reasons of its calls are among them |
 
 1. `<path> --help` is answered as `kinegraph describe <path>` is, with `kinegraph describe` as its `command` and the path in its `args` as `name`, and the leaf that it names does not run. `kinegraph --help` is answered as `kinegraph describe` is. The bare program, given no word but `--human` or `--verbose`, lists the first words of the tree, each with one sentence, in the groups of §8 (the listing, below). Positional words that spell the first words of paths, given with `--help`, are answered as the words alone are.
 2. **A leaf whose effect is `destructive` does nothing without `--yes`.** Without it the leaf is refused as `unconfirmed`, and the refusal says what the leaf would do. Its fix says how to confirm, and no next action holds `--yes`. Nothing asks a person to type an answer.

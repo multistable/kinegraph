@@ -303,92 +303,24 @@
     },
     "LeafError": {
       "type": "object",
-      "description": "A reason that an invocation of the leaf can meet.",
+      "description": "A reason that an invocation of the leaf can meet: its name, which `describe` answers with the rest of the reason, and its exit class.",
       "properties": {
         "reason": {
           "type": "string",
           "pattern": "^[a-z]+(_[a-z]+)*$",
           "description": "The reason's fixed name."
         },
-        "code": {
-          "$ref": "#/$defs/Code"
-        },
-        "answers": {
-          "$ref": "#/$defs/Answers"
-        },
         "exit": {
           "type": "integer",
           "minimum": 1,
           "maximum": 7,
           "description": "The exit class that a refusal for the reason ends with (command line §4)."
-        },
-        "fix": {
-          "type": "string",
-          "description": "What to do next, as an instruction, the same each time for the reason."
         }
       },
       "required": [
         "reason",
-        "code",
-        "answers",
-        "exit",
-        "fix"
+        "exit"
       ]
-    },
-    "Code": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "generic",
-          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails."
-        },
-        {
-          "type": "string",
-          "const": "usage",
-          "description": "The invocation, or a variable that the program reads, is not in a form that the leaf takes."
-        },
-        {
-          "type": "string",
-          "const": "not_found",
-          "description": "What the leaf was asked about is not there."
-        },
-        {
-          "type": "string",
-          "const": "refused",
-          "description": "What was asked may not be done as things stand."
-        },
-        {
-          "type": "string",
-          "const": "unauthenticated",
-          "description": "The server wants a credential, or a good one."
-        },
-        {
-          "type": "string",
-          "const": "invalid_input",
-          "description": "A file or a value that the leaf was given is not what the leaf takes."
-        },
-        {
-          "type": "string",
-          "const": "transient",
-          "description": "The leaf could not finish, and the same invocation may succeed later."
-        }
-      ],
-      "description": "Which of seven kinds a refusal is, written as the `code` of the line's `error`."
-    },
-    "Answers": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "caller",
-          "description": "The one that gave the request or the invocation can clear it, by changing it or by giving it again later."
-        },
-        {
-          "type": "string",
-          "const": "server",
-          "description": "Nothing that the caller changes will clear it: whoever runs the server must change a role, a setting, the store or a build."
-        }
-      ],
-      "description": "Who can clear a refusal for a reason."
     },
     "Described": {
       "description": "What `describe` gives, in the three answers of command line §7: the program; one leaf, with the senses of its words beside it where they are also a name of another kind; or the senses of a name that is no leaf's path. The answers are told apart by which of `program`, `leaf` and `senses` they hold, and each refuses the members that tell the others apart, a leaf's `senses` being its own; what each holds beside them is read past, as a reader reads past a member that it does not know (versions §2, command line §3). An answer that holds none of the three is one that a later build gives.",
@@ -717,6 +649,21 @@
       ],
       "description": "Which of six kinds a reason is, written as a problem's `code`."
     },
+    "Answers": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "caller",
+          "description": "The one that gave the request or the invocation can clear it, by changing it or by giving it again later."
+        },
+        {
+          "type": "string",
+          "const": "server",
+          "description": "Nothing that the caller changes will clear it: whoever runs the server must change a role, a setting, the store or a build."
+        }
+      ],
+      "description": "Who can clear a refusal for a reason."
+    },
     "ProgramReasonItem": {
       "type": "object",
       "properties": {
@@ -759,6 +706,46 @@
         "fix"
       ],
       "description": "A reason of the program's own, with what a refusal of it says each time: the members of what `GET /v1/reasons/{reason}` answers of a reason of the API's, but `status`, which no refusal of the program's own has and which tells it apart from a reason of the API's."
+    },
+    "Code": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "generic",
+          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails."
+        },
+        {
+          "type": "string",
+          "const": "usage",
+          "description": "The invocation, or a variable that the program reads, is not in a form that the leaf takes."
+        },
+        {
+          "type": "string",
+          "const": "not_found",
+          "description": "What the leaf was asked about is not there."
+        },
+        {
+          "type": "string",
+          "const": "refused",
+          "description": "What was asked may not be done as things stand."
+        },
+        {
+          "type": "string",
+          "const": "unauthenticated",
+          "description": "The server wants a credential, or a good one."
+        },
+        {
+          "type": "string",
+          "const": "invalid_input",
+          "description": "A file or a value that the leaf was given is not what the leaf takes."
+        },
+        {
+          "type": "string",
+          "const": "transient",
+          "description": "The leaf could not finish, and the same invocation may succeed later."
+        }
+      ],
+      "description": "Which of seven kinds a refusal is, written as the `code` of the line's `error`."
     },
     "RuleItem": {
       "type": "object",
