@@ -50,7 +50,7 @@ fn a_read_transaction_writes_nothing() {
     );
 }
 
-/// A read sees one state of the database throughout, whatever another connection commits meanwhile.
+/// A read sees the rows of the database in one state throughout, while another connection changes one and commits.
 ///
 /// Scenario: a table holds one row, 1; a read sends a statement that reads the row; another connection changes the row to 2 and commits; the same read sends the statement again; and a read begun after reads the row.
 ///
