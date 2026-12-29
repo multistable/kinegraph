@@ -7,6 +7,8 @@
 //!
 //! A deployment is kept whole, as deployments §5 says: its number, who made it and when, whether it pruned, its labels, its evidence, its changes, and the revisions that it made live; the workflows that it retired have no live revision after it, and their revisions stay kept. [`KeptDeployments::deployment`] reads it back by its number, as it was kept, evidence as the value that it was given. A deployment kept by a build before this one was kept with its number and what it made live alone, so it has no record of who made it: [`KeptDeployments::deployment`] gives none for its number, as for a number that names no deployment, since a release before the first promises nothing of what an earlier one kept (versions, its opening). And such a build, side by side with this one over one store, lists the live workflows alone, a retired one not among them.
 //!
+//! What two adapters say alike of the port's types, this crate says once for both: a digest read from its text, [`digest_of`]; the lists of what differs in a workflow, each by its name, [`listed`]; and a [`NotKept`] made from the [`NotRead`] of what a keep reads.
+//!
 //! Each adapter passes [`suite`], which it is handed empty. Four things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`], since only it can plant in its store what it cannot read; that a deployment whose keep it answers [`NotKept::Unavailable`] is kept whole or not at all, since only it can make its store fail a keep part of the way through; and, against its store with two connections, that of two keeps at once over one `after`, one is kept, since [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod suite;
@@ -18,7 +20,7 @@ use std::num::{NonZeroU8, NonZeroU32};
 use access::Space;
 use deployments::Kept;
 use graphs::{Digest, Instant, WorkflowName};
-use releases::{Change, Labels, Workflow};
+use releases::{Change, Differs, Labels, Workflow};
 use serde_json::{Map, Value};
 
 pub use suite::{Broken, Clause, suite};
@@ -119,4 +121,42 @@ pub enum NotKept {
     Unavailable,
     /// What keeps the deployments answered, and what it holds, of what the keep reads, cannot be read back as it was kept, as [`NotRead::Unreadable`] says of a read.
     Unreadable,
+}
+
+/// Why a deployment is not kept, where what the keep reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotKept {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// Returns the digest that `text`, as a store keeps one, writes.
+///
+/// # Errors
+///
+/// [`NotRead::Unreadable`] where it is not written as deployments §1 writes one.
+pub fn digest_of(text: &str) -> Result<Digest, NotRead> {
+    text.parse().map_err(|_| NotRead::Unreadable)
+}
+
+/// Returns the three lists of what differs, each by the name under which a store keeps it, as texts.
+#[must_use]
+pub fn listed(differs: &Differs) -> [(&'static str, Vec<&str>); 3] {
+    [
+        (
+            "nodes",
+            differs.nodes.iter().map(|name| name.0.as_str()).collect(),
+        ),
+        (
+            "fields",
+            differs.fields.iter().map(String::as_str).collect(),
+        ),
+        (
+            "kinds",
+            differs.kinds.iter().map(|kind| kind.0.as_str()).collect(),
+        ),
+    ]
 }

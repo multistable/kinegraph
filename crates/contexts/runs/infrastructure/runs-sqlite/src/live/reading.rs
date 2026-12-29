@@ -6,17 +6,16 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::{KindAndVersion, KindName, KindVersion};
+use kept_live_runs::instants::{compared, instant_of};
 use kept_live_runs::{
     FirstLimit, KeptAttempt, KeptLimit, KeptTimer, Limits, LiveRun, Occurrences, ReadyAttempt,
-    ReadyAttempts, Recorded, Timers,
+    ReadyAttempts, Recorded, Timers, limit_of,
 };
-use kept_runs::NotRead;
+use kept_runs::{NotRead, counted};
 use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, TimerKey};
 use serde_json::Value;
 use sqlite::{Connection, OptionalExtension, Transaction, params, read};
 
-use super::instants::{compared, instant_of};
-use super::limits::limit_of;
 use super::writing::progress;
 use crate::store::{self, failed};
 
@@ -83,7 +82,7 @@ pub(super) fn occurrences(
     for row in rows {
         let (number, at, occurrence) = row.map_err(|error| failed(&error))?;
         recorded.push(Recorded {
-            number: store::counted(number)?,
+            number: counted(number)?,
             at: at.parse().map_err(|_| NotRead::Unreadable)?,
             occurrence: nesting::read_json::<Occurrence>(occurrence.as_bytes())
                 .map_err(|_| NotRead::Unreadable)?,

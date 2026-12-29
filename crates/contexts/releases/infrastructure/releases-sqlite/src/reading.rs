@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use access::Space;
 use deployments::Kept;
 use graphs::{Digest, Instant, KindAndVersion, Name, WorkflowName};
-use kept_deployments::{LiveKept, NotRead};
+use kept_deployments::{LiveKept, NotRead, digest_of};
 use releases::{Change, Deployment, Differs, Labels, Workflow};
 use serde_json::{Map, Value};
 use sqlite::{Connection, Error, OptionalExtension, Transaction, params, read, unreadable};
@@ -379,9 +379,4 @@ fn revision(
         document,
         manifests,
     }))
-}
-
-/// Returns the digest that `text` writes, or [`NotRead::Unreadable`] where it is not written as deployments §1 writes one.
-fn digest_of(text: &str) -> Result<Digest, NotRead> {
-    text.parse().map_err(|_| NotRead::Unreadable)
 }

@@ -7,7 +7,7 @@ use std::num::{NonZeroU8, NonZeroU32};
 use access::Space;
 use deployments::Kept;
 use graphs::{Digest, WorkflowName};
-use kept_deployments::{LiveKept, NotRead};
+use kept_deployments::{LiveKept, NotRead, digest_of};
 use postgres::{Pool, Row};
 use releases::Workflow;
 
@@ -228,9 +228,4 @@ pub(crate) fn in_places(placed: Vec<(i64, String)>) -> Result<Vec<String>, NotRe
 /// Returns the workflow's name that `text` writes, or [`NotRead::Unreadable`] where it is not written as one is.
 pub(crate) fn workflow_of(text: &str) -> Result<WorkflowName, NotRead> {
     WorkflowName::written(text).ok_or(NotRead::Unreadable)
-}
-
-/// Returns the digest that `text` writes, or [`NotRead::Unreadable`] where it is not written as deployments §1 writes one.
-pub(crate) fn digest_of(text: &str) -> Result<Digest, NotRead> {
-    text.parse().map_err(|_| NotRead::Unreadable)
 }

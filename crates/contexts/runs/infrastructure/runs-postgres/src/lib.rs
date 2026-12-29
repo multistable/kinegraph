@@ -81,12 +81,11 @@ use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kept_starts::{KeptStarts, Pending, Written};
 use postgres::{Connection, Fault, Pool, Schema};
 use runs::record::RecordWrite;
-use runs::{RunId, ServerRunner, StartKey};
+use runs::{RunId, ServerRunner, StartKey, Whose};
 
 use crate::moves::Names;
 
 pub use crate::moves::{make_runner_table, make_tables};
-pub use crate::runner::Whose;
 
 /// runs' tables in one schema of a Postgres database, through a pool of its connections: the adapter of [`KeptRuns`] and of [`KeptStarts`], and the writing of the store's runner.
 pub struct Tables {

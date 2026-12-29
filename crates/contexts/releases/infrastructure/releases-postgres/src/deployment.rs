@@ -6,14 +6,14 @@ use std::num::NonZeroU32;
 
 use access::Space;
 use graphs::{KindAndVersion, Name};
-use kept_deployments::NotRead;
+use kept_deployments::{NotRead, digest_of};
 use postgres::{Pool, Row};
 use releases::{Change, Deployment, Differs, Labels};
 use serde_json::Map;
 
 use crate::asked::{Asked, Value};
 use crate::moves::Names;
-use crate::reading::{digest_of, in_places, read, workflow_of};
+use crate::reading::{in_places, read, workflow_of};
 use crate::unserved::held;
 
 /// Returns the deployment numbered `number` in `space`, or none where none of that number was kept with a record of who made it.

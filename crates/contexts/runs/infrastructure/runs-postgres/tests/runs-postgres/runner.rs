@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use kept_runs::KeptRuns;
-use kinegraph_runs_postgres::{Tables, Whose, runner_read};
+use kinegraph_runs_postgres::{Tables, runner_read};
 use postgres::{Fault, Pool};
-use runs::ServerRunner;
+use runs::{ServerRunner, Whose};
 
 use crate::made::{shop, start, write};
 use crate::place::{Place, both, database, moving, run};

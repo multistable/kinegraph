@@ -4,13 +4,13 @@
 use std::num::NonZeroU64;
 
 use access::Space;
-use kept_runs::{Keep, KeptStart, NotKept, NotRead};
+use kept_runs::{Keep, KeptStart, NotKept, NotRead, whole};
 use runs::record::{PartText, RecordWrite};
 use runs::{Occurrence, RunId};
 use sqlite::{Connection, Transaction, params};
 
 use super::reading::{held, named};
-use super::{failed, not_kept, run_ended};
+use super::{failed, run_ended};
 
 /// Keeps `start` in `space`, all of it or none of it, or answers the run that its key names.
 ///
@@ -20,7 +20,7 @@ pub(crate) fn start(
     space: &Space,
     start: &KeptStart,
 ) -> Result<Keep, NotKept> {
-    kept(connection, space, start).map_err(not_kept)
+    kept(connection, space, start).map_err(NotKept::from)
 }
 
 /// Writes `write` of the record of `run` in `space`, all of it or none of it, by the ordered write.
@@ -30,7 +30,7 @@ pub(crate) fn write(
     run: &RunId,
     write: &RecordWrite,
 ) -> Result<(), NotKept> {
-    written(connection, space, run, write).unwrap_or_else(|not_read| Err(not_kept(not_read)))
+    written(connection, space, run, write).unwrap_or_else(|not_read| Err(not_read.into()))
 }
 
 /// Keeps `start` in `space`, or answers the run that its key names, or [`NotRead`] where what the start reads cannot be read back as it was kept, or SQLite fails the start otherwise; a transaction that is not committed rolls back as it is dropped.
@@ -174,9 +174,4 @@ pub(super) fn numbered(
         )
         .map_err(|error| failed(&error))?;
     Ok(())
-}
-
-/// Returns `number` as SQLite keeps a whole number, or [`NotRead::Unavailable`] where it is past 2⁶³ − 1, which SQLite's whole numbers do not reach.
-pub(crate) fn whole(number: NonZeroU64) -> Result<i64, NotRead> {
-    i64::try_from(number.get()).map_err(|_| NotRead::Unavailable)
 }

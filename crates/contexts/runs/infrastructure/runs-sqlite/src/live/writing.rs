@@ -4,16 +4,15 @@
 use std::num::NonZeroU64;
 
 use access::Space;
+use kept_live_runs::instants::compared;
 use kept_live_runs::{
     FirstLimit, HandOut, NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped, StepWrite,
     Write,
 };
-use kept_runs::NotRead;
+use kept_runs::{NotRead, counted, whole};
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
 use sqlite::{Connection, OptionalExtension, Transaction, params, write};
 
-use super::instants::compared;
-use super::limits::word;
 use super::reading::{attempt_of, first_limit};
 use crate::store::{self, Written, failed};
 
@@ -78,12 +77,7 @@ pub(super) fn stepped(
         .execute(
             "INSERT INTO runs_progress (space, run, taken, given) VALUES (?1, ?2, ?3, ?4) \
              ON CONFLICT (space, run) DO UPDATE SET taken = excluded.taken",
-            params![
-                space.as_str(),
-                run.0,
-                store::whole(next)?,
-                store::whole(given)?
-            ],
+            params![space.as_str(), run.0, whole(next)?, whole(given)?],
         )
         .map_err(|error| failed(&error))?;
     if write.ends {
@@ -213,7 +207,7 @@ pub(super) fn handed(
                 space.as_str(),
                 key.0,
                 hand_out.at().to_string(),
-                word(first.limit),
+                first.limit.word(),
                 compared(first.at)
             ],
         )
@@ -273,7 +267,7 @@ pub(super) fn beaten(
             params![
                 space.as_str(),
                 key.0,
-                word(beaten.limit),
+                beaten.limit.word(),
                 compared(beaten.at)
             ],
         )
@@ -328,7 +322,7 @@ fn opened(
                 attempt.kind.0,
                 attempt.version.0,
                 compared(attempt.not_before),
-                word(waits.limit),
+                waits.limit.word(),
                 compared(waits.at),
                 text
             ],
@@ -352,20 +346,14 @@ fn recorded(
         .execute(
             "INSERT INTO runs_occurrences (space, run, number, at, occurrence) \
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![
-                space.as_str(),
-                run.0,
-                store::whole(number)?,
-                now.to_string(),
-                text
-            ],
+            params![space.as_str(), run.0, whole(number)?, now.to_string(), text],
         )
         .map_err(|error| failed(&error))?;
     writing
         .execute(
             "INSERT INTO runs_progress (space, run, taken, given) VALUES (?1, ?2, 0, ?3) \
              ON CONFLICT (space, run) DO UPDATE SET given = excluded.given",
-            params![space.as_str(), run.0, store::whole(number)?],
+            params![space.as_str(), run.0, whole(number)?],
         )
         .map_err(|error| failed(&error))?;
     Ok(number)
@@ -389,7 +377,7 @@ pub(super) fn progress(
         return Ok((0, NonZeroU64::MIN));
     };
     let taken = u64::try_from(taken).map_err(|_| NotRead::Unreadable)?;
-    let given = store::counted(given)?;
+    let given = counted(given)?;
     if taken > given.get() {
         return Err(NotRead::Unreadable);
     }

@@ -6,8 +6,8 @@ use std::num::NonZeroU32;
 use access::Space;
 use deployments::Kept;
 use graphs::WorkflowName;
-use kept_deployments::{Deployment, NotKept, NotRead};
-use releases::{Change, Differs};
+use kept_deployments::{Deployment, NotKept, NotRead, listed};
+use releases::Change;
 use sqlite::{Connection, Transaction, params, write};
 
 use crate::reading::{failed, last};
@@ -20,15 +20,7 @@ pub(crate) fn keep(
     space: &Space,
     deployment: &Deployment,
 ) -> Result<NonZeroU32, NotKept> {
-    kept(connection, space, deployment).unwrap_or_else(|not_read| Err(not_kept(not_read)))
-}
-
-/// Returns what a keep answers where the store did not serve it, or what it reads was not read, as `not_read` says.
-pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
-    match not_read {
-        NotRead::Unavailable => NotKept::Unavailable,
-        NotRead::Unreadable => NotKept::Unreadable,
-    }
+    kept(connection, space, deployment).unwrap_or_else(|not_read| Err(not_read.into()))
 }
 
 /// Keeps `deployment` in `space`, or returns [`NotKept::Moved`], or [`NotRead`] where what the keep reads cannot be read back as it was kept, or SQLite fails the keep otherwise; a transaction that is not committed rolls back as it is dropped.
@@ -210,24 +202,6 @@ fn changed(
         }
     }
     Ok(())
-}
-
-/// Returns the three lists of what differs, each by its name, as texts.
-fn listed(differs: &Differs) -> [(&'static str, Vec<&str>); 3] {
-    [
-        (
-            "nodes",
-            differs.nodes.iter().map(|name| name.0.as_str()).collect(),
-        ),
-        (
-            "fields",
-            differs.fields.iter().map(String::as_str).collect(),
-        ),
-        (
-            "kinds",
-            differs.kinds.iter().map(|kind| kind.0.as_str()).collect(),
-        ),
-    ]
 }
 
 /// Takes the live revision of `workflow` in `space` away, where it has one; its revisions stay kept.

@@ -5,7 +5,7 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::WorkflowName;
-use kept_runs::{KeptParts, NotRead};
+use kept_runs::{KeptParts, NotRead, counted};
 use kept_starts::{Pending, Written};
 use runs::record::{PartKind, PartText};
 use runs::{Occurrence, RunId, StartKey};
@@ -181,13 +181,6 @@ pub(crate) const fn ended_of(ended: i64) -> Result<bool, NotRead> {
         1 => Ok(true),
         i64::MIN..=-1 | 2..=i64::MAX => Err(NotRead::Unreadable),
     }
-}
-
-/// Returns the number that `number` writes, a record's, a part's `changed`, an occurrence's or the last given, or [`NotRead::Unreadable`] where it is below 1, as none is written.
-pub(crate) fn counted(number: i64) -> Result<NonZeroU64, NotRead> {
-    (u64::try_from(number).ok())
-        .and_then(NonZeroU64::new)
-        .ok_or(NotRead::Unreadable)
 }
 
 /// Returns whether `runs_records` is there and holds a row, a run ended or not: two statements, one where the table is not there, as in a store that runs' move has not reached.

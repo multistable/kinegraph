@@ -5,14 +5,14 @@ use std::num::NonZeroU32;
 
 use access::Space;
 use deployments::Kept;
-use kept_deployments::{Deployment, NotKept, NotRead};
+use kept_deployments::{Deployment, NotKept, NotRead, listed};
 use postgres::{Fault, Pool, Transaction};
-use releases::{Change, Differs};
+use releases::Change;
 
 use crate::asked::{Asked, Value, parameters, statements};
 use crate::moves::Names;
 use crate::reading::{greatest, last};
-use crate::unserved::{not_kept, unserved};
+use crate::unserved::unserved;
 
 /// Keeps `deployment` in `space`, all of it or none of it, and returns its number.
 ///
@@ -23,11 +23,11 @@ pub(crate) async fn keep(
     space: &Space,
     deployment: &Deployment,
 ) -> Result<NonZeroU32, NotKept> {
-    let failed = |fault: Fault| not_kept(unserved(&fault));
+    let failed = |fault: Fault| NotKept::from(unserved(&fault));
     let writing = pool.take().await.map_err(failed)?.write();
     let (writing, taken) = (take(writing, names, space, deployment.after).await).map_err(failed)?;
     let written = taken.and_then(|number| {
-        let asked = rest(names, space, number, deployment).map_err(not_kept)?;
+        let asked = rest(names, space, number, deployment).map_err(NotKept::from)?;
         Ok((number, asked))
     });
     match written {
@@ -71,7 +71,7 @@ async fn take(
     let stands = last(&answers.next().unwrap_or_default());
     let written = answers.next().unwrap_or_default();
     let taken = match (stands, next) {
-        (Err(not_read), _) => Err(not_kept(not_read)),
+        (Err(not_read), _) => Err(not_read.into()),
         (Ok(last), _) if last != after => Err(NotKept::Moved),
         (Ok(_), None) => Err(NotKept::Unavailable),
         (Ok(_), Some(_)) if written.is_empty() => Err(NotKept::Moved),
@@ -296,23 +296,5 @@ fn changed<'d>(names: &Names, key: Key<'d>, changes: &'d [Change]) -> [Asked<'d>
             ),
             values: vec![Value::text(key.space), Value::Texts(retired)],
         },
-    ]
-}
-
-/// Returns the three lists of what differs, each by its name, as texts.
-fn listed(differs: &Differs) -> [(&'static str, Vec<&str>); 3] {
-    [
-        (
-            "nodes",
-            differs.nodes.iter().map(|name| name.0.as_str()).collect(),
-        ),
-        (
-            "fields",
-            differs.fields.iter().map(String::as_str).collect(),
-        ),
-        (
-            "kinds",
-            differs.kinds.iter().map(|kind| kind.0.as_str()).collect(),
-        ),
     ]
 }

@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The runner's module: every statement of `runs_runner`, the table of the store's runner, and no other table's. A store is one runner's (local §1, temporal §1): the first server that serves it writes its runner there, and the row, once written, is never changed. A store that keeps a run and names no runner was the local runner's, since until the move that makes the table only the local runner served a store, and a build before that move serves a store at the next version as it stands and writes runs into it with no runner's row (versions §3).
 
-use runs::ServerRunner;
+use runs::{ServerRunner, Whose};
 use sqlite::{Connection, Error, Fault, OptionalExtension, Transaction, fault, read};
 
 use crate::store::keeps_a_run;
-
-/// Whose a store is, as a server whose runner is the one that it names finds it: its own runner's, or another's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Whose {
-    /// The store is the server's own runner's: its runner is written there, by this server or by one before it.
-    This,
-    /// The store is another runner's: the other runner is written there, or a word that this build does not know, which is another runner's too.
-    Other,
-}
 
 /// Writes `runner` as the store's runner where none is written, and returns whose the store then is, as a server whose runner is `runner` finds it: one transaction that takes the write lock at its start, the row's `INSERT … ON CONFLICT DO NOTHING`, the row's reading, and the commit, four statements.
 ///

@@ -59,12 +59,9 @@ use graphs::WorkflowName;
 use kept_live_runs::KeptLiveRuns;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kept_starts::{KeptStarts, Pending, Written};
-use runs::ServerRunner;
 use runs::record::RecordWrite;
-use runs::{RunId, StartKey};
+use runs::{RunId, ServerRunner, StartKey, Whose};
 use sqlite::{Connection, Fault};
-
-pub use runner::Whose;
 
 /// runs' move: the text of the statements that make its tables and their indexes, as the crate's head describes them.
 pub const MAKE_TABLES: &str = "
@@ -261,7 +258,7 @@ impl KeptRuns for Tables {
     ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
         ready(match self.connection() {
             Ok(mut connection) => store::start(&mut connection, space, start),
-            Err(not_read) => Err(store::not_kept(not_read)),
+            Err(not_read) => Err(not_read.into()),
         })
     }
 
@@ -285,7 +282,7 @@ impl KeptRuns for Tables {
     ) -> impl Future<Output = Result<(), NotKept>> + Send {
         ready(match self.connection() {
             Ok(mut connection) => store::write(&mut connection, space, run, write),
-            Err(not_read) => Err(store::not_kept(not_read)),
+            Err(not_read) => Err(not_read.into()),
         })
     }
 }

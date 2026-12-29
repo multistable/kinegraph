@@ -223,7 +223,7 @@ impl KeptDeployments for Tables {
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
         ready(match self.connection() {
             Ok(mut connection) => keeping::keep(&mut connection, space, deployment),
-            Err(not_read) => Err(keeping::not_kept(not_read)),
+            Err(not_read) => Err(not_read.into()),
         })
     }
 

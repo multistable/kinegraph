@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with [`Limit::failure`]'s, as [`LimitFailure::made`] makes it. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own.
+//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with [`Limit::failure`]'s, as [`LimitFailure::made`] makes it. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own; it writes which limit it is by [`Limit::word`], one word for each case, which its table admits alone, and reads it back by [`limit_of`].
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -28,6 +28,32 @@ impl Limit {
             Self::Deadline => LimitFailure::TimedOut,
         }
     }
+
+    /// Returns the word that a store writes for this limit.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Wait => "wait",
+            Self::Lost => "lost",
+            Self::Deadline => "deadline",
+        }
+    }
+
+    /// Returns the case after this one, in the order of their declaration, none after the last; so a case added to `Limit` stops the build here as in [`Limit::word`], until [`limit_of`] reads it back too.
+    const fn after(self) -> Option<Self> {
+        match self {
+            Self::Wait => Some(Self::Lost),
+            Self::Lost => Some(Self::Deadline),
+            Self::Deadline => None,
+        }
+    }
+}
+
+/// Returns the limit that `written` writes, or none where it writes none: of the cases of [`Limit`], in turn from the first, the one whose [`Limit::word`] it is.
+#[must_use]
+pub fn limit_of(written: &str) -> Option<Limit> {
+    std::iter::successors(Some(Limit::Wait), |limit| limit.after())
+        .find(|limit| limit.word() == written)
 }
 
 /// The limit that an attempt passes first, and its instant.
