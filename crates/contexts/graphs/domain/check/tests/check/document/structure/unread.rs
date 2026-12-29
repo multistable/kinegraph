@@ -28,7 +28,7 @@ fn what_was_not_read_is_judged_by_nothing() {
     let only = refused(&changed(kind, "/edges/4", Some(later)));
     assert_eq!(only, [found("/nodes/3/kind", Rule::NotChecked, message)]);
     let unread = refused_with("/edges/0/to", Some(json!(7)));
-    let message = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
+    let message = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
     assert_eq!(unread, [found("/edges/0/to", Rule::NotAName, message)]);
     let call = refused_with("/nodes/0/kind", Some(json!("on_call@1")));
     let message = "This build does not check \"on_call@1\".";

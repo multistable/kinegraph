@@ -9,7 +9,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 | Field | What it holds | |
 |---|---|---|
 | `kinegraph` | the version of this format, which is `1` | required |
-| `name` | the workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens | required |
+| `name` | the workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens, 63 characters at most | required |
 | `description` | what the workflow is for | |
 | `input_schema` | the schema of a run's input (§5) | |
 | `nodes` | the nodes, as a list (§2) | required |
@@ -58,7 +58,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 
 | Field | What it holds | |
 |---|---|---|
-| `id` | the node's name in its document: letters, digits, `_` and `-` | required |
+| `id` | the node's name in its document: letters, digits, `_` and `-`, 63 characters at most | required |
 | `kind` | the node's kind and its version | required |
 | `label` | a short name for people, of 120 characters at most | |
 | `description` | what the node is for | |

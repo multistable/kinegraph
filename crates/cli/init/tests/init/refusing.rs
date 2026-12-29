@@ -14,22 +14,24 @@ use crate::aids::{initialized, standing};
 use crate::shared::folder;
 
 /// What a name that `init` does not take is to be.
-const NAME_FORM: &str = "a workflow's name that opens with a letter: groups of lower-case letters and digits, joined by single hyphens, such as `order-refunds`";
+const NAME_FORM: &str = "a workflow's name that opens with a letter: groups of lower-case letters and digits, joined by single hyphens, 63 characters at most, such as `order-refunds`";
 
 /// A name is taken where it is a workflow's name that opens with a letter, and refused as its word is read where it is not, with what it is to be.
 ///
-/// Scenario: the leaf's form judges `refunds`, `order-refunds`, `a1-2b` and `a`, then `Refunds`, `a--b`, `-a`, `a-`, an empty name, `a_b`, `a.b`, `1refunds` and `9`.
+/// Scenario: the leaf's form judges `refunds`, `order-refunds`, `a1-2b`, `a` and a name of 63 letters, then `Refunds`, `a--b`, `-a`, `a-`, an empty name, `a_b`, `a.b`, `1refunds`, `9` and a name of 64 letters; and the leaf's description is read.
 ///
 /// Expected behavior:
-/// - the first four are taken, as they are written;
-/// - each of the others is refused, as a workflow's name that opens with a letter.
+/// - the first five are taken, as they are written;
+/// - each of the others is refused, as a workflow's name that opens with a letter;
+/// - the description states 63 as the most characters of the name.
 #[test]
 fn a_name_is_taken_where_it_is_a_workflows_name_that_opens_with_a_letter() {
-    for name in ["refunds", "order-refunds", "a1-2b", "a"] {
+    let (longest, past) = ("a".repeat(63), "a".repeat(64));
+    for name in ["refunds", "order-refunds", "a1-2b", "a", &longest] {
         assert_eq!(judged("name", name), Ok(json!(name)), "{name}");
     }
     for name in [
-        "Refunds", "a--b", "-a", "a-", "", "a_b", "a.b", "1refunds", "9",
+        "Refunds", "a--b", "-a", "a-", "", "a_b", "a.b", "1refunds", "9", &past,
     ] {
         assert_eq!(
             judged("name", name),
@@ -37,6 +39,11 @@ fn a_name_is_taken_where_it_is_a_workflows_name_that_opens_with_a_letter() {
             "{name}"
         );
     }
+    let described = description().unwrap();
+    assert_eq!(
+        described.leaf().parameters["properties"]["name"]["maxLength"],
+        json!(63)
+    );
 }
 
 /// The two switches together are refused as `invalid_argument` of the second that is given, as the leaf's description states under `not`, and each alone is taken.

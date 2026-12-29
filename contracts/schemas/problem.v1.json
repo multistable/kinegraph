@@ -1267,8 +1267,9 @@
     },
     "WorkflowName": {
       "type": "string",
+      "maxLength": 63,
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens, 63 characters at most (document §1)."
     },
     "KindAndVersion": {
       "type": "string",

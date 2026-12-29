@@ -19,7 +19,7 @@ Where more than one trigger of a workflow takes a start by name, the start says 
 
 A start runs the revision of the workflow that is live at the instant at which the start is taken, and the run keeps it (manifest §5).
 
-**Labels.** A *label* is a name with a text for its value. A start may carry labels, and a principal that has the permission to label a run (access) may add one later. runs keeps a run's labels with its record, and runs are found by them. The machine never reads a label, so none changes what a run does. A label's name is written as a space's name is ([principals](principals.md) §1), and its text is held to a value's bound ([bounds](bounds.md) §1). Nothing else bounds a run's labels (bounds §4).
+**Labels.** A *label* is a name with a text for its value. A start may carry labels, and a principal that has the permission to label a run (access) may add one later. runs keeps a run's labels with its record, and runs are found by them. The machine never reads a label, so none changes what a run does. A label's name is written as a space's name is ([principals](principals.md) §1), and its text holds no U+0000 and is held to a value's bound ([bounds](bounds.md) §1). Nothing else bounds a run's labels (bounds §4).
 
 ## 2. How a start is judged
 
