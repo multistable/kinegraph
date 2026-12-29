@@ -46,7 +46,7 @@ fn hold(cases: &[Case]) {
 
 /// A row of what is live, of a revision or of a space that no deployment writes is answered as unreadable by each call that reads it, access's port among them, and by no other call.
 ///
-/// Scenario: in a schema for each, which kept one deployment, another tool writes, with a table's check or key dropped where it must: a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1, and one of 0 with no other; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and one at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, to keep a deployment over the one kept, and the deployment kept.
+/// Scenario: in a schema for each, which kept one deployment, another tool writes, with a table's check or key dropped where it must: a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number of 2³² + 1, which 32 bits would hold as the 1 that is kept, and one of 0 with no other; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and one at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, to keep a deployment over the one kept, and the deployment kept.
 ///
 /// Expected behavior:
 /// - the digest: what is live, the workflows and the live revision of `orders` are unreadable;
@@ -74,7 +74,7 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
         (
             &[
                 "ALTER TABLE @releases_deployments DROP CONSTRAINT releases_deployments_number_check",
-                "INSERT INTO @releases_deployments VALUES ('shop', 4294967296)",
+                "INSERT INTO @releases_deployments VALUES ('shop', 4294967297)",
             ],
             [Not, Read, Read, Read, Read, Not, Read],
         ),

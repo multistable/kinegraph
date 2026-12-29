@@ -2,7 +2,7 @@
 //! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a deadlock, and each code that says another cause. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
 
 use std::net::TcpListener;
-use std::num::{NonZeroU32, NonZeroUsize};
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,7 +23,7 @@ const NOTHING: LiveKept = LiveKept {
 
 /// Each call that has no connection within the pool's wait answers that it is unavailable.
 ///
-/// Scenario: a store is made; an adapter over a pool of one connection, which waits 50 milliseconds for it, is asked each call of both ports while a transaction holds the connection.
+/// Scenario: an adapter over a pool that waits 50 milliseconds for a connection, and whose port is a listener that never answers one, is asked each call of both ports.
 ///
 /// Expected behavior:
 /// - each answers that it is unavailable.
@@ -32,19 +32,16 @@ fn each_call_that_waits_past_the_pool_s_time_is_unavailable() {
     let Some(mut place) = database("waited") else {
         return;
     };
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    place.host = "127.0.0.1".to_owned();
+    place.port = silent.local_addr().unwrap().port();
+    place.wait = Duration::from_millis(50);
     run(async {
-        store(&place).await;
-        place.connections = NonZeroUsize::MIN;
-        place.wait = Duration::from_millis(50);
-        let pool = Arc::new(Pool::new(&place).unwrap());
-        let held = pool.take().await.unwrap();
+        let tables = Tables::new(Arc::new(Pool::new(&place).unwrap()));
 
-        assert_eq!(
-            answers(&Tables::new(Arc::clone(&pool))).await,
-            [Answer::Unavailable; 7]
-        );
-        drop(held);
+        assert_eq!(answers(&tables).await, [Answer::Unavailable; 7]);
     });
+    drop(silent);
 }
 
 /// Each call that finds no database answers that it is unavailable.

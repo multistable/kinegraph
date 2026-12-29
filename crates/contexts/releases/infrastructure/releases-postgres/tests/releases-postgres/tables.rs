@@ -250,7 +250,7 @@ fn refusals() -> Vec<(&'static str, String)> {
             ("23503", "releases_evidence 'shop', 2, '{}'"),
             ("23514", "releases_changes 'shop', 1, 'audit', 'removed'"),
             ("23503", "releases_changes 'shop', 2, 'orders', 'added'"),
-            ("23503", "releases_changed_to 'shop', 1, 'audit', '$kept'"),
+            ("23503", "releases_changed_to 'shop', 2, 'orders', '$kept'"),
             (
                 "23503",
                 "releases_changed_to 'shop', 1, 'refunds', '$other'",
