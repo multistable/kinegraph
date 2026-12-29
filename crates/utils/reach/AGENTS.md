@@ -13,5 +13,5 @@
 ## Commands
 
 ```sh
-cargo test --package kinegraph-reach  # the forms, the probe and the tries
+cargo test --package kinegraph-reach  # its tests
 ```
