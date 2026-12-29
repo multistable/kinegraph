@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-sdk-temporal"
+description = "What a worker written in Rust needs to serve the Temporal runner: what it is told of Temporal, judged where it starts, how it reaches Temporal, and the jobs that it takes from Temporal's queues, does and gives back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `access` gives a space's name and its form; `exchange` the variable that names a space; `graphs`
+# the form of a namespace of kinds; `reach` the form of a host and a port, the probe of a file and
+# what a path, a boolean and a text are said to be; and `runs` the variables of Temporal's rows,
+# the form of a queue's name and the mark of a space in one.
+[dependencies]
+access.workspace = true
+exchange.workspace = true
+graphs.workspace = true
+reach.workspace = true
+runs.workspace = true

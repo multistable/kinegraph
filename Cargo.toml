@@ -54,6 +54,7 @@ members = [
     "crates/mechanisms/predicate",
     "crates/mechanisms/validator",
     "crates/sdk/sdk",
+    "crates/sdk/sdk-temporal",
     "crates/utils/at-once",
     "crates/utils/exchange",
     "crates/utils/found",
