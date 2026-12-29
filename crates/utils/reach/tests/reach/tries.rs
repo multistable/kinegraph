@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tries to reach Temporal (Temporal runner §1): the waits between them, the API key as its file holds it, and the words of a file that cannot be read.
+//! The tries to reach Temporal (Temporal runner §1): the waits between them, the API key as its file holds it, and the words of a try that failed.
 
 use std::time::Duration;
 
@@ -78,4 +78,29 @@ fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
     let met = read(&path, "the CA's").err().map(|met| met.to_string());
 
     assert_eq!(met.as_deref(), Some("the CA's file cannot be read"));
+}
+
+/// Each failure that a try meets is said in a fixed sentence of its own, whole.
+///
+/// Scenario: what a try met is said of a key's file with no text, of a key that no header may hold, of a Temporal that is not reached, and of a client that Temporal's library did not make.
+///
+/// Expected behavior:
+/// - "the API key's file holds no text";
+/// - "the API key is no text that a request's header may hold";
+/// - "no connection was made";
+/// - "Temporal's library made no client".
+#[test]
+fn each_failure_that_a_try_meets_is_said_in_its_fixed_sentence() {
+    let said =
+        [Met::NoText, Met::NoHeader, Met::NotReached, Met::NotMade].map(|met| met.to_string());
+
+    assert_eq!(
+        said,
+        [
+            "the API key's file holds no text",
+            "the API key is no text that a request's header may hold",
+            "no connection was made",
+            "Temporal's library made no client",
+        ]
+    );
 }
