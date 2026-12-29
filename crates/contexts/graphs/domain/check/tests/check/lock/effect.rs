@@ -458,7 +458,7 @@ fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
         refused,
         [found(&format!("{with}/order_id"), Rule::WrongForm, message)]
     );
-    let message = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
+    let message = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
     let port = refused_with(&format!("{at}/port"), Some(json!("no port")));
     assert_eq!(
         port,

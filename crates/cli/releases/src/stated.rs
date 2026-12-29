@@ -28,7 +28,7 @@ fn revision_form() -> String {
     )
 }
 
-/// Returns the pattern that the description states of a revision: a workflow's name as [`WorkflowName::PATTERN`] states it, an `@`, and its digest, one character or more, which the server judges (deployments §8 item 2).
+/// Returns the pattern that the description states of a revision: a workflow's name as [`WorkflowName::PATTERN`] states it, an `@`, and its digest, one character or more, which the server judges (deployments §8 item 2). A pattern cannot say the most characters of the name, [`WorkflowName::LONGEST`], so the description's words say it, and the reader judges it.
 fn revision_pattern() -> String {
     let name = WorkflowName::PATTERN.trim_end_matches('$');
     format!("{name}@.+$")
@@ -55,7 +55,7 @@ pub(crate) fn properties(evidence: Option<&str>, out: &str) -> Value {
     let object = OBJECT_DESCRIBED;
     let mut properties = json!({
         "folder": {"type": "string", "minLength": 1, "description": "The folder whose documents are checked, whose scenarios are rehearsed, and which is deployed. Given none and no `--revision`, the folder in which the program was started."},
-        "revision": {"type": "array", "items": {"type": "string", "pattern": revision_pattern()}, "description": "A revision of a workflow that the workflow already has, written `<workflow>@<digest>`, stated in place of a document, once for each workflow."},
+        "revision": {"type": "array", "items": {"type": "string", "pattern": revision_pattern()}, "description": format!("A revision of a workflow that the workflow already has, written `<workflow>@<digest>`, whose workflow's name is {} characters at most, stated in place of a document, once for each workflow.", WorkflowName::LONGEST)},
         "prune": {"type": "boolean", "description": "Retire every workflow that is live in the space and that the deployment does not state."},
         "labels": {"type": "string", "description": format!("The deployment's labels, each a text by its name. {object}")},
     });

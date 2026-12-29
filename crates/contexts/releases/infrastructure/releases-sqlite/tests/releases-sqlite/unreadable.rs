@@ -60,7 +60,7 @@ fn answers_after(name: &str, written: &str) -> ([Answer; 7], Gave) {
 
 /// A row that no deployment writes is answered as unreadable by each call that reads it, access's port among them, and by no other call.
 ///
-/// Scenario: on seventeen databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone; the instant of the deployment kept written as no instant is; its `prune` 2; a label whose name principals §1 does not admit; evidence that is a list; its change of `orders` written as a retirement, though it holds a revision; a change of a workflow whose name is not of its form; and a name of what differs at the second place of a list with none at the first. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, to keep a deployment over the one kept, and the deployment kept.
+/// Scenario: on twenty databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form, and of one whose name is 64 letters; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone; the instant of the deployment kept written as no instant is; its `prune` 2; a label whose name principals §1 does not admit, and one whose text holds U+0000; evidence that is a list; its change of `orders` written as a retirement, though it holds a revision; a change of a workflow whose name is not of its form; and a name of what differs at the second place of a list with none at the first, and a node's name of 64 letters there. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, to keep a deployment over the one kept, and the deployment kept.
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8: what is live and the revision are unreadable;
@@ -70,9 +70,9 @@ fn answers_after(name: &str, written: &str) -> ([Answer; 7], Gave) {
 /// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list `orders` with that digest, and the live revision of `orders` is that digest, since they read its name and its digest alone;
 /// - the space's name: the spaces are unreadable;
 /// - the number: what is live and the keep are unreadable;
-/// - the workflow's name: what is live and the workflows are unreadable, and the live revision of `orders`, another workflow, is the digest of its revision kept;
+/// - each workflow's name: what is live and the workflows are unreadable, and the live revision of `orders`, another workflow, is the digest of its revision kept;
 /// - each of the manifests' places: what is live and the revision are unreadable;
-/// - each of the seven rows of the deployment kept: the deployment is unreadable;
+/// - each of the nine rows of the deployment kept: the deployment is unreadable;
 /// - every other call answers, and none panics.
 #[test]
 fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
@@ -89,7 +89,7 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
 }
 
 /// Returns the cases of [`a_row_that_the_adapter_cannot_read_is_answered_as_unreadable`] of what the port read before deployments were kept whole, each by its name, with what another tool writes and what each call then answers.
-fn cases() -> [(&'static str, &'static str, [Answer; 7]); 10] {
+fn cases() -> [(&'static str, &'static str, [Answer; 7]); 11] {
     use Answer::{Answered as Read, Unreadable as Not};
     [
         (
@@ -140,6 +140,12 @@ fn cases() -> [(&'static str, &'static str, [Answer; 7]); 10] {
             [Not, Read, Not, Read, Read, Read, Read],
         ),
         (
+            "long-workflow",
+            "INSERT INTO releases_revisions VALUES ('shop', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'sha256:2222222222222222222222222222222222222222222222222222222222222222', '{}');
+             INSERT INTO releases_live VALUES ('shop', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'sha256:2222222222222222222222222222222222222222222222222222222222222222');",
+            [Not, Read, Not, Read, Read, Read, Read],
+        ),
+        (
             "gap",
             "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 5, '{}');",
             [Not, Not, Read, Read, Read, Read, Read],
@@ -154,7 +160,7 @@ fn cases() -> [(&'static str, &'static str, [Answer; 7]); 10] {
 }
 
 /// Returns the cases of [`a_row_that_the_adapter_cannot_read_is_answered_as_unreadable`] of a deployment kept whole, each by its name, with what another tool writes and what each call then answers: the deployment alone is unreadable.
-fn whole_cases() -> [(&'static str, &'static str, [Answer; 7]); 7] {
+fn whole_cases() -> [(&'static str, &'static str, [Answer; 7]); 9] {
     use Answer::{Answered as Read, Unreadable as Not};
     [
         (
@@ -170,6 +176,11 @@ fn whole_cases() -> [(&'static str, &'static str, [Answer; 7]); 7] {
         (
             "label",
             "INSERT INTO releases_labels VALUES ('shop', 1, 'Not A Name', 'x');",
+            [Read, Read, Read, Read, Read, Read, Not],
+        ),
+        (
+            "label-text",
+            "INSERT INTO releases_labels VALUES ('shop', 1, 'note', 'a' || char(0) || 'b');",
             [Read, Read, Read, Read, Read, Read, Not],
         ),
         (
@@ -191,6 +202,12 @@ fn whole_cases() -> [(&'static str, &'static str, [Answer; 7]); 7] {
             "differs-gap",
             "UPDATE releases_changes SET change = 'changed';
              INSERT INTO releases_differs VALUES ('shop', 1, 'orders', 'nodes', 1, 'refund');",
+            [Read, Read, Read, Read, Read, Read, Not],
+        ),
+        (
+            "long-node",
+            "UPDATE releases_changes SET change = 'changed';
+             INSERT INTO releases_differs VALUES ('shop', 1, 'orders', 'nodes', 0, 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn');",
             [Read, Read, Read, Read, Read, Read, Not],
         ),
     ]

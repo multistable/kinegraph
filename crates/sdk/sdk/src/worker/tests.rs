@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The tests of the worker's loop, the twins of the Python package's `tests/sdk/worker/`, which stand beside the loop since they shorten its pace, which is the library's own; and what they share: the shop's kinds, the jobs that the test server hands out, the calls that it was asked, and the lines that the worker said.
 //!
-//! The test server and what is given beside it are the files of the crate's other tests, `tests/sdk/aids/`, read here too, so that there is one of each. A worker here runs on a runtime of one thread, the test's own, so that the lines that it says are the test's. How a program runs its worker, with its arguments and its signals, is in `tests/sdk/worker.rs`, against the example program.
+//! The test server, what is given beside it and the logger that keeps the lines are the files of the crate's other tests, `tests/sdk/aids/`, read here too, so that there is one of each. A worker here runs on a runtime of one thread, the test's own, so that the lines that it says are the test's. How a program runs its worker, with its arguments and its signals, is in `tests/sdk/worker.rs`, against the example program.
 
 mod alone;
 mod answered;
@@ -29,11 +29,11 @@ mod given;
 )]
 #[path = "../../tests/sdk/aids/replies.rs"]
 mod replies;
+#[path = "../../tests/sdk/aids/said.rs"]
+mod said;
 
 use std::cell::{Cell, RefCell};
 use std::future::pending;
-use std::sync::{Mutex, OnceLock, PoisonError};
-use std::thread::{self, ThreadId};
 use std::time::Duration;
 
 use schemars::JsonSchema;
@@ -242,48 +242,9 @@ pub(super) fn served(
     ran(worker.serve(&told(variables), pending::<()>()))
 }
 
-/// The lines that the worker said, by the thread that said them.
-static SAID: Mutex<Vec<(ThreadId, String)>> = Mutex::new(Vec::new());
-
-/// The logger of the tests, which keeps each line that the library says, and no record of another crate's: a record is the library's where its target is the crate, or a module of it.
-struct Kept;
-
-/// Returns whether a record of `target` is the library's own, by the crate's name as the build gives it.
-fn own(target: &str) -> bool {
-    let crate_name = env!("CARGO_CRATE_NAME");
-    target == crate_name
-        || target
-            .strip_prefix(crate_name)
-            .is_some_and(|rest| rest.starts_with("::"))
-}
-
-impl log::Log for Kept {
-    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
-        own(metadata.target())
-    }
-
-    fn log(&self, record: &log::Record<'_>) {
-        if own(record.target()) {
-            (SAID.lock().unwrap_or_else(PoisonError::into_inner))
-                .push((thread::current().id(), record.args().to_string()));
-        }
-    }
-
-    fn flush(&self) {}
-}
-
 /// Returns the lines that the worker said on the test's thread, after installing the tests' logger where none is.
 pub(super) fn lines() -> Vec<String> {
-    static INSTALLED: OnceLock<()> = OnceLock::new();
-    INSTALLED.get_or_init(|| {
-        log::set_logger(&Kept).unwrap();
-        log::set_max_level(log::LevelFilter::Trace);
-    });
-    let here = thread::current().id();
-    (SAID.lock().unwrap_or_else(PoisonError::into_inner).iter())
-        .filter(|(thread, _)| *thread == here)
-        .map(|(_, line)| line.clone())
-        .collect()
+    (said::said().into_iter()).map(|(_, line)| line).collect()
 }
 
 /// Returns the refusal that a worker ended with.

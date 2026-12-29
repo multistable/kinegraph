@@ -246,7 +246,7 @@ class EffectJob(Model):
     """The kind's version."""
     run: str
     """The run's id."""
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag (machine §4), which a worker writes in its logs as its SHA-256."""

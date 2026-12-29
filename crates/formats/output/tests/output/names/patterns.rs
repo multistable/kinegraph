@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The names of graphs whose form `written` judges, against the pattern that the schema states for each: a judge and its pattern take the same texts.
+//! The names of graphs whose form `written` judges, against the schema that states each, by a pattern and, of a workflow's name, a length: a judge and its schema take the same texts.
 
 use kinegraph_graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, WorkflowName};
 use serde_json::json;

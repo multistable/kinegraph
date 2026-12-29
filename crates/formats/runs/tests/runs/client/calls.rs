@@ -38,7 +38,7 @@ fn a_start_writes_what_its_caller_gives_and_is_read_back() {
 
 /// A `start` is refused where it holds a member that the call does not take, lacks its workflow, or holds a member in another form than its page gives, null among them.
 ///
-/// Scenario: the whole `start` is planted with one fault at a time and read: a member `labels2`; no `workflow`; a workflow `Refunds`; an event that is a list; an event, a key, labels and a trigger each null; an empty key; a label named `Team`; a label whose text is a number; a trigger `by hand`; and the body written as the list of its members.
+/// Scenario: the whole `start` is planted with one fault at a time and read: a member `labels2`; no `workflow`; a workflow `Refunds`, and one of 64 letters; an event that is a list; an event, a key, labels and a trigger each null; an empty key; a label named `Team`; a label whose text is a number, and one whose text holds U+0000; a trigger `by hand`, and one of 64 letters; and the body written as the list of its members.
 ///
 /// Expected behavior:
 /// - each is refused.
@@ -49,6 +49,7 @@ fn a_start_is_refused_where_a_member_is_not_as_its_page_gives_it() {
         ("labels2", Some(json!({}))),
         ("workflow", None),
         ("workflow", Some(json!("Refunds"))),
+        ("workflow", Some(json!("w".repeat(64)))),
         ("event", Some(json!([]))),
         ("event", Some(Value::Null)),
         ("key", Some(Value::Null)),
@@ -57,7 +58,9 @@ fn a_start_is_refused_where_a_member_is_not_as_its_page_gives_it() {
         ("key", Some(json!(""))),
         ("labels", Some(json!({"Team": "billing"}))),
         ("labels", Some(json!({"team": 1}))),
+        ("labels", Some(json!({"team": "a\0b"}))),
         ("trigger", Some(json!("by hand"))),
+        ("trigger", Some(json!("t".repeat(64)))),
     ];
 
     for (member, to) in planted {

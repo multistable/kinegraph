@@ -78,7 +78,7 @@ fn a_node_whose_id_is_refused_is_not_refused_again_where_it_is_read() {
         transform("t t", &json!(1)),
     ];
     let refused = checked(&after_a_start(&nodes, &[edge("start", "a")], None)).unwrap_err();
-    let no_name = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
+    let no_name = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
     assert_eq!(refused, [found("/nodes/2/id", Rule::NotAName, no_name)]);
 }
 

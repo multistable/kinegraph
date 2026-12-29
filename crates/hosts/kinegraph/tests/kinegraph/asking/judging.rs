@@ -112,14 +112,15 @@ fn a_spaces_name_is_judged_by_its_form() {
     );
 }
 
-/// A revision is judged by its form as its word is read, a workflow's name before its first `@`, and the leaf's parameters state the same form: of the words that the case plants, their pattern takes exactly those whose first half `WorkflowName::written` takes, with some text after the `@`.
+/// A revision is judged by its form as its word is read, a workflow's name before its first `@`, and the leaf's parameters state the same form, but for the name's length, which their pattern cannot say and their description does: of the words that the case plants, the pattern takes exactly those whose first half `WorkflowName::written` takes, with some text after the `@`.
 ///
 /// Scenario: with no variable, `releases deploy --revision Refunds@x` is run, which asks no server; then `describe releases deploy`, whose parameters' schema of `revision` is asked of planted words, each alone in a list.
 ///
 /// Expected behavior:
 /// - the first is `invalid_argument` of `--revision`, and exits 2;
 /// - the schema refuses `Refunds@x`;
-/// - of each planted word, the schema takes it exactly where the text before its first `@` is a workflow's name and some text follows it.
+/// - of each planted word, the schema takes it exactly where the text before its first `@` is a workflow's name and some text follows it;
+/// - the description of `revision` says that the name is 63 characters at most.
 #[test]
 fn a_revisions_workflow_is_judged_by_its_form() {
     let at = folder("asking-revision");
@@ -158,6 +159,8 @@ fn a_revisions_workflow_is_judged_by_its_form() {
         });
         assert_eq!(validator.is_valid(&json!([word])), written, "{word}");
     }
+    let said = schema["description"].as_str().unwrap();
+    assert!(said.contains("name is 63 characters at most"), "{said}");
 }
 
 /// A leaf's words are judged in their order, each value by its form as its word is read, and the refusal names the first that does not fit; where every word fits, the first argument that the leaf needs.

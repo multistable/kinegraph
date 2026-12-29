@@ -52,8 +52,9 @@ mod line {
 }
 #[path = "../../../graphs/tests/graphs/name_texts.rs"]
 mod name_texts;
-/// The names of graphs against the patterns that their schemas state.
+/// The names of graphs and the text of a label against the schemas that state them.
 mod names {
+    mod label_texts;
     mod patterns;
 }
 /// How each reader of the formats reads a whole number written with a zero fraction (types §2.6).

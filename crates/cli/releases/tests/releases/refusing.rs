@@ -401,13 +401,14 @@ fn a_plan_that_holds_a_refusal_is_deploy_s_refusal() {
 
 /// A revision is judged by its form as its word is read: a workflow's name before its first `@`, as `WorkflowName::written` reads one, and text after it; and a deployment's number as a whole one, from 1, within 32 bits.
 ///
-/// Scenario: `--revision` is read as `a@sha256:1`, `b-2@x@y`, `@sha256:1`, `a@`, `a`, `Refunds@x`, `a--b@x` and `a b@x`; a deployment's number as `1`, `0`, `4294967296` and `01x`.
+/// Scenario: `--revision` is read as `a@sha256:1`, `b-2@x@y`, `@sha256:1`, `a@`, `a`, `Refunds@x`, `a--b@x` and `a b@x`, and as a workflow's name of 63 letters and of 64, each before `@x`; a deployment's number as `1`, `0`, `4294967296` and `01x`.
 ///
 /// Expected behavior:
-/// - `a@sha256:1` and `b-2@x@y` are their texts, and the other six, of which the last three open with no workflow's name, are refused, saying `a revision, written` and its form, with the form of a workflow's name;
+/// - `a@sha256:1`, `b-2@x@y` and the one of 63 letters are their texts, and the others, of which the last four open with no workflow's name, are refused, saying `a revision, written` and its form, with the form of a workflow's name;
 /// - `1` is the number 1, and the other three are refused, saying a whole number of a deployment, from 1.
 #[test]
 fn a_revision_and_a_number_are_judged_by_their_forms() {
+    let [longest, past] = [63, 64].map(|letters| format!("{}@x", "a".repeat(letters)));
     let revisions = [
         "a@sha256:1",
         "b-2@x@y",
@@ -417,13 +418,15 @@ fn a_revision_and_a_number_are_judged_by_their_forms() {
         "Refunds@x",
         "a--b@x",
         "a b@x",
+        &longest,
+        &past,
     ]
     .map(|value| Leaf::Deploy.judged("revision", value));
     let numbers =
         ["1", "0", "4294967296", "01x"].map(|value| Leaf::Deployment.judged("number", value));
 
     let revision = Err(Expected(
-        "a revision, written `<workflow>@<digest>`, the workflow's name groups of lower-case letters and digits, joined by single hyphens".to_owned(),
+        "a revision, written `<workflow>@<digest>`, the workflow's name groups of lower-case letters and digits, joined by single hyphens, 63 characters at most".to_owned(),
     ));
     assert_eq!(
         revisions,
@@ -435,6 +438,8 @@ fn a_revision_and_a_number_are_judged_by_their_forms() {
             revision.clone(),
             revision.clone(),
             revision.clone(),
+            revision.clone(),
+            Ok(json!(longest)),
             revision
         ]
     );

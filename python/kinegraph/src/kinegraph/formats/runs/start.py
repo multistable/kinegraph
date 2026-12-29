@@ -29,13 +29,22 @@ class StartVerdict(StrEnum):
     """The start's key names a run of the workflow in the space already, and the start made none (starts §3)."""
 
 
+class Started(Model):
+    """What `start` answers: whether the start made a run, and the run's id (starts §4.3)."""
+
+    verdict: StartVerdict | str
+    """Whether the start made a run, or its key names one already."""
+    run: str
+    """The id of the run that the start made, or of the one that its key names."""
+
+
 class Start(Model):
     """The body of `start`: a start by name (starts §1)."""
 
     model_config = ConfigDict(
         extra="forbid",
     )
-    workflow: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    workflow: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
     """The name of the workflow that the start asks for a run of."""
     event: dict[str, JsonValue] | None = None
     """The event that the start carries. Left out, it is an empty object (starts §1)."""
@@ -46,22 +55,13 @@ class Start(Model):
             Annotated[
                 str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+([-_][a-z0-9]+)*$")
             ],
-            str,
+            Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")],
         ]
         | None
     ) = None
     """The labels that the run is to carry (starts §1)."""
-    trigger: Annotated[str | None, Field(pattern="^[A-Za-z0-9_-]+$")] = None
+    trigger: Annotated[str | None, Field(pattern="^[A-Za-z0-9_-]{1,63}$")] = None
     """The id of the trigger that the start comes by, where more than one of the workflow's triggers takes a start by name (starts §1)."""
-
-
-class Started(Model):
-    """What `start` answers: whether the start made a run, and the run's id (starts §4.3)."""
-
-    verdict: StartVerdict | str
-    """Whether the start made a run, or its key names one already."""
-    run: str
-    """The id of the run that the start made, or of the one that its key names."""
 
 
 class StartCall(RootModel[Start | Started]):

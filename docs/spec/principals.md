@@ -42,7 +42,7 @@ A signed credential is checked in this order, and refused at the first check tha
 | 5 | `signature` | the key does not prove it |
 | 6 | `audience` | its `aud` does not hold the identity provider's audience |
 | 7 | `expired`, `early`, `issued` | the server's clock is past its `exp`, short of its `nbf`, or short of its `iat`, each by more than 30 seconds. One with no `exp` fails `expired`, and one with no `iat` fails `issued`. `nbf` is checked where the credential has it |
-| 8 | `claims` | a required claim is missing or has another value, or the claim that names the principal is missing or empty |
+| 8 | `claims` | a required claim is missing or has another value, or the claim that names the principal is missing, is empty or holds U+0000 |
 | 9 | `space` | the claim that holds its space is missing, or is not a space's name (§1) |
 | 10 | `role` | the claim that gives its role is missing, or none of its values gives one |
 

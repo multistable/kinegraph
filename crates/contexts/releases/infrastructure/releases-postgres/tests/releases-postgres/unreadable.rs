@@ -48,7 +48,7 @@ fn hold(cases: &[Case]) {
 
 /// A row of what is live, of a revision or of a space that no deployment writes is answered as unreadable by each call that reads it, access's port among them, and by no other call.
 ///
-/// Scenario: in a schema for each, which kept one deployment, another tool writes, with a table's check or key dropped where it must: a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number of 2³² + 1, which 32 bits would hold as the 1 that is kept, and one of 0 with no other; a live revision of a workflow whose name is not of its form, and one of a workflow named by the empty text; a manifest of the kept revision at a place past the one after its last, and one at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, to keep a deployment over the one kept, and the deployment kept.
+/// Scenario: in a schema for each, which kept one deployment, another tool writes, with a table's check or key dropped where it must: a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number of 2³² + 1, which 32 bits would hold as the 1 that is kept, and one of 0 with no other; a live revision of a workflow whose name is not of its form, one of a workflow named by the empty text, and one of a workflow named by 64 letters; a manifest of the kept revision at a place past the one after its last, and one at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, to keep a deployment over the one kept, and the deployment kept.
 ///
 /// Expected behavior:
 /// - the digest: what is live, the workflows and the live revision of `orders` are unreadable;
@@ -99,6 +99,13 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
             &[
                 "INSERT INTO @releases_revisions SELECT space, '', digest, '{}' FROM @releases_live",
                 "INSERT INTO @releases_live SELECT space, '', digest FROM @releases_live",
+            ],
+            [Not, Read, Not, Read, Read, Read, Read],
+        ),
+        (
+            &[
+                "INSERT INTO @releases_revisions SELECT space, repeat('w', 64), digest, '{}' FROM @releases_live",
+                "INSERT INTO @releases_live SELECT space, repeat('w', 64), digest FROM @releases_live",
             ],
             [Not, Read, Not, Read, Read, Read, Read],
         ),
@@ -161,13 +168,13 @@ fn a_live_revision_of_no_revision_kept_is_listed_as_it_stands() {
 
 /// A row of a deployment kept whole that no deployment writes makes that deployment unreadable, and no other call.
 ///
-/// Scenario: in a schema for each, which kept one deployment, whose one change adds `orders`, another tool writes, with a table's check dropped where it must: its instant as no instant is written; a label whose name principals §1 does not admit; evidence that is a list, and evidence that is no JSON; its change as a retirement, though it holds a revision, and as `removed`; its change with no revision; a change of a workflow whose name is not of its form; its change of `added` with a name of what differs; and, its change written as `changed`, a name at the second place of a list with none at the first, a name in the list `edges`, a node whose name document §2 does not admit, and a kind with no version. Then the adapter is asked what [`answers`] asks.
+/// Scenario: in a schema for each, which kept one deployment, whose one change adds `orders`, another tool writes, with a table's check dropped where it must: its instant as no instant is written; a label whose name principals §1 does not admit; evidence that is a list, and evidence that is no JSON; its change as a retirement, though it holds a revision, and as `removed`; its change with no revision; a change of a workflow whose name is not of its form; its change of `added` with a name of what differs; and, its change written as `changed`, a name at the second place of a list with none at the first, a name in the list `edges`, a node whose name document §2 does not admit, a node whose name is 64 letters, and a kind with no version. Then the adapter is asked what [`answers`] asks.
 ///
 /// Expected behavior:
 /// - each time, the deployment is unreadable, and every other call answers.
 #[test]
 fn a_deployment_that_the_adapter_cannot_read_is_answered_as_unreadable() {
-    let cases: [&[&str]; 13] = [
+    let cases: [&[&str]; 14] = [
         &["UPDATE @releases_made SET made_at = 'not an instant'"],
         &["INSERT INTO @releases_labels VALUES ('shop', 1, 'Not A Name', 'x')"],
         &["INSERT INTO @releases_evidence VALUES ('shop', 1, '[]')"],
@@ -192,6 +199,10 @@ fn a_deployment_that_the_adapter_cannot_read_is_answered_as_unreadable() {
         &[
             "UPDATE @releases_changes SET change = 'changed'",
             "INSERT INTO @releases_differs VALUES ('shop', 1, 'orders', 'nodes', 0, 'shop.pay')",
+        ],
+        &[
+            "UPDATE @releases_changes SET change = 'changed'",
+            "INSERT INTO @releases_differs VALUES ('shop', 1, 'orders', 'nodes', 0, repeat('n', 64))",
         ],
         &[
             "UPDATE @releases_changes SET change = 'changed'",

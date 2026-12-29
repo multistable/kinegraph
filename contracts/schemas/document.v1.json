@@ -58,8 +58,9 @@
   "$defs": {
     "WorkflowName": {
       "type": "string",
+      "maxLength": 63,
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens, 63 characters at most (document §1)."
     },
     "Node": {
       "type": "object",
@@ -129,8 +130,8 @@
     },
     "Name": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]+$",
-      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+      "pattern": "^[A-Za-z0-9_-]{1,63}$",
+      "description": "A name in a document: 1 to 63 of letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
     },
     "KindAndVersion": {
       "type": "string",

@@ -54,6 +54,7 @@ members = [
     "crates/mechanisms/predicate",
     "crates/mechanisms/validator",
     "crates/sdk/sdk",
+    "crates/sdk/sdk-temporal",
     "crates/utils/at-once",
     "crates/utils/exchange",
     "crates/utils/found",
@@ -227,7 +228,8 @@ notify = { version = "9.0.1", default-features = false, features = ["macos_fseve
 ignore = { version = "0.4.35", default-features = false }
 # A signal to a group of programs: `dev`'s, which ends each worker's program with what it started.
 nix = { version = "0.32.0", default-features = false, features = ["signal"] }
-# Temporal's library, which the Temporal runner alone names (`deny.toml`): its worker and
+# Temporal's library, which the Temporal runner and the worker's library for it alone name
+# (`deny.toml`): its worker and
 # what a program and an activity are written with (`temporalio-sdk`), the client that starts a
 # run's program and asks Temporal (`temporalio-client`), a program's own context
 # (`temporalio-workflow`), the macros that declare one (`temporalio-macros`), and what they

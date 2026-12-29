@@ -403,44 +403,44 @@ fn a_transform_s_value_past_the_bound_fails_its_firing_with_emission_violated() 
 
 /// What a switch emits past the bound fails its firing with `emission.violated`: that object, `{"active_ports": …}`, is whole what the engine works out, so it is held whole (bounds §1, types §2.5, errors §3.1).
 ///
-/// Scenario: a start and a switch `c` after it, whose one case's guard holds and whose port's name is 1,048,555 letters, so that what `c` emits is 1,048,576 bytes, with a transform after that port; then the same with a name of 1,048,556 letters.
+/// Scenario: a start and a switch `c` after it, whose mode is `all_matches` and whose cases all hold, with one transform after all their ports: 15,887 ports named by 63 characters, the most, and one by 14, so that what `c` works out is 1,048,577 bytes, one past the bound.
 ///
 /// Expected behavior:
-/// - `c` succeeds and emits at the bound;
-/// - with the longer name it fails with `emission.violated`, whose `details` are the violation of an object larger than the bound, and it emits nothing.
+/// - `c` fails with `emission.violated`, whose `details` are the violation of an object larger than the bound, and it emits nothing.
 #[test]
 fn a_switch_s_emission_past_the_bound_fails_its_firing_with_emission_violated() {
-    let switching = |letters: usize| {
-        let port = "a".repeat(letters);
-        let case = json!({"port": port, "when": {"$expr": "true"}});
-        let written = document(
-            &json!([
-                {"id": "start", "kind": "on_start@1"},
-                {"id": "c", "kind": "switch@1", "with": {"cases": [case]}},
-                {"id": "t", "kind": "transform@1", "with": {"value": 1}}
-            ]),
-            &json!([{"from": "start", "to": "c"}, {"from": "c", "port": port, "to": "t"}]),
-            None,
-        );
-        step(&graph(&written), None, &started("start", json!({})))
-            .unwrap()
-            .state
-    };
-    let emitted = |state: &State| state.tokens.iter().any(|token| token.node.0 == "c");
-    assert_eq!(
-        bytes(&json!({"active_ports": [text(1_048_555)]})),
-        1_048_576
+    let ports: Vec<String> = (0..15_887)
+        .map(|index| format!("{index:05}{}", "a".repeat(58)))
+        .chain(["b".repeat(14)])
+        .collect();
+    assert_eq!(bytes(&json!({"active_ports": ports})), 1_048_577);
+    let mut cases = Vec::new();
+    let mut edges = vec![json!({"from": "start", "to": "c"})];
+    for port in &ports {
+        cases.push(json!({"port": port, "when": {"$expr": "true"}}));
+        edges.push(json!({"from": "c", "port": port, "to": "t"}));
+    }
+    let written = document(
+        &json!([
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "c", "kind": "switch@1", "with": {"cases": cases, "mode": "all_matches"}},
+            {"id": "t", "kind": "transform@1", "join": "any_success", "with": {"value": 1}}
+        ]),
+        &json!(edges),
+        None,
     );
-    assert!(emitted(&switching(1_048_555)));
-    let larger = switching(1_048_556);
+
+    let state = step(&graph(&written), None, &started("start", json!({})))
+        .unwrap()
+        .state;
     assert_eq!(
-        failed_with(&larger, "c"),
+        failed_with(&state, "c"),
         (
             EngineErrorType::EmissionViolated.error_type(),
             Some(past(LARGER, "object").details())
         )
     );
-    assert!(!emitted(&larger));
+    assert!(state.tokens.iter().all(|token| token.node.0 != "c"));
 }
 
 /// An output past the bound cannot be worked out, and the run fails with `run.no_output` at the output, its input within the bound (bounds §1, machine §5.10, errors §3.3).
