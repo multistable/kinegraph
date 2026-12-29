@@ -19,6 +19,7 @@ import pytest
 import temporalio.client
 import temporalio.worker
 from programs import environment, program
+from settings import ADDRESS, HOST_AND_PORT
 from shop import EXAMPLES, INVENTED, ORDER, plain
 from temporalio.common import RawValue
 
@@ -199,15 +200,12 @@ def test_a_worker_told_no_address_is_not_started(monkeypatch: pytest.MonkeyPatch
     - it is refused as `invalid_argument` of `address`.
     """
     monkeypatch.setattr(sys, "argv", ["worker"])
-    monkeypatch.delenv("KINEGRAPH_RUNNER_TEMPORAL_ADDRESS", raising=False)
+    monkeypatch.delenv(ADDRESS, raising=False)
 
     with pytest.raises(NotStarted) as refused:
         Worker([ORDER]).run()
 
-    assert refused.value.details == {
-        "argument": "address",
-        "expected": "a host and a port, as `127.0.0.1:7233`",
-    }
+    assert refused.value.details == {"argument": "address", "expected": HOST_AND_PORT}
 
 
 # How long a stood-in worker of Temporal's runs before it is shut down, in seconds, at most: less
