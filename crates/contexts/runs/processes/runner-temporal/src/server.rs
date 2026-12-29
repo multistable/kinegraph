@@ -212,9 +212,9 @@ where
         };
         let value = read(input).map_err(|_| unread())?;
         let write = write_of(&value).ok_or_else(unread)?;
-        let line = |why: &str| {
+        let line = |made: &str, why: &str| {
             format!(
-                "a write of the record of the run {} of the space {} is not made: {why}",
+                "a write of the record of the run {} of the space {} is {made}: {why}",
                 run.0,
                 space.as_str()
             )
@@ -226,11 +226,14 @@ where
             }
             Err(NotKept::NoRun | NotKept::Ended) => answer(&json!({"kept": false}), &space, &run),
             Err(NotKept::Unavailable) => Err(Failed::Again {
-                line: line("the store did not serve it"),
+                line: line("not known to be made", "the store did not serve it"),
                 failure: failed("unavailable", "the store did not serve the record's write"),
             }),
             Err(NotKept::Unreadable) => Err(once(
-                line("the store cannot read back what it holds of the run"),
+                line(
+                    "not made",
+                    "the store cannot read back what it holds of the run",
+                ),
                 "unreadable",
                 "the store cannot read back what it holds of the run",
             )),
