@@ -5,15 +5,14 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use access::Space;
-use graphs::{KindAndVersion, Name};
-use kept_deployments::{NotRead, digest_of};
+use kept_deployments::{NotRead, digest_of, read_list, workflow_of};
 use postgres::{Pool, Row};
 use releases::{Change, Deployment, Differs, Labels};
 use serde_json::Map;
 
 use crate::asked::{Asked, Value};
 use crate::moves::Names;
-use crate::reading::{in_places, read, workflow_of};
+use crate::reading::{in_places, read};
 use crate::unserved::held;
 
 /// Returns the deployment numbered `number` in `space`, or none where none of that number was kept with a record of who made it.
@@ -138,20 +137,7 @@ fn differs_of(rows: &[Row]) -> Result<BTreeMap<String, Differs>, NotRead> {
     for ((workflow, list), placed) in lists {
         let written = in_places(placed)?;
         let of = differs.entry(workflow.to_owned()).or_insert_with(nothing);
-        match list {
-            "nodes" => {
-                of.nodes = (written.iter())
-                    .map(|name| Name::written(name).ok_or(NotRead::Unreadable))
-                    .collect::<Result<_, _>>()?;
-            }
-            "fields" => of.fields = written,
-            "kinds" => {
-                of.kinds = (written.iter())
-                    .map(|kind| KindAndVersion::written(kind).ok_or(NotRead::Unreadable))
-                    .collect::<Result<_, _>>()?;
-            }
-            _ => return Err(NotRead::Unreadable),
-        }
+        read_list(of, list, written)?;
     }
     Ok(differs)
 }

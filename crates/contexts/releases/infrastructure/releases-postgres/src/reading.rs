@@ -7,7 +7,7 @@ use std::num::{NonZeroU8, NonZeroU32};
 use access::Space;
 use deployments::Kept;
 use graphs::{Digest, WorkflowName};
-use kept_deployments::{LiveKept, NotRead, digest_of};
+use kept_deployments::{LiveKept, NotRead, counted, digest_of, workflow_of};
 use postgres::{Pool, Row};
 use releases::Workflow;
 
@@ -176,19 +176,13 @@ pub(crate) fn greatest<'v>(names: &Names, space: &'v Space) -> Asked<'v> {
     }
 }
 
-/// Returns the number of a space's last deployment, or none where it has none, from the answer of [`greatest`]: held to its range here, whatever the table's own check admits.
+/// Returns the number of a space's last deployment, or none where it has none, from the answer of [`greatest`].
 pub(crate) fn last(rows: &[Row]) -> Result<Option<NonZeroU32>, NotRead> {
     let greatest: Option<i64> = match rows.first() {
         Some(row) => held(row.try_get(0))?,
         None => None,
     };
-    greatest
-        .map(|number| {
-            (u32::try_from(number).ok())
-                .and_then(NonZeroU32::new)
-                .ok_or(NotRead::Unreadable)
-        })
-        .transpose()
+    greatest.map(counted).transpose()
 }
 
 /// Returns the revisions whose workflows, digests and documents' texts are `revisions`, in their order, each with its manifests of `manifests`, whose rows are in the order of their places.
@@ -223,9 +217,4 @@ pub(crate) fn in_places(placed: Vec<(i64, String)>) -> Result<Vec<String>, NotRe
                 .ok_or(NotRead::Unreadable)
         })
         .collect()
-}
-
-/// Returns the workflow's name that `text` writes, or [`NotRead::Unreadable`] where it is not written as one is.
-pub(crate) fn workflow_of(text: &str) -> Result<WorkflowName, NotRead> {
-    WorkflowName::written(text).ok_or(NotRead::Unreadable)
 }
