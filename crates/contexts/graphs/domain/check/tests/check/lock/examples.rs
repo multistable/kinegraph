@@ -234,3 +234,24 @@ fn a_position_left_to_a_node_takes_what_the_example_s_with_states() {
         ]
     );
 }
+
+/// An example's port is a name in a document, which holds 63 characters at most: one past them
+/// is no name, where one at them is a name that the kind does not state.
+///
+/// Scenario: the page's example names a port of 63 letters, and one of 64.
+///
+/// Expected behavior:
+/// - the first is refused at the port, as one that the kind does not state;
+/// - the second is refused at the port, as no name.
+#[test]
+fn an_example_s_port_is_no_name_one_character_past_its_bound() {
+    let port = format!("{EXAMPLE}/port");
+    let named = |letters: usize| refused_with(&port, Some(json!("p".repeat(letters))));
+    let unstated = format!(
+        "An example names a port of the kind's, and the kind states no \"{}\".",
+        "p".repeat(63)
+    );
+    assert_eq!(named(63), [found(&port, Rule::UnknownReference, &unstated)]);
+    let no_name = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
+    assert_eq!(named(64), [found(&port, Rule::NotAName, no_name)]);
+}

@@ -14,10 +14,11 @@ fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|text| (*text).to_owned()).collect()
 }
 
-/// A workflow's name. Admitted: one letter, one digit, one group of both, and three groups. Refused: an empty text; a hyphen alone, at the start, at the end, or two together; a capital; an underscore, a dot or a space; a letter that is not ASCII; and a line feed at its end.
+/// A workflow's name. Admitted: one letter, one digit, one group of both, three groups, and 63 characters, the most, in one group and in two. Refused: an empty text; a hyphen alone, at the start, at the end, or two together; a capital; an underscore, a dot or a space; a letter that is not ASCII; a line feed at its end; and 64 characters, in one group and in two.
 pub(crate) fn workflow_names() -> Texts {
-    let admitted = owned(&["a", "2", "refund2", "refund-by-2"]);
-    let refused = owned(&[
+    let mut admitted = owned(&["a", "2", "refund2", "refund-by-2"]);
+    admitted.extend(["x".repeat(63), format!("{}-y", "x".repeat(61))]);
+    let mut refused = owned(&[
         "",
         "-",
         "-refund",
@@ -30,13 +31,15 @@ pub(crate) fn workflow_names() -> Texts {
         "r\u{e9}fund",
         "refund\n",
     ]);
+    refused.extend(["x".repeat(64), format!("{}-y", "x".repeat(62))]);
     Texts { admitted, refused }
 }
 
-/// A name in a document. Admitted: one letter, one digit, an underscore alone and a hyphen alone; and letters of both cases with digits, `_` and `-`. Refused: an empty text; a dot, a space, an `@`; a letter that is not ASCII; and a line feed at its end.
+/// A name in a document. Admitted: one letter, one digit, an underscore alone and a hyphen alone; letters of both cases with digits, `_` and `-`; and 63 characters, the most. Refused: an empty text; a dot, a space, an `@`; a letter that is not ASCII; a line feed at its end; and 64 characters.
 pub(crate) fn names_in_a_document() -> Texts {
-    let admitted = owned(&["a", "2", "_", "-", "Fetch_order-2"]);
-    let refused = owned(&[
+    let mut admitted = owned(&["a", "2", "_", "-", "Fetch_order-2"]);
+    admitted.push("x".repeat(63));
+    let mut refused = owned(&[
         "",
         "fetch.order",
         "fetch order",
@@ -44,6 +47,7 @@ pub(crate) fn names_in_a_document() -> Texts {
         "f\u{e9}tch",
         "fetch\n",
     ]);
+    refused.push("x".repeat(64));
     Texts { admitted, refused }
 }
 

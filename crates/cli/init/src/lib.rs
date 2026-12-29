@@ -19,6 +19,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use cli_runtime::{Expected, cut_path, dev_of, shell_word};
+use graphs::WorkflowName;
 use output::{
     Asks, Effect, Lasting, Leaf as Fields, LeafDescription, LeafError, NextAction, NotALeaf,
     PROGRAM, ProgramReason, ProgramRefusal, ResultSchema, WrittenProject,
@@ -55,7 +56,7 @@ pub fn description() -> Result<LeafDescription, NotALeaf> {
     let parameters = json!({
         "type": "object",
         "properties": {
-            "name": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "description": "The workflow's name, which names the new folder, the workflow and the files of its document and its scenario; the kind's namespace is the name with each `-` written `_`."},
+            "name": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "maxLength": WorkflowName::LONGEST, "description": "The workflow's name, which names the new folder, the workflow and the files of its document and its scenario; the kind's namespace is the name with each `-` written `_`."},
             "python": {"type": "boolean", "description": "Write the project's kind in Python, as with neither switch."},
             "rust": {"type": "boolean", "description": "Write the project's kind in Rust."},
         },

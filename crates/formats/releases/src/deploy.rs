@@ -26,7 +26,7 @@ pub struct Deploy {
     /// True where the deployment prunes: it retires every workflow that is live in the space and that it does not state (deployments §2). Left out, or false, it prunes none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prune: Option<bool>,
-    /// The deployment's labels, in the form of a run's (deployments §2): a name, written as a space's name is, with a text within a value's bound. Left out, it has none.
+    /// The deployment's labels, in the form of a run's (deployments §2): a name, written as a space's name is, with a text that holds no U+0000 and is within a value's bound. Left out, it has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<Labels>,
     /// The deployment's evidence: one JSON object that whoever deploys attaches for a reader, held to a value's bound (deployments §2). releases reads none of it. Left out, none is given; an empty object is evidence that was given.

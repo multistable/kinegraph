@@ -62,7 +62,8 @@ fn text_of(bytes: usize, written: Written) -> String {
 }
 
 /// What a label's text past a value's bound is said to have expected.
-const WITHIN_THE_BOUND: &str = "text of at most 1048576 bytes, written as JSON with its quotes";
+const WITHIN_THE_BOUND: &str =
+    "text with no U+0000, of at most 1048576 bytes written as JSON with its quotes";
 
 /// Each body that a reader refuses and the schema states, as JSON text: its call, the body, and where it is refused with the kind found there.
 const REFUSED: &[(Of, &str, &str, &str)] = &[
@@ -134,6 +135,24 @@ const REFUSED: &[(Of, &str, &str, &str)] = &[
         r#"{"workflow": "orders", "labels": {"team": 1}}"#,
         "/labels/team",
         "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": {"team": "\u0000a"}}"#,
+        "/labels/team",
+        "string",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": {"team": "a\u0000b"}}"#,
+        "/labels/team",
+        "string",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": {"team": "a\u0000"}}"#,
+        "/labels/team",
+        "string",
     ),
     (
         Of::Start,
@@ -228,7 +247,7 @@ const REFUSED: &[(Of, &str, &str, &str)] = &[
     ),
 ];
 
-/// Holds that `body` of `call` is replied to as `malformed` at `at`, finding `found`, with what `expected` says, or the bound's words where it says nothing.
+/// Holds that `body` of `call` is replied to as `malformed` at `at`, finding `found`, with what `expected` says, or the words of a label's text where it says nothing.
 fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
     let reply = replied(call, body);
     let (reason, details) = reply.problem();
@@ -247,14 +266,14 @@ fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
     );
 }
 
-/// Every body that the formats' reader of `start` or of `read` refuses is refused first, `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a text's length.
+/// Every body that the formats' reader of `start` or of `read` refuses is refused first, `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a label's text.
 ///
-/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, past 64 bits, written whole and as `1e20`, or past 2^53 − 1, the most (types §2.6), as 2^53; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes, in a body that the schema passes and in one whose `workflow` is a number. Each is replied to by a server.
+/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, its text that is no text, and its text with U+0000 at its start, inside it and at its end; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, past 64 bits, written whole and as `1e20`, or past 2^53 − 1, the most (types §2.6), as 2^53; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes, in a body that the schema passes and in one whose `workflow` is a number. Each is replied to by a server.
 ///
 /// Expected behavior:
 /// - the reader refuses each of `REFUSED` and each label's text past the bound;
 /// - each is `malformed`, with status 400, at the place and with the kind found that the list says;
-/// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of the bound;
+/// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of a label's text;
 /// - a body that the schema refuses is refused there before a label's bound is judged: the one whose `workflow` is a number is `malformed` at `/workflow`, in the validator's words, whatever its label holds.
 #[test]
 fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
@@ -309,6 +328,33 @@ fn a_body_at_each_bound_is_read() {
         let reply = replied(Of::Start, &body);
         assert_eq!(reply.status, 200, "{written:?}");
         assert_eq!(reply.json()["verdict"], "started", "{written:?}");
+    }
+}
+
+/// A workflow's name and a trigger's id hold 63 characters at most, and a start that names either past them is `malformed` (document §1, §2; API §4).
+///
+/// Scenario: a server whose space `shop` has `orders` live is asked `start` of a workflow named by 63 letters, and by 64; and of `orders` by a trigger named by 63 letters, and by 64.
+///
+/// Expected behavior:
+/// - the reader reads each of 63, the schema passes it, and it is `start_refused`, since nothing of the name is there;
+/// - the reader refuses each of 64, and it is `malformed` at the name, in the validator's words.
+#[test]
+fn a_start_that_names_past_63_characters_is_malformed() {
+    let by_workflow = |letters: usize| json!({"workflow": "w".repeat(letters)});
+    let by_trigger = |letters: usize| json!({"workflow": "orders", "trigger": "t".repeat(letters)});
+    for body in [by_workflow(63), by_trigger(63)] {
+        assert!(is_read(Of::Start, &body), "{body}");
+        assert_eq!(expected_by_the_schema(Of::Start, &body), None, "{body}");
+        assert_eq!(
+            replied(Of::Start, &body).problem().0,
+            "start_refused",
+            "{body}"
+        );
+    }
+    for (body, at) in [(by_workflow(64), "/workflow"), (by_trigger(64), "/trigger")] {
+        assert!(!is_read(Of::Start, &body), "{body}");
+        assert!(expected_by_the_schema(Of::Start, &body).is_some(), "{body}");
+        malformed_at(Of::Start, &body, at, "string");
     }
 }
 

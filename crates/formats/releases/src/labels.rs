@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Labels: names, each with a text for its value, in the form of a run's labels (starts §1), which a start may carry and runs keeps with the run's record, and which a deployment may carry and releases keeps with it (deployments §2): a run's label is runs' word, and a deployment's label releases', and one type states the form of both. It stands in releases' format, the lower of the two, and runs' format exports it again.
 //!
-//! A label's name is written as a space's name is (principals §1), and its text is held to a value's bound (bounds §1): no more than 1,048,576 bytes, counted as JSON writes the text, with its quotes. Nothing else bounds them, neither how many there are nor a length of their own (bounds §4). A [`LabelName`] and [`Labels`] are each made only within those forms, and read only within them, so a body that holds another is refused, as the server refuses it (`malformed`, API §4). The machine never reads a run's label (starts §1), and releases reads no deployment's (deployments §2).
+//! A label's name is written as a space's name is (principals §1), and its text holds no U+0000 and is held to a value's bound (starts §1, bounds §1): no more than 1,048,576 bytes, counted as JSON writes the text, with its quotes. Nothing else bounds them, neither how many there are nor a length of their own (bounds §4). A [`LabelName`] and [`Labels`] are each made only within those forms, and read only within them, so a body that holds another is refused, as the server refuses it (`malformed`, API §4). The machine never reads a run's label (starts §1), and releases reads no deployment's (deployments §2).
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -88,7 +88,7 @@ impl Labels {
     /// The most bytes that a label's text may take, counted as JSON writes the text, with its quotes: a value's bound (bounds §1).
     pub const MOST_TEXT_BYTES: usize = graphs::VALUE_MOST_BYTES;
 
-    /// Returns the labels of `labels`, or none where a text is past [`Labels::MOST_TEXT_BYTES`].
+    /// Returns the labels of `labels`, or none where a text holds U+0000 or is past [`Labels::MOST_TEXT_BYTES`].
     ///
     /// # Examples
     ///
@@ -99,13 +99,14 @@ impl Labels {
     ///
     /// let labels = Labels::new(BTreeMap::from([("team".parse()?, "billing".to_owned())]));
     /// assert_eq!(labels.map(|labels| labels.as_map().len()), Some(1));
+    /// assert_eq!(Labels::new(BTreeMap::from([("team".parse()?, "a\0b".to_owned())])), None);
     /// # Ok::<(), kinegraph_releases::NotALabelName>(())
     /// ```
     #[must_use]
     pub fn new(labels: BTreeMap<LabelName, String>) -> Option<Self> {
         labels
             .values()
-            .all(|text| within(text))
+            .all(|text| !text.contains('\0') && within(text))
             .then_some(Self(labels))
     }
 
@@ -128,10 +129,10 @@ fn within(text: &str) -> bool {
 }
 
 impl<'de> Deserialize<'de> for Labels {
-    /// Reads labels as an object of names with their texts, and refuses a name that is not a label's, a name named twice, or a text past a value's bound.
+    /// Reads labels as an object of names with their texts, and refuses a name that is not a label's, a name named twice, or a text that holds U+0000 or is past a value's bound.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Self::new(deserializer.deserialize_map(EachNamedOnce)?)
-            .ok_or_else(|| D::Error::custom("a label's text past a value's bound"))
+            .ok_or_else(|| D::Error::custom("a label's text with U+0000 or past a value's bound"))
     }
 }
 
@@ -161,13 +162,31 @@ impl JsonSchema for Labels {
         "Labels".into()
     }
 
-    /// States labels as an object of label names, each with a text. The bound of a text, counted in bytes, is said and not stated, since a schema counts characters.
+    /// States labels as an object of label names, each with a label's text.
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "object",
-            "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text. A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+            "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text.",
             "propertyNames": generator.subschema_for::<LabelName>(),
-            "additionalProperties": {"type": "string"},
+            "additionalProperties": generator.subschema_for::<LabelText>(),
+        })
+    }
+}
+
+/// A label's text, as the schema states it. No value is of this type, which only gives the schema its definition: [`Labels`] holds each text, and [`Labels::new`] judges it.
+enum LabelText {}
+
+impl JsonSchema for LabelText {
+    fn schema_name() -> Cow<'static, str> {
+        "LabelText".into()
+    }
+
+    /// States a label's text as a text that holds no U+0000. Its bound, counted in bytes, is said and not stated, since a schema counts characters.
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string",
+            "description": "The text of a label, a run's or a deployment's: it holds no U+0000 (starts §1), and takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+            "pattern": r"^[^\x00]*$",
         })
     }
 }

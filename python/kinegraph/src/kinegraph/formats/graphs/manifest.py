@@ -180,7 +180,7 @@ class Example(Model):
     )
     with_: Annotated[dict[str, JsonValue], Field(alias="with")]
     """A configuration whose reads are resolved, so it holds no expression: an object of literals."""
-    port: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    port: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The port, one of the kind's own or one that the example's own `with` states."""
     output: JsonValue
     """What the port gave."""
@@ -244,7 +244,7 @@ class Process(Model):
     """What a node of the kind does, for whoever chooses it."""
     config: dict[str, JsonValue]
     """The schema of a node's configuration: what `with` takes (manifest §2)."""
-    ports: dict[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+$")], ProcessPort]
+    ports: dict[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,63}$")], ProcessPort]
     """The ports that the process emits on, by name, but for those that it leaves to its nodes (manifest §3)."""
     node_ports: NodePorts | None = None
     """The ports that each node of the kind states for itself (manifest §3)."""

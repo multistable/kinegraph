@@ -231,9 +231,12 @@ pub(crate) fn list<T>(
 fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<WorkflowName> {
     let name = names::workflow_name(value);
     if name.is_none() {
-        let message = "This is not a workflow's name, which is groups of lower-case letters and \
-                       digits joined by single hyphens.";
-        findings.add(at.clone(), Rule::NotAName, message.to_owned());
+        let message = format!(
+            "This is not a workflow's name, which is groups of lower-case letters and digits \
+             joined by single hyphens, {} characters at most.",
+            WorkflowName::LONGEST
+        );
+        findings.add(at.clone(), Rule::NotAName, message);
     }
     name
 }

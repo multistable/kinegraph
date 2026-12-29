@@ -1,24 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Graphs' own names, which its published language writes: a workflow's name, a name in a document, a kind and its version, a kind's name, the name of a trigger's kind, an error type and a kind's version, each with the form that its page gives it. A document writes a connection's name too, which is access's (`access::ConnectionName`).
 //!
-//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A [`WorkflowName`] is made by [`WorkflowName::written`] alone, so whatever holds one holds a name that document §1 admits. A [`WorkflowName`] and a [`KindAndVersion`] are each read back only through its `written`, so a text that it does not take is refused. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. [`is_namespace`] judges a namespace of kinds alone, the form that a kind's name opens with and that each part of an error type has. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A [`WorkflowName`] is made by [`WorkflowName::written`] alone, so whatever holds one holds a name that document §1 admits. A [`WorkflowName`] and a [`KindAndVersion`] are each read back only through its `written`, so a text that it does not take is refused. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's schema states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. [`is_namespace`] judges a namespace of kinds alone, the form that a kind's name opens with and that each part of an error type has. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
 
 use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-/// A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1).
+/// A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens, 63 characters at most (document §1).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
-pub struct WorkflowName(#[schemars(pattern(WorkflowName::PATTERN))] String);
+pub struct WorkflowName(
+    #[schemars(pattern(WorkflowName::PATTERN), length(max = WorkflowName::LONGEST))] String,
+);
 
 impl WorkflowName {
-    /// The pattern that the schema states for a workflow's name, and that a leaf's description states of a word that opens with one, such as a revision (command line §8). [`WorkflowName::written`] reads the same form.
+    /// The most characters that a workflow's name holds.
+    pub const LONGEST: usize = 63;
+
+    /// The pattern that the schema states for a workflow's name, beside its length, and that a leaf's description states of a word that opens with one, such as a revision (command line §8). [`WorkflowName::written`] reads the same form, and holds it to [`WorkflowName::LONGEST`], which the pattern cannot say.
     pub const PATTERN: &str = r"^[a-z0-9]+(-[a-z0-9]+)*$";
 
     /// How a workflow's name is written, as a refusal says it (document §1): the form that [`WorkflowName::written`] reads.
-    pub const FORM: &str = "groups of lower-case letters and digits, joined by single hyphens";
+    pub const FORM: &str =
+        "groups of lower-case letters and digits, joined by single hyphens, 63 characters at most";
 
-    /// Returns the workflow's name that `text` writes, or none where `text` is not written as a workflow's name is: groups of lower-case letters and digits, joined by single hyphens (document §1).
+    /// Returns the workflow's name that `text` writes, or none where `text` is not written as a workflow's name is: groups of lower-case letters and digits, joined by single hyphens, 63 characters at most (document §1).
     ///
     /// # Examples
     ///
@@ -35,7 +41,8 @@ impl WorkflowName {
                 && (group.chars())
                     .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
         };
-        text.split('-').all(group).then(|| Self(text.to_owned()))
+        // Every character of the form is one byte, so a text of the form has as many bytes as characters.
+        (text.len() <= Self::LONGEST && text.split('-').all(group)).then(|| Self(text.to_owned()))
     }
 
     /// Returns the name, as it was read.
@@ -63,12 +70,15 @@ impl<'de> Deserialize<'de> for WorkflowName {
     }
 }
 
-/// A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too.
+/// A name in a document: 1 to 63 of letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
-pub struct Name(#[schemars(pattern(r"^[A-Za-z0-9_-]+$"))] pub String);
+pub struct Name(#[schemars(pattern(format!("^[A-Za-z0-9_-]{{1,{}}}$", Name::LONGEST)))] pub String);
 
 impl Name {
-    /// Returns the name that `text` writes, or none where `text` is not written as a name in a document is: one or more of letters, digits, `_` and `-` (document §2).
+    /// The most characters that a name in a document holds.
+    pub const LONGEST: usize = 63;
+
+    /// Returns the name that `text` writes, or none where `text` is not written as a name in a document is: 1 to 63 of letters, digits, `_` and `-` (document §2).
     ///
     /// # Examples
     ///
@@ -80,7 +90,7 @@ impl Name {
     /// ```
     #[must_use]
     pub fn written(text: &str) -> Option<Self> {
-        of(text, usize::MAX, "_-").then(|| Self(text.to_owned()))
+        of(text, Self::LONGEST, "_-").then(|| Self(text.to_owned()))
     }
 
     /// Returns the port `main`, on which a node emits what its work gives: the one port that an effect states, and the port of a trigger, a transform, a wait and a collect (manifest §3, document §5, kinds §2 to §4).
@@ -250,7 +260,7 @@ impl KindVersion {
     }
 }
 
-/// Returns whether `text` is 1 to `most` characters, each a letter, a digit or one of `beside`. A `most` of `usize::MAX` is no bound, for a name whose form has none.
+/// Returns whether `text` is 1 to `most` characters, each a letter, a digit or one of `beside`.
 fn of(text: &str, most: usize, beside: &str) -> bool {
     (1..=most).contains(&text.chars().count())
         && (text.chars())

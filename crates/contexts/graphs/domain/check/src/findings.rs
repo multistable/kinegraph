@@ -238,9 +238,11 @@ impl Findings {
     /// (document §2); refused, with a finding, where it is none.
     pub(crate) fn name(&mut self, at: &Pointer, value: &Value) -> Result<Name, Refused> {
         (value.as_str().and_then(Name::written)).ok_or_else(|| {
-            let message =
-                "This is not a name, which is one or more of letters, digits, `_` and `-`.";
-            self.add(at.clone(), Rule::NotAName, message.to_owned())
+            let message = format!(
+                "This is not a name, which is 1 to {} of letters, digits, `_` and `-`.",
+                Name::LONGEST
+            );
+            self.add(at.clone(), Rule::NotAName, message)
         })
     }
 

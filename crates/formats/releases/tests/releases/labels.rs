@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Labels, a run's or a deployment's, as a server reads them from a body, against starts §1 and bounds §1, whose bound of a value is read from the page.
+//! Labels, a run's or a deployment's, as a server reads them from a body, against starts §1, by which a text holds no U+0000, and bounds §1, whose bound of a value is read from the page.
 
 use std::collections::BTreeMap;
 
@@ -97,6 +97,32 @@ fn a_label_s_text_is_counted_as_json_writes_it() {
 
     assert!(labels(524_287).is_some());
     assert_eq!(labels(524_288), None);
+}
+
+/// A label's text holds no U+0000, wherever in the text it stands.
+///
+/// Scenario: labels are made of one text, and read from an object of one: with U+0000 at its start, inside it, at its end, and alone; and with U+0001, a line feed at its end, and no character.
+///
+/// Expected behavior:
+/// - of each text that holds U+0000 no labels are made, and none are read;
+/// - each other text is made a label's, and read as it was written.
+#[test]
+fn a_label_s_text_holds_no_u_0000() {
+    let made =
+        |text: &str| Labels::new(BTreeMap::from([("note".parse().unwrap(), text.to_owned())]));
+    for refused in ["\0ab", "a\0b", "ab\0", "\0"] {
+        assert_eq!(made(refused), None, "{refused:?}");
+        assert_eq!(
+            read::<Labels>(&json!({ "note": refused })),
+            None,
+            "{refused:?}"
+        );
+    }
+    for taken in ["a\u{1}b", "ab\n", ""] {
+        let labels = made(taken);
+        assert!(labels.is_some(), "{taken:?}");
+        assert_eq!(read(&json!({ "note": taken })), labels, "{taken:?}");
+    }
 }
 
 /// The page of the language's bounds.

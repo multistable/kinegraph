@@ -17,19 +17,21 @@ fn by_the_schema(body: &Value) -> Option<(String, String, String)> {
 
 /// Every body that the call's published schema refuses is `malformed` at its place, with what the validator says was expected there and the kind of value found, whether `deploy` or `plan` is sent it.
 ///
-/// Scenario: `deploy`, and then `plan`, is sent, in `shop`, a body with no `workflows`; `workflows` an object; a workflow stated by both a document and a name; one stated by a name alone; `manifests` an object; and a body that states no workflow with `prune` a text, with a label whose name is not written as a space's name is, with a label whose text is a number, with `evidence` a list, and with a member that no deployment is given.
+/// Scenario: `deploy`, and then `plan`, is sent, in `shop`, a body with no `workflows`; `workflows` an object; a workflow stated by both a document and a name; one stated by a name alone; one stated by a name of 64 letters with a revision; `manifests` an object; and a body that states no workflow with `prune` a text, with a label whose name is not written as a space's name is, with a label whose text is a number, with one whose text holds U+0000, with `evidence` a list, and with a member that no deployment is given.
 ///
 /// Expected behavior:
-/// - each is replied to with status 400, `malformed`, at `/workflows`, `/workflows`, `/workflows/0`, `/workflows/0`, `/manifests`, `/prune`, `/labels`, `/labels/commit`, `/evidence` and `/notes`;
+/// - each is replied to with status 400, `malformed`, at `/workflows`, `/workflows`, `/workflows/0`, `/workflows/0`, `/workflows/0`, `/manifests`, `/prune`, `/labels`, `/labels/commit`, `/labels/commit`, `/evidence` and `/notes`;
 /// - each with the place, the words and the kind found of the validator's first unmet keyword, the same of both calls.
 #[test]
 fn every_body_that_the_schema_refuses_is_malformed_at_its_place() {
     let stated = json!({"document": document("orders", &json!(1)), "name": "orders"});
+    let long = json!({"name": "w".repeat(64), "revision": "sha256:1"});
     let refused = [
         (json!({}), "/workflows"),
         (json!({"workflows": {}}), "/workflows"),
         (json!({"workflows": [stated]}), "/workflows/0"),
         (json!({"workflows": [{"name": "orders"}]}), "/workflows/0"),
+        (json!({"workflows": [long]}), "/workflows/0"),
         (json!({"workflows": [], "manifests": {}}), "/manifests"),
         (json!({"workflows": [], "prune": "yes"}), "/prune"),
         (
@@ -38,6 +40,10 @@ fn every_body_that_the_schema_refuses_is_malformed_at_its_place() {
         ),
         (
             json!({"workflows": [], "labels": {"commit": 1}}),
+            "/labels/commit",
+        ),
+        (
+            json!({"workflows": [], "labels": {"commit": "a\0b"}}),
             "/labels/commit",
         ),
         (json!({"workflows": [], "evidence": []}), "/evidence"),
@@ -78,7 +84,7 @@ fn every_body_that_the_schema_refuses_is_malformed_at_its_place() {
 ///
 /// Expected behavior:
 /// - each at the bound is answered with status 200;
-/// - the label past it is `malformed` at `/labels/commit`, expecting "text of at most 1048576 bytes, written as JSON with its quotes", found `string`;
+/// - the label past it is `malformed` at `/labels/commit`, expecting "text with no U+0000, of at most 1048576 bytes written as JSON with its quotes", found `string`;
 /// - the evidence past its bytes is `malformed` at `/evidence`, expecting "a value of at most 1048576 bytes, written in its canonical form", found `object`;
 /// - the evidence past its depth is `malformed` at `/evidence`, expecting "a value that nests no deeper than 128", found `object`.
 #[test]
@@ -98,7 +104,7 @@ fn a_label_or_evidence_past_a_value_s_bound_is_malformed_at_its_place() {
         (
             label(1_048_577),
             "/labels/commit",
-            "text of at most 1048576 bytes, written as JSON with its quotes",
+            "text with no U+0000, of at most 1048576 bytes written as JSON with its quotes",
             "string",
         ),
         (
