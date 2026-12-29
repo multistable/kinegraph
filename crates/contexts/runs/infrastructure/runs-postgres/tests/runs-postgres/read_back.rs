@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the adapter reads back that the ports' suites do not hold: the parts of a record in the order of their kinds, then of their places, then of their names, each compared byte by byte past ASCII too, whatever the database's own collation; and a `started` that nests as deep as what is read may.
+//! What the adapter keeps and reads back that the ports' suites do not hold: a part by its own `changed`; the parts of a record in the order of their kinds, then of their places, then of their names, each compared byte by byte past ASCII too, whatever the database's own collation; and a `started` that nests as deep as what is read may.
 
 use kept_runs::{KeptParts, KeptRuns, NotRead};
 use kept_starts::KeptStarts;
@@ -8,6 +8,51 @@ use runs::Occurrence;
 use crate::made::{numbered, part, shop, start, write};
 use crate::place::{database, run};
 use crate::store::{planted, run_of, store};
+
+/// A part that a write carries is kept where its `changed` is greater than the one held under its kind and its name, and else the one held stays, whatever the write's number is.
+///
+/// Scenario: the run `a` is kept, and its write numbered 3 keeps the token `t` at the place `0`, changed at 3, and the token `u`, changed at 2; its write numbered 4 carries `t` at the place `1` changed at 2, `u` at the place `1` changed at 2, and `v` changed at 2; then the record is read whole.
+///
+/// Expected behavior:
+/// - both writes are made, and the record is numbered 4;
+/// - `t` and `u` stand as the write numbered 3 kept them, and `v` is kept.
+#[test]
+fn a_part_changed_no_later_than_the_one_held_is_not_kept() {
+    let Some(place) = database("changed") else {
+        return;
+    };
+    run(async {
+        let (_, tables) = store(&place).await;
+        let (space, a) = (shop(), run_of("a"));
+        tables.start(&space, &start("a", None)).await.unwrap();
+        let token = |name: &str, place: &str, changed| part("tokens", name, place, changed);
+        let third = write(3, vec![token("t", "0", 3), token("u", "0", 2)]);
+        let fourth = write(
+            4,
+            vec![token("t", "1", 2), token("u", "1", 2), token("v", "0", 2)],
+        );
+
+        assert_eq!(
+            [
+                tables.write(&space, &a, &third).await,
+                tables.write(&space, &a, &fourth).await,
+            ],
+            [Ok(()), Ok(())]
+        );
+        assert_eq!(
+            tables.parts(&space, &a, None).await,
+            Ok(Some(KeptParts {
+                number: numbered(4),
+                parts: vec![
+                    part("run", "", "", 1),
+                    token("t", "0", 3),
+                    token("u", "0", 2),
+                    token("v", "0", 2),
+                ],
+            }))
+        );
+    });
+}
 
 /// Places past ASCII, and two parts at one place, are given byte by byte, and then by their names.
 ///
