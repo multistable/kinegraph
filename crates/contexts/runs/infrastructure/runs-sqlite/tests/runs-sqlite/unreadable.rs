@@ -5,41 +5,22 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use at_once::at_once;
-use kept_runs::{KeptRuns, NotKept, NotRead};
+use kept_runs::{KeptRuns, NotRead};
 use kept_starts::KeptStarts;
 use kinegraph_runs_sqlite::Tables;
 use runs::RunId;
 
+use crate::answer::Answer;
 use crate::damaging::damaged_past_its_schema;
 use crate::files::{connection, database};
 use crate::made::{key, orders, part, shop, start, write};
 use crate::shared::PATIENT;
-
-/// What one call answered, written so that the answers of every call compare as one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Answer {
-    /// It answered: with a value, with the run that a key names, or that no run is kept or that it ended.
-    Answered,
-    /// It answered that it is unavailable.
-    Unavailable,
-    /// It answered that what it keeps cannot be read.
-    Unreadable,
-}
 
 /// Returns how `answer` reads: [`Answer::Answered`], [`Answer::Unavailable`] or [`Answer::Unreadable`].
 pub(crate) fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
     match answer.unwrap() {
         Ok(_) => Answer::Answered,
         Err(error) => error.into(),
-    }
-}
-
-impl From<NotRead> for Answer {
-    fn from(not_read: NotRead) -> Self {
-        match not_read {
-            NotRead::Unavailable => Self::Unavailable,
-            NotRead::Unreadable => Self::Unreadable,
-        }
     }
 }
 
@@ -95,16 +76,6 @@ impl From<kept_live_runs::NotFired> for Answer {
             kept_live_runs::NotFired::Unavailable => Self::Unavailable,
             kept_live_runs::NotFired::Unreadable => Self::Unreadable,
             kept_live_runs::NotFired::Ended | kept_live_runs::NotFired::NotSet => Self::Answered,
-        }
-    }
-}
-
-impl From<NotKept> for Answer {
-    fn from(not_kept: NotKept) -> Self {
-        match not_kept {
-            NotKept::Unavailable => Self::Unavailable,
-            NotKept::Unreadable => Self::Unreadable,
-            NotKept::NoRun | NotKept::Ended => Self::Answered,
         }
     }
 }

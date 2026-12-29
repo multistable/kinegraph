@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 use std::pin::pin;
 use std::task::Poll;
 
-use postgres::Database;
+use kinegraph_postgres::Database;
 use tokio::net::{TcpListener, TcpStream};
 
 /// How a commit is written, by the client that asks for it and by the database that answers that it is done.
