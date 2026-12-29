@@ -76,7 +76,7 @@ fn as_the_first(deployment: Deployment) -> releases::Deployment {
 /// Scenario: a deployment is kept with its labels and its revisions; a second, over it, of three revisions, one of a workflow that the first keeps too, and of three labels, one of whose texts holds U+0000, which the database refuses, is given to the adapter; then what is live is asked, each deployment by its number, and the second's revisions.
 ///
 /// Expected behavior:
-/// - the second is not kept;
+/// - the second is unavailable;
 /// - what is live is the first deployment's, its number the last and its revisions with their texts;
 /// - the first is read back as it was kept, its labels among it, and there is no second;
 /// - none of the second's revisions is kept.
@@ -105,7 +105,7 @@ fn a_deployment_with_a_text_that_the_database_refuses_leaves_the_space_as_it_was
 
         let kept = tables.keep(&space, &second).await;
 
-        assert!(kept.is_err(), "{kept:?}");
+        assert_eq!(kept, Err(NotKept::Unavailable));
         assert_eq!(
             tables.live(&space).await,
             Ok(LiveKept {
