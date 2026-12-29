@@ -2,6 +2,7 @@
 //! What the path of a file that a program is told names (settings §4.8).
 
 use std::cell::Cell;
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 
 use kinegraph_reach::{Probed, probed, resolved};
@@ -47,6 +48,24 @@ fn a_path_names_a_file_that_is_read_nothing_or_what_is_no_file() {
             "{ending}"
         );
     }
+}
+
+/// What a path is is asked before anything is opened, so that nothing is opened that is no regular file.
+///
+/// Scenario: a path names a Unix socket, which the system refuses to open.
+///
+/// Expected behavior:
+/// - the path is unreadable as what is not a file, and not by what the system says of opening it.
+#[test]
+fn a_socket_is_not_a_file_whatever_the_system_says_of_opening_it() {
+    // The system bounds a socket's path near 100 bytes, so its name is short.
+    let socket = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("s{}", std::process::id()));
+    let _listener = UnixListener::bind(&socket).unwrap();
+
+    let why = unreadable(&socket);
+    std::fs::remove_file(&socket).unwrap();
+
+    assert_eq!(why.as_deref(), Some("it is not a file"));
 }
 
 /// A relative path is read from the folder that the program was started in, which is asked for only then.
