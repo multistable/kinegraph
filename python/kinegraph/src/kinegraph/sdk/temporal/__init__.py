@@ -49,7 +49,7 @@ Temporal's library validates nothing of what crosses: the runner alone does (tem
 try:
     import temporalio.worker
 except ModuleNotFoundError as missing:
-    if missing.name is not None and missing.name.split(".")[0] == "temporalio":
+    if missing.name == "temporalio":
         why = "`kinegraph.sdk.temporal` needs Temporal's library: install `kinegraph[temporal]`."
         raise ModuleNotFoundError(why, name=missing.name) from missing
     raise

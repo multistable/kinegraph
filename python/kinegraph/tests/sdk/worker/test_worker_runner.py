@@ -166,6 +166,25 @@ def test_a_module_missing_beside_temporal_s_library_is_raised_as_it_came(tmp_pat
     assert missing == ["No module named 'google'"]
 
 
+def test_a_project_s_own_file_of_the_library_s_name_is_not_taken_as_a_library_not_installed(
+    tmp_path: Path,
+) -> None:
+    """A part of Temporal's library that is missing, where a `temporalio` is there, is raised.
+
+    Scenario: a program runs a worker with `KINEGRAPH_RUNNER_KIND` as `temporal`, beside a file of
+    the project's own, `temporalio.py`, which Python finds in place of Temporal's library.
+
+    Expected behavior:
+    - the worker ends with Python's own `ModuleNotFoundError`, which says that `temporalio` is no
+      package, and nothing says to install the library.
+    """
+    (tmp_path / "temporalio.py").touch()
+
+    missing, _ = ended(tmp_path, "nothing", {RUNNER: "temporal"})
+
+    assert missing == ["No module named 'temporalio.worker'; 'temporalio' is not a package"]
+
+
 @pytest.mark.parametrize(
     "told",
     ["remote", "", "Temporal", " temporal", "local\n", "\udcff"],

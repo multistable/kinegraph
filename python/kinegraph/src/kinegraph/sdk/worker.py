@@ -185,13 +185,14 @@ def _served_on_temporal(carried: Sequence[Carried], max_jobs: int) -> None:
     Raises:
         NotStarted: As `invalid_variable`, where Temporal's library is not installed, and as
             `kinegraph.sdk.temporal.serve` raises it.
-        ModuleNotFoundError: Where another module is missing, as Python says it.
+        ModuleNotFoundError: Where another module is missing, one of the library's own among them,
+            as Python says it.
 
     """
     try:
         from kinegraph.sdk.temporal import serve  # noqa: PLC0415 -- it loads Temporal's library, which only a worker told `temporal` needs and which may not be installed
     except ModuleNotFoundError as missing:
-        if missing.name is None or missing.name.partition(".")[0] != "temporalio":
+        if missing.name != "temporalio":
             raise
         why = (
             f"{_RUNNER_KIND} is `temporal`, and Temporal's library is not installed: write "
