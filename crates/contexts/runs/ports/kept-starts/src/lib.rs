@@ -3,7 +3,7 @@
 //!
 //! It reads what `KeptRuns` keeps of a start and no call of that port reads back, and keeps nothing of its own. A start's run is pending from the write that keeps it, which numbers the run's record 1, until a write numbered past it: the write after the run's first step. The write that ends the run takes the start's `started` and its instant away, so a run that ended is read as none, and is pending no longer.
 //!
-//! An adapter of this port is an adapter of `KeptRuns` too, over the same store. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. What [`suite`] cannot hold, an adapter's [`NotRead::Unavailable`] and its [`NotRead::Unreadable`], is held by the tests of each adapter of a store, which alone can make its store stop or plant in it what it cannot read: for runs' tables in SQLite, those of `crates/contexts/runs/infrastructure/runs-sqlite/tests/runs-sqlite/unreadable.rs` and `crates/contexts/runs/infrastructure/runs-sqlite/tests/runs-sqlite/unavailable.rs`.
+//! An adapter of this port is an adapter of `KeptRuns` too, over the same store. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. Two things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`], since only it can make its store stop; and its [`NotRead::Unreadable`], since only it can plant in its store what it cannot read.
 
 mod suite;
 

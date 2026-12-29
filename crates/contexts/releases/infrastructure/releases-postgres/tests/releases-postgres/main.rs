@@ -14,6 +14,7 @@ mod answers;
 #[path = "../../../releases-sqlite/tests/releases-sqlite/kept.rs"]
 mod kept;
 #[cfg(test)]
+#[path = "../../../../../../utils/postgres/tests/postgres/losing.rs"]
 mod losing;
 #[cfg(test)]
 mod older;
@@ -41,4 +42,5 @@ mod unavailable;
 #[cfg(test)]
 mod unreadable;
 #[cfg(test)]
+#[path = "../../../../../../utils/postgres/tests/postgres/waiting.rs"]
 mod waiting;

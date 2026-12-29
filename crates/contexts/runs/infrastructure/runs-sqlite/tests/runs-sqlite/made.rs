@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests keep: a start in the space `shop`, with a key or none, and the writes and parts of its record. It names no type of the adapter's, so the store's module's own tests read it too, by its path.
+//! What the tests of runs' adapters keep: a start in the space `shop`, with a key or none, the record that it alone keeps, the writes and parts of its record, and the instant at which each start is taken, as a statement compares it. It names no type of an adapter's, so the store's module's own tests take it too, and so do the tests of the adapter over Postgres, `kinegraph-runs-postgres`, each by its path.
 
 use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::{Digest, Name, WorkflowName};
-use kept_runs::KeptStart;
+use kept_runs::{KeptParts, KeptStart};
 use runs::record::{PartKind, PartText, RecordWrite};
-use runs::{RunId, StartKey, Started};
+use runs::{GivenInstant, RunId, StartKey, Started};
 use serde_json::json;
+
+/// Noon on 23 December 2026, the instant at which each start is taken, as a statement compares an instant: with nine digits of a fraction.
+pub(crate) const COMPARED: &str = "2026-12-23T12:00:00.000000000Z";
 
 /// Returns the space `shop`, in which the tests keep their starts.
 pub(crate) fn shop() -> Space {
@@ -30,7 +33,7 @@ pub(crate) fn revision() -> Digest {
     Digest::from_sha256([7; 32])
 }
 
-/// Returns the start in `shop` of the run `run` of `orders`, with the key that `key` writes where it has one, taken at noon on 23 December 2026, whose first write holds the run's own fields, pending.
+/// Returns the start in `shop` of the run `run` of `orders`, with the key that `key` writes where it has one, taken at the instant that [`COMPARED`] names, whose first write holds the run's own fields, pending.
 pub(crate) fn start(run: &str, key: Option<&str>) -> KeptStart {
     KeptStart {
         workflow: orders(),
@@ -43,8 +46,16 @@ pub(crate) fn start(run: &str, key: Option<&str>) -> KeptStart {
             input: json!({"order": run, "note": "ünïcode ✓"}),
             space: shop(),
         },
-        at: "2026-12-23T12:00:00Z".parse().unwrap(),
+        at: COMPARED.parse::<GivenInstant>().unwrap().instant(),
         record: write(1, vec![part("run", "", "", 1)]),
+    }
+}
+
+/// Returns the record of a run as its start alone keeps it.
+pub(crate) fn as_started() -> KeptParts {
+    KeptParts {
+        number: numbered(1),
+        parts: vec![part("run", "", "", 1)],
     }
 }
 
