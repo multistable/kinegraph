@@ -4,10 +4,10 @@
 A program carries its kinds in one `Worker` of this package, as it would in `kinegraph.Worker`,
 and calls `run()`. Started with `--manifests` as its last argument, it writes the same lock file
 and ends (manifest §5). Otherwise it is a worker for the Temporal runner (worker §5): it is told
-Temporal as `kinegraph.sdk.temporal.told` says, asks on the queue of each namespace of its kinds,
-and does each job that Temporal's library hands it as `kinegraph.sdk.temporal.activity` says. It
-is built with Temporal's library, which the extra `kinegraph[temporal]` installs; the rest of the
-package neither needs nor loads it.
+Temporal as `kinegraph.sdk.temporal.told` says, reaches it as `kinegraph.sdk.temporal.connect`
+says, asks on the queue of each namespace of its kinds, and does each job that Temporal's library
+hands it as `kinegraph.sdk.temporal.activity` says. It is built with Temporal's library, which the
+extra `kinegraph[temporal]` installs; the rest of the package neither needs nor loads it.
 
 Laws:
 - one `run` is one attempt of Temporal's, and a kind's code is the same as over HTTP: what it is
@@ -16,12 +16,19 @@ Laws:
   writes the kind, and none that takes any type: Temporal's library fails at once a job of any
   other type, as an application failure of the type `NotFoundError`, which the runner settles as
   `attempt.no_worker` (temporal §5);
+- where Temporal's library cannot make a connection the worker tries again, as a server does, until
+  Temporal is reached or the worker is stopped (worker §5);
+- any other error of the library's, as of an address of which it can write no URL, and an error of
+  Temporal's worker, once Temporal is reached, end `run()` as they came;
+- on each of its queues it holds at most `max_jobs` attempts at once, and one where the code names
+  none (worker §5);
 - a job that it cannot read is said in its log, given nothing back and sent no heartbeat, and the
   worker goes on: its attempt ends as one that nobody settles ends, lost or past its deadline
   (worker §4, temporal §5);
 - the heartbeat of an attempt is sent at the pace at which a worker over HTTP beats;
-- a stopped worker takes nothing more, cancels the work of its attempts, waits for each to end,
-  and gives nothing back for any, as a worker that dies gives nothing back;
+- a stopped worker that has not reached Temporal ends at once, and `run()` returns;
+- a stopped worker that has reached it takes nothing more, cancels the work of its attempts, waits
+  for each to end, and gives nothing back for any, as a worker that dies gives nothing back;
 - a cancel of Temporal's own, asked for or of an attempt that Temporal has already ended, ends
   the work and settles nothing, and is answered as Temporal's library answers it, which changes
   nothing of the attempt (temporal §5);
@@ -37,7 +44,6 @@ Temporal's library validates nothing of what crosses: the runner alone does (tem
 """
 
 try:
-    import temporalio.client
     import temporalio.worker
 except ModuleNotFoundError as missing:
     if missing.name is not None and missing.name.split(".")[0] == "temporalio":
@@ -53,7 +59,8 @@ from collections.abc import Sequence
 from typing import Unpack
 
 from kinegraph.sdk.carried import Carried, kinds, manifests, secrets, unstarted
-from kinegraph.sdk.temporal.activity import RAW, carrying, options
+from kinegraph.sdk.temporal.activity import carrying, options
+from kinegraph.sdk.temporal.connect import reached
 from kinegraph.sdk.temporal.told import Named, Told
 
 __all__ = ["Worker"]
@@ -86,6 +93,9 @@ class Worker:
     def run(self) -> None:
         """Writes the kinds' lock file, or serves the Temporal runner until a signal stops it.
 
+        Where Temporal cannot be reached, it says so in its log and tries again, until it is
+        reached or a signal stops the worker, and then it returns.
+
         Raises:
             SystemExit: Where two handlers are of one kind and version, before anything else,
                 with the reason; or, after `--manifests`, with status 0.
@@ -93,8 +103,11 @@ class Worker:
                 a `take` asks for, or what it is told would refuse a server of the Temporal
                 runner (settings §4), or a queue's name needs a space and it is told none or
                 no space's name.
-            RuntimeError: Where Temporal's library cannot connect to Temporal, as that library
-                raises it, with its own message.
+            RuntimeError: Where Temporal's library, once connected, refuses the worker or ends
+                it, as where Temporal holds no Temporal namespace of the name told, as that
+                library raises it, with its own message.
+            ValueError: Where Temporal's library can write no URL of the address told, as that
+                library raises it, with its own message.
 
         """
         carried = kinds(self._handlers)
@@ -107,31 +120,29 @@ class Worker:
 
 
 async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None:
-    """Serves each queue until a signal stops the worker, or Temporal's worker of one ends.
+    """Reaches Temporal, and serves each queue until a signal stops it or a worker of one ends.
 
-    A stop shuts each of Temporal's workers down, which cancels the work of its attempts at
-    once, and waits for each to end.
+    A signal that comes before Temporal is reached ends it with no worker of Temporal's made. One
+    that comes after shuts each of Temporal's workers down, which cancels the work of its attempts
+    at once, and waits for each to end.
     """
-    client = await temporalio.client.Client.connect(
-        told.address,
-        namespace=told.temporal_namespace,
-        api_key=told.api_key,
-        tls=told.tls,
-        data_converter=RAW,
-    )
     activities = carrying(carried, secrets())
-    workers = [
-        temporalio.worker.Worker(client, **options(queue, activities, max_jobs))
-        for queue in told.queues
-    ]
+    workers: list[temporalio.worker.Worker] = []
+    running: list[asyncio.Task[None]] = []
     loop = asyncio.get_running_loop()
     stopped = asyncio.Event()
     for stop in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(stop, stopped.set)
-    running = [asyncio.create_task(worker.run()) for worker in workers]
     stopping = asyncio.create_task(stopped.wait())
     try:
-        await asyncio.wait({*running, stopping}, return_when=asyncio.FIRST_COMPLETED)
+        client = await reached(told, stopping)
+        if client is not None:
+            workers = [
+                temporalio.worker.Worker(client, **options(queue, activities, max_jobs))
+                for queue in told.queues
+            ]
+            running = [asyncio.create_task(worker.run()) for worker in workers]
+            await asyncio.wait({*running, stopping}, return_when=asyncio.FIRST_COMPLETED)
     finally:
         for stop in (signal.SIGINT, signal.SIGTERM):
             loop.remove_signal_handler(stop)

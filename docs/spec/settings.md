@@ -159,6 +159,8 @@ Each law names what holds it, as [foundations](foundations.md) §4 says a cell d
 | **mode** | `development` or `production`: whom a server believes, and where it may listen |
 | **given**, of a setting | said by a file, a variable or an option, and not by a default alone |
 | **store** | where a server keeps what it keeps: in memory, in a SQLite file, or in a Postgres database, as `store.kind` says |
+| **host's name**, in `address` and in `runner.temporal.address` | labels joined by dots, 253 characters at most in all, with no dot at its end. A label is 1 to 63 characters, each a letter or a digit of ASCII or `-`, and neither opens nor ends with `-` |
+| **host and port**, of `runner.temporal.address` | a host's name, an IPv4 address of four decimal parts, each from 0 to 255 with no leading zero, or an IPv6 address in brackets with no zone; a colon; and a port from 1 to 65535 in digits with no leading zero. A host's name whose last label is digits alone, or `0x` or `0X` followed by hexadecimal digits alone or by nothing, is taken only where it is such an IPv4 address, since a URL reads it as one |
 
 Never said, with what is said instead:
 
