@@ -23,7 +23,7 @@ pub(crate) fn keep(
     kept(connection, space, deployment).unwrap_or_else(|not_read| Err(not_kept(not_read)))
 }
 
-/// Returns why a deployment is not kept, where what the keep reads was not read as `not_read` says.
+/// Returns what a keep answers where the store did not serve it, or what it reads was not read, as `not_read` says.
 pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
     match not_read {
         NotRead::Unavailable => NotKept::Unavailable,

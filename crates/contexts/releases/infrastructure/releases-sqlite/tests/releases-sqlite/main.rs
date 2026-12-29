@@ -4,10 +4,14 @@
 extern crate sqlite as kinegraph_sqlite;
 
 #[cfg(test)]
+mod answer;
+#[cfg(test)]
 #[path = "../../../../../../utils/sqlite/tests/sqlite/damaging.rs"]
 mod damaging;
 #[cfg(test)]
 mod files;
+#[cfg(test)]
+mod kept;
 #[cfg(test)]
 mod older;
 #[cfg(test)]

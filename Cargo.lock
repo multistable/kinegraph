@@ -1985,6 +1985,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-releases-postgres"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-deployed-spaces",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-postgres",
+ "kinegraph-releases",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-releases-sqlite"
 version = "0.1.0-alpha.0"
 dependencies = [

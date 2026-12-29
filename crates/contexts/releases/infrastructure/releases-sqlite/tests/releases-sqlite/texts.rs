@@ -7,7 +7,8 @@ use access::Space;
 use at_once::at_once;
 use kept_deployments::KeptDeployments;
 
-use crate::files::{in_memory, over, revision};
+use crate::files::in_memory;
+use crate::kept::{over, revision};
 
 /// A revision's manifests are read back in the places that they were given in.
 ///
