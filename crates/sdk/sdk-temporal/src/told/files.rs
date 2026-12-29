@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two files that a worker for the Temporal runner is told, each found where the worker starts, and refused where TLS is off or this machine cannot open it (settings §4).
 
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 use reach::{Probed, probed};
@@ -48,6 +49,28 @@ pub(super) enum Spoken {
     OffByTheCode,
     /// TLS's variable says `false`, or says nothing and the row's default does.
     OffByTheVariable,
+}
+
+/// Why this machine cannot open a file that the worker is told, in words that never repeat its path.
+enum Unopened {
+    /// Nothing is there.
+    Missing,
+    /// Its path is relative, and there is no folder to read it from.
+    NoFolder,
+    /// What is there is not read as a file, for this cause.
+    Unreadable(String),
+}
+
+impl fmt::Display for Unopened {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Missing => "it is not there",
+            Self::NoFolder => {
+                "its path is relative, and the folder that the program runs in is gone"
+            }
+            Self::Unreadable(why) => why,
+        })
+    }
 }
 
 /// How the files that a worker is told are found.
@@ -110,15 +133,13 @@ impl Files<'_> {
         }
     }
 
-    /// Returns the file at `path`, by a path that holds in any folder, where this machine can open it, or why it cannot, in words that never repeat the path.
-    fn opened(&self, path: &Path) -> Result<PathBuf, String> {
+    /// Returns the file at `path`, by a path that holds in any folder, where this machine can open it, or why it cannot.
+    fn opened(&self, path: &Path) -> Result<PathBuf, Unopened> {
         match probed(path, self.folder) {
             Probed::Readable(file) => Ok(file),
-            Probed::Missing(_) => Err("it is not there".to_owned()),
-            Probed::NoFolder => Err(
-                "its path is relative, and the folder that the program runs in is gone".to_owned(),
-            ),
-            Probed::Unreadable(why) => Err(why),
+            Probed::Missing(_) => Err(Unopened::Missing),
+            Probed::NoFolder => Err(Unopened::NoFolder),
+            Probed::Unreadable(why) => Err(Unopened::Unreadable(why)),
         }
     }
 }

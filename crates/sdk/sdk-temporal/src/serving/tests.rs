@@ -124,7 +124,7 @@ impl Queue for Stand {
         says("has ended");
         match self.goes {
             Goes::FailsStopped(why) => Err(Ended::Stopped(why.to_owned())),
-            Goes::Serves | Goes::Unmade | Goes::Fails(..) => Ok(()),
+            Goes::Serves | Goes::Unmade | Goes::Fails(_, _) => Ok(()),
         }
     }
 }
