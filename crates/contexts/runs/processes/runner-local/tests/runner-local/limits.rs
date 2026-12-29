@@ -316,3 +316,33 @@ fn a_failure_that_is_not_recorded_leaves_a_sooner_limit_as_it_is() {
         );
     });
 }
+
+/// A failure that the engine makes of an attempt at its limit, and that is not recorded, is asked of the store again a minute on, where the limit of another attempt comes later than that.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; a second such run is started then, whose attempt waits 300 seconds for a worker; the store does not serve the record of the first attempt's failure, 90 seconds on; no worker calls, and the clock is moved a minute on.
+///
+/// Expected behavior:
+/// - 90 seconds on, nothing is recorded of the first attempt;
+/// - a minute later, `attempt.lost` is recorded of it, and nothing of the second.
+#[test]
+fn a_failure_that_is_not_recorded_is_asked_again_before_a_later_limit() {
+    let server = timed(300);
+    let at = server.now();
+    let refused = Plant::Settled(NotSettled::Unavailable);
+    server.store.plant(Method::RecordSettled, 1, refused);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let first = server.start(&runner, &case("thin_big")).await;
+        assert_eq!(handed(&runner).await.len(), 1);
+        let second = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        server.move_to(after(at, 90));
+        let _ = runner.idle().await.unwrap();
+        assert_eq!(made(&server, &first), Vec::new());
+        server.move_to(after(at, 150));
+        let _ = runner.idle().await.unwrap();
+        let lost = vec![("attempt.lost".to_owned(), after(at, 150))];
+        assert_eq!(made(&server, &first), lost);
+        assert_eq!(made(&server, &second), Vec::new());
+    });
+}
