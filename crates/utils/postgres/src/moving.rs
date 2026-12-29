@@ -47,7 +47,7 @@ pub fn version_of(moves: &[&str]) -> u32 {
     u32::try_from(moves.len()).unwrap_or(u32::MAX)
 }
 
-/// Returns what stands in `schema` of the database that `connection` reaches, in a transaction that reads and writes nothing, with the connection, clean. It costs three round trips on a store, two where none stands: the look at the schema with `BEGIN`, the version where the schema holds its table, and the `COMMIT`.
+/// Returns what stands in `schema` of the database that `connection` reaches, in a transaction that reads and writes nothing, with the connection, clean. It costs three round trips on a store, two where none stands: the look at the schema with `BEGIN`, the version where the schema holds its table, and the `COMMIT`. The look and the version are of one state of the database, as [`Connection::read`] holds it.
 ///
 /// # Errors
 ///

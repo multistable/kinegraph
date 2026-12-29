@@ -14,8 +14,8 @@ use crate::fault::{Fault, fault, lost, words};
 /// What a write transaction begins with: Postgres's default isolation, stated, so that no setting of the database's changes it.
 const WRITE: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ WRITE";
 
-/// What a read transaction begins with: the same isolation, and no write.
-const READ: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ ONLY";
+/// What a read transaction begins with: the isolation under which every statement sees what the first one sees, stated too, and no write.
+const READ: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
 /// A connection taken from a [`Pool`](crate::Pool), which goes back to it as it is dropped, unless it is not clean.
 ///
@@ -62,7 +62,11 @@ impl Connection {
         }
     }
 
-    /// Begins a transaction that reads and writes nothing, under the same isolation as [`Connection::write`].
+    /// Begins a transaction that reads and writes nothing, under the isolation `REPEATABLE READ`: every statement of it sees the database as it stood when its first statement began, whatever others commit meanwhile. It is never refused for what another writes at the same time, since it writes nothing and locks no row, so no caller has to make it again for that.
+    ///
+    /// Postgres keeps that state for the rows of a table, and not for a table that another takes away before the read has touched it: one that another empties by `TRUNCATE`, or rewrites by an `ALTER TABLE`, after the read's first statement is read as empty, and one that another drops then is refused as not there. A table that the read has touched is safe from all three, which wait until the read ends.
+    ///
+    /// Nothing is sent until its first call, as for [`Connection::write`].
     #[must_use]
     pub const fn read(self) -> Transaction {
         Transaction {
