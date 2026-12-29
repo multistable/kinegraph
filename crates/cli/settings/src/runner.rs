@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
 
-use runs::{SPACE_IN_A_QUEUE, ServerRunner, ServerTemporal, TemporalTls};
+use runs::{DEFAULT_TEMPORAL_NAMESPACE, ServerRunner, ServerTemporal, TemporalTls, is_queue};
 
 use crate::address::{is_name, is_port};
 use crate::file::as_written;
@@ -21,9 +21,6 @@ use crate::table::{
 };
 use crate::takes::Takes;
 use crate::{Layer, Mode, SettingRefusal};
-
-/// The Temporal namespace that the server works in unless it is given another.
-const NAMESPACE: &str = "default";
 
 /// The server's queue unless it is given another.
 const QUEUE: &str = "kinegraph";
@@ -151,7 +148,9 @@ impl Reading<'_, '_> {
         Told {
             kind: self.given(&RUNNER_KIND).map(or(kind)),
             address: self.given(&RUNNER_ADDRESS),
-            namespace: self.given(&RUNNER_NAMESPACE).map(or(text(NAMESPACE))),
+            namespace: self
+                .given(&RUNNER_NAMESPACE)
+                .map(or(text(DEFAULT_TEMPORAL_NAMESPACE))),
             tls: (self.given(&RUNNER_TLS)).and_then(|given| given.or(tls).ok_or(Refused)),
             ca: self.given(&RUNNER_CA),
             api_key_file: self.given(&RUNNER_API_KEY_FILE),
@@ -357,11 +356,6 @@ fn queued(
         named.insert(key.clone(), name.to_owned());
     }
     (refusals.len() == before).then_some(named)
-}
-
-/// Returns whether `name` is a queue's name of `runner.temporal.queues`: a text of one character or more that holds no `{` or `}` once each `{space}` is taken out of it.
-fn is_queue(name: &str) -> bool {
-    !name.is_empty() && !name.replace(SPACE_IN_A_QUEUE, "").contains(['{', '}'])
 }
 
 /// Returns the refusal of `runner.temporal.queues`, which the file alone writes, that needs `change`.

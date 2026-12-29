@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A value as it crosses Temporal (Temporal runner §10): written in its canonical form as plain JSON, and read as one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10).
 
-use kinegraph_runner_temporal::{JSON_PLAIN, Unread, encoded, value_of};
+use kinegraph_runner_temporal::{Unread, encoded, value_of};
+use runs::JSON_PLAIN;
 use serde_json::{Value, json};
 
 use crate::{BINARY, encoded_as, plain};

@@ -15,7 +15,7 @@
 //!
 //! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. A record is read back from the texts of its parts by [`Record::from_parts`](record::Record::from_parts), and a refusal is written and never read. A start's key, and a run's [`Labels`], each by its [`LabelName`] (starts §1), are read as well as written, as a server reads a start's body. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `stop` and `expires_at`, the statuses that a runner writes, with `written_by` of `runner`, a firing's `asked`, `turns`, `turn_totals` and `called_run`, messages and receipts (§2.5), what a process asked for (§2.7), the summaries of turns (§2.8), and what is open of a called run, an approval, a held firing and a process.
 //!
-//! The root holds [`ServerRunner`], a server's runner, the local runner or the Temporal runner, by its word; [`ServerTemporal`], with [`TemporalTls`], what a server's settings say of the Temporal runner, which the settings give and the Temporal runner is made from; and [`SPACE_IN_A_QUEUE`], what a queue's name writes for a job's space.
+//! The root holds [`ServerRunner`], a server's runner, the local runner or the Temporal runner, by its word; [`ServerTemporal`], with [`TemporalTls`], what a server's settings say of the Temporal runner, which the settings give and the Temporal runner is made from; and [`SPACE_IN_A_QUEUE`], what a queue's name writes for a job's space, with [`is_queue`], whether a text is a queue's name. It names once what tells a program its runner, a server and a worker alike (settings §2, worker §5): [`RUNNER_KIND_VARIABLE`], the variable of the runner's word, and those of where Temporal is reached, [`TEMPORAL_ADDRESS_VARIABLE`], [`TEMPORAL_NAMESPACE_VARIABLE`], [`TEMPORAL_TLS_VARIABLE`], [`TEMPORAL_CA_VARIABLE`] and [`TEMPORAL_API_KEY_FILE_VARIABLE`], with [`DEFAULT_TEMPORAL_NAMESPACE`]. And it names [`JSON_PLAIN`], the encoding of a value that crosses Temporal (Temporal runner §10), and gives [`named`], how a line of a log names an attempt (security §4).
 //!
 //! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `given.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the details of `given.violated` and of `secret.not_found`, whose failures a worker's library writes, so that a library in another language can write their details from the contract; no library writes the failure of `connection.not_found` yet, and its details come into the contract with the first that does. The three failures that the engine makes of an attempt past one of its limits are [`LimitFailure`]'s, with [`LOST_AFTER`], the 90 seconds with no beat after which an attempt is lost (worker §4).
 //!
@@ -56,7 +56,7 @@ mod violation;
 pub use calls::{
     Beat, BeatReply, BeatReplyRead, BeatVerdict, Job, MaxJobs, NotYetWritten, Read, ReadReply,
     SecretRead, Settle, SettleReply, SettleReplyRead, Settlement, Start, StartReply, StartVerdict,
-    Take, TakeReply, Unwritten, WaitSeconds, Word, Work, trace_of,
+    Take, TakeReply, Unwritten, WaitSeconds, Word, Work, named, trace_of,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
@@ -82,6 +82,45 @@ pub use violation::{Violation, ViolationRead};
 
 /// What a queue's name writes for a job's space, which stands for the space's name where the job is issued (settings §2, Temporal runner §5): one name gives every space a queue of its own.
 pub const SPACE_IN_A_QUEUE: &str = "{space}";
+
+/// The variable of `runner.kind` (settings §2): the word of the runner, as [`ServerRunner::named`] reads it.
+pub const RUNNER_KIND_VARIABLE: &str = "KINEGRAPH_RUNNER_KIND";
+
+/// The variable of `runner.temporal.address`: where Temporal is reached (settings §2).
+pub const TEMPORAL_ADDRESS_VARIABLE: &str = "KINEGRAPH_RUNNER_TEMPORAL_ADDRESS";
+
+/// The variable of `runner.temporal.namespace`: the Temporal namespace (settings §2).
+pub const TEMPORAL_NAMESPACE_VARIABLE: &str = "KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE";
+
+/// The variable of `runner.temporal.tls`: whether Temporal is spoken to over TLS (settings §2).
+pub const TEMPORAL_TLS_VARIABLE: &str = "KINEGRAPH_RUNNER_TEMPORAL_TLS";
+
+/// The variable of `runner.temporal.ca`: the file of certificates against which Temporal's is verified (settings §2).
+pub const TEMPORAL_CA_VARIABLE: &str = "KINEGRAPH_RUNNER_TEMPORAL_CA";
+
+/// The variable of `runner.temporal.api_key_file`: the file that holds the API key (settings §2).
+pub const TEMPORAL_API_KEY_FILE_VARIABLE: &str = "KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE";
+
+/// The Temporal namespace that a program works in unless it is told another (settings §2).
+pub const DEFAULT_TEMPORAL_NAMESPACE: &str = "default";
+
+/// The encoding of one JSON text in plain JSON, as Temporal's libraries write it in the metadata's `encoding`: `json/plain`, in which each value crosses Temporal (Temporal runner §10).
+pub const JSON_PLAIN: &[u8] = b"json/plain";
+
+/// Returns whether `name` is a queue's name, as `runner.temporal.queues` gives a namespace of kinds one (settings §2): a text of one character or more that holds no `{` or `}` once each [`SPACE_IN_A_QUEUE`] is taken out of it.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_runs::is_queue;
+///
+/// assert!(is_queue("shop-{space}"));
+/// assert!(!is_queue("shop-{run}"));
+/// ```
+#[must_use]
+pub fn is_queue(name: &str) -> bool {
+    !name.is_empty() && !name.replace(SPACE_IN_A_QUEUE, "").contains(['{', '}'])
+}
 
 /// A server's runner: the local runner or the Temporal runner. The rehearsal is a runner too (foundations §5), and no server's.
 ///
