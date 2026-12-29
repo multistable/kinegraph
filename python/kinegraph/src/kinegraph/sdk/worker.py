@@ -149,6 +149,10 @@ class Worker:
                 mend; a job not in form, or a `take` reply that holds a job that this build cannot
                 read, is a reply that is not read. What a `beat` or a `settle` meets ends its
                 attempt alone.
+            ImportError: Where it is told `temporal`, and Temporal's library is found and does not
+                load: a module that it needs, or a part of it, is missing, as a
+                `ModuleNotFoundError`, or cannot be loaded, as one built for another machine; each
+                as Python says it.
             RuntimeError: As `kinegraph.sdk.temporal.Worker` raises it, for the Temporal runner.
             ValueError: As `kinegraph.sdk.temporal.Worker` raises it, for the Temporal runner.
 
@@ -185,8 +189,9 @@ def _served_on_temporal(carried: Sequence[Carried], max_jobs: int) -> None:
     Raises:
         NotStarted: As `invalid_variable`, where Temporal's library is not installed, and as
             `kinegraph.sdk.temporal.serve` raises it.
-        ModuleNotFoundError: Where another module is missing, one of the library's own among them,
-            as Python says it.
+        ImportError: Where the library is found and does not load: a module that it needs, or a
+            part of it, is missing, as a `ModuleNotFoundError`, or cannot be loaded, as one built
+            for another machine; each as Python says it.
 
     """
     try:
