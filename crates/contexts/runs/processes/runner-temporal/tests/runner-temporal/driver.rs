@@ -27,6 +27,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::deployed::Deployed;
 use crate::dev_server::DevServer;
+use crate::limits::{begins, within};
 use crate::stored::Stored;
 use crate::temporal::{Rig, graphs};
 
@@ -36,7 +37,7 @@ const REFUND: &str = "shop.refund@1";
 /// The queue on which the jobs of the namespace `shop` go, which the settings name none for.
 const SHOP: &str = "shop";
 
-/// The longest that the driver waits for one case's run to end, its server's start counted, before it says that the run did not end.
+/// The longest that the driver waits for one case's run to end, its server's start counted, before the test fails, as [`within`] does.
 pub(crate) const DEADLINE: Duration = Duration::from_secs(30);
 
 /// Drives each case on a development server of its own, which is stopped once the case's run has ended.
@@ -48,8 +49,7 @@ impl Driver for OnTemporal {
             let (_server, client) = DevServer::answering().await;
             drive_on(client, case).await
         };
-        let ran = tokio::time::timeout(DEADLINE, driven).await;
-        ran.map_err(|_| Unfinished)?
+        within(DEADLINE, &format!("the case `{}`", case.name), driven).await
     }
 }
 
@@ -57,7 +57,7 @@ impl Driver for OnTemporal {
 ///
 /// # Errors
 ///
-/// [`Unfinished`] where a worker is not made or stops with an error, the run's program does not end by its end, or the run asks for an attempt that the case does not settle.
+/// [`Unfinished`] where a worker is not made or stops with an error, or the run asks for an attempt that the case does not settle.
 async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
     let (watcher, steps) = unbounded_channel();
     let rig = Rig {
@@ -82,12 +82,13 @@ async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
         let running = async {
             let run = rig.start(case, &graphs).await;
             rig.skip_time(&run).await;
-            let ended = rig.ended_by_its_end(&run).await;
+            rig.ended(&run).await;
             stop();
-            ended.then_some(run)
+            begins("the stop of the case's worker");
+            run
         };
         let (settled, run) = join(settling, running).await;
-        settled.ok().and(run)
+        settled.ok().map(|()| run)
     });
     let run = Box::pin(carried).await.ok_or(Unfinished)?;
     if worker.unsettled.load(Ordering::SeqCst) {

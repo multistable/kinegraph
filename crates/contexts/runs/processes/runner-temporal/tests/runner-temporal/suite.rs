@@ -6,6 +6,7 @@ use std::time::Duration;
 use kinegraph_runner::suite;
 
 use crate::driver::OnTemporal;
+use crate::limits::within;
 
 /// The longest that the suite takes, each case's server started for it.
 const LIMIT: Duration = Duration::from_secs(180);
@@ -22,6 +23,6 @@ fn the_temporal_runner_passes_the_runners_suite() {
         .enable_all()
         .build()
         .unwrap();
-    let passed = runtime.block_on(async { tokio::time::timeout(LIMIT, suite(&OnTemporal)).await });
-    assert_eq!(passed.unwrap(), Ok(()));
+    let passed = runtime.block_on(within(LIMIT, "the suite", suite(&OnTemporal)));
+    assert_eq!(passed, Ok(()));
 }

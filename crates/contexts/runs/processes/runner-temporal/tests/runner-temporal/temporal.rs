@@ -32,6 +32,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::deployed::Deployed;
 use crate::dev_server::{DevServer, NAMESPACE};
 use crate::kept_texts::kept;
+use crate::limits::{begins, within};
 use crate::shop;
 use crate::stored::Stored;
 
@@ -59,7 +60,7 @@ pub(crate) fn carried<F: Future<Output = ()>>(limit: Duration, test: impl FnOnce
     carried_over(Stored::default(), limit, test);
 }
 
-/// Runs `test` on tokio's runtime of many threads, over `store`, with a development server of its own, which is stopped once the test ends, and fails where the test has not ended within `limit`, its server's start counted.
+/// Runs `test` on tokio's runtime of many threads, over `store`, with a development server of its own, which is stopped once the test ends, and fails as [`within`] does where the test has not ended within `limit`, its server's start counted.
 pub(crate) fn carried_over<F: Future<Output = ()>>(
     store: Stored,
     limit: Duration,
@@ -82,7 +83,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
             };
             test(rig).await;
         };
-        tokio::time::timeout(limit, tested).await.unwrap();
+        within(limit, "the test", tested).await;
     });
 }
 
@@ -134,6 +135,7 @@ impl Rig {
         let watched = async {
             let answer = body.await;
             stop();
+            begins("the stop of the server's worker");
             answer
         };
         let (served, answer) = join(worker.serve(), watched).await;
@@ -177,6 +179,7 @@ impl Rig {
         clock: &impl Clock,
         runner: &impl Runner,
     ) -> RunId {
+        begins("the start of a run");
         let document: serde_json::Value = serde_json::from_str(document).unwrap();
         let body = Start {
             workflow: serde_json::from_value(document["name"].clone()).unwrap(),
@@ -202,6 +205,7 @@ impl Rig {
 
     /// Asks the server to skip time for the program of `run`, where nothing of the program's is in flight.
     pub(crate) async fn skip_time(&self, run: &RunId) {
+        begins("the skip of time");
         let options = WorkflowExecutionOptions {
             time_skipping_config: Some(TimeSkippingConfig {
                 enabled: true,
@@ -231,29 +235,18 @@ impl Rig {
 
     /// Waits until the program of `run` has ended, and fails where it did not end by its end, saying what Temporal answered of its result.
     pub(crate) async fn ended(&self, run: &RunId) {
-        if let Err(answered) = self.end(run).await {
-            panic!("the program did not end by its end: Temporal answered {answered}");
-        }
-    }
-
-    /// Waits until the program of `run` has ended, and returns whether it ended by its end.
-    pub(crate) async fn ended_by_its_end(&self, run: &RunId) -> bool {
-        self.end(run).await.is_ok()
-    }
-
-    /// Waits until the program of `run` has ended, and returns what Temporal answered of its result where it did not end by its end.
-    async fn end(&self, run: &RunId) -> Result<(), String> {
+        begins("the wait for the end of a run's program");
         let id = ProgramId::of(&shop(), run).as_str().to_owned();
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
         let result = handle.get_result(WorkflowGetResultOptions::default());
-        result
-            .await
-            .map(|_| ())
-            .map_err(|answered| format!("{answered:?}"))
+        if let Err(answered) = result.await {
+            panic!("the program did not end by its end: Temporal answered {answered:?}");
+        }
     }
 
     /// Asks Temporal, through the rig's client, that the program of `run` be cancelled.
     pub(crate) async fn cancel(&self, run: &RunId) {
+        begins("the request that a run's program be cancelled");
         let id = ProgramId::of(&shop(), run).as_str().to_owned();
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
         handle

@@ -7,6 +7,7 @@ use temporalio_client::{Client, ClientOptions, Connection, ConnectionOptions, Ur
 
 pub(crate) use crate::dev_process::NAMESPACE;
 use crate::dev_process::{DevProcess, READY, STARTS, TRIED_AGAIN};
+use crate::limits::begins;
 
 /// A development server of Temporal's, started for one test and stopped once it is dropped.
 pub(crate) struct DevServer {
@@ -15,8 +16,9 @@ pub(crate) struct DevServer {
 }
 
 impl DevServer {
-    /// Starts servers as [`DevProcess::start`] does, one after another, until one answers, at most [`STARTS`], and returns it with a client of its namespace `default`; fails where each ended before it answered, saying how each ended. A server's port is free as it is chosen, and another process, such as another test's server, may take it before the server starts.
+    /// Starts servers as [`DevProcess::start`] does, one after another, until one answers, at most [`STARTS`], and returns it with a client of its namespace `default`; fails where each ended before it answered, saying how each stands. A server's port is free as it is chosen, as [`free_port`](crate::dev_process::free_port) says, and a process that names it may take it before the server starts.
     pub(crate) async fn answering() -> (Self, Client) {
+        begins("the start of a development server");
         let mut ended = Vec::new();
         for _ in 0..STARTS {
             let server = Self {
@@ -24,14 +26,18 @@ impl DevServer {
             };
             match server.answered().await {
                 Ok(client) => return (server, client),
-                Err(status) => ended.push(status),
+                Err(_) => ended.push(server.process.stands()),
             }
         }
-        panic!("each development server ended before it answered: {ended:?}");
+        panic!(
+            "each development server ended before it answered:\n{}",
+            ended.join("\n")
+        );
     }
 
     /// Returns a server started as [`DevProcess::at`] starts one on `port`, once it answers, and a client of it, starting one again on the port where one ends before it answers, as [`DevServer::answering`] does.
     pub(crate) async fn answering_at(port: u16) -> (Self, Client) {
+        begins("the start of a development server");
         let mut ended = Vec::new();
         for _ in 0..STARTS {
             let server = Self {
@@ -39,10 +45,13 @@ impl DevServer {
             };
             match server.answered().await {
                 Ok(client) => return (server, client),
-                Err(status) => ended.push(status),
+                Err(_) => ended.push(server.process.stands()),
             }
         }
-        panic!("each development server on the port {port} ended before it answered: {ended:?}");
+        panic!(
+            "each development server on the port {port} ended before it answered:\n{}",
+            ended.join("\n")
+        );
     }
 
     /// Returns the port of its front end.
