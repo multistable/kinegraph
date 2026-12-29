@@ -8,8 +8,9 @@ use kept_deployments::{KeptDeployments, LiveKept, NotKept};
 use kinegraph_releases_postgres::Tables;
 use postgres::Pool;
 
+use crate::kept::{over, revision};
 use crate::place::{both, database, process, row, run};
-use crate::store::{over, revision, shop, store};
+use crate::store::{shop, store};
 use crate::waiting::{committed, standing, waited_on};
 
 /// Two deployments kept at once over one `after` make one deployment.

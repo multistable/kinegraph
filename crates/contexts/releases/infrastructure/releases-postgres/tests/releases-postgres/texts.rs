@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 
 use kept_deployments::KeptDeployments;
 
+use crate::kept::{over, revision};
 use crate::place::{database, run};
-use crate::store::{over, revision, shop, store};
+use crate::store::{shop, store};
 
 /// The manifests of each revision of a deployment are read back with it, in the places that they were given in.
 ///

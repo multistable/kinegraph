@@ -7,8 +7,9 @@ use std::num::NonZeroU32;
 use access::Space;
 use kept_deployments::KeptDeployments;
 
+use crate::kept::{over, revision};
 use crate::place::{database, run};
-use crate::store::{over, revision, shop, store};
+use crate::store::{shop, store};
 
 /// Returns the space beside `shop` over which the suites are run.
 fn audit() -> Space {

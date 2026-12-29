@@ -13,54 +13,17 @@ use kept_deployments::{KeptDeployments, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 use releases::Workflow;
 
+use crate::answer::Answer;
 use crate::damaging::damaged_past_its_schema;
-use crate::files::{connection, database, over, revision};
+use crate::files::{connection, database};
+use crate::kept::{over, revision};
 use crate::shared::PATIENT;
-
-/// What one call answered, written so that the answers of every call compare as one.
-#[derive(Debug, PartialEq, Eq)]
-enum Answer {
-    /// It answered: with a value, or, a keep, that it has moved.
-    Answered,
-    /// It answered that it is unavailable.
-    Unavailable,
-    /// It answered that what it keeps cannot be read.
-    Unreadable,
-}
 
 /// Returns how `answer` reads: [`Answer::Answered`], [`Answer::Unavailable`] or [`Answer::Unreadable`], whichever port's it is.
 fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
     match answer.unwrap() {
         Ok(_) => Answer::Answered,
         Err(error) => error.into(),
-    }
-}
-
-impl From<NotRead> for Answer {
-    fn from(not_read: NotRead) -> Self {
-        match not_read {
-            NotRead::Unavailable => Self::Unavailable,
-            NotRead::Unreadable => Self::Unreadable,
-        }
-    }
-}
-
-impl From<deployed_spaces::NotRead> for Answer {
-    fn from(not_read: deployed_spaces::NotRead) -> Self {
-        match not_read {
-            deployed_spaces::NotRead::Unavailable => Self::Unavailable,
-            deployed_spaces::NotRead::Unreadable => Self::Unreadable,
-        }
-    }
-}
-
-impl From<NotKept> for Answer {
-    fn from(not_kept: NotKept) -> Self {
-        match not_kept {
-            NotKept::Unavailable => Self::Unavailable,
-            NotKept::Unreadable => Self::Unreadable,
-            NotKept::Moved => Self::Answered,
-        }
     }
 }
 

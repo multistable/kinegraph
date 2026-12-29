@@ -10,9 +10,11 @@ use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_postgres::Tables;
 use postgres::Pool;
 
-use crate::answers::{Answer, answered, answers};
+use crate::answer::Answer;
+use crate::answers::{answered, answers};
+use crate::kept::{over, revision};
 use crate::place::{both, database, plain, run, said_to};
-use crate::store::{over, revision, shop, store};
+use crate::store::{shop, store};
 use crate::waiting::{standing, waited_on};
 
 /// What a space in which nothing was kept has live.

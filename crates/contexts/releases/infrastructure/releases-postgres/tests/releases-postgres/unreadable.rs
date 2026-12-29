@@ -7,10 +7,12 @@ use graphs::{Digest, WorkflowName};
 use kept_deployments::KeptDeployments;
 use releases::Workflow;
 
-use crate::answers::Answer::{Answered as Read, Unreadable as Not};
-use crate::answers::{Answer, answers};
+use crate::answer::Answer;
+use crate::answer::Answer::{Answered as Read, Unreadable as Not};
+use crate::answers::answers;
+use crate::kept::{over, revision};
 use crate::place::{Place, database, run, said_to};
-use crate::store::{over, revision, shop, store};
+use crate::store::{shop, store};
 
 /// What another tool writes, each one statement in which `@` stands for the schema and a dot and `#` for the schema alone, and what each call of [`answers`] then answers.
 type Case = (&'static [&'static str], [Answer; 7]);

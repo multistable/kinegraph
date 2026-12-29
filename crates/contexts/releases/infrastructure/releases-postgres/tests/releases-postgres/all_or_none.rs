@@ -11,9 +11,10 @@ use postgres::Pool;
 use releases::{Change, Differs, Labels};
 use serde_json::Map;
 
+use crate::kept::{over, revision};
 use crate::losing::{Lost, losing};
 use crate::place::{database, run, said_to};
-use crate::store::{over, revision, shop, store};
+use crate::store::{shop, store};
 
 /// What a space in which nothing was kept has live.
 const NOTHING: LiveKept = LiveKept {

@@ -8,8 +8,9 @@ use kept_deployments::{KeptDeployments, LiveKept};
 use kinegraph_releases_postgres::Tables;
 use postgres::Pool;
 
+use crate::kept::over;
 use crate::place::{database, moving, run, said_to};
-use crate::store::{moves, over, shop};
+use crate::store::{moves, shop};
 
 /// A deployment that has its number and no row of who made it is read back as none, and its number stays taken.
 ///

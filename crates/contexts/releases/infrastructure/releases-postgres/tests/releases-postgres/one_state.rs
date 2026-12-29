@@ -8,8 +8,9 @@ use std::num::NonZeroU32;
 use kept_deployments::{KeptDeployments, LiveKept};
 use postgres::Pool;
 
+use crate::kept::{over, revision};
 use crate::place::{both, database, run};
-use crate::store::{over, revision, shop, store};
+use crate::store::{shop, store};
 use crate::waiting::{committed, standing, waited_on};
 
 /// What is live is read as of one deployment, wherever in the read another deployment is committed.
