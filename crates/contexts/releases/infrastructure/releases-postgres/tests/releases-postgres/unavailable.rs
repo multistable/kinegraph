@@ -2,7 +2,7 @@
 //! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a deadlock, and each code that says another cause. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
 
 use std::net::TcpListener;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroUsize};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -70,16 +70,20 @@ fn each_call_with_no_database_to_reach_is_unavailable() {
 ///
 /// Scenario: a transaction of another's holds the table of the live revisions whole; what is live is asked, which reads the table of the deployments and waits for the other; the transaction then asks for the table of the deployments whole, which the read holds; the read, which waits the longer, is ended by the database.
 ///
+/// The case rests on two times. The read looks for a deadlock once, five seconds after it begins to wait, by a setting of its connection that the case makes before it, so the transaction has those five to ask for its second table; and the transaction waits ten for that table, as [`standing`] gives it, so it is there when the read looks.
+///
 /// Expected behavior:
 /// - the read answers that it is unavailable, and the transaction is given the table;
 /// - asked again after it, what is live is answered.
 #[test]
 fn a_read_ended_as_a_deadlock_is_unavailable() {
-    let Some(place) = database("deadlock") else {
+    let Some(mut place) = database("deadlock") else {
         return;
     };
+    place.connections = NonZeroUsize::MIN;
     run(async {
-        let (_, tables) = store(&place).await;
+        let (pool, tables) = store(&place).await;
+        said_to(&pool, &["SET deadlock_timeout = '5s'"]).await;
         let lock = |table| format!("LOCK TABLE {}", place.schema.table(table));
         let other = Pool::new(&place).unwrap();
         let holder = standing(&other, &[&lock("releases_live")]).await;
