@@ -14,6 +14,7 @@ use temporalio_common::protos::temporal::api::history::v1::HistoryEvent;
 use temporalio_common::protos::temporal::api::history::v1::history_event::Attributes;
 
 use crate::kept_texts::kept;
+use crate::limits::begins;
 use crate::shop;
 use crate::temporal::{Rig, carried, graphs};
 
@@ -282,6 +283,7 @@ fn an_activity_is_scheduled_with_one_attempt() {
         let graphs = graphs();
         let body = async {
             let run = rig.start(&case, &graphs).await;
+            begins("the wait for a job's activity to be scheduled");
             loop {
                 let history = rig.history(&run).await;
                 let mut jobs = (history.iter()).filter_map(|event| match &event.attributes {

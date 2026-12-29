@@ -18,6 +18,7 @@ use kinegraph_runs::{Instant, RunId, StartKey};
 use tokio::sync::watch;
 
 use crate::keeping_starts::Keeping as Starts;
+use crate::limits::begins;
 use crate::moved::MovedClock;
 use crate::records::{Fault, Keeping as Records};
 
@@ -127,6 +128,7 @@ impl Stored {
 
     /// Waits until the starts of pending runs were asked for `looks` times or more: once a look is the next after another, the other's starts were each carried out.
     pub(crate) async fn looked(&self, looks: u64) {
+        begins("the wait for a look");
         let mut looked = self.looks.subscribe();
         looked.wait_for(|looked| *looked >= looks).await.unwrap();
     }
@@ -153,6 +155,7 @@ impl Stored {
 
     /// Waits until a write numbered `number` or later was made.
     pub(crate) async fn made(&self, number: u64) {
+        begins("the wait for a write of a record");
         let mut made = self.made.subscribe();
         made.wait_for(|made| *made >= number).await.unwrap();
     }

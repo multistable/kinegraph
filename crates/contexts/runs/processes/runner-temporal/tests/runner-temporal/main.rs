@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and of the failure of a job of a type that its worker does not name (`unnamed.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
 //!
-//! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, which `dev/server.rs` starts, its process as `dev/process.rs` starts it, with no type of Temporal's, for the host's tests too, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker.
+//! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, which `dev/server.rs` starts, its process as `dev/process.rs` starts it, with no type of Temporal's, for the host's tests too, its client, the time limit of each test, which says the step where it passed (`dev/limits.rs`), the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker. What the rig itself holds: a server's port, which stays its test's own (`dev/ports.rs`), and what a test that fails says (`dev/failing.rs`).
 //!
 //! The runner made from plain values, and its serving, on one thread (`serving.rs`), on a clock that the test moves, which the runner port's tests keep (`moved.rs`).
 //!
@@ -22,6 +22,12 @@ extern crate starting as kinegraph_starting;
 mod carried;
 #[cfg(test)]
 mod deployed;
+#[cfg(test)]
+#[path = "dev/failing.rs"]
+mod dev_failing;
+#[cfg(test)]
+#[path = "dev/ports.rs"]
+mod dev_ports;
 #[cfg(test)]
 #[path = "dev/process.rs"]
 #[expect(
@@ -58,6 +64,9 @@ mod keeping_starts;
     reason = "these tests keep the revisions of the runners' cases, whose texts are written already"
 )]
 mod kept_texts;
+#[cfg(test)]
+#[path = "dev/limits.rs"]
+mod limits;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
