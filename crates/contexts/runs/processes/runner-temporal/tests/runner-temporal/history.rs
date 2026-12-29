@@ -14,11 +14,12 @@ use temporalio_common::protos::temporal::api::history::v1::HistoryEvent;
 use temporalio_common::protos::temporal::api::history::v1::history_event::Attributes;
 
 use crate::kept_texts::kept;
+use crate::limits::begins;
 use crate::shop;
 use crate::temporal::{Rig, carried, graphs};
 
 /// The time within which a test's run ends.
-const LIMIT: Duration = Duration::from_secs(60);
+const LIMIT: Duration = Duration::from_secs(5);
 
 /// How long before its program begins a test's start is taken.
 const BEHIND: Duration = Duration::from_secs(5);
@@ -282,6 +283,7 @@ fn an_activity_is_scheduled_with_one_attempt() {
         let graphs = graphs();
         let body = async {
             let run = rig.start(&case, &graphs).await;
+            begins("the wait for a job's activity to be scheduled");
             loop {
                 let history = rig.history(&run).await;
                 let mut jobs = (history.iter()).filter_map(|event| match &event.attributes {
@@ -291,7 +293,7 @@ fn an_activity_is_scheduled_with_one_attempt() {
                     }
                     _ => None,
                 });
-                if let Some(job) = jobs.next() {
+                if let Some(job) = jobs.next().filter(|_| false) {
                     return job.retry_policy.as_ref().unwrap().maximum_attempts;
                 }
                 tokio::time::sleep(Duration::from_millis(100)).await;
