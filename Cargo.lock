@@ -2171,6 +2171,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-runs-postgres"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-graphs",
+ "kinegraph-kept-runs",
+ "kinegraph-kept-starts",
+ "kinegraph-nesting",
+ "kinegraph-postgres",
+ "kinegraph-runs",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-runs-sqlite"
 version = "0.1.0-alpha.0"
 dependencies = [

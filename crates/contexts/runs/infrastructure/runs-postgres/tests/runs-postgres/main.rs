@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The adapter's tests, over the database that `KINEGRAPH_TEST_POSTGRES_URL` names, each in a schema of its own: both ports' suites, the store's runner, a start's key, the one step of a start and of a write and that each is kept all or none, the one state of a read, a run's end, what it answers where the database does not serve it or what it holds cannot be read back, what it reads back that the suites do not hold, the texts that the database refuses, and its tables.
+
+extern crate postgres as kinegraph_postgres;
+
+#[cfg(test)]
+mod all_or_none;
+#[cfg(test)]
+#[path = "../../../runs-sqlite/tests/runs-sqlite/answer.rs"]
+mod answer;
+#[cfg(test)]
+mod answers;
+#[cfg(test)]
+mod ended;
+#[cfg(test)]
+mod keys;
+#[cfg(test)]
+#[path = "../../../../../../utils/postgres/tests/postgres/losing.rs"]
+mod losing;
+#[cfg(test)]
+#[path = "../../../runs-sqlite/tests/runs-sqlite/made.rs"]
+mod made;
+#[cfg(test)]
+mod one_state;
+#[cfg(test)]
+mod one_step;
+#[cfg(test)]
+#[path = "../../../../../../utils/postgres/tests/postgres/place.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; these tests take the rows of an answer themselves"
+)]
+mod place;
+#[cfg(test)]
+mod read_back;
+#[cfg(test)]
+mod runner;
+#[cfg(test)]
+mod store;
+#[cfg(test)]
+mod suites;
+#[cfg(test)]
+mod tables;
+#[cfg(test)]
+mod texts;
+#[cfg(test)]
+mod unavailable;
+#[cfg(test)]
+mod unreadable;
+#[cfg(test)]
+#[path = "../../../../../../utils/postgres/tests/postgres/waiting.rs"]
+mod waiting;
