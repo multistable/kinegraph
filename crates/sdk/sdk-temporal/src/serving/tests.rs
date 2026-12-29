@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a worker serves each of its queues, and how it ends, over a stand-in for what Temporal's library gives. Each that has a twin in `python/kinegraph/tests/sdk/temporal/test_temporal.py` bears its name.
+//! How a worker serves each of its queues, and how it ends, over a stand-in for what Temporal's library gives. Each that has a twin in `python/kinegraph/tests/sdk/temporal/test_temporal.py` bears its name, but for three, since a worker here is handed its stop, and gives back how its serving ended, where the Python package's `run()` takes a signal and raises:
+//!
+//! - `a_worker_serves_each_queue_until_its_stop_shuts_every_one_down` is the twin of `test_a_worker_serves_each_queue_until_a_signal_shuts_every_one_down`;
+//! - `a_stop_ends_a_worker_that_has_not_connected`, of `test_a_signal_ends_a_worker_that_has_not_connected`;
+//! - `an_error_of_temporal_s_worker_ends_the_serving_and_is_not_tried_again`, of `test_an_error_of_temporal_s_worker_ends_run_and_is_not_tried_again`.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;

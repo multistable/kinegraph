@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What an attempt's settlement crosses to Temporal as, each the twin of the test of its name in `python/kinegraph/tests/sdk/temporal/test_activity_crossed.py`. Each reads the failure that Temporal's library writes of what the activity ends with, by its default converter.
+//! What an attempt's settlement crosses to Temporal as. Each that has a twin in `python/kinegraph/tests/sdk/temporal/test_activity_crossed.py` bears its name. Each reads the failure that Temporal's library writes of what the activity ends with, by its default converter.
 
 use std::num::NonZeroU32;
 use std::time::Duration;

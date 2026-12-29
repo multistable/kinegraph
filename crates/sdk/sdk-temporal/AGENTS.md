@@ -13,7 +13,7 @@
 - **What an attempt gives is read in one place, `src/crossing.rs`,** out of `Work::Body`, from which whoever does the work has withheld each secret's value (worker §2), and it is judged by the runner alone. Held by a reader.
 - **What a line says of an attempt is its ids, and of a try, `reach`'s fixed words** (security §4). An error's text of Temporal's library is in `Ended` alone, and in no line. Held by a reader.
 - **Only `src/library.rs` calls Temporal's library to connect or to serve;** the rest takes it through `Reaches`, `Temporal`, `Queue` and `Attempt`, for which the tests stand in, and `tests/sdk-temporal/served.rs` holds the library's part on a development server. Held by a reader.
-- **A test that is the twin of one of `python/kinegraph/tests/sdk/temporal/` bears its name.** Held by a reader.
+- **A test that is the twin of one of `python/kinegraph/tests/sdk/temporal/` bears its name,** but for those that the head of `src/serving/tests.rs` names. Held by a reader.
 - **Change this file in the change that adds a rule of the crate's, or a word.**
 
 ## Language
