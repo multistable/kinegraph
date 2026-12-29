@@ -4,13 +4,12 @@
 //! configuration as an object, an edge's ends and port, and a switch's cases and their ports.
 
 use graphs::Rule;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::document::{Found, changed, document, found, refused, refused_with};
+use crate::document::{Found, changed, checked, document, found, refused, refused_with};
 
 /// The finding of a name that is not one.
-const NOT_A_NAME: &str =
-    "This is not a name, which is one or more of letters, digits, `_` and `-`.";
+const NOT_A_NAME: &str = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
 
 /// The finding of a field that holds a list, where it holds another value.
 const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
@@ -40,7 +39,7 @@ fn a_document_and_its_name_are_refused_where_not_of_their_form() {
         [found("", Rule::FieldNotStated, message)]
     );
     let message = "This is not a workflow's name, which is groups of lower-case letters and \
-                   digits joined by single hyphens.";
+                   digits joined by single hyphens, 63 characters at most.";
     for name in [
         json!("Refunds"),
         json!("re--funds"),
@@ -52,6 +51,60 @@ fn a_document_and_its_name_are_refused_where_not_of_their_form() {
             refused_with("/name", Some(name)),
             [found("/name", Rule::NotAName, message)]
         );
+    }
+}
+
+/// A workflow's name holds 63 characters at most, and one past them is refused at it.
+///
+/// Scenario: the document's name is written as 63 letters, and as 64.
+///
+/// Expected behavior:
+/// - the first is a graph, which gives the name;
+/// - the second has one finding, at the name.
+#[test]
+fn a_workflow_s_name_is_refused_one_character_past_its_bound() {
+    let named = |letters: usize| changed(document(), "/name", Some(json!("w".repeat(letters))));
+    let graph = checked(&named(63)).unwrap();
+    assert_eq!(graph.name().as_str(), "w".repeat(63));
+    let message = "This is not a workflow's name, which is groups of lower-case letters and \
+                   digits joined by single hyphens, 63 characters at most.";
+    assert_eq!(
+        refused(&named(64)),
+        [found("/name", Rule::NotAName, message)]
+    );
+}
+
+/// A name in a document holds 63 characters at most, and one past them is refused wherever the
+/// document writes it.
+///
+/// Scenario: the transform's id `amount`, the port `large` of the switch's case and its default
+/// port `small` are each written as 63 letters, and as 64, at each place that names it: the id
+/// at the node, at the edge that enters it, at the edge that leaves it and in the switch's
+/// guard; and each port at the switch and at the edge that leaves it.
+///
+/// Expected behavior:
+/// - each of 63 is a graph;
+/// - each of 64 has a finding at each of those places but the guard, whose read is not judged
+///   while a node's id is unread, and no other.
+#[test]
+fn a_name_in_a_document_is_refused_one_character_past_its_bound() {
+    for (name, places) in [
+        (
+            "amount",
+            &["/nodes/1/id", "/edges/0/to", "/edges/1/from"][..],
+        ),
+        ("large", &["/nodes/2/with/cases/0/port", "/edges/2/port"]),
+        ("small", &["/nodes/2/with/default_port", "/edges/3/port"]),
+    ] {
+        let renamed = |letters: usize| -> Value {
+            let written = document().to_string();
+            serde_json::from_str(&written.replace(name, &"n".repeat(letters))).unwrap()
+        };
+        assert!(checked(&renamed(63)).is_ok(), "{name}");
+        let expected: Vec<Found> = (places.iter())
+            .map(|at| found(at, Rule::NotAName, NOT_A_NAME))
+            .collect();
+        assert_eq!(refused(&renamed(64)), expected, "{name}");
     }
 }
 

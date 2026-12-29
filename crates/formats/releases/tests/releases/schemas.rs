@@ -92,7 +92,7 @@ fn a_body_takes_its_calls_members_and_no_other() {
 /// Expected behavior:
 /// - it is either of two objects, each refusing a member that it does not state;
 /// - the first states and needs `document`, an object of any members;
-/// - the second states and needs `name`, a workflow's name, and `revision`, a text with no pattern and no length, so that one written as no digest is reaches the deployment's first stage.
+/// - the second states and needs `name`, a workflow's name of 63 characters at most, and `revision`, a text with no pattern and no length, so that one written as no digest is reaches the deployment's first stage.
 #[test]
 fn a_workflow_is_stated_in_one_of_two_closed_ways() {
     let deploy = schema::<Deploy>();
@@ -108,9 +108,10 @@ fn a_workflow_is_stated_in_one_of_two_closed_ways() {
     assert_eq!(ways[0]["properties"]["document"]["type"], json!("object"));
     assert_eq!(properties(&ways[1]), ["name", "revision"]);
     assert_eq!(ways[1]["required"], json!(["name", "revision"]));
+    let name = defined(&deploy, &ways[1]["properties"]["name"]["$ref"]);
     assert_eq!(
-        defined(&deploy, &ways[1]["properties"]["name"]["$ref"])["pattern"],
-        json!("^[a-z0-9]+(-[a-z0-9]+)*$")
+        (&name["pattern"], &name["maxLength"]),
+        (&json!("^[a-z0-9]+(-[a-z0-9]+)*$"), &json!(63))
     );
     let revision = &ways[1]["properties"]["revision"];
     assert_eq!(revision["type"], json!("string"));

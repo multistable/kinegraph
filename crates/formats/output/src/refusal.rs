@@ -138,9 +138,9 @@ pub struct MalformedDetails {
 }
 
 impl MalformedDetails {
-    /// Returns the details of the first label of `body`, in the order of the names, whose text [`Labels`] holds past a value's bound (bounds §1), which a schema cannot state, since it counts characters: the label's place under `/labels`, a text of at most [`Labels::MOST_TEXT_BYTES`] bytes written as JSON with its quotes as what was expected, in the manner of the validator's words for a text's length (types §2.5), and a string as what was found; none where no text is past it. It reads a body that its schema passed, so each name is a label's and each text a text; one that is not is left to the type's reading. A call whose body holds a run's labels or a deployment's gives this between its schema and its type.
+    /// Returns the details of the first label of `body`, in the order of the names, whose text [`Labels`] does not take, since it holds U+0000 (starts §1) or is past a value's bound (bounds §1): the label's place under `/labels`, the whole form of a label's text as what was expected, no U+0000 and at most [`Labels::MOST_TEXT_BYTES`] bytes written as JSON with its quotes, and a string as what was found; none where [`Labels`] takes each text. It is asked of a body that its schema passed, so each name is a label's and each text a text; one that is not is left to the type's reading. The schema states that a text holds no U+0000, and cannot state the bound, since it counts characters: so of a body that it passed, what is found is past the bound. A call whose body holds a run's labels or a deployment's gives this between its schema and its type.
     #[must_use]
-    pub fn label_past_its_bound(body: &Map<String, Value>) -> Option<Self> {
+    pub fn label_out_of_form(body: &Map<String, Value>) -> Option<Self> {
         let labels = body.get("labels")?.as_object()?;
         let mut named: Vec<(&String, &str)> = (labels.iter())
             .filter_map(|(name, text)| Some((name, text.as_str()?)))
@@ -154,7 +154,7 @@ impl MalformedDetails {
         Some(Self {
             at: Pointer::root().key("labels").key(name),
             expected: format!(
-                "text of at most {} bytes, written as JSON with its quotes",
+                "text with no U+0000, of at most {} bytes written as JSON with its quotes",
                 Labels::MOST_TEXT_BYTES
             ),
             found: MalformedFound::Kind(Found::String),

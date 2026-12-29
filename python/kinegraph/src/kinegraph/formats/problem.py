@@ -201,7 +201,7 @@ class DeploymentDocumentRefused(Model):
 
     reason: Literal["document_refused"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(max_length=1),
     ]
     """The workflow that the document names, or none where the document states no name that can be read: the schema states none or one, and the writer keeps it."""
@@ -214,7 +214,7 @@ class DeploymentPlaceholder(Model):
 
     reason: Literal["placeholder"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(max_length=1, min_length=1),
     ]
     """The workflow that the document names: the schema states exactly one, and the writer keeps it."""
@@ -225,7 +225,9 @@ class DeploymentAloneReasonLater(Model):
 
     reason: str
     """The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."""
-    workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
+    workflows: list[
+        Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    ]
 
 
 class DeploymentCalleeNotLive(Model):
@@ -233,7 +235,7 @@ class DeploymentCalleeNotLive(Model):
 
     reason: Literal["callee_not_live"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(min_length=1),
     ]
     """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
@@ -244,7 +246,7 @@ class DeploymentCallerUnfit(Model):
 
     reason: Literal["caller_unfit"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(min_length=1),
     ]
     """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
@@ -255,7 +257,7 @@ class DeploymentCallPortCap(Model):
 
     reason: Literal["call_port_cap"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(min_length=1),
     ]
     """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
@@ -266,7 +268,7 @@ class DeploymentCallCycle(Model):
 
     reason: Literal["call_cycle"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(min_length=1),
     ]
     """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
@@ -277,7 +279,7 @@ class DeploymentSlugTwice(Model):
 
     reason: Literal["slug_twice"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(min_length=1),
     ]
     """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
@@ -288,7 +290,9 @@ class DeploymentTogetherReasonLater(Model):
 
     reason: str
     """The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."""
-    workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
+    workflows: list[
+        Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    ]
 
 
 class SenderUnprovenDetails(Model):
@@ -376,7 +380,7 @@ class DeploymentNameTwice(Model):
 
     reason: Literal["name_twice"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(max_length=1, min_length=1),
     ]
     """The name that two of the workflows have: the schema states exactly one, and the writer keeps it."""
@@ -387,7 +391,7 @@ class DeploymentDigestUnknown(Model):
 
     reason: Literal["digest_unknown"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(max_length=1, min_length=1),
     ]
     """The workflow that is stated so: the schema states exactly one, and the writer keeps it."""
@@ -398,7 +402,7 @@ class DeploymentManifestUnasked(Model):
 
     reason: Literal["manifest_unasked"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(max_length=0),
     ]
     """Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it."""
@@ -416,7 +420,7 @@ class DeploymentManifestRefused(Model):
 
     reason: Literal["manifest_refused"]
     workflows: Annotated[
-        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        list[Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
         Field(max_length=0),
     ]
     """Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it."""
@@ -436,7 +440,9 @@ class DeploymentGivenReasonLater(Model):
 
     reason: str
     """The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."""
-    workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
+    workflows: list[
+        Annotated[str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    ]
 
 
 class MalformedDetails(Model):

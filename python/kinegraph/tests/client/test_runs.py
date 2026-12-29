@@ -388,7 +388,9 @@ Act = Callable[[Runs], Coroutine[object, object, object]]
 # Each call that is given an argument that its model refuses, by the argument.
 REFUSED_ARGUMENTS: dict[str, Act] = {
     "workflow-not-a-name": lambda runs: runs.start("Refunds"),
+    "workflow-past-its-most": lambda runs: runs.start("w" * 64),
     "key-empty": lambda runs: runs.start("refunds", key=""),
+    "label-with-u-0000": lambda runs: runs.start("refunds", labels={"team": "a\0b"}),
     "hold-past-its-most": lambda runs: runs.read(RUN, after=1, wait_seconds=61),
 }
 
@@ -401,8 +403,9 @@ def test_an_argument_that_the_calls_model_refuses_is_raised_before_anything_is_s
 ) -> None:
     """An argument that a call's body does not take raises pydantic's error, and nothing is sent.
 
-    Scenario: a run is started of a workflow named `Refunds`, which is not a name, and with an
-    empty key, and a record is read after 1, held for 61 seconds, one past the most.
+    Scenario: a run is started of a workflow named `Refunds`, which is not a name, of one named
+    by 64 letters, one past the most, with an empty key, and with a label whose text holds
+    U+0000; and a record is read after 1, held for 61 seconds, one past the most.
 
     Expected behavior:
     - the client raises pydantic's `ValidationError`, which is no `Refusal`;

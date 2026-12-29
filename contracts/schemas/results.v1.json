@@ -505,8 +505,9 @@
     },
     "WorkflowName": {
       "type": "string",
+      "maxLength": 63,
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens, 63 characters at most (document §1)."
     },
     "Digest": {
       "type": "string",
@@ -567,8 +568,8 @@
     },
     "Name": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]+$",
-      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+      "pattern": "^[A-Za-z0-9_-]{1,63}$",
+      "description": "A name in a document: 1 to 63 of letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
     },
     "StartKey": {
       "type": "string",
@@ -577,12 +578,12 @@
     },
     "Labels": {
       "type": "object",
-      "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text. A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+      "description": "Labels, a run's (starts §1) or a deployment's (deployments §2): each name with its text.",
       "propertyNames": {
         "$ref": "#/$defs/LabelName"
       },
       "additionalProperties": {
-        "type": "string"
+        "$ref": "#/$defs/LabelText"
       }
     },
     "LabelName": {
@@ -590,6 +591,11 @@
       "maxLength": 63,
       "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
       "description": "The name of a label, a run's or a deployment's, written as a space's name is (principals §1)."
+    },
+    "LabelText": {
+      "type": "string",
+      "description": "The text of a label, a run's or a deployment's: it holds no U+0000 (starts §1), and takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+      "pattern": "^[^\\x00]*$"
     },
     "Open": {
       "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4).",

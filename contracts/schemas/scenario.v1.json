@@ -38,7 +38,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^[A-Za-z0-9_-]+$": {
+        "^[A-Za-z0-9_-]{1,63}$": {
           "$ref": "#/$defs/StandIn"
         }
       },
@@ -82,8 +82,8 @@
     },
     "Name": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]+$",
-      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+      "pattern": "^[A-Za-z0-9_-]{1,63}$",
+      "description": "A name in a document: 1 to 63 of letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
     },
     "StandIn": {
       "anyOf": [

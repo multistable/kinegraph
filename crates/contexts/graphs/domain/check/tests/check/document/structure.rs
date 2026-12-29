@@ -15,8 +15,7 @@ use crate::document::{changed, checked, document, found, refused, refused_with};
 mod unread;
 
 /// The finding of a value that is no name.
-const NOT_A_NAME: &str =
-    "This is not a name, which is one or more of letters, digits, `_` and `-`.";
+const NOT_A_NAME: &str = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
 
 /// A node whose id another node has before it is refused at its id.
 ///

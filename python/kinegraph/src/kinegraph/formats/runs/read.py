@@ -99,7 +99,7 @@ class OpenJob(Model):
     """A job: the work of a firing, done outside the machine."""
 
     open: Literal["job"]
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The node of the job's firing."""
     tag: str
     """The tag of the job's firing."""
@@ -120,7 +120,7 @@ class OpenTimer(Model):
     """A timer that a firing set."""
 
     open: Literal["timer"]
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The node of the firing that set the timer."""
     tag: str
     """The tag of the firing that set the timer."""
@@ -142,8 +142,8 @@ class OpenLater(Model):
 
     open: str
     """The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."""
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
-    """A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."""
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
+    """A name in a document: 1 to 63 of letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."""
     tag: str
     """A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it."""
     key: JsonValue
@@ -195,11 +195,11 @@ class Token(Model):
 
     id: str
     """The token's id."""
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The node of the firing that emitted it."""
     tag: str
     """The tag of the firing that emitted it."""
-    port: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    port: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The port that it was emitted on."""
     payload: JsonValue
     """Its payload, whole."""
@@ -219,7 +219,7 @@ class RunPending(Model):
 
     run: str
     """The run's id."""
-    workflow: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    workflow: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
     """The workflow's name."""
     revision: Annotated[str, Field(max_length=71, min_length=71, pattern="^sha256:[0-9a-f]{64}$")]
     """The digest of the revision that the run started from (deployments §1)."""
@@ -227,7 +227,7 @@ class RunPending(Model):
     """The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."""
     written_by: WrittenBy | str
     """Who wrote the status (record §3)."""
-    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The id of the trigger that the run started from."""
     started_by: str | None = None
     """The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."""
@@ -238,7 +238,7 @@ class RunPending(Model):
             Annotated[
                 str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+([-_][a-z0-9]+)*$")
             ],
-            str,
+            Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")],
         ]
         | None
     ) = None
@@ -264,7 +264,7 @@ class RunRunning(Model):
 
     run: str
     """The run's id."""
-    workflow: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    workflow: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
     """The workflow's name."""
     revision: Annotated[str, Field(max_length=71, min_length=71, pattern="^sha256:[0-9a-f]{64}$")]
     """The digest of the revision that the run started from (deployments §1)."""
@@ -272,7 +272,7 @@ class RunRunning(Model):
     """The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."""
     written_by: WrittenBy | str
     """Who wrote the status (record §3)."""
-    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The id of the trigger that the run started from."""
     started_by: str | None = None
     """The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."""
@@ -283,7 +283,7 @@ class RunRunning(Model):
             Annotated[
                 str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+([-_][a-z0-9]+)*$")
             ],
-            str,
+            Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")],
         ]
         | None
     ) = None
@@ -309,7 +309,7 @@ class RunCompleted(Model):
 
     run: str
     """The run's id."""
-    workflow: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    workflow: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
     """The workflow's name."""
     revision: Annotated[str, Field(max_length=71, min_length=71, pattern="^sha256:[0-9a-f]{64}$")]
     """The digest of the revision that the run started from (deployments §1)."""
@@ -317,7 +317,7 @@ class RunCompleted(Model):
     """The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."""
     written_by: WrittenBy | str
     """Who wrote the status (record §3)."""
-    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The id of the trigger that the run started from."""
     started_by: str | None = None
     """The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."""
@@ -328,7 +328,7 @@ class RunCompleted(Model):
             Annotated[
                 str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+([-_][a-z0-9]+)*$")
             ],
-            str,
+            Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")],
         ]
         | None
     ) = None
@@ -363,7 +363,7 @@ class RunFailed(Model):
 
     run: str
     """The run's id."""
-    workflow: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    workflow: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
     """The workflow's name."""
     revision: Annotated[str, Field(max_length=71, min_length=71, pattern="^sha256:[0-9a-f]{64}$")]
     """The digest of the revision that the run started from (deployments §1)."""
@@ -371,7 +371,7 @@ class RunFailed(Model):
     """The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."""
     written_by: WrittenBy | str
     """Who wrote the status (record §3)."""
-    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The id of the trigger that the run started from."""
     started_by: str | None = None
     """The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."""
@@ -382,7 +382,7 @@ class RunFailed(Model):
             Annotated[
                 str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+([-_][a-z0-9]+)*$")
             ],
-            str,
+            Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")],
         ]
         | None
     ) = None
@@ -417,7 +417,7 @@ class RunCancelled(Model):
 
     run: str
     """The run's id."""
-    workflow: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    workflow: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
     """The workflow's name."""
     revision: Annotated[str, Field(max_length=71, min_length=71, pattern="^sha256:[0-9a-f]{64}$")]
     """The digest of the revision that the run started from (deployments §1)."""
@@ -425,7 +425,7 @@ class RunCancelled(Model):
     """The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."""
     written_by: WrittenBy | str
     """Who wrote the status (record §3)."""
-    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The id of the trigger that the run started from."""
     started_by: str | None = None
     """The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."""
@@ -436,7 +436,7 @@ class RunCancelled(Model):
             Annotated[
                 str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+([-_][a-z0-9]+)*$")
             ],
-            str,
+            Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")],
         ]
         | None
     ) = None
@@ -469,7 +469,7 @@ class RunLater(Model):
 
     run: str
     """The run's id."""
-    workflow: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
+    workflow: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
     """The workflow's name."""
     revision: Annotated[str, Field(max_length=71, min_length=71, pattern="^sha256:[0-9a-f]{64}$")]
     """The digest of the revision that the run started from (deployments §1)."""
@@ -477,7 +477,7 @@ class RunLater(Model):
     """The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."""
     written_by: WrittenBy | str
     """Who wrote the status (record §3)."""
-    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    trigger: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The id of the trigger that the run started from."""
     started_by: str | None = None
     """The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."""
@@ -488,7 +488,7 @@ class RunLater(Model):
             Annotated[
                 str, StringConstraints(max_length=63, pattern=r"^[a-z0-9]+([-_][a-z0-9]+)*$")
             ],
-            str,
+            Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")],
         ]
         | None
     ) = None
@@ -520,7 +520,7 @@ class RunLater(Model):
 class FiringPending(Model):
     """The firing waits for its work to start."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""
@@ -538,7 +538,7 @@ class FiringPending(Model):
 class FiringRunning(Model):
     """Its work has started, and has not settled."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""
@@ -563,7 +563,7 @@ class FiringRunning(Model):
 class FiringSucceeded(Model):
     """Its work succeeded."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""
@@ -576,7 +576,7 @@ class FiringSucceeded(Model):
     changed: Annotated[int, Field(ge=1, le=9007199254740991)]
     """The record's number at the write that last changed the firing."""
     phase: Literal["succeeded"]
-    ports: list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+$")]]
+    ports: list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,63}$")]]
     """The ports that it made active."""
     started_at: Annotated[
         str,
@@ -597,7 +597,7 @@ class FiringSucceeded(Model):
 class FiringFailed(Model):
     """It failed."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""
@@ -631,7 +631,7 @@ class FiringFailed(Model):
 class FiringSkipped(Model):
     """It did no work, and no in-edge failed."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""
@@ -649,7 +649,7 @@ class FiringSkipped(Model):
 class FiringUpstreamFailed(Model):
     """It did no work, and an in-edge failed."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""
@@ -667,7 +667,7 @@ class FiringUpstreamFailed(Model):
 class FiringCancelled(Model):
     """It was cancelled, whether it had started or not (foundations §2.4)."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""
@@ -699,7 +699,7 @@ class FiringCancelled(Model):
 class FiringLater(Model):
     """Of a case that a later build adds: the members that every case holds."""
 
-    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
+    node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The firing's node."""
     tag: str
     """The firing's tag."""

@@ -79,9 +79,9 @@ fn a_started_whose_values_hold_u_0000_is_read_back() {
     });
 }
 
-/// A write whose part takes more than a row of an index holds is refused by the database, and is unavailable; it keeps nothing.
+/// A write whose part, or a start whose run's id, takes more than a row of an index holds is refused by the database, and is unavailable; it keeps nothing.
 ///
-/// Scenario: the run `a` is kept; a write numbered 2 keeps a firing of a node whose id is 1,000 characters that do not compress, which stands in the firing's name and in its place, as a record writes both; then a write numbered 3 keeps a firing of a node whose id is 2,000 such, beside a token; and the record is asked for after 2, and the start of the workflow named by 5,000 such characters, with a key, is kept.
+/// Scenario: the run `a` is kept; a write numbered 2 keeps a firing of a node whose id is 1,000 characters that do not compress, which stands in the firing's name and in its place, as a record writes both; then a write numbered 3 keeps a firing of a node whose id is 2,000 such, beside a token; and the record is asked for after 2, and a start of a run whose id is 5,000 such characters, with a key, is kept.
 ///
 /// Expected behavior:
 /// - the first write is made;
@@ -102,8 +102,8 @@ fn a_text_past_a_row_of_an_index_is_unavailable_and_keeps_nothing() {
         };
         let first = write(2, vec![firing(1_000, 2)]);
         let second = write(3, vec![firing(2_000, 3), part("tokens", "t", "0", 3)]);
-        let mut long = start("b", Some("order-42"));
-        long.workflow = graphs::WorkflowName::written(&dense(5_000)).unwrap();
+        let named = dense(5_000);
+        let long = start(&named, Some("order-42"));
 
         assert_eq!(
             (
@@ -119,7 +119,7 @@ fn a_text_past_a_row_of_an_index_is_unavailable_and_keeps_nothing() {
         assert_eq!((record.number.get(), record.parts), (2, parts));
         assert_eq!(
             (
-                tables.parts(&space, &run_of("b"), None).await,
+                tables.parts(&space, &run_of(&named), None).await,
                 tables.named(&space, &long.workflow, &key("order-42")).await,
             ),
             (Ok(None), Ok(None))

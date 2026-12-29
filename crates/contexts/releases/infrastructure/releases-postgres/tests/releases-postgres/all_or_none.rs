@@ -68,7 +68,7 @@ fn as_the_first(deployment: Deployment) -> releases::Deployment {
 
 /// A deployment one text of which the database refuses leaves the space as it was.
 ///
-/// Scenario: a deployment is kept with its labels and its revisions; a second, over it, of three revisions, one of a workflow that the first keeps too, and of three labels, one of whose texts holds U+0000, which the database refuses, is given to the adapter; then what is live is asked, each deployment by its number, and the second's revisions.
+/// Scenario: a deployment is kept with its labels and its revisions; a second, over it, of three revisions, one of a workflow that the first keeps too, whose change names a node that differs by a name made with U+0000 in it, which `written` takes in no name and the database refuses, is given to the adapter; then what is live is asked, each deployment by its number, and the second's revisions.
 ///
 /// Expected behavior:
 /// - the second is unavailable;
@@ -91,7 +91,16 @@ fn a_deployment_with_a_text_that_the_database_refuses_leaves_the_space_as_it_was
             revision("returns", 5, "{}", &[]),
         ];
         let second = Deployment {
-            labels: labels(&[("commit", "a1b2c3d"), ("note", "a\0b"), ("team", "shop")]),
+            labels: labels(&[("commit", "a1b2c3d"), ("team", "shop")]),
+            changes: vec![Change::Changed {
+                workflow: made[1].workflow.clone(),
+                revision: made[1].digest.clone(),
+                differs: Differs {
+                    nodes: vec![graphs::Name("a\0b".to_owned())],
+                    fields: Vec::new(),
+                    kinds: Vec::new(),
+                },
+            }],
             ..over(1, &made.each_ref())
         };
         let asked: BTreeSet<_> = (made.iter())
