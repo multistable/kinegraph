@@ -34,7 +34,7 @@ Never put code in a context for want of a better place, and never add a folder n
 
 ## Where a helper goes
 
-A helper that two places need stands in the lowest place that both may use. Two layers of one context share it in the lower layer; two contexts share it in the lower context, if its words are that context's, or else in a lower row. Two adapters of one port share it in the port's crate, or in a format's crate below it, where it names nothing of a supplier's library, of its wrapper or of a table. A copy kept in each place drifts.
+A helper that two places need stands in the lowest place that both may use. Two layers of one context share it in the lower layer; two contexts share it in the lower context, if its words are that context's, or else in a lower row. Two adapters of one port share it in the port's crate, or in a format's crate if its words are that format's, where it names nothing of a supplier's library, of its wrapper or of a table. A copy kept in each place drifts.
 
 ## The UI and the clients
 
