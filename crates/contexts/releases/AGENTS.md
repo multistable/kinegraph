@@ -26,5 +26,5 @@ What it never says, and what it says at a boundary instead, are its page's.
 ## Commands
 
 ```sh
-cargo test --package kinegraph-kept-deployments  # the port's suite, against an adapter that keeps to it and each fault
+cargo test --package kinegraph-kept-deployments  # what a store keeps as texts and as a number, a read's refusal as a keep's, and the port's suite, against an adapter that keeps to it and each fault
 ```

@@ -9,5 +9,5 @@
 ## Commands
 
 ```sh
-cargo test --package kinegraph-kept-runs  # the write of a live run's record, and the port's suite against an adapter that keeps to it and each fault
+cargo test --package kinegraph-kept-runs  # the write of a live run's record, a number as a store keeps it, a read's refusal as a write's, and the port's suite against an adapter that keeps to it and each fault
 ```
