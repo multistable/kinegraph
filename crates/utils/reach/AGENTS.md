@@ -10,8 +10,15 @@
 - **It makes no refusal and no line of a log: it gives words that a caller puts in its own,** what a host and a port is, why a path is no file, and what a try met. It names no setting, no variable and no type of Temporal's library, connects to nothing, waits for nothing and logs nothing. Held by a reader.
 - **Change this file in the change that adds a rule of the crate's.**
 
+## Language
+
+Owns:
+
+- **probed**, of a path: what it names, as a start asks before it takes it: a file that can be read, nothing, a relative path with no folder to read it from, or what it cannot read as a file, and why. Not the probe that asks a server whether it lives or is ready.
+- **met**, of a try to reach Temporal: why it failed, in fixed words.
+
 ## Commands
 
 ```sh
-cargo test --package kinegraph-reach  # its tests
+cargo test --package kinegraph-reach  # the forms, the probe and the tries
 ```
