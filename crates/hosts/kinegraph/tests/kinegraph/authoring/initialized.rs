@@ -7,7 +7,7 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -18,6 +18,9 @@ use crate::logged::logged;
 use crate::ran::{ended_within, ran, ran_as_written};
 use crate::running::PATIENCE;
 use crate::shared::folder;
+
+/// What a worker's program says where it is told the Temporal runner and takes the library without its part for Temporal.
+const WITHOUT_ITS_PART: &str = "KINEGRAPH_RUNNER_KIND is `temporal`, and this worker is built without its part for Temporal: write `features = [\"temporal\"]` on the line of `kinegraph-sdk` in `Cargo.toml`, and build it again";
 
 /// How long a case gives the project's worker's program to build and give its manifests.
 const BUILDING: Duration = Duration::from_secs(600);
@@ -191,12 +194,16 @@ fn the_words_of_init_are_judged_in_their_order() {
     assert_eq!(std::fs::read_dir(&started).unwrap().count(), 0);
 }
 
-/// Returns what the worker's program of the project in `project` prints when its project file's command is started there with `--manifests` after it, with `variables` alone, within [`BUILDING`].
+/// Returns how the worker's program of the project in `project` ends when its project file's command is started there with `arguments` after it, with `variables` alone, within [`BUILDING`], and that command as a failure names it.
 ///
 /// # Panics
 ///
-/// Where it does not end within that time, or ends otherwise than with success, with what it said.
-fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
+/// Where it does not end within that time.
+fn program_ran(
+    project: &Path,
+    arguments: &[&str],
+    variables: &[(OsString, OsString)],
+) -> (Output, String) {
     let file = std::fs::read_to_string(project.join("kinegraph.toml")).unwrap();
     let words: Vec<String> = (file.split_once("command = [").unwrap().1)
         .split_once(']')
@@ -207,7 +214,7 @@ fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
         .collect();
     let child = Command::new(&words[0])
         .args(&words[1..])
-        .arg("--manifests")
+        .args(arguments)
         .current_dir(project)
         .env_clear()
         .envs(variables.iter().cloned())
@@ -216,9 +223,19 @@ fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap_or_else(|error| panic!("{words:?} did not start: {error}"));
-    let ran = ended_within(child, BUILDING, &format!("{words:?} --manifests"));
+    let what = format!("{words:?} {}", arguments.join(" "));
+    (ended_within(child, BUILDING, &what), what)
+}
+
+/// Returns what the worker's program of the project in `project` prints with `--manifests` after its command, with `variables` alone.
+///
+/// # Panics
+///
+/// Where it ends otherwise than with success, with what it said.
+fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
+    let (ran, what) = program_ran(project, &["--manifests"], variables);
     let fix = "the worker's program is built and started with the language's own tools";
-    succeeded(&format!("{words:?} --manifests"), &ran, fix);
+    succeeded(&what, &ran, fix);
     ran.stdout
 }
 
@@ -364,9 +381,9 @@ fn files(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes.
+/// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes; and its program, which takes the library without its part for Temporal, says how that part is added where it is told the Temporal runner (worker §5).
 ///
-/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those.
+/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those. Last, the project's command is run with `KINEGRAPH_RUNNER_KIND` as `temporal`.
 ///
 /// Expected behavior:
 /// - `init` answers `ok`;
@@ -374,7 +391,8 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 /// - `check` answers `documents` 1, `test` `passed` 1, and `kinds lock --check` the lock file as a line carries its path, its one kind, and `written` false, each exiting 0;
 /// - `test`, run by `init`'s first next action, names one next action, `init`'s second;
 /// - `runs start`'s next actions are `runs wait`, then `runs read`, of the run, on `dev`'s server in the space `dev`;
-/// - the run that `dev`'s `start` starts completes, greeting Ada, and `dev`, told to end, ends well, and no program that it started runs.
+/// - the run that `dev`'s `start` starts completes, greeting Ada, and `dev`, told to end, ends well, and no program that it started runs;
+/// - the program told `temporal` ends with status 1, and the last line of its standard error is the whole refusal, which names the feature, the line and the file to write it in.
 #[test]
 fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     let case = folder("apirthiwpaas");
@@ -387,8 +405,18 @@ fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
 
     let (line, exit) = ran(&["init", "order-refunds", "--rust"], &case, &variables);
     assert_eq!((&line["ok"], exit), (&json!(true), Some(0)), "{line}");
-    let (_, dev) = passes(&case, "order-refunds", &variables, &line);
+    let (project, dev) = passes(&case, "order-refunds", &variables, &line);
     developed(&case, &dev, &variables);
+
+    variables.push(("KINEGRAPH_RUNNER_KIND".into(), "temporal".into()));
+    let (refused, what) = program_ran(&project, &[], &variables);
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert_eq!(refused.status.code(), Some(1), "{what}: {said}");
+    assert_eq!(
+        said.lines().last(),
+        Some(WITHOUT_ITS_PART),
+        "{what}: {said}"
+    );
 }
 
 /// Returns `init`'s second next action in `line`, `kinegraph dev` of the folder, as it is written.

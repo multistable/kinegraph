@@ -53,7 +53,7 @@ pub(crate) fn away() -> String {
 }
 
 /// Starts a server in development in the folder `at`, of the Temporal runner reached at `address` in the namespace `namespace`, and returns it with its address, once it says that it listens.
-fn ready_on(at: &Path, address: &str, namespace: &str) -> (Running, SocketAddr) {
+pub(super) fn ready_on(at: &Path, address: &str, namespace: &str) -> (Running, SocketAddr) {
     let settings = temporal_settings(at, "", address, namespace);
     let path = settings.to_str().unwrap();
     Running::ready_in(at, &["--config", path, "--listen", "127.0.0.1:0"])
