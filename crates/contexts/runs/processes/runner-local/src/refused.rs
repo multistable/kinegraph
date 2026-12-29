@@ -17,7 +17,7 @@ pub(crate) enum Befell {
     Gone,
     /// The store holds another record of the run than the one that the step was made from, or the step's occurrence is not the next to take: the run is read again, at the back of the queue.
     Behind,
-    /// The store, or what keeps the deployments, did not serve the call, which, where it is a write, may have been kept: the run is read again at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later.
+    /// The store, or what keeps the deployments, did not serve the call, which, where it is a write, may have been kept: the run is read again at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later, which is said once for each such wait.
     Unavailable,
     /// A step of the run cannot be made, for the case given (local §7): the run is set aside.
     Aside(Case),
@@ -65,19 +65,20 @@ impl Case {
 }
 
 impl<S, D, C: Clock> Task<S, D, C> {
-    /// Answers what befell `run`, as [`Befell`] says of each case, and drops what the task held of it. A run that is set aside is said so once, at `error`, as it is set aside: what befalls it again says nothing more.
+    /// Answers what befell `run`, as [`Befell`] says of each case, and drops what the task held of it. A run that was not served is said so at `warn` as it comes to wait to be read again, and what is not served of it while it waits says nothing more. A run that is set aside is said so once, at `error`, as it is set aside: what befalls it again says nothing more.
     pub(crate) fn befall(&mut self, run: &RunOf, befell: Befell) {
         self.runs.pop(run);
         match befell {
             Befell::Gone => {}
             Befell::Behind => self.queue(run.clone()),
             Befell::Unavailable => {
-                log::warn!(
-                    "the store, or what keeps the deployments, did not serve a call for the run {} of the space {}: the run is read again",
-                    run.1.0,
-                    run.0.as_str()
-                );
-                self.again.insert(run.clone());
+                if self.again.insert(run.clone()) {
+                    log::warn!(
+                        "the store, or what keeps the deployments, did not serve a call for the run {} of the space {}: the run is read again",
+                        run.1.0,
+                        run.0.as_str()
+                    );
+                }
                 self.try_again_later();
             }
             Befell::Aside(case) => {

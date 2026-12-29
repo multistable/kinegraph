@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call, and where the limits that came are not read at the call, whatever the cause; and unreadable where the store cannot read back what it holds of the attempt.
 
+use std::thread;
+
 use access::Space;
 use kept_live_runs::NotBeaten;
 use kept_runs::NotRead;
@@ -13,7 +15,7 @@ use serde_json::json;
 use crate::driver::{asked, handed, said_unreadable_attempt, settle_of, take};
 use crate::limits::{after, beat, made, refused_for_the_limits, timed};
 use crate::plants::{Method, Plant};
-use crate::said::{listen, said_with};
+use crate::said::{listen, said_by, said_with};
 use crate::{Server, case, on_one_thread, shop};
 
 /// A `beat` is answered `go_on` while its attempt is the worker's, `unknown` of an attempt that the store does not hold or that was never handed out, and `stop` once the attempt has ended.
@@ -121,10 +123,12 @@ fn a_beat_whose_attempt_the_store_cannot_read_back_is_unreadable() {
 ///
 /// Expected behavior:
 /// - the beat, the settle and the take are each answered unavailable, each after one read of the limits, and nothing is recorded of the attempt;
+/// - one line is said at `warn` that the limits are not read, as the limit comes, and none at the three calls;
 /// - the task next wakes a minute on;
 /// - the beat that follows is answered `stop`, and `attempt.lost` is recorded, with the instant of that beat 90 seconds on, and with the task's own a minute on, before the worker beats.
 #[test]
 fn a_beat_while_the_limits_are_unread_is_unavailable() {
+    listen();
     for seconds in [90, 150] {
         let server = timed(300);
         let at = server.now();
@@ -136,9 +140,11 @@ fn a_beat_while_the_limits_are_unread_is_unavailable() {
             let (runner, _task) = server.going();
             let run = server.start(&runner, &case("thin_big")).await;
             let job = handed(&runner).await.remove(0);
+            let said = said_unread_limits();
             server.move_to(after(at, 90));
             refused_for_the_limits(&runner, &job).await;
             assert_eq!(server.store.calls(Method::Limits), 5);
+            assert_eq!(said_unread_limits(), said + 1);
             assert_eq!(made(&server, &run), Vec::new());
             assert_eq!(runner.idle().await.unwrap(), Some(after(at, 150)));
             let lost = vec![("attempt.lost".to_owned(), after(at, seconds))];
@@ -244,6 +250,14 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
     let unread = "the limits of the attempts of the store are not read (Unreadable)";
     let warned = (said_with(unread).into_iter()).filter(|(level, _)| *level == Level::Warn);
     assert_eq!(warned.count(), 0);
+}
+
+/// Returns how many lines were said at `warn`, by the thread that asks, on which its server's task runs, that the store did not serve a read of the limits.
+fn said_unread_limits() -> usize {
+    let unread = "the limits of the attempts of the store are not read (Unavailable)";
+    (said_by(Some(thread::current().id()), unread).into_iter())
+        .filter(|(level, _)| *level == Level::Warn)
+        .count()
 }
 
 /// Returns how many lines the server said at `error` that the store cannot read back what it holds of the limits.

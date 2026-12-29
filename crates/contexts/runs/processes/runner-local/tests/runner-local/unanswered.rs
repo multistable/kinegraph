@@ -5,13 +5,12 @@ use kept_live_runs::{NotBeaten, NotStepped};
 use kept_runs::NotRead;
 use kinegraph_runner::{Unavailable, observed};
 use kinegraph_runner_local::NotAnswered;
-use log::Level;
 use runs::{BeatVerdict, RunId, SettleReply};
 
 use crate::driver::{MOVES, asked, handed, is_live, ran, settled, take};
-use crate::limits::{after, beat, made, make_live, timed};
+use crate::limits::{after, beat, made, make_live, timed, warned};
 use crate::plants::{Method, Plant};
-use crate::said::{listen, said_with};
+use crate::said::listen;
 use crate::{Server, case, on_one_thread, shop};
 
 /// A call of a worker.
@@ -29,14 +28,6 @@ enum Call {
 fn kept(server: &Server, run: &RunId, method: Method) -> usize {
     (server.store.written().iter())
         .filter(|written| written.method == method && written.run == *run)
-        .count()
-}
-
-/// Returns how many lines at `warn` the server said since `listen` that name `run` and its space, `shop`.
-fn warned(run: &RunId) -> usize {
-    let named = format!("the run {} of the space shop", run.0);
-    (said_with(&named).into_iter())
-        .filter(|(level, _)| *level == Level::Warn)
         .count()
 }
 

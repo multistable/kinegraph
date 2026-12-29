@@ -8,12 +8,14 @@ use at_once::at_once;
 use kept_live_runs::{KeptLiveRuns, NotSettled};
 use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::{LocalRunner, NotAnswered};
+use log::Level;
 use runs::{Beat, BeatReply, BeatVerdict, Instant, Job, JobKey, Occurrence, RunId};
 use runs::{SettleReply, Settled, Settlement};
 use serde_json::{Value, json};
 
 use crate::driver::{asked, handed, settle_of, take};
 use crate::plants::{Method, Plant};
+use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, shop, workflow_of};
 
 /// Returns a server over empty tables, in whose space `shop` the thin workflow is live with `timeout` seconds for an attempt at its refund.
@@ -57,6 +59,14 @@ pub(crate) fn made(server: &Server, run: &RunId) -> Vec<(String, Instant)> {
             Some((made.failure().error.error_type.0.clone(), recorded.at))
         })
         .collect()
+}
+
+/// Returns how many lines at `warn` the server said since `listen` that name `run` and its space, `shop`.
+pub(crate) fn warned(run: &RunId) -> usize {
+    let named = format!("the run {} of the space shop", run.0);
+    (said_with(&named).into_iter())
+        .filter(|(level, _)| *level == Level::Warn)
+        .count()
 }
 
 /// Returns the body of a worker's `beat` of the attempt `attempt` of the job `key`.
@@ -122,11 +132,13 @@ fn a_settlement_at_the_instant_of_its_attempt_s_limit_is_ended_and_the_engine_s_
 /// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; 90 seconds on, as its 90 seconds with no beat come, the worker beats it, settles it with the refund's result and takes, while the store does not serve the record of the failure that the engine makes of it, as the limit comes and at each of the three calls; then the store serves, and the worker beats again, once at that instant and, apart, only a minute on, after the task has woken of itself.
 ///
 /// Expected behavior:
-/// - the beat, the settle and the take are each answered unavailable, and the tables keep no settlement of the run;
+/// - the beat, the settle and the take are each answered unavailable, each after the failure's record is asked of the store again, and the tables keep no settlement of the run;
+/// - one line is said at `warn` that names the run and its space, as the limit comes, and none at the three calls;
 /// - the task next wakes a minute on;
 /// - the beat that follows is answered `stop`, and `attempt.lost` is recorded, with the instant of that beat 90 seconds on, and with the task's own a minute on, before the worker beats.
 #[test]
 fn a_worker_s_calls_are_unavailable_while_the_failure_of_a_limit_is_not_recorded() {
+    listen();
     for seconds in [90, 150] {
         let server = timed(300);
         let at = server.now();
@@ -140,6 +152,8 @@ fn a_worker_s_calls_are_unavailable_while_the_failure_of_a_limit_is_not_recorded
             let job = handed(&runner).await.remove(0);
             server.move_to(after(at, 90));
             refused_for_the_limits(&runner, &job).await;
+            assert_eq!(server.store.calls(Method::RecordSettled), 4);
+            assert_eq!(warned(&run), 1);
             assert_eq!(made(&server, &run), Vec::new());
             assert_eq!(runner.idle().await.unwrap(), Some(after(at, 150)));
             let lost = vec![("attempt.lost".to_owned(), after(at, seconds))];
