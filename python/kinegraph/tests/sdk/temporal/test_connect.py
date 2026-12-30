@@ -3,13 +3,13 @@
 
 Temporal's client is stood in for, so that no test connects to anything, and so is the wait between
 two tries, which is recorded and ends at once. Where a try meets its limit, the event loop's clock
-is stood in for in place of that wait, so that neither the limit nor the wait takes any time. What a
-signal does to a worker that has not reached Temporal, `test_temporal.py` holds.
+is stood in for in place of that wait (`Clock` of `tests/aids/temporal.py`), so that neither the
+limit nor the wait takes any time. What a signal does to a worker that has not reached Temporal,
+`test_temporal.py` holds.
 """
 
 import asyncio
 import logging
-import selectors
 from collections.abc import Callable, Coroutine
 from datetime import timedelta
 from pathlib import Path
@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 import temporalio.client
 from shop import INVENTED
+from temporal import Clock, Clocked
 from temporalio.service import TLSConfig
 
 from kinegraph.sdk.temporal import connect
@@ -95,37 +96,10 @@ async def until(
         stopping.cancel()
 
 
-class Still(selectors.DefaultSelector):
-    """What an event loop waits with, and its clock, which stands still while the loop has work.
-
-    Where the loop has none, the clock moves at once to the end of the loop's next wait, so that no
-    wait takes any time. Where the loop has no wait that ends either, it waits for good.
-    """
-
-    def __init__(self) -> None:
-        """Makes the clock, which stands at 0 seconds."""
-        super().__init__()
-        self.now = 0.0
-
-    def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
-        """Moves the clock by the time that the loop would wait, and waits for none of it."""
-        if timeout is None:
-            return super().select()
-        self.now += timeout
-        return super().select(0)
-
-    def ran(
-        self, monkeypatch: pytest.MonkeyPatch, work: Coroutine[object, object, object]
-    ) -> object:
-        """Returns what the work gives, done in an event loop of this clock."""
-
-        def made() -> asyncio.AbstractEventLoop:
-            loop = asyncio.SelectorEventLoop(self)
-            monkeypatch.setattr(loop, "time", lambda: self.now)
-            return loop
-
-        with asyncio.Runner(loop_factory=made) as runner:
-            return runner.run(work)
+def clocked(clock: Clock, work: Coroutine[object, object, object]) -> object:
+    """Returns what the work gives, done on an event loop whose time is that of the clock."""
+    with asyncio.Runner(loop_factory=lambda: Clocked(clock)) as runner:
+        return runner.run(work)
 
 
 def test_each_wait_between_tries_doubles_from_one_second_up_to_a_minute() -> None:
@@ -320,23 +294,23 @@ def test_a_try_that_is_not_answered_is_given_up_at_the_limit(
     - the worker says at warning, in the fixed words of a connection that was not made, that it
       tries again in 1 second, and says nothing of the second try.
     """
-    still = Still()
+    clock = Clock()
     client = object()
     happened: list[tuple[str, float]] = []
 
     async def connected(_address: str, **_given: object) -> object:
-        happened.append(("tried", still.now))
+        happened.append(("tried", clock.now))
         if len(happened) > 1:
             return client
         try:
             return await asyncio.Event().wait()
         except asyncio.CancelledError:
-            happened.append(("cancelled", still.now))
+            happened.append(("cancelled", clock.now))
             raise
 
     monkeypatch.setattr(temporalio.client.Client, "connect", connected)
 
-    met = still.ran(monkeypatch, until(asyncio.Event()))
+    met = clocked(clock, until(asyncio.Event()))
 
     assert happened == [("tried", 0), ("cancelled", 10), ("tried", 11)]
     assert met is client
@@ -382,7 +356,7 @@ def test_a_stop_as_a_try_is_given_up_ends_it_as_a_stop(
 
     monkeypatch.setattr(temporalio.client.Client, "connect", connected)
 
-    met = Still().ran(monkeypatch, until(stopped))
+    met = clocked(Clock(), until(stopped))
 
     assert (met, happened) == (None, ["tried", "cancelled"])
     assert caplog.records == []
