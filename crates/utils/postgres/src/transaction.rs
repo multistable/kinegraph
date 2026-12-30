@@ -133,6 +133,8 @@ impl Drop for Connection {
 
 /// One statement: its text, which names each table with its schema ([`Schema::table`](crate::Schema::table)), and its parameters, each with its type, so that the driver sends it with no statement prepared.
 ///
+/// A statement of a call begins and ends no transaction and sets no savepoint, and its rows hold only types that the driver knows without asking the database, Postgres's own among them: a call is of one transaction, which the first refusal aborts, and [`NotCommitted::Never`] is said of such calls.
+///
 /// A column or a parameter whose type is not one of Postgres's own, an enumeration or a domain that a store makes, has the driver prepare a statement of its own and ask the database for that type, at round trips more, once on each connection, which keeps the type; a store keeps to Postgres's own types to send nothing prepared.
 #[derive(Clone, Copy, Debug)]
 pub struct Statement<'a> {
