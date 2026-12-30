@@ -285,7 +285,8 @@ def test_a_try_that_is_not_answered_is_given_up_at_the_limit(
 
     Scenario: Temporal's library does not answer the first try, and connects at the second. The
     event loop's clock stands still, and moves to the next wait's end wherever nothing else is to
-    be done.
+    be done; the first try starts an hour past its 0, so that a limit counted from there would have
+    passed by then.
 
     Expected behavior:
     - the connecting of the first try ends cancelled 10 seconds after its start, and not sooner or
@@ -295,6 +296,7 @@ def test_a_try_that_is_not_answered_is_given_up_at_the_limit(
       tries again in 1 second, and says nothing of the second try.
     """
     clock = Clock()
+    clock.now = start = 3600.0
     client = object()
     happened: list[tuple[str, float]] = []
 
@@ -312,7 +314,7 @@ def test_a_try_that_is_not_answered_is_given_up_at_the_limit(
 
     met = clocked(clock, until(asyncio.Event()))
 
-    assert happened == [("tried", 0), ("cancelled", 10), ("tried", 11)]
+    assert happened == [("tried", start), ("cancelled", start + 10), ("tried", start + 11)]
     assert met is client
     assert [(each.levelno, each.getMessage(), each.exc_info) for each in caplog.records] == [
         (
