@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The runner that serves the server's runs, as `runner.kind` and the settings under `runner.temporal` say (settings §2), and what a start refuses of them (settings §4): the `temporal` runner with no address, a setting under `runner.temporal` given where the runner is `local`, and a `ca` or an `api_key_file` where `tls` is `false` (4); a key of `queues` that is no namespace of kinds, and a queue's name that holds `{` or `}` other than in `{space}` (5); and a `ca` or an `api_key_file` that the server cannot read (8).
 //!
+//! What a worker's program is told so that it serves the same runner is made here too, [`Runner::variables`], since the table of settings names each variable that a server and a worker are both told by (worker §5).
+//!
 //! A start says every refusal that it finds (settings §4), and judges a rule only over settings that were read: each of `ca` and `api_key_file` is judged where the other was refused, a setting given where the runner is local is not judged for TLS, and a file where TLS is off is not opened. `runner.temporal.worker_deployment` and `runner.temporal.build` are not read yet, and the file refuses each as a key that names no setting.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 use graphs::{NAMESPACE_OF_KINDS, is_namespace};
@@ -34,6 +37,41 @@ pub enum Runner {
     Local,
     /// The Temporal runner, with what the settings under `runner.temporal` say.
     Temporal(ServerTemporal),
+}
+
+impl Runner {
+    /// Returns what a worker's program is told so that it serves this runner (worker §5): each variable, by its name in the table of settings, with the value that the settings say, whichever layer gave it, a default among them. Of the local runner that is the variable of `runner.kind` alone; of the Temporal runner, those of its address, its Temporal namespace and TLS too, and those of the file of certificates and the file of the API key where the settings give them, each as the path that the server itself opens, which is whole from the root. The server's queue and the queues of the namespaces are not among them: a worker is told neither by a variable.
+    #[must_use]
+    pub fn variables(&self) -> Vec<(&'static str, OsString)> {
+        let kind = |runner: ServerRunner| (&RUNNER_KIND, OsString::from(runner.name()));
+        let said = match self {
+            Self::Local => vec![kind(ServerRunner::Local)],
+            Self::Temporal(ServerTemporal {
+                address,
+                namespace,
+                tls,
+                queue: _,
+                queues: _,
+            }) => {
+                let files = (tls.iter()).flat_map(|TemporalTls { ca, api_key_file }| {
+                    let ca = ca.iter().map(|file| (&RUNNER_CA, file.into()));
+                    let key = (api_key_file.iter()).map(|file| (&RUNNER_API_KEY_FILE, file.into()));
+                    ca.chain(key)
+                });
+                let mut said = vec![
+                    kind(ServerRunner::Temporal),
+                    (&RUNNER_ADDRESS, address.into()),
+                    (&RUNNER_NAMESPACE, namespace.into()),
+                    (&RUNNER_TLS, tls.is_some().to_string().into()),
+                ];
+                said.extend(files);
+                said
+            }
+        };
+        (said.into_iter())
+            .filter_map(|(setting, value)| Some((setting.variable?, value)))
+            .collect()
+    }
 }
 
 /// Where Temporal is reached: a host and a port, as [`is_host_and_port`] takes them.

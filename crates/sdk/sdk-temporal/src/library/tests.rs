@@ -128,7 +128,7 @@ fn temporal_s_worker_is_made_at_the_pace_of_a_beat_and_with_no_grace() {
 /// Expected behavior:
 /// - with no TLS, the address is reached by `http`, with no TLS and no key;
 /// - with TLS, it is reached by `https`, with the certificates in place of the machine's own where there are some, and with the key;
-/// - each connection has 10 seconds to open.
+/// - Temporal's library is given 10 seconds for the opening of each connection's socket.
 #[test]
 fn a_try_connects_with_what_the_worker_is_told() {
     let handed = |ca: Option<&str>, key: Option<&str>| Handed {

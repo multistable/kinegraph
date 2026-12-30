@@ -87,7 +87,11 @@ pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsStri
 }
 
 /// Returns the lines of `runs start`'s two next actions in `begun`, its line, each run from `at` as it is written, once it holds that they are `runs wait`, then `runs read`, of the run that it started, each asking the server of `dev`'s `ready`, `ready`, about the space `dev`.
-fn waited_and_read(at: &Path, begun: &Value, ready: &Value) -> [(Value, Option<i32>); 2] {
+pub(crate) fn waited_and_read(
+    at: &Path,
+    begun: &Value,
+    ready: &Value,
+) -> [(Value, Option<i32>); 2] {
     let run = begun["result"]["run"].as_str().unwrap();
     let next: Vec<&str> = (begun["next_actions"].as_array().unwrap().iter())
         .map(|action| action["command"].as_str().unwrap())
