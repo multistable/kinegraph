@@ -19,11 +19,14 @@ use crate::store::{planted, run_of, store};
 use crate::waiting::standing;
 use crate::walked::{Walking, at, begin, kit};
 
+/// The word by which the ask is told apart from every other statement of the adapter.
+pub(super) const ASK: &str = "FROM pg_catalog.pg_locks";
+
 /// The words by which a call's messages are told apart, each with what the test calls it: the beginning and the ends of a transaction, the taking of the live writes' lock, and the ask for it.
 const WORDS: [(&str, &str); 5] = [
     ("BEGIN ISOLATION", "begin"),
     ("pg_advisory_xact_lock_shared", "lock"),
-    ("FROM pg_catalog.pg_locks", "ask"),
+    (ASK, "ask"),
     ("COMMIT\0", "commit"),
     ("ROLLBACK\0", "rollback"),
 ];

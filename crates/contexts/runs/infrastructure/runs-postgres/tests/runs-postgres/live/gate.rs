@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight. A write whose commit nobody gave up holds nothing up.
+//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight; and an ask takes away the doubts that stood as it was sent, and none that was left since. A write whose commit nobody gave up holds nothing up.
 
 use std::future::{Future, poll_fn};
 use std::num::NonZeroU64;
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 use std::task::Poll;
 use std::time::Duration;
 
@@ -12,12 +13,15 @@ use kept_live_runs::{KeptLiveRuns, LiveRun};
 use kept_runs::{KeptRuns, NotKept};
 use kinegraph_runs_postgres::Tables;
 use postgres::Pool;
+use tokio::sync::oneshot;
 
+use super::asking::ASK;
 use super::{WRITES, Write, kept};
 use crate::answer::Answer;
 use crate::answers::answers;
 use crate::made::{key, numbered, orders, shop, start};
 use crate::place::{Place, both, database, run, said_to};
+use crate::relay::{Way, relayed};
 use crate::store::{placed, planted, run_of, store};
 use crate::waiting::{committed, standing, waited_on};
 use crate::walked::{Walking, at, begin, kit};
@@ -231,6 +235,64 @@ fn a_live_write_given_up_amid_its_statements_and_kept_is_seen_by_every_call_that
         let (number, live, [_, stepped]) = given_up(&place, GivenUp::Midway).await;
 
         assert_eq!((number, live), (numbered(2), vec![stepped]));
+    });
+}
+
+/// A doubt that a live write leaves while an ask is out stands after that ask's answer, which was given before the write.
+///
+/// Scenario: in a schema as `kept` leaves it, an adapter is made whose connections go through a relay that holds the first ask's answer back; its first call, for the live runs, sends that ask. While the answer is held, a step is made by the same adapter, and dropped as its commit waits for what a transaction of another's holds; then the answer is let go, and the first call ends. Each read of the port is asked for; the other lets go, and once the step is over, each read is asked for again.
+///
+/// Expected behavior:
+/// - the first call is answered, since no write was in flight as it asked;
+/// - each read after it is unavailable while the step is in flight, and answered once it is over.
+#[test]
+fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
+    let Some(place) = database("live_since") else {
+        return;
+    };
+    let (told, held) = oneshot::channel();
+    let (let_go, going) = mpsc::channel::<()>();
+    let (asked, holding) = (AtomicBool::new(false), Mutex::new(Some((told, going))));
+    let through = relayed(&place, move |way, piece| {
+        if way == Way::Asked {
+            let asks = piece
+                .windows(ASK.len())
+                .any(|bytes| bytes == ASK.as_bytes());
+            asked.fetch_or(asks, Ordering::SeqCst);
+        } else if asked.load(Ordering::SeqCst) {
+            let held = holding.lock().unwrap().take();
+            if let Some((told, going)) = held {
+                told.send(()).unwrap();
+                let _ = going.recv();
+            }
+        }
+    });
+    run(async {
+        let (pool, tables) = store(&place).await;
+        let asks = kept(&tables, &kit()).await;
+        commits_wait(&place, &pool, &["runs_timers"], "").await;
+        let apart = Pool::new(&place).unwrap();
+        let holder = standing(&apart, &[&placed(&place, HELD)]).await;
+        let through = Tables::new(Arc::new(Pool::new(&through).unwrap()));
+
+        let (first, holder) = both(
+            Box::pin(through.live()),
+            Box::pin(async {
+                held.await.unwrap();
+                let step = asks.made(&through, Write::Step);
+                let holder = dropped(step, waited_on(holder, 1)).await;
+                let_go.send(()).unwrap();
+                holder
+            }),
+        )
+        .await;
+        let meanwhile = asks.reads(&through).await;
+        committed(holder, &[]).await.unwrap();
+        all_over(&place, &pool).await;
+
+        assert!(first.is_ok());
+        assert_eq!(meanwhile, [Answer::Unavailable; 6]);
+        assert_eq!(asks.reads(&through).await, [Answer::Answered; 6]);
     });
 }
 
