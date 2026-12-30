@@ -73,7 +73,7 @@
 //!
 //! Four things pass no gate: the moves, which a host makes before it makes an adapter; [`runner_read`], which reads beside the runner's row only whether a run is kept, and no live write makes one; [`Tables::runner_written`], whose one row no live write touches; and the adapters of other contexts over the same pool, which touch no table of runs.
 //!
-//! What the gate does not cover: a host that vanishes with a call half sent leaves its session holding the lock until the database's keepalives end it, and a commit that waits on the database's disk, or on a standby, holds it until it is done, so every call is unavailable until then; a server that lost its sole use of the store and writes on is not stopped, since the gate says what is in flight as a call asks, and nothing of a write that begins after; and while a doubt stands each call reads `pg_locks` once, with no bound on how often, though a view that is read very often can slow the database.
+//! What the gate does not cover: a host that vanishes with a call half sent leaves its session holding the lock until the database's keepalives end it, and a commit that waits on the database's disk, or on a standby, holds it until it is done, so every call is unavailable until then; a server that lost its sole use of the store and writes on is not stopped, since the gate says what is in flight as a call asks, and nothing of a write that begins after; a second [`Tables`] over the store does not know a doubt that a write of the first leaves, so a server makes one for a store and shares it; and while a doubt stands each call reads `pg_locks` once, with no bound on how often, though a view that is read very often can slow the database.
 //!
 //! **A call whose outcome is not known.** Where the `COMMIT` of a call that writes was sent and the connection is lost before its answer came, that answer cannot be read, or the limit of a call passes first, the database may have kept what the call wrote, or may keep it after this answer, and the call answers `Unavailable`, as does one that kept nothing. It is kept whole or not at all. The same start or the same write again waits for one that is being committed; and where that one was kept, the start is answered [`Keep::Named`] with its run where it has a key, and [`NotKept::Unavailable`] where it has none, since its run is kept already, and the write is answered as made. A live write again is served only once the first is over, as the gate has it; and where the first was kept, a beat is answered as made, and each other is refused by what the first left, as one that comes second is. Every other refusal says that nothing of the call is kept.
 //!
@@ -115,7 +115,7 @@ pub struct Tables {
 }
 
 impl Tables {
-    /// Returns the adapter over `pool`, whose schema [`make_tables`] and [`make_runner_table`] have moved, and which other contexts' adapters may take connections of too. It takes no connection itself, so it needs no runtime. Its first call asks whether a live write of another server's is in flight, as the crate's head says under "The gate".
+    /// Returns the adapter over `pool`, whose schema [`make_tables`] and [`make_runner_table`] have moved, and which other contexts' adapters may take connections of too. It takes no connection itself, so it needs no runtime. A server makes one for a store and shares it, since a doubt is known to that one alone. Its first call asks whether a live write of another server's is in flight, as the crate's head says under "The gate".
     ///
     /// # Examples
     ///
