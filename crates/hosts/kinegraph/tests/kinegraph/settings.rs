@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 
 use access::Role;
 use serde_json::{Value, json};
-use settings::{Given, Mode, Store};
+use settings::{AnyStore, Given, Mode, Store};
 
 use crate::lines::line;
 use crate::running::{Running, sent};
@@ -262,9 +262,9 @@ fn the_chart_s_settings_are_read_and_pass() {
     assert_eq!(read.listen().to_string(), "0.0.0.0:5463");
     assert_eq!(
         read.store(),
-        &Store::Sqlite {
+        &AnyStore::Sqlite(Store::Sqlite {
             data: PathBuf::from("/data/kinegraph/store.db")
-        }
+        })
     );
     let listed: Vec<_> = (read.credentials().in_order().iter())
         .map(|credential| (credential.name.as_str(), credential.role))

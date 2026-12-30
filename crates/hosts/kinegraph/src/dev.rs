@@ -14,7 +14,7 @@ use cli_dev::{Developing, Ended, Refusal, Server, ServerEnded, Tell};
 use listen::Stop;
 use output::{Event, LeafDescription, ProgramRefusal};
 use serde_json::{Map, Value};
-use settings::{Settings, Store};
+use settings::{AnyStore, Settings, Store};
 use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::oneshot;
 
@@ -133,8 +133,8 @@ pub(crate) fn dev(
         }
     };
     let store = match settings.store() {
-        Store::Sqlite { data } => Some(data.clone()),
-        Store::Memory => None,
+        AnyStore::Sqlite(Store::Sqlite { data }) => Some(data.clone()),
+        AnyStore::Sqlite(Store::Memory) | AnyStore::Postgres(_) => None,
     };
     let variables = settings.runner().variables();
     let (served, url) = match started(settings) {
@@ -237,13 +237,13 @@ fn started(settings: Settings) -> Begun<(Served, String)> {
     let thread = std::thread::Builder::new()
         .name("server".to_owned())
         .spawn(move || {
-            let store = match serve::store(&settings) {
-                Ok(store) => store,
-                Err(refusal) => return drop(begun.send(Begun::Refused(refusal))),
-            };
-            let listening = match Listening::start(&settings, store) {
+            let started =
+                serve::store(&settings).and_then(|store| Listening::start(&settings, store));
+            let listening = match started {
                 Ok(listening) => listening,
-                Err(Unserved::Listen(refusal)) => return drop(begun.send(Begun::Refused(refusal))),
+                Err(Unserved::Refused(refusal)) => {
+                    return drop(begun.send(Begun::Refused(refusal)));
+                }
                 Err(Unserved::Failed(failed)) => {
                     return drop(begun.send(Begun::Failed(failed.to_string())));
                 }

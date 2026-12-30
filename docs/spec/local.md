@@ -20,7 +20,7 @@ A server whose runner is local ([settings](settings.md) §2) keeps everything in
 
 **A store is one runner's.** The first server that serves a store writes its runner there. A server whose runner is the other does not start on that store, and says so, as it says of a store at a version that it does not serve (versions §3): the runs of the one runner are nothing that the other can go on from.
 
-While the store cannot be reached, nothing is recorded and no step is made, and a request that needs the store is `unavailable` ([API](api.md) §4). No step is half done by then (§3).
+While the store cannot be reached, nothing is recorded and no step is made, and a request that needs the store is `unavailable` ([API](api.md) §4). No step is half done by then (§3). The same holds of whatever reads or writes runs while the server does not know whether a write of its runner was kept.
 
 A store that is in memory is lost when its server stops, and its runs with it (settings §2). A server in production starts with no such store (settings §4).
 
@@ -42,7 +42,7 @@ An occurrence is first *recorded*, and then *taken*. To record it is to write it
 
 An occurrence that arrives twice has one id, and the machine takes the first (L4), but for an `answered` that changed nothing, whose id is not taken (machine §2). Nothing is recorded for a run that has ended: an occurrence would change nothing there (machine §5.10).
 
-**What is recorded is taken.** An occurrence that the store holds for a live run is taken, however the server ends meanwhile (§6).
+**What is recorded is taken.** An occurrence that the store holds for a live run is taken, however the server ends meanwhile (§6). A start that the store kept while its answer to the server was lost is taken once a server next starts.
 
 **What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server records the occurrence, and answers once its step is made: with the message's verdict, or with whether the answer counted, and with the violation where a question's value did not pass (machine §5.6). For a run that has ended it answers as the API page says: `run_ended` for a message, and `not_open` for an answer. A `stop` waits for no step: the server records the occurrence, and answers with the status of the run's record.
 
@@ -98,11 +98,13 @@ Which workers are seen, the API page says (§7.1).
 A server that starts on a store that holds live runs goes on from the store alone. Whether the server before it was stopped or ended by force makes no difference: the store holds no step by half (§3).
 
 - **Each run goes on** from its last snapshot and the occurrences that were taken after it (L2). Those are applied again for the state that they give, and nothing that their steps carried out is carried out again.
-- **Each occurrence that was recorded and not taken is taken,** in the order of its number.
+- **Each occurrence that was recorded and not taken is taken,** in the order of its number: the `started` of a start whose keeping the server before did not learn (§2) among them.
 - **Each timer whose instant came while no server ran fires,** in the order of the instants.
 - **Each attempt of the server's own work that was handed out is lost.** The server that did it is gone, so the runner settles the attempt as `attempt.lost` at once. One that was open and not yet begun is begun as any is (§4).
 - **Every other attempt is where the instants put it.** The time while no server ran counts: an attempt whose latest beat is 90 seconds old is lost, one whose deadline has passed has timed out, and one that has waited for a worker for its `timeout_seconds` has failed for want of one (worker §4). A worker whose work went on meanwhile learns of it at its next `beat`, which is answered `stop`. The machine makes another attempt where its rule for retries allows one (machine §5.3, §5.11).
 - **A request that the server held is gone** with the server that held it, and so is a stream: a `take`, a `read` that waited, and a `follow` (API §6). Its sender asks again.
+
+**A first step that comes late is said.** Where a run's first step is kept more than a minute after its start, the server says so in one line of its log, at `warn`, with the run, its space and the seconds between the two.
 
 ## 7. An ending that the runner writes
 

@@ -12,7 +12,7 @@ use crate::file::{Unread, Written, written};
 use crate::layer::Read;
 use crate::rules::{Ruled, check};
 use crate::runner::{Runner, runner};
-use crate::store::{AnyStore, Store, Stored};
+use crate::store::{AnyStore, store};
 use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, Setting};
 use crate::takes::Takes;
 use crate::{Address, Layer, SettingRefusal, credentials};
@@ -74,21 +74,14 @@ impl From<NotRead> for ProgramRefusal {
 /// The settings that a start runs with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
-    /// Where the store is kept, as `store.kind` and `store.data` say.
-    store: Store,
-    /// Every other setting.
-    others: Others,
-}
-
-/// The settings that a start runs with, but for those of its store.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Others {
     /// `mode`.
     mode: Read<Mode>,
     /// `listen`.
     listen: Read<SocketAddr>,
     /// `address`, where it is given.
     address: Option<Read<Address>>,
+    /// Where the store is kept, as the settings of `store` say.
+    store: AnyStore,
     /// The runner that serves the runs, as the settings of `runner` say, with the layer of `runner.kind`.
     runner: Read<Runner>,
     /// `access.credentials`.
@@ -99,47 +92,47 @@ impl Settings {
     /// Returns how the server runs.
     #[must_use]
     pub const fn mode(&self) -> Mode {
-        self.others.mode.value
+        self.mode.value
     }
 
     /// Returns where the server listens.
     #[must_use]
     pub const fn listen(&self) -> SocketAddr {
-        self.others.listen.value
+        self.listen.value
     }
 
     /// Returns the server's own address, where the settings give one.
     #[must_use]
     pub fn address(&self) -> Option<&Address> {
-        (self.others.address.as_ref()).map(|address| &address.value)
+        self.address.as_ref().map(|address| &address.value)
     }
 
     /// Returns where the store is kept.
     #[must_use]
-    pub const fn store(&self) -> &Store {
+    pub const fn store(&self) -> &AnyStore {
         &self.store
     }
 
     /// Returns the runner that serves the server's runs.
     #[must_use]
     pub const fn runner(&self) -> &Runner {
-        &self.others.runner.value
+        &self.runner.value
     }
 
     /// Returns the layer that `runner.kind` came from: `default` where the runner is local by default.
     #[must_use]
     pub const fn runner_layer(&self) -> Layer {
-        self.others.runner.layer
+        self.runner.layer
     }
 
     /// Returns the listed credentials, in the order that the file lists them.
     #[must_use]
     pub const fn credentials(&self) -> &Listed {
-        &self.others.credentials.value
+        &self.credentials.value
     }
 }
 
-/// Reads the settings that `given` gives over their defaults.
+/// Reads the settings that `given` gives over their defaults, for `serve`, and for `migrate`, which moves the store that they name and judges every setting as a start does (versions §3).
 ///
 /// # Errors
 ///
@@ -148,7 +141,7 @@ impl Settings {
 /// # Examples
 ///
 /// ```
-/// use kinegraph_settings::{Given, Mode, Store, read};
+/// use kinegraph_settings::{AnyStore, Given, Mode, Store, read};
 ///
 /// let started_in = std::env::temp_dir();
 /// let given = Given {
@@ -161,23 +154,13 @@ impl Settings {
 /// assert_eq!(settings.mode(), Mode::Development);
 /// assert_eq!(settings.listen().to_string(), "[::1]:5463");
 /// let data = started_in.join(".kinegraph/dev.db");
-/// assert_eq!(settings.store(), &Store::Sqlite { data });
+/// assert_eq!(settings.store(), &AnyStore::Sqlite(Store::Sqlite { data }));
 /// ```
-pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
-    let (store, others) = read_serving(given, Serving::AsSettingsSay)?;
-    Ok(Settings { store, others })
-}
-
-/// Reads the settings that `given` gives over their defaults, as [`read`] does, for `migrate`, and returns the store that they name, which may be of any kind that settings §2 names: `store.kind` takes `postgres` too, whose own settings are read, and refused where they do not pass. Every other setting is read and judged as a start does (versions §3), and none is returned.
 ///
-/// # Errors
-///
-/// As [`read`].
-///
-/// # Examples
+/// A store in Postgres is read into the parts that a connection takes:
 ///
 /// ```
-/// use kinegraph_settings::{AnyStore, Encryption, Given, read_store};
+/// use kinegraph_settings::{AnyStore, Encryption, Given, read};
 ///
 /// let given = Given {
 ///     config: None,
@@ -189,15 +172,16 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
 ///     },
 ///     folder: &|| None,
 /// };
-/// let AnyStore::Postgres(store) = read_store(&given).unwrap() else {
+/// let settings = read(&given).unwrap();
+/// let AnyStore::Postgres(store) = settings.store() else {
 ///     panic!("the store is in Postgres");
 /// };
 /// assert_eq!((store.host.as_str(), store.port), ("db.example.com", 5432));
 /// assert_eq!((store.database.as_str(), store.schema.as_str()), ("flows", "kinegraph"));
 /// assert_eq!(store.encryption, Encryption::Verified { ca: None });
 /// ```
-pub fn read_store(given: &Given<'_>) -> Result<AnyStore, NotRead> {
-    read_serving(given, Serving::AsSettingsSay).map(|(store, _)| store)
+pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
+    read_serving(given, Serving::AsSettingsSay)
 }
 
 /// Reads the settings that `given` gives over their defaults, as [`read`] does, for `dev` over the project's folder `project` (project §5): `dev` serves in development alone, so a `mode` of `production` is refused among the start's refusals, as the first setting's, and is not taken, so that the others are read as in development; and where no layer gives `store.data`, its default is read from `project`, in place of the folder that the program was started in. A `store.data` that a layer gives is read as every path is.
@@ -209,7 +193,7 @@ pub fn read_store(given: &Given<'_>) -> Result<AnyStore, NotRead> {
 /// # Examples
 ///
 /// ```
-/// use kinegraph_settings::{Given, Store, read_in_project};
+/// use kinegraph_settings::{AnyStore, Given, Store, read_in_project};
 ///
 /// let started_in = std::env::temp_dir();
 /// let project = started_in.join("refunds");
@@ -221,11 +205,10 @@ pub fn read_store(given: &Given<'_>) -> Result<AnyStore, NotRead> {
 /// };
 /// let settings = read_in_project(&given, &project).unwrap();
 /// let data = project.join(".kinegraph/dev.db");
-/// assert_eq!(settings.store(), &Store::Sqlite { data });
+/// assert_eq!(settings.store(), &AnyStore::Sqlite(Store::Sqlite { data }));
 /// ```
 pub fn read_in_project(given: &Given<'_>, project: &Path) -> Result<Settings, NotRead> {
-    let (store, others) = read_serving(given, Serving::InProject(project))?;
-    Ok(Settings { store, others })
+    read_serving(given, Serving::InProject(project))
 }
 
 /// What a start serves in.
@@ -247,16 +230,11 @@ impl Serving<'_> {
     }
 }
 
-/// Reads the settings that `given` gives over their defaults, refusing `production` where the start serves in development alone, and returns the store, as `S` reads it, and every other setting.
-fn read_serving<S: Stored>(
-    given: &Given<'_>,
-    serving: Serving<'_>,
-) -> Result<(S, Others), NotRead> {
+/// Reads the settings that `given` gives over their defaults, refusing `production` where the start serves in development alone.
+fn read_serving(given: &Given<'_>, serving: Serving<'_>) -> Result<Settings, NotRead> {
     let mut refusals = Vec::new();
     let written = match given.config {
-        Some(named) => {
-            written(named, given.folder, S::reads, &mut refusals).map_err(NotRead::File)?
-        }
+        Some(named) => written(named, given.folder, &mut refusals).map_err(NotRead::File)?,
         None => Written::default(),
     };
     let mut reading = Reading {
@@ -295,7 +273,7 @@ fn read_serving<S: Stored>(
     };
     let listen = (reading.given(&LISTEN)).map(|listen| listen.unwrap_or(listened));
     let address = reading.given(&ADDRESS);
-    let kept = S::told(&mut reading, (!production).then(|| serving.data()));
+    let kept = reading.store((!production).then(|| serving.data()));
     let told = reading.runner(mode.as_ref().ok().map(|mode| mode.value));
     let credentials = reading.credentials();
     let Reading { mut refusals, .. } = reading;
@@ -305,20 +283,20 @@ fn read_serving<S: Stored>(
         credentials: credentials.as_ref().ok(),
     };
     check(&ruled, &mut refusals);
-    let store = S::stored(&kept, mode.as_ref().ok(), given.folder, &mut refusals);
+    let store = store(&kept, mode.as_ref().ok(), given.folder, &mut refusals);
     let runner = runner(&told, given.folder, &mut refusals);
     match (mode, listen, address, store, runner, credentials) {
         (Ok(mode), Ok(listen), Ok(address), Some(store), Some(runner), Ok(credentials))
             if refusals.is_empty() =>
         {
-            let others = Others {
+            Ok(Settings {
                 mode,
                 listen,
                 address,
+                store,
                 runner,
                 credentials,
-            };
-            Ok((store, others))
+            })
         }
         _ => Err(NotRead::Refused(refusals)),
     }

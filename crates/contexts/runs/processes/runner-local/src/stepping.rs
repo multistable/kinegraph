@@ -3,6 +3,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::time::Duration;
 
 use access::Space;
 use check::Graph;
@@ -11,11 +12,20 @@ use kept_live_runs::{FirstLimit, KeptLiveRuns, NotStepped, Recorded, StepWrite, 
 use kept_runs::KeptRuns;
 use machine::{Seen, apply, record_after};
 use runner::{Clock, Unavailable};
-use runs::State;
 use runs::record::Record;
+use runs::{Instant, State};
 
 use crate::refused::{Befell, Case, stepped, unchecked, unread};
 use crate::task::{RunOf, Task, earliest};
+
+/// How long after a run's start its first step may be kept before the server says that it was late: a minute, past which whoever started it no longer takes it for one that goes on at once.
+const LATE: Duration = Duration::from_mins(1);
+
+/// Returns the whole seconds from `started`, the instant of a run's start, to `now`, at which its first step was kept, where they are more than [`LATE`]; none where the step was not late.
+fn late(started: Instant, now: Instant) -> Option<u64> {
+    (now > started.later_by(LATE))
+        .then(|| (now.unix_milliseconds()).saturating_sub(started.unix_milliseconds()) / 1_000)
+}
 
 /// What the task holds of a live run.
 pub(crate) struct Known {
@@ -41,7 +51,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and each held `take` of its space is tried again where it opened an attempt. Where it is kept, and where the store does not serve it and may have kept it, the task wakes for the limits and the timers that it sets, as [`Task::wakes_for`] says.
+    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and each held `take` of its space is tried again where it opened an attempt. Where it is kept, and where the store does not serve it and may have kept it, the task wakes for the limits and the timers that it sets, as [`Task::wakes_for`] says. Where the step that was kept is the run's first, and [`late`], the server says so at `warn`.
     pub(crate) async fn step(&mut self, run: RunOf) {
         if self.aside.contains(&run) {
             return;
@@ -62,12 +72,7 @@ where
             mut untaken,
         } = steps;
         let Some(next) = untaken.pop_front() else {
-            let steps = Some(Steps {
-                graph,
-                state,
-                untaken,
-            });
-            self.runs.put(run, Known { record, steps });
+            self.goes_on(run, record, graph, state, untaken);
             return;
         };
         let revision = &record.run.revision;
@@ -103,23 +108,38 @@ where
         }
         self.waiters.written(&run.0, &run.1, after.number);
         self.wrote(&run.0, &write);
-        if !after.run.status.has_ended() {
-            let more = !untaken.is_empty();
-            let steps = Some(Steps {
-                graph,
-                state: Some(step.state),
-                untaken,
-            });
-            self.runs.put(
-                run.clone(),
-                Known {
-                    record: after,
-                    steps,
-                },
+        if state.is_none()
+            && let Some(seconds) = late(next.at, self.clock.now())
+        {
+            log::warn!(
+                "the run {} of the space {} took its first step {seconds} seconds after its start",
+                run.1.0,
+                run.0.as_str()
             );
-            if more {
-                self.queue(run);
-            }
+        }
+        if !after.run.status.has_ended() {
+            self.goes_on(run, after, graph, Some(step.state), untaken);
+        }
+    }
+
+    /// Holds what the next step of `run`, a live run, needs, and puts the run at the back of the queue where an occurrence of `untaken` is to be taken.
+    fn goes_on(
+        &mut self,
+        run: RunOf,
+        record: Record,
+        graph: Arc<Graph>,
+        state: Option<State>,
+        untaken: VecDeque<Recorded>,
+    ) {
+        let more = !untaken.is_empty();
+        let steps = Some(Steps {
+            graph,
+            state,
+            untaken,
+        });
+        self.runs.put(run.clone(), Known { record, steps });
+        if more {
+            self.queue(run);
         }
     }
 
@@ -234,5 +254,34 @@ where
             state,
             untaken,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::late;
+
+    /// A run's first step is late where it was kept more than a minute after the run's start, and is said with the whole seconds between the two.
+    ///
+    /// Scenario: a run started at 09:30:00.5, and its first step was kept at that instant; a minute later; a minute and a nanosecond later; two minutes and three quarters of a second later; and a second before, as a server's clock that went back gives it.
+    ///
+    /// Expected behavior:
+    /// - the first two are not late, and neither is the last;
+    /// - the third is late by 60 seconds, and the fourth by 120.
+    #[test]
+    fn a_first_step_is_late_past_a_minute_after_the_start_and_not_at_it() {
+        let at = |text: &str| text.parse().unwrap();
+        let started = at("2026-12-21T09:30:00.5Z");
+
+        let judged = [
+            "2026-12-21T09:30:00.5Z",
+            "2026-12-21T09:31:00.5Z",
+            "2026-12-21T09:31:00.500000001Z",
+            "2026-12-21T09:32:01.25Z",
+            "2026-12-21T09:29:59.5Z",
+        ]
+        .map(|now| late(started, at(now)));
+
+        assert_eq!(judged, [None, None, Some(60), Some(120), None]);
     }
 }

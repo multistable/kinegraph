@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The crate's tests, over files under cargo's own temporary folder: a store reached, made and moved, each way in which it is refused, the store that a server serves as it starts, held before it is read, and the refusal of each way in which SQLite fails; and, over the database that `KINEGRAPH_TEST_POSTGRES_URL` names, each in a schema of its own, a `postgres` store reached, made, moved and refused, with the refusal of each way in which Postgres fails.
+//! The crate's tests, over files under cargo's own temporary folder: a store reached, made and moved, each way in which it is refused, the store that a server serves as it starts, held before it is read, and the refusal of each way in which SQLite fails; and, over the database that `KINEGRAPH_TEST_POSTGRES_URL` names, each in a schema of its own, a `postgres` store reached, made, moved, served and refused, with the refusal of each way in which Postgres fails.
 
 extern crate postgres as kinegraph_postgres;
 extern crate sqlite as kinegraph_sqlite;
@@ -8,6 +8,8 @@ extern crate sqlite as kinegraph_sqlite;
 mod database;
 #[cfg(test)]
 mod database_refusals;
+#[cfg(test)]
+mod database_serving;
 #[cfg(test)]
 mod holding;
 #[cfg(test)]

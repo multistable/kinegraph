@@ -59,7 +59,7 @@ fn working(
 }
 
 /// Returns whether `run` at `address` comes to be `completed` within the tests' patience, each read waiting 20 seconds for a change, and its record as last read.
-fn completed(address: SocketAddr, run: &Value) -> (bool, Value) {
+pub(crate) fn completed(address: SocketAddr, run: &Value) -> (bool, Value) {
     let mut record = Value::Null;
     let completed = within(PATIENCE, || {
         let after = record["number"].as_u64().unwrap_or(1);

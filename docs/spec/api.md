@@ -269,7 +269,7 @@ A client that got no reply, or `unavailable`, cannot tell whether its request wa
 | The request | Made again |
 |---|---|
 | any call with the permission `read` or `plan` | changes nothing |
-| `start` with a `key` | makes no second run, and answers `duplicate` with the first's (starts §3) |
+| `start` with a `key` | makes no second run, and answers `duplicate` with the first's (starts §3), of which it carries out nothing |
 | `start` with no `key` | **makes another run.** A client that may have to ask again gives a key |
 | `message` | is given the first verdict that applies, as every message is (foundations §2.5): `duplicate` where the first was taken, and the run has not ended and was not asked to stop. Where it has ended or was asked to stop since, the second is `run_ended`, and the record says what became of the first |
 | `stop`, `label` | changes nothing more |

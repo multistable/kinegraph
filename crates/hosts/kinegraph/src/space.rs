@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The calls in a space that the server answers, and what they are answered over.
 //!
-//! The calls in a space are runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, `plan` and `deployment`, each answered by its route once the judge admitted it, and only there: the one arm of an admitted call in a space hands each its principal, its space and its body. A `deploy` is handed its principal's name and the server's clock, read once there, as the server takes the request and before the deployment is judged (deployments §5). Every route is handed what the server holds once: releases' tables and runs', the map of checked graphs, the waiters of a held `read`, the server's clock and its runner, the very values that the runner is handed, so that a step, or a write of a run's record, wakes a held `read`, and a start reads the graphs that a step reads; and one count of the requests held open, which `read` and `take` count against (API §6).
+//! The calls in a space are runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, `plan` and `deployment`, each answered by its route once the judge admitted it, and only there: the one arm of an admitted call in a space hands each its principal, its space and its body. A `deploy` is handed its principal's name and the server's clock, read once there, as the server takes the request and before the deployment is judged (deployments §5). Every route is handed what the server holds once: releases' tables and runs' in the store, of the kind that the settings name, the map of checked graphs, the waiters of a held `read`, the server's clock and its runner, the very values that the runner is handed, so that a step, or a write of a run's record, wakes a held `read`, and a start reads the graphs that a step reads; and one count of the requests held open, which `read` and `take` count against (API §6).
 //!
 //! The runner is the local runner or the Temporal runner, as the settings name it (local §1, temporal §1). A start is carried out by either. The worker's three calls are the local runner's alone: a server of the Temporal runner serves none of them, so the judge refuses a request for one as `unknown_route` (API §7.1), and its arm, which no request reaches there, answers the same.
 
@@ -11,6 +11,8 @@ use access::Space;
 use http_body_util::Full;
 use hyper::Response;
 use hyper::body::Bytes;
+use kept_deployments::KeptDeployments;
+use kept_runs::KeptRuns;
 use listen::Holds;
 use output::Refusal;
 use principals::Principal;
@@ -25,6 +27,8 @@ use runs_clock::SystemClock;
 use serde_json::{Map, Value};
 use starting::{CheckedGraphs, Waiters};
 use worker_calls::{answer_beat, answer_settle, answer_take};
+
+use crate::serve::{Kept, Tables};
 
 /// A call in a space that the program serves, by what answers it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,10 +90,8 @@ impl runner::Runner for Runner {
 
 /// What the calls in a space are answered over, each held once by the server: what the runner is handed, the runner, and the count of the requests held open.
 pub(crate) struct Served {
-    /// releases' tables in the store: what keeps the deployments, and says in which spaces something was deployed.
-    pub(crate) releases: Arc<releases_sqlite::Tables>,
-    /// runs' tables in the store: what keeps the runs.
-    pub(crate) runs: Arc<runs_sqlite::Tables>,
+    /// The store: releases' tables, which keep the deployments and say in which spaces something was deployed, and runs', which keep the runs.
+    pub(crate) kept: Kept,
     /// The map of checked graphs, which a start reads and the runner's steps read.
     pub(crate) graphs: Arc<CheckedGraphs>,
     /// The waiters of a held `read`, which a step or a hand-out of their run wakes.
@@ -111,15 +113,31 @@ impl Served {
         space: &Space,
         body: &Map<String, Value>,
     ) -> Response<Full<Bytes>> {
+        match &self.kept {
+            Kept::Sqlite(tables) => self.answer_over(tables, call, principal, space, body).await,
+            Kept::Postgres(tables) => self.answer_over(tables, call, principal, space, body).await,
+        }
+    }
+
+    /// Returns the answer of `call`, as [`Served::answer`] says, over `tables`, those of the server's store.
+    async fn answer_over(
+        &self,
+        tables: &Tables<impl KeptDeployments, impl KeptRuns>,
+        call: AnsweredInSpace,
+        principal: &Principal,
+        space: &Space,
+        body: &Map<String, Value>,
+    ) -> Response<Full<Bytes>> {
         let served = self;
+        let (releases, runs) = (&*tables.releases, &*tables.runs);
         match call {
             AnsweredInSpace::Start => {
                 answer_start(
                     principal,
                     space,
                     body,
-                    &*served.runs,
-                    &*served.releases,
+                    runs,
+                    releases,
                     &served.graphs,
                     &served.runner,
                     &*served.clock,
@@ -127,7 +145,7 @@ impl Served {
                 .await
             }
             AnsweredInSpace::Read => {
-                let (runs, clock) = (&*served.runs, &*served.clock);
+                let clock = &*served.clock;
                 answer_read(space, body, runs, &served.waiters, clock, &served.holds).await
             }
             AnsweredInSpace::Take => match served.runner.local() {
@@ -144,10 +162,10 @@ impl Served {
             },
             AnsweredInSpace::Deploy => {
                 let made_at = served.clock.now();
-                answer_deploy(space, principal.name(), made_at, body, &*served.releases).await
+                answer_deploy(space, principal.name(), made_at, body, releases).await
             }
-            AnsweredInSpace::Plan => answer_plan(space, body, &*served.releases).await,
-            AnsweredInSpace::Deployment => answer_deployment(space, body, &*served.releases).await,
+            AnsweredInSpace::Plan => answer_plan(space, body, releases).await,
+            AnsweredInSpace::Deployment => answer_deployment(space, body, releases).await,
         }
     }
 }
@@ -176,7 +194,7 @@ mod tests {
         let Going::Local(task) = going else {
             panic!("settings that name no runner name the local runner");
         };
-        drop(tokio::spawn(task.go_on()));
+        drop(tokio::spawn(task));
         served
     }
 
