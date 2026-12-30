@@ -18,7 +18,7 @@
 
 ## Language
 
-Reads **move** and **version**, of a store, in the sense that the [versions](../../../docs/spec/versions.md) page gives them (§3). That it is the count of moves applied, kept in a table of the schema, is this crate's statement, not the page's.
+Owns **limit**, of a pool: how long one call to the database may take, a take among them; and **settled**, of a commit: that it is known whether it is made or never will be. Reads **move** and **version**, of a store, in the sense that the [versions](../../../docs/spec/versions.md) page gives them (§3). That it is the count of moves applied, kept in a table of the schema, is this crate's statement, not the page's.
 
 ## Commands
 
