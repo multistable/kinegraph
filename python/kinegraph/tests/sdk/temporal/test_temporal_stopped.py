@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""How long a stopped worker for the Temporal runner waits for Temporal's workers to end.
+"""How long a stopped worker for the Temporal runner waits for Temporal's, and what it raises.
 
 Temporal's client and its worker of each queue are stood in for, and no server is started. The
 worker runs on an event loop whose clock moves to the end of each wait at once (`Clock`), so that a
