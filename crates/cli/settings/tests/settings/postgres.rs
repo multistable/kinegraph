@@ -19,7 +19,7 @@ pub(crate) const POSTGRES: [(&str, &str); 2] = [
 ];
 
 /// What `store.url` takes, as a refusal says it.
-const TAKES: &str = "`postgresql://<user>@<host>:<port>/<database>`, with no password, no `%` and no query but `sslmode=disable`";
+const TAKES: &str = "`postgresql://<user>@<host>:<port>/<database>`, with a user and a database of 1 to 63 bytes each, and with no password, no `%` and no query but `sslmode=disable`";
 
 /// Returns the store that `migrate` moves, given the file that `text` holds, where it holds one, and `variables`, in the tests' folder.
 pub(crate) fn read(text: Option<&str>, variables: &[(&str, &str)]) -> Result<AnyStore, NotRead> {
@@ -153,13 +153,15 @@ fn each_setting_of_a_postgres_store_is_read_from_its_last_layer() {
 
 /// `store.url` is an address of the page's form and no other, and its refusal repeats nothing of it, so that no password that it was given is said (settings §2).
 ///
-/// Scenario: `store.url` is given, by its variable, each of five addresses of that form: a host's name, an IPv4 address, an IPv6 address in brackets, names of a user and of a database with characters that part no URL, and the query `sslmode=disable`; then each of the addresses below that are not: another scheme, a password, an empty one, no user, no host, no port, a port of 0, of 65536 and with a leading zero, no database, an empty one, a `%` in the user, in the host's name, in an IPv6 address and in the database, a second path, a fragment, white space, another `sslmode`, a second query, an empty query, and a host that is no name.
+/// Scenario: `store.url` is given, by its variable, each of six addresses of that form: a host's name, an IPv4 address, an IPv6 address in brackets, names of a user and of a database with characters that part no URL, names of both that are 63 bytes long, and the query `sslmode=disable`; then each of the addresses below that are not: another scheme, a password, an empty one, no user, no host, no port, a port of 0, of 65536 and with a leading zero, no database, an empty one, a `%` in the user, in the host's name, in an IPv6 address and in the database, a user and a database of 64 bytes in 32 characters, a second path, a fragment, white space, another `sslmode`, a second query, an empty query, and a host that is no name.
 ///
 /// Expected behavior:
 /// - each of the first is the database that it names: its user, its host with no brackets, its port and its name;
 /// - each of the others is refused once, as `store.url` from the variable, with the one change that says the form.
 #[test]
 fn a_postgres_store_s_address_is_of_the_page_s_form() {
+    let longest = format!("k{}", "é".repeat(31));
+    let of_the_longest = format!("postgresql://{longest}@db:5432/{longest}");
     let named = [
         (URL, ("kinegraph", "db.example.com", 5432, "flows")),
         ("postgresql://k@127.0.0.1:1/f", ("k", "127.0.0.1", 1, "f")),
@@ -168,14 +170,20 @@ fn a_postgres_store_s_address_is_of_the_page_s_form() {
             "postgresql://k.o'n+é@db:5432/a_b-c=1&d",
             ("k.o'n+é", "db", 5432, "a_b-c=1&d"),
         ),
+        (&of_the_longest, (&longest, "db", 5432, &longest)),
         (
             "postgresql://k@db:5432/f?sslmode=disable",
             ("k", "db", 5432, "f"),
         ),
     ];
     let with_password = URL.replacen('@', ":word@", 1);
+    let past = "é".repeat(32);
+    let past_user = format!("postgresql://{past}@db:5432/f");
+    let past_database = format!("postgresql://k@db:5432/{past}");
     let not_taken = [
         with_password.as_str(),
+        &past_user,
+        &past_database,
         "postgres://k@db:5432/f",
         "k@db:5432/f",
         "postgresql://k:@db:5432/f",

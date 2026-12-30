@@ -29,7 +29,7 @@ const POOL: u16 = 8;
 /// How many seconds its database is waited for unless the settings say another number.
 const TIMEOUT: u16 = 10;
 
-/// The most bytes of a schema's name: those that Postgres keeps of any name. It cuts a longer one there, so two names that begin alike would be one schema.
+/// The most bytes of the name of a user, of a database or of a schema: those that Postgres keeps of any name. It cuts a longer one there, so two names that begin alike would be one.
 const NAME_BYTES: usize = 63;
 
 /// The query of `store.url` that turns encryption, and with it the verification of the database, off: the one that it may hold.
@@ -38,13 +38,13 @@ const DISABLED: &str = "sslmode=disable";
 /// A `postgres` store: the database that `store.url` names, and how it is reached. It holds no password, but the file of one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Postgres {
-    /// The user that the database is asked as.
+    /// The user that the database is asked as: 1 to 63 bytes.
     pub user: String,
     /// The database's host: its name, or its IP address, an IPv6 one with no brackets.
     pub host: String,
     /// The port at which the database listens.
     pub port: u16,
-    /// The database's name.
+    /// The database's name: 1 to 63 bytes.
     pub database: String,
     /// Whether each connection is encrypted, and against what the database is verified.
     pub encryption: Encryption,
@@ -85,7 +85,7 @@ pub(crate) struct Url {
 }
 
 impl Takes for Url {
-    const TAKES: &'static str = "`postgresql://<user>@<host>:<port>/<database>`, with no password, no `%` and no query but `sslmode=disable`";
+    const TAKES: &'static str = "`postgresql://<user>@<host>:<port>/<database>`, with a user and a database of 1 to 63 bytes each, and with no password, no `%` and no query but `sslmode=disable`";
 
     /// Returns what `text` names, where it is of the form of [`Url::TAKES`]: a user and a database, each a name that [`is_name`] takes; and a host and a port, as [`is_host_and_port`] takes them.
     fn text(text: &str) -> Option<Self> {
@@ -114,9 +114,9 @@ impl Takes for Url {
     }
 }
 
-/// Returns whether `text` names a user or a database as `store.url` writes one: a character or more, none of them white space or a control character, none that parts a URL, and no `%`, which would write a character by its code: a name is read as it is written.
+/// Returns whether `text` names a user or a database as `store.url` writes one: 1 to [`NAME_BYTES`] bytes, and no character of it white space or a control character, none that parts a URL, and no `%`, which would write a character by its code: a name is read as it is written.
 fn is_name(text: &str) -> bool {
-    !text.is_empty()
+    (1..=NAME_BYTES).contains(&text.len())
         && !text
             .chars()
             .any(|char| char.is_whitespace() || char.is_control() || ":/?#[]@%".contains(char))
