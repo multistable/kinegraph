@@ -16,13 +16,14 @@ macro_rules! page {
 }
 
 /// Each page of the specification, every file of `docs/spec` whose name ends in `.md`, as its file name and its text.
-pub(crate) const PAGES: [(&str, &str); 32] = [
+pub(crate) const PAGES: [(&str, &str); 33] = [
     page!("access.md"),
     page!("agent.md"),
     page!("api.md"),
     page!("bounds.md"),
     page!("cli.md"),
     page!("contexts.md"),
+    page!("converting.md"),
     page!("deployments.md"),
     page!("document.md"),
     page!("errors.md"),
