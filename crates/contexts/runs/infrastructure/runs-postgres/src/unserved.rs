@@ -28,7 +28,10 @@ pub(crate) fn unserved(fault: &Fault) -> NotRead {
             sqlstate: None,
             said: _,
         }
-        | Fault::Unreachable { said: _ }
+        | Fault::Unreachable {
+            sqlstate: _,
+            said: _,
+        }
         | Fault::CannotServe { sqlstate: _ }
         | Fault::Unverified(_)
         | Fault::Refused {
