@@ -3,7 +3,8 @@
 
 Two programs run in a process of their own, so that what they load is theirs alone: one of the
 worker over HTTP, and one without Temporal's library. Where a worker serves, Temporal's client
-and Temporal's worker of each queue are stood in for, and no server is started.
+and Temporal's worker of each queue are stood in for, and no server is started. How long a stopped
+worker waits is in `test_temporal_stopped.py`.
 """
 
 import asyncio

@@ -134,7 +134,9 @@ class Worker:
         thread alone, and a program that carries two of one kind ends with status 0 and no word.
 
         Started otherwise, it is a worker for the runner that `KINEGRAPH_RUNNER_KIND` names, until
-        `SIGINT` or `SIGTERM` stops it, and then returns.
+        `SIGINT` or `SIGTERM` stops it, and then returns. For the Temporal runner,
+        `kinegraph.sdk.temporal.Worker.run` says what a stopped worker waits for, and what goes on
+        after it has returned.
         It finds its jobs' secrets under the folder that `KINEGRAPH_SECRETS` names, read once here,
         a relative path from the folder that it runs in now, and judged at each attempt that reads
         a secret; none is named where the variable is unset or empty (worker §2).
