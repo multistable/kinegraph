@@ -17,7 +17,7 @@ use crate::ran::ran;
 use crate::running::{DEVELOPMENT, Running};
 use crate::serving::on_temporal::temporal_settings;
 use crate::shared::folder;
-use crate::telling_the_runner::program_ended;
+use crate::telling_the_runner::{attempts, program_ended};
 
 /// One step of the session: the words that it gives, and what its line holds.
 struct Step {
@@ -188,9 +188,7 @@ fn held(refunds: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     (files(refunds).into_iter())
         .filter(|path| {
             let text = path.to_string_lossy();
-            text != "uv.lock"
-                && !path.starts_with(".venv")
-                && text != ".kinegraph/temporal.db"
+            text != "uv.lock" && !path.starts_with(".venv") && text != ".kinegraph/temporal.db"
         })
         .map(|path| {
             let bytes = std::fs::read(refunds.join(&path)).unwrap();
@@ -277,15 +275,7 @@ fn the_folder_of_a_first_session_runs_on_temporal_with_its_library_s_part_named(
     let written = format!("kinegraph dev {}", ON_TEMPORAL.join(" "));
     let read = developed(&session, &written, &variables);
 
-    let greet = (read["result"]["firings"].as_array().unwrap().iter())
-        .find(|firing| firing["node"] == "greet")
-        .unwrap();
-    let attempts: Vec<(&Value, bool, &Value)> = (greet["attempts"].as_array().unwrap().iter())
-        .map(|attempt| {
-            let ended = attempt["ended_at"].is_string();
-            (&attempt["attempt"], ended, &attempt["failure"])
-        })
-        .collect();
+    let attempts = attempts(&read["result"], "greet");
     assert_eq!(attempts, [(&json!(1), true, &Value::Null)], "{read}");
     let left = held(&refunds);
     let changed: BTreeSet<&PathBuf> = (wanted.keys().chain(left.keys()))

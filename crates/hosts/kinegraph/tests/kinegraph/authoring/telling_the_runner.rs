@@ -116,15 +116,7 @@ fn a_run_completes_under_dev_on_temporal_told_by_a_file_alone() {
 
     let (run, record) = (&begun["result"]["run"], &read["result"]);
     let refund = json!({"refund_id": format!("o1-[{run},[\"refund\",[]]]")});
-    let refunded = (record["firings"].as_array().unwrap().iter())
-        .find(|firing| firing["node"] == "refund")
-        .unwrap();
-    let attempts: Vec<(&Value, bool, &Value)> = (refunded["attempts"].as_array().unwrap().iter())
-        .map(|attempt| {
-            let ended = attempt["ended_at"].is_string();
-            (&attempt["attempt"], ended, &attempt["failure"])
-        })
-        .collect();
+    let attempts = attempts(record, "refund");
     assert_eq!(
         (&record["run"]["status"], &record["run"]["output"], attempts),
         (
@@ -134,6 +126,19 @@ fn a_run_completes_under_dev_on_temporal_told_by_a_file_alone() {
         ),
         "{read}"
     );
+}
+
+/// Returns the attempts at `node`'s firing in `record`, a run's record in which the node fired once: each by its number, whether it ended, and its failure.
+pub(crate) fn attempts<'a>(record: &'a Value, node: &str) -> Vec<(&'a Value, bool, &'a Value)> {
+    let firing = (record["firings"].as_array().unwrap().iter())
+        .find(|firing| firing["node"] == node)
+        .unwrap();
+    (firing["attempts"].as_array().unwrap().iter())
+        .map(|attempt| {
+            let ended = attempt["ended_at"].is_string();
+            (&attempt["attempt"], ended, &attempt["failure"])
+        })
+        .collect()
 }
 
 /// Returns how the one worker's program of the project `name` in `session` ends where `dev`, started there with `variables` alone, tells it the Temporal runner, reached where nothing listens: the last line that it wrote, and the event of its end. The store is in memory, so that one that `dev` kept in the project's folder under the local runner refuses nothing.
