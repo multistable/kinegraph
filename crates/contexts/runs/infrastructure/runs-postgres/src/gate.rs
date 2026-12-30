@@ -12,7 +12,12 @@ use postgres::{Connection, Pool, Schema};
 use crate::asked::{Asked, Value, parameters, statements};
 use crate::unserved::{held, unserved};
 
-/// The first key of the lock that a live write holds, beside the hash of the schema's name: the bytes of `kglw`. A lock of another program's is unlikely to meet it, and where one does, a call that comes while a doubt stands is unavailable until that program lets it go, and nothing else.
+/// The first key of the lock that a live write holds, beside the hash of the schema's name: the bytes of `kglw`. A lock of another's on the two keys is unlikely, and is met so:
+///
+/// - While any other holds it, each call that finds a doubt standing is unavailable. Another program may, and so may the live writes of a second store of the database, whose schema's name hashes alike.
+/// - While another program holds it alone, which no store does, each live write waits at it too, and is unavailable where that lasts for the limit of a call; it has sent no commit then, and leaves no doubt.
+///
+/// `hashtext` is the server's own function, which Postgres does not document. All that is asked of it is that it gives one name one key in one database, where a live write and an ask both work it out. A database without it refuses each ask and each live write, so no call of the ports is served, and each is unreadable.
 const LOCK_CLASS: i32 = 0x6b67_6c77;
 
 /// The pool of the adapter's connections, with the doubts of the live writes of which it is not known whether they were kept.
@@ -62,7 +67,7 @@ impl Gate {
         Ok(connection)
     }
 
-    /// Returns what takes the lock of the live writes of the store, shared, until the transaction ends. Any number hold it at once and none waits for it, since nothing takes it alone: it is there to be seen by [`in_flight`]. A write sends its commit only once this was answered, so one whose commit may have reached the database holds it; and Postgres lets a transaction's locks go once every later statement sees what it wrote, or none ever will.
+    /// Returns what takes the lock of the live writes of the store, shared, until the transaction ends. Any number hold it at once, and none waits for another there, since no call takes it alone: it is there to be seen by [`in_flight`]. A write sends its commit only once this was answered, so one whose commit may have reached the database holds it; and Postgres lets a transaction's locks go once every later statement sees what it wrote, or none ever will.
     pub(crate) fn sharing(&self) -> Asked<'_> {
         Asked {
             text: format!(
