@@ -49,13 +49,13 @@ fn each_case_of_what_stands_is_told_apart() {
     assert_eq!(other, Ok(Found::NotAStore));
 }
 
-/// A table of the version's name is a store's only where its column `version` is a `bigint` that holds a version: any other is no store, whether it is read or moved, and is left as it stood.
+/// A table of the version's name is a store's only where it is an ordinary table whose column `one` is a `boolean` and whose column `version` is a `bigint`, with one row, which holds a version: any other is no store, whether it is read or moved, and is left as it stood.
 ///
-/// Scenario: for each shape, the test's schema is made again with a table `store_version` alone: with one column, `id`; with one, `version`, that is a text, an `integer`, a `bigint` that is null, and a `bigint` that is −1; and with a `bigint` and no row. The schema's columns and the table's rows are read; what stands is read; the schema is moved forward by one move; and its columns and rows are read again.
+/// Scenario: for each shape, the test's schema is made again with `store_version` alone, which differs from a store's in one thing: it has no column `version`; that column is a text, or an `integer`; it has no column `one`; that column is an `integer`; its row holds a null, or −1; it has no row, or two; or it is a view. One more is another program's, with a text beside its `version` and two rows. The schema's columns and the rows are read; what stands is read; the schema is moved forward by one move; and its columns and rows are read again.
 ///
 /// Expected behavior:
 /// - each is `NotAStore`, as what stands and as the move's answer;
-/// - the schema's columns and the table's rows are, after both, as they were before.
+/// - the schema's columns and the rows are, after both, as they were before.
 #[test]
 fn a_table_of_the_version_s_name_that_holds_no_version_is_no_store_and_is_left() {
     let Some(tests) = database("anothers") else {
@@ -66,25 +66,38 @@ fn a_table_of_the_version_s_name_that_holds_no_version_is_no_store_and_is_left()
     let version = schema.table("store_version");
     let made = format!("CREATE TABLE {} (a integer)", schema.table("made"));
     let shapes = [
-        ("id bigint", "VALUES (3)"),
-        ("version text", "VALUES ('3')"),
-        ("version integer", "VALUES (3)"),
-        ("version bigint", "VALUES (null)"),
-        ("version bigint", "VALUES (-1)"),
-        ("version bigint", "SELECT 3 WHERE false"),
+        ("TABLE", "SELECT true AS one, 3::bigint AS id"),
+        ("TABLE", "SELECT true AS one, '3'::text AS version"),
+        ("TABLE", "SELECT true AS one, 3::integer AS version"),
+        ("TABLE", "SELECT 3::bigint AS version"),
+        ("TABLE", "SELECT 1::integer AS one, 3::bigint AS version"),
+        ("TABLE", "SELECT true AS one, null::bigint AS version"),
+        ("TABLE", "SELECT true AS one, (-1)::bigint AS version"),
+        (
+            "TABLE",
+            "SELECT true AS one, 3::bigint AS version WHERE false",
+        ),
+        (
+            "TABLE",
+            "SELECT a % 2 = 0 AS one, a::bigint AS version FROM generate_series(0, 1) AS a",
+        ),
+        ("VIEW", "SELECT true AS one, 3::bigint AS version"),
+        (
+            "TABLE",
+            "SELECT 'x'::text AS name, a::bigint AS version FROM generate_series(0, 1) AS a",
+        ),
     ];
 
     let answers = run(async {
         let pool = Pool::new(&tests).unwrap();
         let mut answers = Vec::new();
-        for (column, rows) in shapes {
+        for (kind, query) in shapes {
             said_to(
                 &pool,
                 &[
                     &format!("DROP SCHEMA {quoted} CASCADE"),
                     &format!("CREATE SCHEMA {quoted}"),
-                    &format!("CREATE TABLE {version} ({column})"),
-                    &format!("INSERT INTO {version} {rows}"),
+                    &format!("CREATE {kind} {version} AS {query}"),
                 ],
             )
             .await;
@@ -92,19 +105,19 @@ fn a_table_of_the_version_s_name_that_holds_no_version_is_no_store_and_is_left()
             let stands = stands(&pool, schema).await;
             let moved = moving(&pool, schema, &[&made]).await;
             let after = held(&pool, schema).await;
-            answers.push((column, rows, stands, moved, before, after));
+            answers.push((kind, query, stands, moved, before, after));
         }
         answers
     });
 
-    for (column, rows, stands, moved, before, after) in answers {
-        assert_eq!(stands, Ok(Found::NotAStore), "{column} {rows}");
-        assert_eq!(moved, Err(Fault::NotAStore), "{column} {rows}");
-        assert_eq!(after, before, "{column} {rows}");
+    for (kind, query, stands, moved, before, after) in answers {
+        assert_eq!(stands, Ok(Found::NotAStore), "{kind} {query}");
+        assert_eq!(moved, Err(Fault::NotAStore), "{kind} {query}");
+        assert_eq!(after, before, "{kind} {query}");
     }
 }
 
-/// Returns each column of `schema`, with its table and its type, and then each row of its table `store_version`, as texts.
+/// Returns each column of `schema`, with its table and its type, and then each row of its `store_version`, as texts.
 async fn held(pool: &Pool, schema: &Schema) -> Vec<String> {
     let columns = "SELECT concat_ws(' ', table_name, column_name, data_type) FROM information_schema.columns WHERE table_schema = $1 ORDER BY 1";
     let rows = format!("SELECT v::text FROM {} AS v", schema.table("store_version"));
