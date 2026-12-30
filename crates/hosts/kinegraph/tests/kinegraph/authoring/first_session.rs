@@ -183,14 +183,14 @@ const FOR_THE_OTHER_RUNNER: &str = "for `other_runner`, set `runner.kind` to the
 /// The last line of a program in Python that is told the Temporal runner and whose environment holds the library without its part for Temporal.
 const WITHOUT_ITS_PART: &str = "kinegraph.server.NotStarted: KINEGRAPH_RUNNER_KIND is `temporal`, and Temporal's library is not installed: write `kinegraph[temporal]` in place of `kinegraph` in the file that names the project's dependencies, such as `pyproject.toml`, and install them again";
 
-/// Returns what each file under the project's folder `refunds` holds, by its path from there, but those that a run of the project on Temporal may write: uv's lock and its environment, the file of [`ANOTHER_STORE`] with what SQLite keeps beside it, and Python's `__pycache__`, which [`files`] leaves out.
+/// Returns what each file under the project's folder `refunds` holds, by its path from there, but those that a run of the project on Temporal may write: uv's lock and its environment, the file of [`ANOTHER_STORE`], and Python's `__pycache__`, which [`files`] leaves out.
 fn held(refunds: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     (files(refunds).into_iter())
         .filter(|path| {
             let text = path.to_string_lossy();
             text != "uv.lock"
                 && !path.starts_with(".venv")
-                && !text.starts_with(".kinegraph/temporal.db")
+                && text != ".kinegraph/temporal.db"
         })
         .map(|path| {
             let bytes = std::fs::read(refunds.join(&path)).unwrap();
@@ -235,7 +235,7 @@ fn refused_for_its_store(session: &Path, variables: &[(&str, &str)]) {
 /// - under the second, the program ends with status 1, and its last line, on `err`, names the word to write and the file to write it in;
 /// - before the edit of `pyproject.toml` and after it, the program gives the lock file that `init` wrote, `check` refuses nothing, `test` passes and `kinds lock --check` passes;
 /// - under the third, the run that `dev`'s `start` starts completes, greeting Ada, with one attempt at `greet`, ended with no failure; `dev`, told to end, ends well, and no program that it started runs;
-/// - of the files that the first session left in the project's folder, and of any beside them, `pyproject.toml` alone has changed, and holds that edit: all but uv's lock and environment, the store's new file with what SQLite keeps beside it, and Python's `__pycache__`;
+/// - of the files that the first session left in the project's folder, and of any beside them, `pyproject.toml` alone has changed, and holds that edit: all but uv's lock and environment, the store's new file, and Python's `__pycache__`;
 /// - `dev` with no setting starts on the store that the first session left, and reads that session's run from it.
 #[test]
 fn the_folder_of_a_first_session_runs_on_temporal_with_its_library_s_part_named() {
