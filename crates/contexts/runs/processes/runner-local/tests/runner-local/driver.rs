@@ -20,6 +20,7 @@ use runs::{
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 
+use crate::kept::Over;
 use crate::plants::Method;
 use crate::said::said_with;
 use crate::{Server, shop};
@@ -50,16 +51,16 @@ pub(crate) fn take_of(wait: Option<u8>, jobs: u8) -> Take {
     serde_json::from_value(body).unwrap()
 }
 
-/// Drives each case on a server of its own, which nothing ends.
-pub(crate) struct Local;
+/// Drives each case on a server of its own, over the store of the kind that it holds, which nothing ends.
+pub(crate) struct Local<'o>(pub(crate) &'o Over<'o>);
 
-impl Driver for Local {
+impl Driver for Local<'_> {
     async fn drive(&self, case: &Case) -> Result<Ran, Unfinished> {
-        let server = Server::new();
+        let server = Server::over(self.0.store());
         let (runner, _task) = server.going();
         let run = server.start(&runner, case).await;
         go_on(&server, &runner, case, &run, &mut Vec::new()).await?;
-        Ok(ran(&server, &run))
+        Ok(ran_read(&server, &run).await)
     }
 }
 
@@ -84,7 +85,7 @@ pub(crate) async fn go_on(
         }
     }
     let mut moves = 0;
-    while is_live(&server.record(run)) {
+    while is_live(&(server.record_at_rest(runner, run).await).map_err(|_| Unfinished)?) {
         let until = server.now().later_by(Duration::from_secs(u64::from(WAIT)));
         let mut asked = Box::pin(runner.take(&shop(), &take(Some(WAIT))));
         let reply = loop {
@@ -101,7 +102,7 @@ pub(crate) async fn go_on(
         let Some(reply) = reply else {
             drop(asked);
             let wake = runner.idle().await.map_err(|_| Unfinished)?;
-            if !is_live(&server.record(run)) {
+            if !is_live(&server.record_read(run).await) {
                 break;
             }
             moves += 1;
@@ -204,9 +205,14 @@ pub(crate) fn asked(server: &Server, run: &RunId) -> Vec<Attempt> {
         .collect()
 }
 
-/// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
+/// Returns what [`ran_read`] does, of a server whose store answers at once.
 pub(crate) fn ran(server: &Server, run: &RunId) -> Ran {
-    let record = server.record(run);
+    at_once(ran_read(server, run)).unwrap()
+}
+
+/// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
+pub(crate) async fn ran_read(server: &Server, run: &RunId) -> Ran {
+    let record = server.record_read(run).await;
     let mut commands = Vec::new();
     for written in server.store.written() {
         if written.method != Method::Step || written.run != *run {

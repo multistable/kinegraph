@@ -26,7 +26,7 @@ mod one_step;
 #[path = "../../../../../../utils/postgres/tests/postgres/place.rs"]
 #[expect(
     dead_code,
-    reason = "the file is shared; these tests take the rows of an answer themselves"
+    reason = "the file is shared; these tests give no pool the limit `HURRIED`, and ask no call again"
 )]
 mod place;
 #[cfg(test)]

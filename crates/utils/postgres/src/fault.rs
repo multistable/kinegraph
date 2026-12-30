@@ -157,8 +157,8 @@ pub enum Unverified {
     },
     /// The database's certificate does not carry the host's name.
     Name,
-    /// The handshake failed for another cause.
-    Handshake {
+    /// TLS refused the connection for another cause as it was made, in the handshake or after it.
+    Tls {
         /// What rustls said.
         said: String,
     },
@@ -166,7 +166,7 @@ pub enum Unverified {
 
 /// Returns the fault that `error` is, where the driver failed outside a move and on a connection that serves: as a statement of a transaction is sent, or a value is read from a row. What fails as a connection is made, [`Pool::take`](crate::Pool::take) answers as its doc says.
 ///
-/// [`Fault::Unverified`] where the handshake was refused; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed or the system failed it, with no code, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`), with its code; and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
+/// [`Fault::Unverified`] where TLS refused the connection or the database offers none; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed or the system failed it, with no code, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`), with its code; and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
 #[must_use]
 pub fn fault(error: &Error) -> Fault {
     if let Some(why) = unverified(error) {
@@ -283,7 +283,7 @@ fn says_lost(code: &str) -> bool {
     code.starts_with("08") || matches!(code, "57P01" | "57P02")
 }
 
-/// Returns why a handshake was not verified, where `error` says that one was refused: the database offers no encryption, or rustls refused it.
+/// Returns why a connection is not verified, where `error` says so: the database offers no encryption, or rustls refused the connection, in the handshake or after it.
 fn unverified(error: &Error) -> Option<Unverified> {
     let cause = error.source()?;
     if cause.to_string() == NO_TLS {
@@ -310,7 +310,7 @@ fn unverified(error: &Error) -> Option<Unverified> {
                 }
             }
         } else {
-            Unverified::Handshake {
+            Unverified::Tls {
                 said: refused.to_string(),
             }
         },

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The wrapper's calls of the port that keeps the live runs: each read and write of the tables, at the call that a test names its planted answer, and a run's occurrences given without its `started` where a test plants that.
 
-use std::future::Future;
 use std::num::NonZeroU64;
 
 use access::Space;
-use at_once::at_once;
 use graphs::KindAndVersion;
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
@@ -18,7 +16,7 @@ use super::{Store, answer_or_never};
 use crate::plants::{Method, Plant, Written, misplanted};
 
 impl KeptLiveRuns for Store {
-    fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
+    async fn live(&self) -> Result<Vec<LiveRun>, NotRead> {
         let answer = match self.planted(Method::Live) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(
@@ -33,17 +31,13 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut
                 | Plant::AnswerLost),
             ) => misplanted(Method::Live, &plant),
-            None => self.read(self.tables.live()),
+            None => self.read(self.tables.live()).await,
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn occurrences(
-        &self,
-        space: &Space,
-        run: &RunId,
-    ) -> impl Future<Output = Result<Occurrences, NotRead>> + Send {
-        let read = self.read(self.tables.occurrences(space, run));
+    async fn occurrences(&self, space: &Space, run: &RunId) -> Result<Occurrences, NotRead> {
+        let read = self.read(self.tables.occurrences(space, run)).await;
         let answer = match self.planted(Method::Occurrences) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(Plant::StartedDropped) => read.map(|read| {
@@ -65,14 +59,10 @@ impl KeptLiveRuns for Store {
             ) => misplanted(Method::Occurrences, &plant),
             None => read,
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn step(
-        &self,
-        space: &Space,
-        step: &StepWrite,
-    ) -> impl Future<Output = Result<(), NotStepped>> + Send {
+    async fn step(&self, space: &Space, step: &StepWrite) -> Result<(), NotStepped> {
         let answer = match self.planted(Method::Step) {
             Some(Plant::Stepped(not_stepped)) => Some(Err(not_stepped)),
             Some(
@@ -87,9 +77,8 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::Step, &plant),
             planted @ (Some(Plant::AnswerLost) | None) => {
-                let answer = self.write(
-                    || at_once(self.tables.step(space, step)).unwrap(),
-                    |answer| {
+                let answer = self
+                    .write(self.tables.step(space, step), |answer| {
                         answer.is_ok().then(|| Written {
                             method: Method::Step,
                             run: step.record().run().clone(),
@@ -98,22 +87,22 @@ impl KeptLiveRuns for Store {
                             ends: step.record().record().ends,
                             polled: 0,
                         })
-                    },
-                );
+                    })
+                    .await;
                 told(planted.as_ref(), answer, NotStepped::Unavailable)
             }
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn record_settled(
+    async fn record_settled(
         &self,
         space: &Space,
         run: &RunId,
         key: &AttemptKey,
         settled: &Settled,
         now: Instant,
-    ) -> impl Future<Output = Result<NonZeroU64, NotSettled>> + Send {
+    ) -> Result<NonZeroU64, NotSettled> {
         let answer = match self.planted(Method::RecordSettled) {
             Some(Plant::Settled(not_settled)) => Some(Err(not_settled)),
             Some(
@@ -128,27 +117,29 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::RecordSettled, &plant),
             planted @ (Some(Plant::AnswerLost) | None) => {
-                let answer = self.write(
-                    || at_once(self.tables.record_settled(space, run, key, settled, now)).unwrap(),
-                    |answer| {
-                        answer
-                            .is_ok()
-                            .then(|| Written::not_a_step(Method::RecordSettled, run))
-                    },
-                );
+                let answer = self
+                    .write(
+                        self.tables.record_settled(space, run, key, settled, now),
+                        |answer| {
+                            answer
+                                .is_ok()
+                                .then(|| Written::not_a_step(Method::RecordSettled, run))
+                        },
+                    )
+                    .await;
                 told(planted.as_ref(), answer, NotSettled::Unavailable)
             }
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn record_fired(
+    async fn record_fired(
         &self,
         space: &Space,
         run: &RunId,
         key: &TimerKey,
         now: Instant,
-    ) -> impl Future<Output = Result<NonZeroU64, NotFired>> + Send {
+    ) -> Result<NonZeroU64, NotFired> {
         let answer = match self.planted(Method::RecordFired) {
             Some(Plant::Fired(not_fired)) => Some(Err(not_fired)),
             Some(
@@ -163,21 +154,20 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::RecordFired, &plant),
             planted @ (Some(Plant::AnswerLost) | None) => {
-                let answer = self.write(
-                    || at_once(self.tables.record_fired(space, run, key, now)).unwrap(),
-                    |answer| {
+                let answer = self
+                    .write(self.tables.record_fired(space, run, key, now), |answer| {
                         answer
                             .is_ok()
                             .then(|| Written::not_a_step(Method::RecordFired, run))
-                    },
-                );
+                    })
+                    .await;
                 told(planted.as_ref(), answer, NotFired::Unavailable)
             }
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send {
+    async fn timers(&self, until: Instant) -> Result<Timers, NotRead> {
         let answer = match self.planted(Method::Timers) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(
@@ -192,19 +182,19 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut
                 | Plant::AnswerLost),
             ) => misplanted(Method::Timers, &plant),
-            None => self.read(self.tables.timers(until)),
+            None => self.read(self.tables.timers(until)).await,
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn ready_attempts(
+    async fn ready_attempts(
         &self,
         space: &Space,
         kinds: &[KindAndVersion],
         now: Instant,
         at_most: MaxJobs,
         leaving_out: &[RunId],
-    ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
+    ) -> Result<ReadyAttempts, NotRead> {
         let answer = match self.planted(Method::ReadyAttempts) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(
@@ -223,17 +213,17 @@ impl KeptLiveRuns for Store {
                 let read = self
                     .tables
                     .ready_attempts(space, kinds, now, at_most, leaving_out);
-                self.read(read)
+                self.read(read).await
             }
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn attempt(
+    async fn attempt(
         &self,
         space: &Space,
         key: &AttemptKey,
-    ) -> impl Future<Output = Result<Option<KeptAttempt>, NotRead>> + Send {
+    ) -> Result<Option<KeptAttempt>, NotRead> {
         let answer = match self.planted(Method::Attempt) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(
@@ -248,16 +238,12 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut
                 | Plant::AnswerLost),
             ) => misplanted(Method::Attempt, &plant),
-            None => self.read(self.tables.attempt(space, key)),
+            None => self.read(self.tables.attempt(space, key)).await,
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn hand_out(
-        &self,
-        space: &Space,
-        hand_out: &HandOut,
-    ) -> impl Future<Output = Result<(), NotHandedOut>> + Send {
+    async fn hand_out(&self, space: &Space, hand_out: &HandOut) -> Result<(), NotHandedOut> {
         let answer = match self.planted(Method::HandOut) {
             Some(Plant::HandedOut(not_handed_out)) => Some(Err(not_handed_out)),
             Some(
@@ -272,26 +258,20 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::HandOut, &plant),
             planted @ (Some(Plant::AnswerLost) | None) => {
-                let answer = self.write(
-                    || at_once(self.tables.hand_out(space, hand_out)).unwrap(),
-                    |answer| {
+                let answer = self
+                    .write(self.tables.hand_out(space, hand_out), |answer| {
                         answer
                             .is_ok()
                             .then(|| Written::not_a_step(Method::HandOut, hand_out.record().run()))
-                    },
-                );
+                    })
+                    .await;
                 told(planted.as_ref(), answer, NotHandedOut::Unavailable)
             }
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn beat(
-        &self,
-        space: &Space,
-        key: &AttemptKey,
-        at: Instant,
-    ) -> impl Future<Output = Result<(), NotBeaten>> + Send {
+    async fn beat(&self, space: &Space, key: &AttemptKey, at: Instant) -> Result<(), NotBeaten> {
         let answer = match self.planted(Method::Beat) {
             Some(Plant::Beaten(not_beaten)) => Some(Err(not_beaten)),
             Some(
@@ -306,15 +286,12 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut
                 | Plant::AnswerLost),
             ) => misplanted(Method::Beat, &plant),
-            None => self.write(
-                || at_once(self.tables.beat(space, key, at)).unwrap(),
-                |_| None,
-            ),
+            None => self.write(self.tables.beat(space, key, at), |_| None).await,
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn limits(&self, until: Instant) -> impl Future<Output = Result<Limits, NotRead>> + Send {
+    async fn limits(&self, until: Instant) -> Result<Limits, NotRead> {
         let answer = match self.planted(Method::Limits) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(
@@ -329,9 +306,9 @@ impl KeptLiveRuns for Store {
                 | Plant::FiringsLeftOut
                 | Plant::AnswerLost),
             ) => misplanted(Method::Limits, &plant),
-            None => self.read(self.tables.limits(until)),
+            None => self.read(self.tables.limits(until)).await,
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 }
 

@@ -157,17 +157,7 @@ pub(crate) const CREDENTIALS: Setting = Setting {
     option: None,
 };
 
-/// The settings of a `postgres` store, in the order of settings §2: `migrate` reads them, and a server does not.
-pub(crate) const POSTGRES: [&Setting; 6] = [
-    &STORE_URL,
-    &STORE_CA,
-    &STORE_PASSWORD_FILE,
-    &STORE_SCHEMA,
-    &STORE_POOL,
-    &STORE_TIMEOUT,
-];
-
-/// Every setting that a leaf reads, in the order of settings §2: a server reads them all but those of [`POSTGRES`], and `migrate` them all.
+/// Every setting that a leaf reads, in the order of settings §2.
 pub(crate) const SETTINGS: [&Setting; 20] = [
     &MODE,
     &LISTEN,

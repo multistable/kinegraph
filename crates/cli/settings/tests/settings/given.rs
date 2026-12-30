@@ -6,9 +6,7 @@ use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kinegraph_settings::{
-    AnyStore, Given, Layer, NotRead, Settings, read, read_in_project, read_store,
-};
+use kinegraph_settings::{Given, Layer, NotRead, Settings, read, read_in_project};
 
 /// The variables of a `sqlite` store whose file is not in the tests' folder, which a start makes no refusal of: a server in production is given them, since it states its store (settings §4).
 pub(crate) const SQLITE: [(&str, &str); 2] = [
@@ -87,28 +85,6 @@ pub(crate) fn read_in(
         folder,
     };
     read(&given)
-}
-
-/// Returns the store that `migrate` moves, given the file that `text` holds, where it holds one, with the options `options` and the variables `variables`, the folder that the program was started in being what `folder` gives.
-pub(crate) fn store_in(
-    folder: &dyn Fn() -> Option<PathBuf>,
-    text: Option<&str>,
-    options: &[(&str, &str)],
-    variables: &[(&str, &str)],
-) -> Result<AnyStore, NotRead> {
-    let file = text.map(|text| self::folder().join(written(text.as_bytes())));
-    let variables = |name: &str| {
-        (variables.iter())
-            .find(|(variable, _)| *variable == name)
-            .map(|(_, value)| OsString::from(value))
-    };
-    let given = Given {
-        config: file.as_deref(),
-        options,
-        variables: &variables,
-        folder,
-    };
-    read_store(&given)
 }
 
 /// Returns the settings of a start that serves in development alone, as `dev` does, given the file that `text` holds, where it holds one, with the options `options` and the variables `variables`.

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The wrapper's calls of the port that keeps the runs: each read of the tables, at the call that a test names its planted answer, and a record's parts given as a damaged record, as naming another revision, or with no part of a firing, where a test plants that.
 
-use std::future::Future;
 use std::num::NonZeroU64;
 
 use access::Space;
@@ -14,36 +13,32 @@ use super::{Store, answer_or_never};
 use crate::plants::{Method, Plant, misplanted};
 
 impl KeptRuns for Store {
-    fn named(
+    async fn named(
         &self,
         space: &Space,
         workflow: &WorkflowName,
         key: &StartKey,
-    ) -> impl Future<Output = Result<Option<RunId>, kept_runs::NotRead>> + Send {
+    ) -> Result<Option<RunId>, kept_runs::NotRead> {
         if let Some(plant) = self.planted(Method::Named) {
             misplanted(Method::Named, &plant);
         }
-        answer_or_never(self.read(self.tables.named(space, workflow, key)))
+        answer_or_never(self.read(self.tables.named(space, workflow, key)).await).await
     }
 
-    fn start(
-        &self,
-        space: &Space,
-        start: &KeptStart,
-    ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
+    async fn start(&self, space: &Space, start: &KeptStart) -> Result<Keep, NotKept> {
         if let Some(plant) = self.planted(Method::Start) {
             misplanted(Method::Start, &plant);
         }
-        answer_or_never(self.read(self.tables.start(space, start)))
+        answer_or_never(self.read(self.tables.start(space, start)).await).await
     }
 
-    fn parts(
+    async fn parts(
         &self,
         space: &Space,
         run: &RunId,
         after: Option<NonZeroU64>,
-    ) -> impl Future<Output = Result<Option<KeptParts>, kept_runs::NotRead>> + Send {
-        let read = self.read(self.tables.parts(space, run, after));
+    ) -> Result<Option<KeptParts>, kept_runs::NotRead> {
+        let read = self.read(self.tables.parts(space, run, after)).await;
         let answer = match self.planted(Method::Parts) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(Plant::PartsDamaged) => read.map(|read| {
@@ -85,18 +80,13 @@ impl KeptRuns for Store {
             ) => misplanted(Method::Parts, &plant),
             None => read,
         };
-        answer_or_never(answer)
+        answer_or_never(answer).await
     }
 
-    fn write(
-        &self,
-        space: &Space,
-        run: &RunId,
-        write: &RecordWrite,
-    ) -> impl Future<Output = Result<(), NotKept>> + Send {
+    async fn write(&self, space: &Space, run: &RunId, write: &RecordWrite) -> Result<(), NotKept> {
         if let Some(plant) = self.planted(Method::Write) {
             misplanted(Method::Write, &plant);
         }
-        answer_or_never(self.read(self.tables.write(space, run, write)))
+        answer_or_never(self.read(self.tables.write(space, run, write)).await).await
     }
 }

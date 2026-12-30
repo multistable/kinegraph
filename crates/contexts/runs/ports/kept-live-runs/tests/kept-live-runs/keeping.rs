@@ -243,6 +243,25 @@ impl Keeping {
         }
     }
 
+    /// Removes, where the adapter keeps with `fault`, what each of `runs` that `others` takes, by its space and its id, goes on from, and leaves it unmarked.
+    fn end_the_rest(
+        &self,
+        fault: Fault,
+        runs: &mut BTreeMap<(Space, RunId), Run>,
+        others: impl Fn(&Space, &RunId) -> bool,
+    ) {
+        if self.has(fault) {
+            for (_, run) in (runs.iter_mut()).filter(|((space, id), _)| others(space, id)) {
+                run.occurrences.clear();
+                run.timers.clear();
+                run.taken = 0;
+                for row in run.attempts.values_mut() {
+                    row.attempt = None;
+                }
+            }
+        }
+    }
+
     /// Makes `step` of `run`, kept at `place`, all of it or none of it.
     fn stepped(&self, place: Place<'_>, run: &mut Run, step: &StepWrite) -> Result<(), NotStepped> {
         if run.ended {
@@ -440,6 +459,11 @@ impl KeptRuns for Keeping {
             None => place.write(write),
             Some(row) => self.wrote(place, row, write),
         };
+        if write.ends {
+            self.end_the_rest(Fault::EndInEverySpace, runs, |of, id| {
+                of != space && id == run
+            });
+        }
         ready(answer)
     }
 }

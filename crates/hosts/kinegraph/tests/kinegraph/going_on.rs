@@ -3,24 +3,31 @@
 //!
 //! Each store is development's, in a folder of the test's own, made at the program's version by `kinegraph-store`'s `migrate` with the program's four moves, its thin workflow live in `shop` with a `timeout_seconds` of a day on its `refund`, and runs of it started by starting's `start` with a runner that carries out nothing, so that each stays at its `started`, untaken, until a server goes on with it (local §2).
 //!
+//! A store in Postgres is gone on from in `on_postgres`, beside this file.
+//!
 //! Where a test acts while a server goes on with [`RUNS`] runs, the store is *weighed*: a trigger on runs' table of progress, which each step of a run writes once, counts over a table of [`WEIGHT`] rows joined to itself, so that each step costs the server a known lot of work on any machine, and the test's acts come long before the server is through its runs, with no clock in what it asserts.
+
+mod on_postgres;
 
 use std::future::{Future, ready};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use access::Space;
 use at_once::at_once;
-use kept_deployments::{Deployment, KeptDeployments as _};
-use kept_runs::KeptRuns as _;
-use runner::{Runner, Unavailable};
-use runs::{RunId, Start, StartVerdict};
+use kept_deployments::{Deployment, KeptDeployments};
+use kept_live_runs::KeptLiveRuns as _;
+use kept_runs::KeptRuns;
+use runner::{Clock, Runner, Unavailable};
+use runs::{AttemptKey, Instant, RunId, Settled, Settlement, Start, StartVerdict};
 use runs_clock::SystemClock;
-use serde_json::json;
+use serde_json::{Value, json};
 use settings::Store;
 use starting::{CheckedGraphs, start};
 
 use crate::kept_texts::kept;
-use crate::running::{DEVELOPMENT, PATIENCE, Running, call, thin, thin_big, within};
+use crate::running::{DEVELOPMENT, PATIENCE, Running, call, posted, take, thin, thin_big, within};
+use crate::serving::completed;
 use crate::shared::folder;
 
 /// How many runs a weighed store holds.
@@ -42,6 +49,19 @@ impl Runner for Later {
         _run: &RunId,
     ) -> impl Future<Output = Result<(), Unavailable>> + Send {
         ready(Ok(()))
+    }
+}
+
+/// A clock that shows one instant, whenever it is read: that of a start that was taken then.
+struct At(Instant);
+
+impl Clock for At {
+    fn now(&self) -> Instant {
+        self.0
+    }
+
+    fn until(&self, _at: Instant) -> impl Future<Output = ()> + Send {
+        ready(())
     }
 }
 
@@ -75,6 +95,17 @@ fn tables(at: &Path) -> (runs_sqlite::Tables, releases_sqlite::Tables) {
 fn holding(name: &str, count: usize) -> (PathBuf, runs_sqlite::Tables, Vec<RunId>) {
     let at = folder(&format!("going-on-{name}"));
     let (runs, releases) = tables(&at);
+    at_once(deployed(&releases)).unwrap();
+    let graphs = CheckedGraphs::default();
+    let mut started: Vec<RunId> = (0..count)
+        .map(|_| at_once(started(&runs, &releases, &graphs, &SystemClock, None)).unwrap())
+        .collect();
+    started.sort_unstable_by(|one, other| other.cmp(one));
+    (at, runs, started)
+}
+
+/// Deploys the thin workflow in `shop` through `releases`, its `refund` stating a `timeout_seconds` of [`A_DAY`](crate::running::A_DAY).
+async fn deployed(releases: &impl KeptDeployments) {
     let case = thin_big();
     let document = thin(&json!({}));
     let text = serde_json::to_string(&document).unwrap();
@@ -89,31 +120,34 @@ fn holding(name: &str, count: usize) -> (PathBuf, runs_sqlite::Tables, Vec<RunId
         live: vec![kept(workflow, &text, case.manifests)],
         changes: Vec::new(),
     };
-    let kept = at_once(releases.keep(&shop(), &deployment)).unwrap();
-    assert!(kept.is_ok());
-    let event = json!({"workflow": workflow, "event": case.event});
-    let body: Start = serde_json::from_value(event).unwrap();
-    let graphs = CheckedGraphs::default();
+    assert!(releases.keep(&shop(), &deployment).await.is_ok());
+}
+
+/// Returns the body of a start of the thin workflow, with an order of 500 cents, and with `key` where one is given.
+fn body(key: Option<&str>) -> Value {
+    let mut body = json!({"workflow": "thin", "event": thin_big().event});
+    if let Some(key) = key {
+        body["key"] = json!(key);
+    }
+    body
+}
+
+/// Starts a run of the thin workflow in `shop` through `runs` and `releases`, at the instant that `clock` shows, with `key` where one is given, and carries out nothing of it; returns its id.
+async fn started(
+    runs: &impl KeptRuns,
+    releases: &impl KeptDeployments,
+    graphs: &CheckedGraphs,
+    clock: &impl Clock,
+    key: Option<&str>,
+) -> RunId {
+    let body: Start = serde_json::from_value(body(key)).unwrap();
     let shop = shop();
-    let mut started: Vec<RunId> = (0..count)
-        .map(|_| {
-            let started = start(
-                &runs,
-                &releases,
-                &graphs,
-                &Later,
-                &SystemClock,
-                &shop,
-                "ci-bot",
-                &body,
-            );
-            let reply = at_once(started).unwrap().unwrap();
-            assert_eq!(reply.verdict, StartVerdict::Started);
-            reply.run
-        })
-        .collect();
-    started.sort_unstable_by(|one, other| other.cmp(one));
-    (at, runs, started)
+    let started = start(
+        runs, releases, graphs, &Later, clock, &shop, "ci-bot", &body,
+    );
+    let reply = started.await.unwrap();
+    assert_eq!(reply.verdict, StartVerdict::Started);
+    reply.run
 }
 
 /// Weighs development's store in the folder `at`, as the module's head says: a table of [`WEIGHT`] rows, and a trigger on each write of runs' table of progress that counts over that table joined to itself. SQLite takes no `WITH` inside a trigger, so the rows are written here, once.
@@ -250,4 +284,60 @@ fn a_stopped_server_loses_no_step_and_the_next_goes_on_from_the_store() {
     let numbers: Vec<u64> = runs.iter().map(|run| number(&tables, run)).collect();
     assert_eq!(numbers, [STEPPED; RUNS]);
     assert!(second.ended(PATIENCE).is_some());
+}
+
+/// A run whose first step is kept more than a minute after its start is said so in one line of the server's log, at `warn`, with the run, its space and the seconds, and nothing else of it; nothing is said of a run whose first step is not late, nor of a run's later step, however late it takes what was recorded (local §6).
+///
+/// Scenario: development's store holds a run of the thin workflow that was started two minutes before the system's instant, and one that was started at it, each untaken; a server in development starts over it, the job of each run is taken once the store holds both past their `started`, and the server is stopped by `SIGINT`; the first run's job is settled in the store, two minutes before the system's instant, and a second server starts over it, and is stopped once that run has completed.
+///
+/// Expected behavior:
+/// - within the tests' patience, the store holds both runs past their `started`, the first run completes under the second server, and each server ends;
+/// - the first server's log is one line, at `warn`, that names the first run and its space and gives whole seconds, at least the 120 before its server started, and no more than from the run's start to the line's own instant;
+/// - the second server's log is empty.
+#[test]
+fn a_first_step_more_than_a_minute_after_its_start_is_said_once_at_warn() {
+    let (at, tables, runs) = holding("late", 1);
+    let now = Duration::from_millis(SystemClock.now().unix_milliseconds());
+    let before = Instant::of(SystemTime::UNIX_EPOCH + now - Duration::from_mins(2));
+    let (_runs, releases) = self::tables(&at);
+    let (graphs, clock) = (CheckedGraphs::default(), At(before));
+    let late = at_once(started(&tables, &releases, &graphs, &clock, None)).unwrap();
+    let runs = [late.clone(), runs[0].clone()];
+
+    let (mut first, address) = Running::ready_in(&at, &DEVELOPMENT);
+    let stepped = within(PATIENCE, || all_taken(&tables, &runs));
+    let taken = runs.each_ref().map(|_| {
+        let taken = posted(address, "runs/take", "", take(5).to_string().as_bytes());
+        taken.json()["jobs"].as_array().unwrap().len()
+    });
+    first.signal("INT");
+    let first_ended = first.ended(PATIENCE).is_some();
+    let attempt = "SELECT key FROM runs_attempts WHERE run = ?1";
+    let connection = opened(&at).connection;
+    let key = connection.query_row(attempt, [&late.0], |row| row.get(0));
+    let receipt = Settled::Given(Settlement::Result(json!({"refund_id": "r1"})));
+    let key = AttemptKey(key.unwrap());
+    let settled = at_once(tables.record_settled(&shop(), &late, &key, &receipt, before));
+    assert!(settled.unwrap().is_ok());
+    let (mut second, address) = Running::ready_in(&at, &DEVELOPMENT);
+    let (completed, record) = completed(address, &json!(late.0));
+    second.signal("INT");
+
+    assert!(stepped && first_ended);
+    assert_eq!(taken, [1, 1]);
+    assert!(completed, "{record}");
+    assert!(second.ended(PATIENCE).is_some());
+    let line: Value = serde_json::from_str(&first.rest().1).unwrap();
+    let text = line["text"].as_str().unwrap();
+    let head = format!("the run {} of the space shop took its first step ", late.0);
+    let seconds: u64 = (text.strip_prefix(&head))
+        .and_then(|rest| rest.strip_suffix(" seconds after its start"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let said: Instant = line["at"].as_str().unwrap().parse().unwrap();
+    let most = (said.unix_milliseconds() - before.unix_milliseconds()) / 1_000;
+    assert_eq!(line["level"], "warn", "{line}");
+    assert!((120..=most).contains(&seconds), "{seconds} of {most}");
+    assert_eq!(second.rest().1, "");
 }
