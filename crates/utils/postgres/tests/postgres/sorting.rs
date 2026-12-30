@@ -69,7 +69,7 @@ fn a_lock_that_is_not_to_be_had_is_locked() {
 /// - `57P03` and `53300` are `CannotServe`;
 /// - `55P03` and `40P01` are `Locked`;
 /// - `28P01`, `28000`, `3D000`, `42501` and `08004` are `Refused`, with the words raised;
-/// - `08006`, `57P01` and `57P02` are `Unreachable`;
+/// - `08006`, `57P01` and `57P02` are `Unreachable`, with the code and the words raised;
 /// - `22012`, `23505` and `53100` are `Failed`, with the code.
 #[test]
 fn each_code_is_sorted_into_its_case() {
@@ -83,6 +83,10 @@ fn each_code_is_sorted_into_its_case() {
     };
     let refused = |sqlstate: &str| Fault::Refused {
         sqlstate: sqlstate.to_owned(),
+        said: said(),
+    };
+    let unreachable = |sqlstate: &str| Fault::Unreachable {
+        sqlstate: Some(sqlstate.to_owned()),
         said: said(),
     };
     let cases = [
@@ -115,9 +119,9 @@ fn each_code_is_sorted_into_its_case() {
         ("3D000", refused("3D000")),
         ("42501", refused("42501")),
         ("08004", refused("08004")),
-        ("08006", Fault::Unreachable { said: said() }),
-        ("57P01", Fault::Unreachable { said: said() }),
-        ("57P02", Fault::Unreachable { said: said() }),
+        ("08006", unreachable("08006")),
+        ("57P01", unreachable("57P01")),
+        ("57P02", unreachable("57P02")),
         ("22012", failed("22012")),
         ("23505", failed("23505")),
         ("53100", failed("53100")),
@@ -228,7 +232,7 @@ fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
 /// Scenario: a connection is taken from where nothing listens, a port that the test held and let go; and one to the tests' server, naming a database that is not there.
 ///
 /// Expected behavior:
-/// - the first is `Unreachable`, and says what the system said, that the connection was refused, and not the driver's name for the kind of failure;
+/// - the first is `Unreachable`, with no code, and says what the system said, that the connection was refused, and not the driver's name for the kind of failure;
 /// - the second is `Refused`, with `3D000`.
 #[test]
 fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
@@ -257,7 +261,7 @@ fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
     });
 
     assert!(
-        matches!(&unreached, Err(Fault::Unreachable { said }) if said.starts_with("Connection refused (os error ")),
+        matches!(&unreached, Err(Fault::Unreachable { sqlstate: None, said }) if said.starts_with("Connection refused (os error ")),
         "{unreached:?}"
     );
     assert!(

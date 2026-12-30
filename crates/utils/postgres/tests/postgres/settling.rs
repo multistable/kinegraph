@@ -116,14 +116,15 @@ fn nothing_is_kept_of_a_call_whose_begin_is_refused() {
 /// Scenario: a write of a number is committed after a statement that raises an error with each of the codes `08006`, `57P01` and `57P02`, which say that a session is lost, and after one that has the database end the session that asks it.
 ///
 /// Expected behavior:
-/// - each is `Unsettled`, and `Unreachable`.
+/// - each is `Unsettled`, and `Unreachable`, with the code raised, and with `57P01` where the database ended the session.
 #[test]
 fn a_commit_on_which_the_session_ends_is_not_settled() {
     let Some(tests) = database("sessionended") else {
         return;
     };
     let table = tests.schema.table("kept");
-    let raised = ["08006", "57P01", "57P02"].map(|code| {
+    let codes = ["08006", "57P01", "57P02"];
+    let raised = codes.map(|code| {
         format!("DO $$ BEGIN RAISE EXCEPTION 'ended' USING ERRCODE = '{code}'; END $$")
     });
     let ended = "SELECT pg_catalog.pg_terminate_backend(pg_catalog.pg_backend_pid())".to_owned();
@@ -139,11 +140,11 @@ fn a_commit_on_which_the_session_ends_is_not_settled() {
     });
 
     assert_eq!(answers.len(), 4);
-    for answer in answers {
+    for (answer, code) in answers.into_iter().zip(codes.into_iter().chain(["57P01"])) {
         assert!(
             matches!(
-                answer,
-                Err(NotCommitted::Unsettled(Fault::Unreachable { said: _ }))
+                &answer,
+                Err(NotCommitted::Unsettled(Fault::Unreachable { sqlstate: Some(sqlstate), said: _ })) if sqlstate == code
             ),
             "{answer:?}"
         );
@@ -155,7 +156,7 @@ fn a_commit_on_which_the_session_ends_is_not_settled() {
 /// Scenario: a write of a number is committed over a listener that loses the connection before it passes `COMMIT` on, 1, and over one that loses it once the database has answered it, 2; then over a relay that changes the kind of the database's answer to one that the driver does not expect there, 3, and to one that it does not know, 4. The numbers of the table are then read.
 ///
 /// Expected behavior:
-/// - each is `Unsettled`: the first two and the last are `Unreachable`, and the third is `Failed` with no code;
+/// - each is `Unsettled`: the first two and the last are `Unreachable`, with no code, and the third is `Failed` with none;
 /// - the table holds 2, 3 and 4.
 #[test]
 fn a_commit_whose_answer_does_not_come_is_not_settled_made_or_not() {
@@ -192,13 +193,22 @@ fn a_commit_whose_answer_does_not_come_is_not_settled_made_or_not() {
         matches!(
             answers.as_slice(),
             [
-                Err(NotCommitted::Unsettled(Fault::Unreachable { said: _ })),
-                Err(NotCommitted::Unsettled(Fault::Unreachable { said: _ })),
+                Err(NotCommitted::Unsettled(Fault::Unreachable {
+                    sqlstate: None,
+                    said: _
+                })),
+                Err(NotCommitted::Unsettled(Fault::Unreachable {
+                    sqlstate: None,
+                    said: _
+                })),
                 Err(NotCommitted::Unsettled(Fault::Failed {
                     sqlstate: None,
                     said: _
                 })),
-                Err(NotCommitted::Unsettled(Fault::Unreachable { said: _ })),
+                Err(NotCommitted::Unsettled(Fault::Unreachable {
+                    sqlstate: None,
+                    said: _
+                })),
             ]
         ),
         "{answers:?}"
@@ -300,7 +310,7 @@ fn a_commit_past_the_limit_of_which_a_statement_was_not_sent_is_never_made() {
 ///
 /// Expected behavior:
 /// - the process ended;
-/// - the commit is `Unsettled`, and `Unreachable`.
+/// - the commit is `Unsettled`, and `Unreachable` with no code, since the driver keeps to itself what the database said between two calls.
 #[test]
 fn a_commit_alone_on_a_connection_that_the_database_ended_is_not_settled() {
     let Some(tests) = database("commitalone") else {
@@ -321,7 +331,10 @@ fn a_commit_alone_on_a_connection_that_the_database_ended_is_not_settled() {
     assert!(
         matches!(
             answer,
-            Err(NotCommitted::Unsettled(Fault::Unreachable { said: _ }))
+            Err(NotCommitted::Unsettled(Fault::Unreachable {
+                sqlstate: None,
+                said: _
+            }))
         ),
         "{answer:?}"
     );

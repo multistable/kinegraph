@@ -202,6 +202,7 @@ impl Refusal {
     pub(crate) fn judged(&self, judge: impl Fn(&Error) -> Fault) -> Fault {
         match &self.why {
             Why::GivenBack => Fault::Unreachable {
+                sqlstate: None,
                 said: "the connection was given back to its pool".to_owned(),
             },
             Why::Waited => Fault::Waited,

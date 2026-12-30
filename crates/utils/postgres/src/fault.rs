@@ -56,6 +56,8 @@ const NOT_A_REFUSED_MOVE: [&str; 3] = ["25006", "25P03", "42501"];
 pub enum Fault {
     /// The database cannot be reached, or the connection to it was lost: no answer, a refused or broken connection, or a session that the database ended.
     Unreachable {
+        /// The database's code, where it gave one, as it ended the session in answer to a call, or as the connection was made. None where the system or the driver said what failed, as of a session that ended between two calls, which the driver finds closed and says no more of.
+        sqlstate: Option<String>,
         /// What was said: where the driver met the system's failure, the system's words, such as that a connection was refused; where the database ended the session, the database's; otherwise the driver's own.
         said: String,
     },
@@ -164,7 +166,7 @@ pub enum Unverified {
 
 /// Returns the fault that `error` is, where the driver failed outside a move: as a connection is made, or a statement of a transaction is sent, or a value is read from a row.
 ///
-/// [`Fault::Unverified`] where the handshake was refused; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed, the system failed it, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`); and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
+/// [`Fault::Unverified`] where the handshake was refused; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed or the system failed it, with no code, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`), with its code; and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
 #[must_use]
 pub fn fault(error: &Error) -> Fault {
     if let Some(why) = unverified(error) {
@@ -173,7 +175,10 @@ pub fn fault(error: &Error) -> Fault {
     let Some(database) = error.as_db_error() else {
         return if error.is_closed() || (io_error(error).is_some() && error.to_string() != UNENCODED)
         {
-            Fault::Unreachable { said: words(error) }
+            Fault::Unreachable {
+                sqlstate: None,
+                said: words(error),
+            }
         } else {
             Fault::Failed {
                 sqlstate: None,
@@ -191,7 +196,10 @@ pub fn fault(error: &Error) -> Fault {
     {
         Fault::Refused { sqlstate, said }
     } else if ended(database) {
-        Fault::Unreachable { said }
+        Fault::Unreachable {
+            sqlstate: Some(sqlstate),
+            said,
+        }
     } else {
         Fault::Failed {
             sqlstate: Some(sqlstate),
