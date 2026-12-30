@@ -102,6 +102,8 @@ pub(crate) enum Fault {
     BeatInEverySpace,
     /// It removes, as a write of `KeptRuns` ends a run, what each run of that id goes on from in every space.
     EndInEverySpace,
+    /// It removes, as a step ends a run, what each other run of the space goes on from.
+    StepEndsItsSpace,
     /// It gives, as the last occurrence taken of each live run, that of the first run of its id in any space.
     TakenAnySpace,
     /// It gives the live runs of a space with their ids in the order down.

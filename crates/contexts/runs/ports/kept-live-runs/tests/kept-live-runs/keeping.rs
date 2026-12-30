@@ -243,15 +243,15 @@ impl Keeping {
         }
     }
 
-    /// Ends, with the fault `EndInEverySpace`, each other run of the id of `ended` among `runs` as far as what it goes on from is removed, and leaves it unmarked.
+    /// Removes, where the adapter keeps with `fault`, what each of `runs` that `others` takes, by its space and its id, goes on from, and leaves it unmarked.
     fn end_the_rest(
         &self,
+        fault: Fault,
         runs: &mut BTreeMap<(Space, RunId), Run>,
-        (space, id): (&Space, &RunId),
+        others: impl Fn(&Space, &RunId) -> bool,
     ) {
-        if self.has(Fault::EndInEverySpace) {
-            for ((_, _), run) in (runs.iter_mut()).filter(|((of, run), _)| of != space && run == id)
-            {
+        if self.has(fault) {
+            for (_, run) in (runs.iter_mut()).filter(|((space, id), _)| others(space, id)) {
                 run.occurrences.clear();
                 run.timers.clear();
                 run.taken = 0;
@@ -460,7 +460,9 @@ impl KeptRuns for Keeping {
             Some(row) => self.wrote(place, row, write),
         };
         if write.ends {
-            self.end_the_rest(runs, (space, run));
+            self.end_the_rest(Fault::EndInEverySpace, runs, |of, id| {
+                of != space && id == run
+            });
         }
         ready(answer)
     }

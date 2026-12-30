@@ -101,6 +101,11 @@ impl KeptLiveRuns for Keeping {
             None => Err(NotStepped::NotNext),
             Some(row) => self.stepped(place, row, step),
         };
+        if answer.is_ok() && step.record().record().ends {
+            self.end_the_rest(Fault::StepEndsItsSpace, runs, |of, id| {
+                of == space && id != run
+            });
+        }
         ready(answer)
     }
 
