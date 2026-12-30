@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a commit answers: made; never made, where the database refused a statement or the commit itself, or a statement was not sent; and not settled, where `COMMIT` was sent and no answer says what became of it.
 
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use kinegraph_postgres::{Fault, NotCommitted, Pool};
 
-use crate::limits::taken;
+use crate::limits::{HURRIED, taken};
 use crate::losing::{Lost, losing};
-use crate::place::{database, plain, row, run, said_to};
+use crate::place::{database, plain, process, row, run, said_to};
 use crate::relay::{Way, relayed};
 
 /// How the database answers that a commit is made: the kind of the message, its length and its words.
@@ -209,6 +212,74 @@ fn a_commit_past_the_limit_is_not_settled_and_may_be_made_after() {
     assert_eq!(answer, Err(NotCommitted::Unsettled(Fault::Waited)));
     assert_eq!(before, []);
     assert_eq!(after, [1]);
+}
+
+/// A commit past its limit of which a statement was not sent is never made: nothing after that statement was sent, `COMMIT` among it.
+///
+/// Scenario: a pool whose limit is short reaches the database through a relay that keeps back every answer from when a transaction is begun; a write commits a statement, and then a text that holds a NUL, which the driver cannot send.
+///
+/// Expected behavior:
+/// - the commit is `Never`, and `Waited`.
+#[test]
+fn a_commit_past_the_limit_of_which_a_statement_was_not_sent_is_never_made() {
+    let Some(mut tests) = database("halfsent") else {
+        return;
+    };
+    tests.limit = HURRIED;
+    let begun = AtomicBool::new(false);
+    let (kept, blocked) = channel::<()>();
+    let blocked = Mutex::new(blocked);
+    let place = relayed(&tests, move |way, piece| match way {
+        Way::Asked if piece.windows(6).any(|bytes| bytes == b"BEGIN ") => {
+            begun.store(true, Ordering::SeqCst);
+        }
+        Way::Answered if begun.load(Ordering::SeqCst) => {
+            let _ = blocked.lock().unwrap().recv();
+        }
+        Way::Asked | Way::Answered => {}
+    });
+
+    let answer = run(async {
+        let writing = taken(&Pool::new(&place).unwrap()).await.write();
+        let asked = [plain("SELECT 1"), plain("SELECT 'a\0b'")];
+        writing.commit(&asked).await.map(drop)
+    });
+    drop(kept);
+
+    assert_eq!(answer, Err(NotCommitted::Never(Fault::Waited)));
+}
+
+/// A `COMMIT` that is a call's only statement is not settled where the database has ended the session before it: whether it went out, the driver does not say.
+///
+/// Scenario: a write sends a statement; the process that serves it is ended by `pg_terminate_backend` from another connection, which waits for it to end and then for a twentieth of a second, in which the driver learns of it; and the write is committed with no other statement.
+///
+/// Expected behavior:
+/// - the process ended;
+/// - the commit is `Unsettled`, and `Unreachable`.
+#[test]
+fn a_commit_alone_on_a_connection_that_the_database_ended_is_not_settled() {
+    let Some(tests) = database("commitalone") else {
+        return;
+    };
+
+    let (ended, answer) = run(async {
+        let pool = Pool::new(&tests).unwrap();
+        let (held, serving) = process(pool.take().await.unwrap()).await;
+        let (writing, _) = held.write().send(&[plain("SELECT 1")]).await.unwrap();
+        let ending = format!("SELECT pg_catalog.pg_terminate_backend({serving}, 10000)");
+        let ended: bool = row(&pool, &ending).await.get(0);
+        said_to(&pool, &["SELECT pg_catalog.pg_sleep(0.05)"]).await;
+        (ended, writing.commit(&[]).await.map(drop))
+    });
+
+    assert!(ended);
+    assert!(
+        matches!(
+            answer,
+            Err(NotCommitted::Unsettled(Fault::Unreachable { said: _ }))
+        ),
+        "{answer:?}"
+    );
 }
 
 /// Commits a write of `number` into `table` and then `then`, one statement, in one call on a connection of `pool`, and returns how the commit was answered.
