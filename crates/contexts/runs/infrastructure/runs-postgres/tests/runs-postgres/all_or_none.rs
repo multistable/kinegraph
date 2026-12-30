@@ -13,9 +13,9 @@ use crate::made::{as_started, key, numbered, orders, part, shop, start, write};
 use crate::place::{Place, database, run};
 use crate::store::{planted, run_of, store, texts};
 
-/// Returns the adapter over the database of `place`, reached through a listener that loses its connection as `lost` says.
+/// Returns the adapter over the database of `place`, reached through a listener that loses its connection as `lost` says at the commit of its first call: the second of the connection, since the ask whether a live write is in flight goes before it with a commit of its own.
 pub(crate) async fn through(place: &Place, lost: Lost) -> Tables {
-    let through = losing(place, lost).await;
+    let through = losing(place, lost, 2).await;
     Tables::new(Arc::new(Pool::new(&through).unwrap()))
 }
 

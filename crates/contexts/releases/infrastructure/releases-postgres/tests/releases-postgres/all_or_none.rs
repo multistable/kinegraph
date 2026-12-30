@@ -144,7 +144,7 @@ fn a_keep_whose_commit_is_not_answered_is_kept_whole_or_not_at_all() {
         };
         run(async {
             let (_, tables) = store(&place).await;
-            let through = losing(&place, lost).await;
+            let through = losing(&place, lost, 1).await;
             let losing = Tables::new(Arc::new(Pool::new(&through).unwrap()));
             let (space, deployment) = (shop(), whole());
 

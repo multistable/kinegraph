@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the module writes: a step, a settlement's recording, a timer's firing, a hand-out and a beat, each one transaction of two calls, the first of which locks and reads what the write is judged by and the second makes it and commits; and the clearing of a run as it ends, which the store's end of a run sends inside its own transaction.
 //!
-//! The first statement of each but a beat locks the run's row, which every write of a run that is kept takes first, so what the statements after it read of the run's own rows stays as they read it until the write ends. A beat locks its attempt's row alone, and reads no table of the store's: an attempt with no text is one of a run that ended.
+//! Each takes the lock of the live writes before any statement of its own ([`Writing::live`]). The first statement of each but a beat locks the run's row, which every write of a run that is kept takes first, so what the statements after it read of the run's own rows stays as they read it until the write ends. A beat locks its attempt's row alone, and reads no table of the store's: an attempt with no text is one of a run that ended.
 
 use std::num::NonZeroU64;
 
@@ -12,12 +12,13 @@ use kept_live_runs::{
     StepWrite, Write,
 };
 use kept_runs::{NotRead, whole};
-use postgres::{Pool, Row};
+use postgres::Row;
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
 
 use super::reading::{attempt_of, coming, first_limit, one_of, progress};
 use crate::asked::{Asked, Value};
-use crate::calls::{begun, concluded};
+use crate::calls::Writing;
+use crate::gate::Gate;
 use crate::moves::Names;
 use crate::store::{self, Run};
 use crate::unserved::{held, instant_of};
@@ -26,16 +27,16 @@ use crate::unserved::{held, instant_of};
 ///
 /// First the run's row, locked, and its progress; then an `INSERT` for each attempt and each timer that the step writes, the progress, taken, and the record's write, through the store, with the store's end of the run where the write ends it, which clears the progress too; and the commit.
 pub(super) async fn stepped(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     step: &StepWrite,
 ) -> Result<(), NotStepped> {
     let run = Run::of(space, step.record().run()).ok_or(NotStepped::NotNext)?;
     let asked = [store::locking(names, run), coming(names, run)];
-    let (writing, [kept, came]) = begun(pool, asked).await?;
+    let (writing, [kept, came]) = Writing::live(gate, asked).await?;
     let judged = step_judged(names, run, step, (&kept, &came));
-    concluded(writing, judged.map(|asked| ((), asked))).await
+    writing.concluded(judged.map(|asked| ((), asked))).await
 }
 
 /// Returns what makes `step` of `run`, judged by the run's row and its progress, or why it is not kept, in the port's order.
@@ -86,7 +87,7 @@ fn step_judged<'s>(
 ///
 /// First the run's row, locked, the attempt's marks, and the run's progress, for the run's next number; then the occurrence's `INSERT`, the progress, with that number as the last given, and the attempt's end; and the commit.
 pub(super) async fn settled(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     run: &RunId,
@@ -99,9 +100,9 @@ pub(super) async fn settled(
         marking(names, run, key),
         coming(names, run),
     ];
-    let (writing, [kept, marks, came]) = begun(pool, asked).await?;
+    let (writing, [kept, marks, came]) = Writing::live(gate, asked).await?;
     let judged = settlement_judged(names, run, (key, settled), now, (&kept, &marks, &came));
-    concluded(writing, judged).await
+    writing.concluded(judged).await
 }
 
 /// Returns the number of the occurrence that `settled` of the attempt `key` of `run` is recorded as at `now`, with what records it, judged by the run's row, the attempt's marks and the run's progress; or why it is not recorded, in the port's order.
@@ -144,7 +145,7 @@ fn settlement_judged<'s>(
 ///
 /// First the run's row, locked, the timer, and the run's progress, for the run's next number; then the timer's removal, the occurrence's `INSERT`, and the progress, with that number as the last given; and the commit.
 pub(super) async fn fired(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     run: &RunId,
@@ -160,9 +161,9 @@ pub(super) async fn fired(
         [one_of(&key.0)],
     );
     let asked = [store::locking(names, run), set, coming(names, run)];
-    let (writing, [kept, set, came]) = begun(pool, asked).await?;
+    let (writing, [kept, set, came]) = Writing::live(gate, asked).await?;
     let judged = firing_judged(names, run, key, now, (&kept, &set, &came));
-    concluded(writing, judged).await
+    writing.concluded(judged).await
 }
 
 /// Returns the number of the occurrence that the firing of the timer `key` of `run` is recorded as at `now`, with what records it, judged by the run's row, the timer's and the run's progress; or why it is not recorded, in the port's order.
@@ -197,7 +198,7 @@ fn firing_judged<'f>(
 ///
 /// First the run's row, locked, and the attempt's marks; then the record's write, through the store, and the attempt's mark of its hand-out, with the first limit that the hand-out carries; and the commit.
 pub(super) async fn handed(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     hand_out: &HandOut,
@@ -207,9 +208,9 @@ pub(super) async fn handed(
         store::locking(names, run),
         marking(names, run, hand_out.attempt()),
     ];
-    let (writing, [kept, marks]) = begun(pool, asked).await?;
+    let (writing, [kept, marks]) = Writing::live(gate, asked).await?;
     let judged = hand_out_judged(names, run, hand_out, (&kept, &marks));
-    concluded(writing, judged.map(|asked| ((), asked))).await
+    writing.concluded(judged.map(|asked| ((), asked))).await
 }
 
 /// Returns what makes `hand_out` of an attempt of `run`, judged by the run's row and the attempt's marks, or why the attempt is not handed out, in the port's order.
@@ -249,7 +250,7 @@ fn hand_out_judged<'h>(
 ///
 /// First the attempt's row, locked, with its marks, its text and its first limit; then the first limit that [`FirstLimit::beaten`] gives for the beat; and the commit.
 pub(super) async fn beaten(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     key: &AttemptKey,
@@ -263,7 +264,7 @@ pub(super) async fn beaten(
         ),
         values: vec![Value::text(space.as_str()), one_of(&key.0)],
     };
-    let (writing, [rows]) = begun(pool, [standing]).await?;
+    let (writing, [rows]) = Writing::live(gate, [standing]).await?;
     let judged = beat_judged(&rows, at).map(|first| {
         let keeping = Asked {
             text: format!(
@@ -280,7 +281,7 @@ pub(super) async fn beaten(
         };
         ((), vec![keeping])
     });
-    concluded(writing, judged).await
+    writing.concluded(judged).await
 }
 
 /// Returns the first limit of an attempt after a beat of it at `at`, judged by the attempt's row, or why the beat is not kept, in the port's order.

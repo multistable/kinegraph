@@ -39,6 +39,9 @@ mod place;
 #[cfg(test)]
 mod read_back;
 #[cfg(test)]
+#[path = "../../../../../../utils/postgres/tests/postgres/relay.rs"]
+mod relay;
+#[cfg(test)]
 mod runner;
 #[cfg(test)]
 mod store;

@@ -5,54 +5,54 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use kept_runs::{Keep, KeptStart, NextWrite, NotKept, NotRead, counted, whole};
-use postgres::{Pool, Row, Transaction};
+use postgres::Row;
 use runs::record::{PartText, RecordWrite};
 use runs::{Occurrence, RunId, StartKey, hashed};
 
 use super::reading::{naming, run_named};
 use super::{Run, run_ended};
 use crate::asked::{Asked, Value};
-use crate::calls::{begun, concluded};
+use crate::calls::Writing;
+use crate::gate::Gate;
 use crate::moves::Names;
-use crate::unserved::{held, unserved};
+use crate::unserved::held;
 
 /// Keeps `start` in `space`, all of it or none of it, or answers the run that its key names.
 ///
 /// The key is kept first, before the run that it names, and its reference to that run is checked as the transaction commits: so a start whose key names a run is answered with it, though its own run's id be kept already, and one whose run's id alone is kept already is refused by the records' key, which is unavailable. Where nothing is to be kept, the transaction is rolled back, and what the rollback meets changes nothing of the answer: a transaction that is not committed keeps nothing.
 pub(crate) async fn start(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     start: &KeptStart,
 ) -> Result<Keep, NotKept> {
     let (writing, before) = if let Some(key) = &start.key {
-        by_key(pool, names, space, start, key).await?
+        by_key(gate, names, space, start, key).await?
     } else {
-        let connection = (pool.take().await).map_err(|fault| unserved(&fault))?;
-        (connection.write(), Ok(None))
+        (Writing::opened(gate).await?, Ok(None))
     };
     let kept = match before {
         Ok(None) => started(names, space, start),
         Ok(Some(run)) => {
-            drop(writing.rollback().await);
+            writing.rolled_back().await;
             return Ok(Keep::Named(run));
         }
         Err(not_read) => Err(not_read),
     };
     let kept = kept.map(|asked| (Keep::Kept, asked));
-    concluded(writing, kept.map_err(NotKept::from)).await
+    writing.concluded(kept.map_err(NotKept::from)).await
 }
 
 /// Begins the write of `start`: keeps `key` where it names no run of the start's workflow in `space`, and reads the run that it names, in one call; returns the transaction, with none where the key is kept for this start, or with the run that it named before.
 ///
 /// The key's row is written only where the table holds none of it: where another transaction has written it and not ended, the statement waits for that one's end, and writes the row where that one was rolled back, and none where it was committed. The read after it begins once it has ended, so it sees the row that kept it from being written. A key that was not written and names no run, as where another tool takes the row away between the two, is unavailable.
-async fn by_key(
-    pool: &Pool,
+async fn by_key<'g>(
+    gate: &'g Gate,
     names: &Names,
     space: &Space,
     start: &KeptStart,
     key: &StartKey,
-) -> Result<(Transaction, Result<Option<RunId>, NotRead>), NotRead> {
+) -> Result<(Writing<'g>, Result<Option<RunId>, NotRead>), NotRead> {
     let keeping = Asked {
         text: format!(
             "INSERT INTO {keys} (space, workflow, key_sha256, run) VALUES ($1, $2, $3, $4) \
@@ -67,7 +67,7 @@ async fn by_key(
         ],
     };
     let naming = naming(names, space, &start.workflow, key);
-    let (writing, [written, kept]) = begun(pool, [keeping, naming]).await?;
+    let (writing, [written, kept]) = Writing::begun(gate, [keeping, naming]).await?;
     let before = if written.is_empty() {
         run_named(&kept).and_then(|run| run.map(Some).ok_or(NotRead::Unavailable))
     } else {
@@ -114,7 +114,7 @@ fn started<'s>(
 ///
 /// The first call takes the lock of the run's row, on which another write of the run waits, or for which this one waits; the statement then reads the row as the other left it. So of two writes of one run at once, the second judges by the number and the ended mark that the first committed.
 pub(crate) async fn write(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     run: &RunId,
@@ -123,18 +123,18 @@ pub(crate) async fn write(
     let Some(run) = Run::of(space, run) else {
         return Err(NotKept::NoRun);
     };
-    let (writing, [kept]) = begun(pool, [locking(names, run)]).await?;
+    let (writing, [kept]) = Writing::begun(gate, [locking(names, run)]).await?;
     let judged = match standing(&kept) {
         Err(not_read) => Err(not_read.into()),
         Ok(None) => Err(NotKept::NoRun),
         Ok(Some((number, _))) if write.number <= number => {
-            drop(writing.rollback().await);
+            writing.rolled_back().await;
             return Ok(());
         }
         Ok(Some((_, true))) => Err(NotKept::Ended),
         Ok(Some((_, false))) => written(names, run, write).map_err(NotKept::from),
     };
-    concluded(writing, judged.map(|asked| ((), asked))).await
+    writing.concluded(judged.map(|asked| ((), asked))).await
 }
 
 /// Returns what locks the row of `run` until its transaction ends, and asks for the number of its record and whether a write ended it, whose answer [`standing`] reads: every write of a run that is kept is judged behind this lock, so of two at once the second reads what the first left.

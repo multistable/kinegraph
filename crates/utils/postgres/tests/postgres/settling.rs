@@ -130,8 +130,8 @@ fn a_commit_whose_answer_does_not_come_is_not_settled_made_or_not() {
         said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
         let mut answers = Vec::new();
         for (number, place) in [
-            (1, losing(&tests, Lost::BeforeTheCommit).await),
-            (2, losing(&tests, Lost::AfterTheCommit).await),
+            (1, losing(&tests, Lost::BeforeTheCommit, 1).await),
+            (2, losing(&tests, Lost::AfterTheCommit, 1).await),
             (3, retold(b'G')),
             (4, retold(b'?')),
         ] {

@@ -2,8 +2,10 @@
 //! The local runner's own port over Postgres, beyond its suite: each write kept all or none, two calls made at once, the one state of each read, a run's end by a step, what is not as it was written, no database to reach, and the texts that no row can hold.
 
 mod all_or_none;
+mod asking;
 mod at_once;
 mod ended;
+mod gate;
 mod of_one_attempt;
 mod one_state;
 mod texts;

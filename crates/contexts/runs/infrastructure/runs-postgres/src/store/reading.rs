@@ -7,25 +7,26 @@ use access::Space;
 use graphs::{Digest, WorkflowName};
 use kept_runs::{KeptParts, NotRead, counted};
 use kept_starts::{Pending, Written};
-use postgres::{Pool, Row};
+use postgres::Row;
 use runs::record::{PartKind, PartText};
 use runs::{Instant, Occurrence, RunId, StartKey, hashed};
 
 use super::Run;
 use crate::asked::{Asked, Value};
 use crate::calls::read;
+use crate::gate::Gate;
 use crate::moves::Names;
 use crate::unserved::{held, instant_of};
 
 /// Returns the run that `key` names among the starts of `workflow` kept in `space`, or none.
 pub(crate) async fn named(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     workflow: &WorkflowName,
     key: &StartKey,
 ) -> Result<Option<RunId>, NotRead> {
-    let [rows] = read(pool, [naming(names, space, workflow, key)]).await?;
+    let [rows] = read(gate, [naming(names, space, workflow, key)]).await?;
     run_named(&rows)
 }
 
@@ -60,7 +61,7 @@ pub(super) fn run_named(rows: &[Row]) -> Result<Option<RunId>, NotRead> {
 ///
 /// A part whose `changed` is below 1, which no write makes, is read whatever `after` is, so that it is answered as [`NotRead::Unreadable`] and not left out; where `after` is not below the record's number, no part is.
 pub(crate) async fn parts(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     run: &RunId,
@@ -86,7 +87,7 @@ pub(crate) async fn parts(
         ),
         [Value::Whole(i64::try_from(after).unwrap_or(i64::MAX))],
     );
-    let [numbers, changed] = read(pool, [numbered, changed]).await?;
+    let [numbers, changed] = read(gate, [numbered, changed]).await?;
     let Some(number) = numbers.first() else {
         return Ok(None);
     };
@@ -114,7 +115,7 @@ pub(crate) async fn parts(
 ///
 /// A live run whose first occurrence is not there, or is not a `started`, is [`NotRead::Unreadable`], since every start keeps one and only its run's end takes it away.
 pub(crate) async fn start_written(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     run: &RunId,
@@ -122,7 +123,7 @@ pub(crate) async fn start_written(
     let Some(of) = Run::of(space, run) else {
         return Ok(None);
     };
-    let [kept, first] = read(pool, [running(names, of), beginning(names, of)]).await?;
+    let [kept, first] = read(gate, [running(names, of), beginning(names, of)]).await?;
     let Some((revision, false)) = run_of(&kept)? else {
         return Ok(None);
     };
@@ -209,7 +210,7 @@ pub(crate) fn live_runs(rows: &[Row]) -> Result<Vec<(Space, RunId, Digest)>, Not
 /// Returns each start, of every space, whose run's record is numbered 1, in the order of [`Pending::order`].
 ///
 /// The statement reads the table of the starts, which holds a row for each run that has not ended and no other, each with its record by its key. It reads each start whose record is not there or is numbered 1 or below, so that a start with no record, or with a number that no write makes, is answered as [`NotRead::Unreadable`] and not left out; the one number it reads that counts is 1. An instant is kept as the format writes it, which is not of one width, so its text does not compare as the instant does: the rows are read whole and sorted by their instants here.
-pub(crate) async fn pending_starts(pool: &Pool, names: &Names) -> Result<Vec<Pending>, NotRead> {
+pub(crate) async fn pending_starts(gate: &Gate, names: &Names) -> Result<Vec<Pending>, NotRead> {
     let text = format!(
         "SELECT space, run, started.at, kept.number \
          FROM {started} AS started LEFT JOIN {records} AS kept USING (space, run) \
@@ -218,7 +219,7 @@ pub(crate) async fn pending_starts(pool: &Pool, names: &Names) -> Result<Vec<Pen
         records = names.records,
     );
     let values = Vec::new();
-    let [rows] = read(pool, [Asked { text, values }]).await?;
+    let [rows] = read(gate, [Asked { text, values }]).await?;
     let mut pending = (rows.iter())
         .map(|row| {
             let space: &str = held(row.try_get(0))?;

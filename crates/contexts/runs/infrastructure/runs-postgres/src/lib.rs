@@ -40,7 +40,7 @@
 //! | [`Tables::runner_written`] | 1: the runner's row where none is, the row, and the commit |
 //! | [`runner_read`] | 2: which of its two tables are there, then what they hold |
 //!
-//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction for as long as that one holds them: no bound is set on a statement.
+//! beside those of making the connection, where the pool makes one, and one more, before a call of the ports that finds a doubt standing, as "The gate" says below. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction no longer than the wrapper's limit of a call, and is then answered `Unavailable`.
 //!
 //! *A read* is one read of the wrapper ([`Connection::read`]), so it reads one state of the rows throughout, and one of the ports' is sent whole with its end and is ended before a row of it is judged. What that does not hold, of a table or a column that another changes whole meanwhile, the wrapper's doc says, and the moves keep to what it asks of them. [`runner_read`] looks for its tables in `pg_class`, as its one state holds it, since a function that looks a name up finds a table made after that state was taken, whose rows the read would not see.
 //!
@@ -48,9 +48,9 @@
 //!
 //! *A write* locks the run's row of `runs_records`, by `SELECT … FOR UPDATE`, before it judges, and a write of the same run waits for it there; so of two at once the second reads the number and the ended mark that the first left, and the two end as they would one after the other. A part is kept where its `changed` is greater than the one held, by the statement that keeps it. That statement takes each part once, as a record holds it: a write that named one part twice the database would refuse (`21000`), and it would be unavailable.
 //!
-//! *A step, a hand-out, a settlement and a firing* lock the run's row before they judge, as a write does, and read the run's own rows after it: how far the run came, an attempt's marks, a timer. Every write of those rows but a beat waits for that lock, so they stay as the call read them until it ends, and of two such calls of one run at once the second is judged by what the first left. *A beat* locks its attempt's row alone, which a hand-out, a settlement and a run's end write too, and reads no row of its run: an attempt with no text is one of a run that ended.
+//! *A step, a hand-out, a settlement and a firing* take the lock of the live writes, on which none waits, and lock the run's row before they judge, as a write does, and read the run's own rows after it: how far the run came, an attempt's marks, a timer. Every write of those rows but a beat waits for that lock, so they stay as the call read them until it ends, and of two such calls of one run at once the second is judged by what the first left. *A beat* takes the lock of the live writes too, and locks its attempt's row alone, which a hand-out, a settlement and a run's end write too, and reads no row of its run: an attempt with no text is one of a run that ended.
 //!
-//! No two calls can be ended as a deadlock on each other: a start takes the row of its key before that of its own run; each other write but a beat takes the row of its run before any other, each of that run; and a beat takes one row and waits for no other. A start, or a write numbered greater than the record's of a run that has not ended, whose number or a part's `changed` is past 2⁶³ − 1, is unavailable, with nothing kept; an `after` past it holds no part.
+//! No two calls can be ended as a deadlock on each other: a start takes the row of its key before that of its own run; each other write but a beat takes the row of its run before any other, each of that run; a beat takes one row and waits for no other; and nothing waits for the lock of the live writes. A start, or a write numbered greater than the record's of a run that has not ended, whose number or a part's `changed` is past 2⁶³ − 1, is unavailable, with nothing kept; an `after` past it holds no part.
 //!
 //! **What is answered where a call is not served.** Each [`Fault`] of the wrapper is one of the ports' two words, `Unreadable` where the database answered that what the store holds is not as it was kept, and `Unavailable` for any other cause:
 //!
@@ -69,12 +69,19 @@
 //!
 //! A row that came and does not hold what was kept is `Unreadable` too, and nothing that the call read is given: a value that is null or of another type than its column's, where another has changed the column; a number or a `changed` below 1, held by the read and never by a cast; a digest not of its form; a `started` that is not an occurrence as the format writes one, nests past the deepest nesting or is followed by more; a start's first occurrence that is no `started`, or none of a live run; a start with no record of its run, or with one numbered below 1, which the starts of pending runs read too; an occurrence or an attempt that is not as the format writes one; a progress that took more than it gave, or gave fewer than 1; a first limit that is none of the three; a space that is not written as a space is; or an instant that is not one. The starts of pending runs are read from the table of the starts, so a live run numbered 1 whose `started` is gone is not among them, and what its start was kept with is unreadable. What another tool writes is outside what the ports promise. [`Tables::runner_written`] and [`runner_read`] answer what the database meets as the wrapper's [`Fault`], which a host refuses as a store's opening is refused.
 //!
-//! **A call whose outcome is not known.** Where the connection is lost after the `COMMIT` of a call that writes was sent and before its answer came, or that answer cannot be read, the database may have kept what the call wrote, and the call answers `Unavailable`, as does one that kept nothing. It was kept whole or not at all; and where it was kept, the same start again is answered [`Keep::Named`] with its run where it has a key, and [`NotKept::Unavailable`] where it has none, since its run is kept already, and the same write again is answered as made. Of the local runner's calls, a beat again is answered as made, and each other again is refused by what the first left, as one that comes second is. Every other refusal says that nothing of the call is kept.
+//! **The gate.** The local runner goes on from what it reads after a write that was answered as unavailable, so while such a write may still be made, no call of the three ports is served ([`KeptLiveRuns`]). Each live write, a call of [`KeptLiveRuns`] that writes, takes a lock of the store's, shared and for its transaction, in the call before the one that commits. Nothing takes that lock alone, so none waits for it: it is held to be seen. A commit that is not settled, since no answer says so within the limit or its caller dropped it, leaves a doubt; and the adapter is made with one, since a write of the server before may be in flight. While a doubt stands, each call first asks of `pg_locks` whether the lock is held, in a transaction of its own, so that the call's own reads what stands after. Where it is held, the call is `Unavailable` and keeps nothing; where it is not, every write that left a doubt is over, and the doubts that stood as it asked are gone. So of a live write that was answered as unavailable, every later call that is served sees what it wrote, or none does. A live write whose commit nobody gave up holds no call up, and a start and a [`KeptRuns::write`] take no such lock and leave no doubt, since their port promises no more of them than that each is kept whole or not at all.
 //!
-//! **The three modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts; `live` every statement of the tables of the occurrences, the progress, the attempts and the timers; and `runner` every statement of the table of the store's runner. `live` asks of the store's tables by the statements that the store gives, which it sends in its own transaction of a call; and the store makes one call into `live`, its clearing of a run, from its one end of a run.
+//! Four things pass no gate: the moves, which a host makes before it makes an adapter; [`runner_read`], which reads beside the runner's row only whether a run is kept, and no live write makes one; [`Tables::runner_written`], whose one row no live write touches; and the adapters of other contexts over the same pool, which touch no table of runs.
+//!
+//! What the gate does not cover: a host that vanishes with a call half sent leaves its session holding the lock until the database's keepalives end it, and a commit that waits on the database's disk, or on a standby, holds it until it is done, so every call is unavailable until then; a server that lost its sole use of the store and writes on is not stopped, since the gate says what is in flight as a call asks, and nothing of a write that begins after; and while a doubt stands each call reads `pg_locks` once, with no bound on how often, though a view that is read very often can slow the database.
+//!
+//! **A call whose outcome is not known.** Where the limit of a call passes, or the connection is lost, after the `COMMIT` of a call that writes was sent and before its answer came, or that answer cannot be read, the database may have kept what the call wrote, and the call answers `Unavailable`, as does one that kept nothing. It was kept whole or not at all; and where it was kept, the same start again is answered [`Keep::Named`] with its run where it has a key, and [`NotKept::Unavailable`] where it has none, since its run is kept already, and the same write again is answered as made. Of the local runner's calls, a beat again is answered as made, and each other again is refused by what the first left, as one that comes second is. Every other refusal says that nothing of the call is kept.
+//!
+//! **The modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts; `live` every statement of the tables of the occurrences, the progress, the attempts and the timers; and `runner` every statement of the table of the store's runner. `gate` holds the pool, by which each call of the ports takes its connection, and the statements of the lock, which name no table. `live` asks of the store's tables by the statements that the store gives, which it sends in its own transaction of a call; and the store makes one call into `live`, its clearing of a run, from its one end of a run.
 
 mod asked;
 mod calls;
+mod gate;
 mod live;
 mod moves;
 mod runner;
@@ -94,20 +101,21 @@ use postgres::{Connection, Fault, Pool, Schema};
 use runs::record::RecordWrite;
 use runs::{RunId, ServerRunner, StartKey, Whose};
 
+use crate::gate::Gate;
 use crate::moves::Names;
 
 pub use crate::moves::{make_runner_table, make_tables};
 
 /// runs' tables in one schema of a Postgres database, through a pool of its connections: the adapter of [`KeptRuns`], of [`KeptLiveRuns`] and of [`KeptStarts`], and the writing of the store's runner.
 pub struct Tables {
-    /// The pool, of which each call takes a connection for as long as its transaction lasts.
-    pool: Arc<Pool>,
+    /// The gate, by which each call of the ports takes a connection of the pool for as long as its transaction lasts, and takes none while it is not known whether a live write was kept.
+    gate: Gate,
     /// The tables' names in the pool's schema.
     names: Names,
 }
 
 impl Tables {
-    /// Returns the adapter over `pool`, whose schema [`make_tables`] and [`make_runner_table`] have moved, and which other contexts' adapters may take connections of too. It takes no connection itself, so it needs no runtime.
+    /// Returns the adapter over `pool`, whose schema [`make_tables`] and [`make_runner_table`] have moved, and which other contexts' adapters may take connections of too. It takes no connection itself, so it needs no runtime. Its first call asks whether a live write of another server's is in flight, as the crate's head says under "The gate".
     ///
     /// # Examples
     ///
@@ -129,7 +137,7 @@ impl Tables {
     pub fn new(pool: Arc<Pool>) -> Self {
         Self {
             names: Names::in_schema(pool.schema()),
-            pool,
+            gate: Gate::new(pool),
         }
     }
 
@@ -139,7 +147,7 @@ impl Tables {
     ///
     /// The [`Fault`] that the wrapper gives of what the database met, as a store's opening is refused for it: among them [`Fault::Waited`] where no connection was had, or a call had no answer, within the pool's limit, and [`Fault::Failed`] where the table is not there. Where no answer says what became of the row's commit, the runner may be written all the same, and the same call again finds it.
     pub async fn runner_written(&self, runner: ServerRunner) -> Result<Whose, Fault> {
-        runner::runner_written(&self.pool, &self.names, runner).await
+        runner::runner_written(self.gate.pool(), &self.names, runner).await
     }
 }
 
@@ -163,11 +171,11 @@ impl KeptRuns for Tables {
         workflow: &WorkflowName,
         key: &StartKey,
     ) -> Result<Option<RunId>, NotRead> {
-        store::named(&self.pool, &self.names, space, workflow, key).await
+        store::named(&self.gate, &self.names, space, workflow, key).await
     }
 
     async fn start(&self, space: &Space, start: &KeptStart) -> Result<Keep, NotKept> {
-        store::start(&self.pool, &self.names, space, start).await
+        store::start(&self.gate, &self.names, space, start).await
     }
 
     async fn parts(
@@ -176,20 +184,20 @@ impl KeptRuns for Tables {
         run: &RunId,
         after: Option<NonZeroU64>,
     ) -> Result<Option<KeptParts>, NotRead> {
-        store::parts(&self.pool, &self.names, space, run, after).await
+        store::parts(&self.gate, &self.names, space, run, after).await
     }
 
     async fn write(&self, space: &Space, run: &RunId, write: &RecordWrite) -> Result<(), NotKept> {
-        store::write(&self.pool, &self.names, space, run, write).await
+        store::write(&self.gate, &self.names, space, run, write).await
     }
 }
 
 impl KeptStarts for Tables {
     async fn written(&self, space: &Space, run: &RunId) -> Result<Option<Written>, NotRead> {
-        store::start_written(&self.pool, &self.names, space, run).await
+        store::start_written(&self.gate, &self.names, space, run).await
     }
 
     async fn pending(&self) -> Result<Vec<Pending>, NotRead> {
-        store::pending_starts(&self.pool, &self.names).await
+        store::pending_starts(&self.gate, &self.names).await
     }
 }

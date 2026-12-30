@@ -11,17 +11,18 @@ use kept_live_runs::{
     ReadyAttempt, ReadyAttempts, Recorded, Timers,
 };
 use kept_runs::{NotRead, counted};
-use postgres::{Pool, Row};
+use postgres::Row;
 use runs::{Attempt, AttemptKey, Instant, MaxJobs, RunId, TimerKey};
 
 use crate::asked::{Asked, Value, can_be_kept};
 use crate::calls::read;
+use crate::gate::Gate;
 use crate::moves::Names;
 use crate::store::{self, Run};
 use crate::unserved::{self, held};
 
 /// Returns each live run of the store, in every space, in the order of their spaces and then of their ids, with the digest of its revision and the number of the last occurrence taken: the store's live runs, and how far every run came.
-pub(super) async fn live(pool: &Pool, names: &Names) -> Result<Vec<LiveRun>, NotRead> {
+pub(super) async fn live(gate: &Gate, names: &Names) -> Result<Vec<LiveRun>, NotRead> {
     let came = Asked {
         text: format!(
             "SELECT taken, given, space, run FROM {progress}",
@@ -29,7 +30,7 @@ pub(super) async fn live(pool: &Pool, names: &Names) -> Result<Vec<LiveRun>, Not
         ),
         values: Vec::new(),
     };
-    let [runs, came] = read(pool, [store::living(names), came]).await?;
+    let [runs, came] = read(gate, [store::living(names), came]).await?;
     let came = (came.iter())
         .map(|row| {
             Ok((
@@ -54,7 +55,7 @@ pub(super) async fn live(pool: &Pool, names: &Names) -> Result<Vec<LiveRun>, Not
 ///
 /// A live run whose first occurrence is not there is [`NotRead::Unreadable`], since every start keeps one and only its run's end takes it away.
 pub(super) async fn occurrences(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     run: &RunId,
@@ -76,7 +77,7 @@ pub(super) async fn occurrences(
         later,
         coming(names, run),
     ];
-    let [kept, first, later, came] = read(pool, asked).await?;
+    let [kept, first, later, came] = read(gate, asked).await?;
     if !matches!(store::run_of(&kept)?, Some((_, false))) {
         return Ok(Occurrences::default());
     }
@@ -103,7 +104,7 @@ pub(super) async fn occurrences(
 }
 
 /// Returns each timer of the store whose instant came at or before `until`, in the order of their instants and then of their keys, and the instant of the first after it: two statements over `runs_timers_in_order`.
-pub(super) async fn timers(pool: &Pool, names: &Names, until: Instant) -> Result<Timers, NotRead> {
+pub(super) async fn timers(gate: &Gate, names: &Names, until: Instant) -> Result<Timers, NotRead> {
     let until = compared(until);
     let came = Asked {
         text: format!(
@@ -119,7 +120,7 @@ pub(super) async fn timers(pool: &Pool, names: &Names, until: Instant) -> Result
         ),
         values: vec![Value::text(&until)],
     };
-    let [came, next] = read(pool, [came, next]).await?;
+    let [came, next] = read(gate, [came, next]).await?;
     let came = came.iter().map(|row| {
         let space: &str = held(row.try_get(0))?;
         Ok(KeptTimer {
@@ -136,7 +137,7 @@ pub(super) async fn timers(pool: &Pool, names: &Names, until: Instant) -> Result
 }
 
 /// Returns each attempt of the store that has not ended, of a run that has not ended, whose first limit came at or before `until`, by the limit's instant, then the key, then the space, and the first such instant after it: two statements over `runs_attempts_by_first_limit`.
-pub(super) async fn limits(pool: &Pool, names: &Names, until: Instant) -> Result<Limits, NotRead> {
+pub(super) async fn limits(gate: &Gate, names: &Names, until: Instant) -> Result<Limits, NotRead> {
     let until = compared(until);
     let passed = Asked {
         text: format!(
@@ -156,7 +157,7 @@ pub(super) async fn limits(pool: &Pool, names: &Names, until: Instant) -> Result
         ),
         values: vec![Value::text(&until)],
     };
-    let [passed, next] = read(pool, [passed, next]).await?;
+    let [passed, next] = read(gate, [passed, next]).await?;
     let passed = passed.iter().map(|row| {
         let space: &str = held(row.try_get(0))?;
         Ok(KeptLimit {
@@ -176,7 +177,7 @@ pub(super) async fn limits(pool: &Pool, names: &Names, until: Instant) -> Result
 ///
 /// The kinds and the runs that are left out are each bound as lists, so no count of them reaches the most values that a statement takes; what no row can hold is in neither, since no attempt is of such a kind or of such a run.
 pub(super) async fn ready(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     kinds: &[KindAndVersion],
@@ -214,7 +215,7 @@ pub(super) async fn ready(
             Value::Whole(i64::from(most)),
         ],
     };
-    let [ready, next] = read(pool, [waiting("<=", at_most.jobs()), waiting(">", 1)]).await?;
+    let [ready, next] = read(gate, [waiting("<=", at_most.jobs()), waiting(">", 1)]).await?;
     let attempts = ready.iter().map(|row| {
         Ok(ReadyAttempt {
             run: RunId(held(row.try_get(1))?),
@@ -229,7 +230,7 @@ pub(super) async fn ready(
 
 /// Returns the attempt `key` of `space` as the store holds it, or none where it holds no attempt of that key: one statement.
 pub(super) async fn attempt(
-    pool: &Pool,
+    gate: &Gate,
     names: &Names,
     space: &Space,
     key: &AttemptKey,
@@ -242,7 +243,7 @@ pub(super) async fn attempt(
         ),
         values: vec![Value::text(space.as_str()), one_of(&key.0)],
     };
-    let [rows] = read(pool, [asked]).await?;
+    let [rows] = read(gate, [asked]).await?;
     (rows.first())
         .map(|row| {
             let handed_out_at: Option<&str> = held(row.try_get(1))?;
