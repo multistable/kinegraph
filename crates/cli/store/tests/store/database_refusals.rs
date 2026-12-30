@@ -2,6 +2,7 @@
 //! The refusal of each way in which Postgres fails, by the rows of command line §5 that name a `postgres` store. No database is reached.
 
 use std::num::NonZeroUsize;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use kinegraph_store::{StoreRefusal, database_refusal};
@@ -202,5 +203,37 @@ fn a_long_host_and_a_long_schema_are_cut_where_the_refusal_holds_them() {
             StoreRefused::SchemaNotAStore { schema: cut("s") },
         ]
         .map(StoreRefusal::Refused)
+    );
+}
+
+/// The path of a store's file of certificates is cut within what was met at that file, as a text that the caller gave (command line §10), and the rest of what was met is whole.
+///
+/// Scenario: a store that is to be verified by a file whose path is 200 characters long is refused for two texts of what was met there: one opens with the path, and the other ends with it in quotes.
+///
+/// Expected behavior:
+/// - each refusal is `store_unreachable` with that text, in which the first 128 characters of the path, followed by `…`, stand in the path's place.
+#[test]
+fn a_long_path_of_certificates_is_cut_within_what_was_met_there() {
+    let path = format!("/{}", "c".repeat(199));
+    let cut = format!("/{}…", "c".repeat(127));
+    let store = Postgres {
+        encryption: Encryption::Verified {
+            ca: Some(PathBuf::from(&path)),
+        },
+        ..store("db.example", "flows")
+    };
+
+    let refusals = [
+        format!("{path} holds no certificate"),
+        format!("it is not there at '{path}'"),
+    ]
+    .map(|said| database_refusal(Fault::RootsUnread { said }, &store, 2));
+
+    assert_eq!(
+        refusals,
+        [
+            unreachable(&format!("{cut} holds no certificate"), None),
+            unreachable(&format!("it is not there at '{cut}'"), None),
+        ]
     );
 }

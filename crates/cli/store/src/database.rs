@@ -77,7 +77,7 @@ fn database(store: &settings::Postgres, schema: Schema) -> Database {
     }
 }
 
-/// Returns the refusal of the `postgres` store `store`, of a build at `server_version`, for what Postgres met there (command line §5). The host and the schema are cut as texts that the caller gave (command line §10), and nothing that the database said beside its code is held where its row gives it no key.
+/// Returns the refusal of the `postgres` store `store`, of a build at `server_version`, for what Postgres met there (command line §5). The host, the schema and the path of the file of certificates are cut as texts that the caller gave (command line §10), and nothing that the database said beside its code is held where its row gives it no key.
 ///
 /// - A database that is reached, and whose connection is not verified, is `not_verified`, with its host: it offers no encryption, its certificate or its name is not verified, or the handshake fails.
 /// - A schema that holds tables and no store's version, or for that version what no move writes, is `not_a_store`, with the schema.
@@ -96,9 +96,12 @@ pub fn database_refusal(
     let schema = || cli_runtime::cut(&store.schema);
     let unreachable = |why, sqlstate| StoreRefusal::Unreachable(StoreUnreachable { why, sqlstate });
     let refused = match fault {
-        Fault::Unreachable { said }
-        | Fault::PasswordUnread { said }
-        | Fault::RootsUnread { said } => return unreachable(said, None),
+        Fault::Unreachable { said } | Fault::PasswordUnread { said } => {
+            return unreachable(said, None);
+        }
+        Fault::RootsUnread { said } => {
+            return unreachable(with_its_path_cut(said, &store.encryption), None);
+        }
         Fault::Waited => return unreachable(WAITED.to_owned(), None),
         Fault::CannotServe { sqlstate } => {
             return unreachable(CANNOT_SERVE.to_owned(), Some(sqlstate));
@@ -129,6 +132,16 @@ pub fn database_refusal(
         },
     };
     StoreRefusal::Refused(refused)
+}
+
+/// Returns `said`, what was met at the file of certificates that `encryption` names, with that file's path cut where `said` holds it.
+fn with_its_path_cut(said: String, encryption: &settings::Encryption) -> String {
+    match encryption {
+        settings::Encryption::Verified { ca: Some(ca) } => {
+            said.replace(&*ca.to_string_lossy(), &cli_runtime::cut_path(ca))
+        }
+        settings::Encryption::Verified { ca: None } | settings::Encryption::Disabled => said,
+    }
 }
 
 #[cfg(test)]
