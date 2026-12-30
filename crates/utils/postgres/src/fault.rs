@@ -54,8 +54,10 @@ const NOT_A_REFUSED_MOVE: [&str; 3] = ["25006", "25P03", "42501"];
 /// What failed, in Postgres's terms.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The database cannot be reached, or the connection to it was lost: no answer, a refused or broken connection, or a session that the database ended.
+    /// The database cannot be reached, or the connection to it was lost: no answer, a refused or broken connection, or a session that the database ended. What the database answers as a connection is made is so by its code alone, one of class `08` but `08004`, `57P01` or `57P02`.
     Unreachable {
+        /// The database's code, where it gave one, as it ended the session in answer to a call, or as the connection was made. None where the system or the driver said what failed, and none of a session whose end the driver read between two calls: what the database said then goes to the connection's task, which this crate does not read, and a call finds the connection closed. An end that the driver had not read as a call went out is that call's answer, with its code, but where the driver met the closed connection as it sent the call: then there is none.
+        sqlstate: Option<String>,
         /// What was said: where the driver met the system's failure, the system's words, such as that a connection was refused; where the database ended the session, the database's; otherwise the driver's own.
         said: String,
     },
@@ -66,7 +68,7 @@ pub enum Fault {
     },
     /// The database is reached, and the connection is not verified, so nothing was sent to it in plain.
     Unverified(Unverified),
-    /// The database refuses the connection, or the use of the schema and its tables: a password or a user that it refuses (class `28`), a database that it does not have (`3D000`), a privilege that the user lacks (`42501`), or a connection that it declines (`08004`).
+    /// The database refuses the connection, or the use of the schema and its tables: a password or a user that it refuses (class `28`), a database that it does not have (`3D000`), a privilege that the user lacks (`42501`), or a connection that it declines (`08004`); and as a connection is made, any other code too, such as that of a database that takes no connections (`55000`), but one that says that the database cannot serve for now, that a lock is not to be had, or that the connection or its session is lost.
     Refused {
         /// The database's code.
         sqlstate: String,
@@ -83,9 +85,9 @@ pub enum Fault {
         /// What the system said.
         said: String,
     },
-    /// The file of certificates against which a database is verified cannot be read, or holds none, so no pool was made.
+    /// The file of certificates against which a database is verified cannot be read, is not in PEM or holds no certificate, so no pool was made.
     RootsUnread {
-        /// What was met.
+        /// What was met: of a file that cannot be read, the system's words, with the file's path, as the package that reads it says them; of one that is not in PEM, or that holds no certificate, a sentence of this crate's own, which names the file and says nothing of what it holds.
         said: String,
     },
     /// The pool's limit passed: a take had no connection by then, or a call no answer, and it was given up.
@@ -162,9 +164,9 @@ pub enum Unverified {
     },
 }
 
-/// Returns the fault that `error` is, where the driver failed outside a move: as a connection is made, or a statement of a transaction is sent, or a value is read from a row.
+/// Returns the fault that `error` is, where the driver failed outside a move and on a connection that serves: as a statement of a transaction is sent, or a value is read from a row. What fails as a connection is made, [`Pool::take`](crate::Pool::take) answers as its doc says.
 ///
-/// [`Fault::Unverified`] where the handshake was refused; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed, the system failed it, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`); and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
+/// [`Fault::Unverified`] where the handshake was refused; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed or the system failed it, with no code, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`), with its code; and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
 #[must_use]
 pub fn fault(error: &Error) -> Fault {
     if let Some(why) = unverified(error) {
@@ -173,7 +175,10 @@ pub fn fault(error: &Error) -> Fault {
     let Some(database) = error.as_db_error() else {
         return if error.is_closed() || (io_error(error).is_some() && error.to_string() != UNENCODED)
         {
-            Fault::Unreachable { said: words(error) }
+            Fault::Unreachable {
+                sqlstate: None,
+                said: words(error),
+            }
         } else {
             Fault::Failed {
                 sqlstate: None,
@@ -191,13 +196,37 @@ pub fn fault(error: &Error) -> Fault {
     {
         Fault::Refused { sqlstate, said }
     } else if ended(database) {
-        Fault::Unreachable { said }
+        Fault::Unreachable {
+            sqlstate: Some(sqlstate),
+            said,
+        }
     } else {
         Fault::Failed {
             sqlstate: Some(sqlstate),
             said,
         }
     }
+}
+
+/// Returns the fault that `error` is, where it was met as a connection is made, before its session serves: [`Fault::Refused`] where the database answered with a code, whatever its severity, since nothing but the connection is asked of it there; but what [`fault`] answers where the code says that the database cannot serve for now, that a lock is not to be had, or that the connection or its session is lost ([`says_lost`]), and where there is no code.
+pub(crate) fn unconnected(error: &Error) -> Fault {
+    let sorted = fault(error);
+    if let Fault::Unreachable {
+        sqlstate: Some(sqlstate),
+        said,
+    }
+    | Fault::Failed {
+        sqlstate: Some(sqlstate),
+        said,
+    } = &sorted
+        && !says_lost(sqlstate)
+    {
+        return Fault::Refused {
+            sqlstate: sqlstate.clone(),
+            said: said.clone(),
+        };
+    }
+    sorted
 }
 
 /// Returns the fault that `error` is, where it failed a move begun at version `at`: [`Fault::Unmoved`] where the database refused a statement of it for what it says or for what the store holds, by a code of the classes of [`REFUSED_MOVE`], and what [`fault`] answers for any other cause, among them a statement that was cancelled (`57014`), a transaction that could not be serialized (`40001`), a lack of room, memory or a file of the system's (classes `53`, `58`) and the database's own failure (class `XX`).
@@ -241,14 +270,17 @@ pub(crate) fn lost(error: &Error) -> bool {
     error.is_closed() || error.as_db_error().is_none_or(ended)
 }
 
-/// Returns whether `database`, an answer of the database's, says that it ended the session: its severity, `FATAL` or `PANIC`, or its code, of class `08` or `57P01` or `57P02`.
+/// Returns whether `database`, an answer of the database's, says that it ended the session: its severity, `FATAL` or `PANIC`, or its code ([`says_lost`]).
 fn ended(database: &DbError) -> bool {
-    let code = database.code().code();
     matches!(
         database.parsed_severity(),
         Some(Severity::Fatal | Severity::Panic)
-    ) || code.starts_with("08")
-        || matches!(code, "57P01" | "57P02")
+    ) || says_lost(database.code().code())
+}
+
+/// Returns whether `code`, the database's, says by itself that the connection or its session is lost: one of class `08`, `57P01` or `57P02`.
+fn says_lost(code: &str) -> bool {
+    code.starts_with("08") || matches!(code, "57P01" | "57P02")
 }
 
 /// Returns why a handshake was not verified, where `error` says that one was refused: the database offers no encryption, or rustls refused it.

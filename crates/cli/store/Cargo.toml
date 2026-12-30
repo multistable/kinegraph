@@ -13,10 +13,17 @@ publish.workspace = true
 workspace = true
 
 # `settings` says where the store is kept, `output` what is refused of it, and
-# `cli-runtime` cuts its path there as a line carries it. `sqlite` is the one
-# crate that names SQLite's library, through which it reaches a `sqlite` store.
+# `cli-runtime` cuts its path, its host and its schema there as a line carries them.
+# `sqlite` is the one crate that names SQLite's library, through which it reaches a
+# `sqlite` store, and `postgres` the one that names Postgres's, through which it
+# reaches a `postgres` one.
 [dependencies]
 cli-runtime.workspace = true
 output.workspace = true
+postgres.workspace = true
 settings.workspace = true
 sqlite.workspace = true
+
+# The tests drive what reaches a database on a runtime of their own.
+[dev-dependencies]
+tokio.workspace = true

@@ -4,9 +4,10 @@
 use std::net::TcpListener;
 use std::num::NonZeroUsize;
 
-use kinegraph_postgres::{Fault, NotCommitted, Pool, fault};
+use kinegraph_postgres::{Database, Fault, NotCommitted, Pool, fault};
 
 use crate::place::{database, moving, plain, run, said_to};
+use crate::relay::{Way, relayed};
 
 /// Returns a statement that raises an error with the code `sqlstate` and the words `raised`.
 fn raising(sqlstate: &str) -> String {
@@ -69,7 +70,7 @@ fn a_lock_that_is_not_to_be_had_is_locked() {
 /// - `57P03` and `53300` are `CannotServe`;
 /// - `55P03` and `40P01` are `Locked`;
 /// - `28P01`, `28000`, `3D000`, `42501` and `08004` are `Refused`, with the words raised;
-/// - `08006`, `57P01` and `57P02` are `Unreachable`;
+/// - `08006`, `57P01` and `57P02` are `Unreachable`, with the code and the words raised;
 /// - `22012`, `23505` and `53100` are `Failed`, with the code.
 #[test]
 fn each_code_is_sorted_into_its_case() {
@@ -83,6 +84,10 @@ fn each_code_is_sorted_into_its_case() {
     };
     let refused = |sqlstate: &str| Fault::Refused {
         sqlstate: sqlstate.to_owned(),
+        said: said(),
+    };
+    let unreachable = |sqlstate: &str| Fault::Unreachable {
+        sqlstate: Some(sqlstate.to_owned()),
         said: said(),
     };
     let cases = [
@@ -115,9 +120,9 @@ fn each_code_is_sorted_into_its_case() {
         ("3D000", refused("3D000")),
         ("42501", refused("42501")),
         ("08004", refused("08004")),
-        ("08006", Fault::Unreachable { said: said() }),
-        ("57P01", Fault::Unreachable { said: said() }),
-        ("57P02", Fault::Unreachable { said: said() }),
+        ("08006", unreachable("08006")),
+        ("57P01", unreachable("57P01")),
+        ("57P02", unreachable("57P02")),
         ("22012", failed("22012")),
         ("23505", failed("23505")),
         ("53100", failed("53100")),
@@ -228,7 +233,7 @@ fn in_a_move_a_refused_statement_is_unmoved_and_other_causes_are_their_own() {
 /// Scenario: a connection is taken from where nothing listens, a port that the test held and let go; and one to the tests' server, naming a database that is not there.
 ///
 /// Expected behavior:
-/// - the first is `Unreachable`, and says what the system said, that the connection was refused, and not the driver's name for the kind of failure;
+/// - the first is `Unreachable`, with no code, and says what the system said, that the connection was refused, and not the driver's name for the kind of failure;
 /// - the second is `Refused`, with `3D000`.
 #[test]
 fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
@@ -240,12 +245,12 @@ fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
         .local_addr()
         .unwrap()
         .port();
-    let nowhere = kinegraph_postgres::Database {
+    let nowhere = Database {
         host: "127.0.0.1".to_owned(),
         port,
         ..tests.clone()
     };
-    let missing = kinegraph_postgres::Database {
+    let missing = Database {
         name: tests.schema.name().to_owned(),
         ..tests.clone()
     };
@@ -257,13 +262,104 @@ fn a_connection_that_cannot_be_made_is_sorted_by_what_it_met() {
     });
 
     assert!(
-        matches!(&unreached, Err(Fault::Unreachable { said }) if said.starts_with("Connection refused (os error ")),
+        matches!(&unreached, Err(Fault::Unreachable { sqlstate: None, said }) if said.starts_with("Connection refused (os error ")),
         "{unreached:?}"
     );
     assert!(
         matches!(&refused, Err(Fault::Refused { sqlstate, said: _ }) if sqlstate == "3D000"),
         "{refused:?}"
     );
+}
+
+/// A database that takes no connections refuses one as it is made, and the fault is `Refused`, with the database's own code and words.
+///
+/// Scenario: a connection is taken to the tests' server, naming `template0`, which takes none on any server.
+///
+/// Expected behavior:
+/// - it is `Refused`, with `55000`, and what it says names the database.
+#[test]
+fn a_database_that_takes_no_connections_is_refused_with_its_code() {
+    let Some(tests) = database("notaking") else {
+        return;
+    };
+    let closed = Database {
+        name: "template0".to_owned(),
+        ..tests.clone()
+    };
+
+    let taken = run(async { Pool::new(&closed).unwrap().take().await.map(drop) });
+
+    assert!(
+        matches!(&taken, Err(Fault::Refused { sqlstate, said }) if sqlstate == "55000" && said.contains("template0")),
+        "{taken:?}"
+    );
+}
+
+/// An answer with a code, as a connection is made, is sorted by its code alone, whatever its severity: it is `Refused`, but where the code says that the database cannot serve for now, that a lock is not to be had, or that the connection or its session is lost.
+///
+/// Scenario: a connection is taken to the tests' server, naming a database that is not there; then, for each code, and for each of the severities `FATAL` and `ERROR`, one is taken through a relay that puts both in the place of those that the server answered.
+///
+/// Expected behavior:
+/// - `57P03` and `53300` are `CannotServe`, and `55P03` and `40P01` are `Locked`;
+/// - `08006`, `08P01`, `57P01` and `57P02` are `Unreachable`, with the code;
+/// - `08004`, `28000`, `42501`, `42704`, `3F000`, `53100`, `57P05` and `XX000` are `Refused`, with the code;
+/// - each that says words says those of the server, and each code is sorted alike under both severities.
+#[test]
+fn an_answer_as_a_connection_is_made_is_sorted_by_its_code_alone() {
+    let Some(tests) = database("answered") else {
+        return;
+    };
+    let missing = Database {
+        name: tests.schema.name().to_owned(),
+        ..tests.clone()
+    };
+    let codes = [
+        "57P03", "53300", "55P03", "40P01", "08006", "08P01", "57P01", "57P02", "08004", "28000",
+        "42501", "42704", "3F000", "53100", "57P05", "XX000",
+    ];
+
+    let (plainly, answers) = run(async {
+        let plainly = Pool::new(&missing).unwrap().take().await.map(drop);
+        let mut answers = Vec::new();
+        for code in codes {
+            for severity in ["FATAL", "ERROR"] {
+                let told = Pool::new(&retold(&missing, severity, code)).unwrap();
+                answers.push((code, severity, told.take().await.map(drop)));
+            }
+        }
+        (plainly, answers)
+    });
+
+    let Err(Fault::Refused { sqlstate: _, said }) = plainly else {
+        panic!("{plainly:?}");
+    };
+    for (code, severity, answer) in answers {
+        let (sqlstate, said) = (code.to_owned(), said.clone());
+        let expected = match code {
+            "57P03" | "53300" => Fault::CannotServe { sqlstate },
+            "55P03" | "40P01" => Fault::Locked { sqlstate },
+            "08006" | "08P01" | "57P01" | "57P02" => Fault::Unreachable {
+                sqlstate: Some(sqlstate),
+                said,
+            },
+            _ => Fault::Refused { sqlstate, said },
+        };
+        assert_eq!(answer, Err(expected), "{severity} {code}");
+    }
+}
+
+/// Returns `missing`, a database that is not there, as it is reached through a relay that puts `severity` and `code`, of five characters each, in the place of those with which the server answers that it is not.
+fn retold(missing: &Database, severity: &'static str, code: &'static str) -> Database {
+    let answer = b"VFATAL\0C3D000\0";
+    relayed(missing, move |way, piece| {
+        let at = piece
+            .windows(answer.len())
+            .position(|bytes| bytes == answer);
+        if let (Way::Answered, Some(at)) = (way, at) {
+            piece[at + 1..at + 6].copy_from_slice(severity.as_bytes());
+            piece[at + 8..at + 13].copy_from_slice(code.as_bytes());
+        }
+    })
 }
 
 /// A statement whose text the driver cannot encode, one that holds a NUL, is `Failed`, with no code: the driver met it on this side, before anything was sent.
@@ -313,7 +409,7 @@ fn a_connection_that_cannot_be_encoded_is_failed_with_no_code() {
     let Some(tests) = database("unaskable") else {
         return;
     };
-    let unaskable = kinegraph_postgres::Database {
+    let unaskable = Database {
         user: "a\0b".to_owned(),
         ..tests.clone()
     };

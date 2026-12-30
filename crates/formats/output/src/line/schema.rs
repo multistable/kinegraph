@@ -164,11 +164,12 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
     }
 }
 
-/// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, described by its stage and by where its row says that it is given, each link written as its text, with the keys beside it, whether or not this build writes it. The line's schema takes any other word with any keys, as it takes a later word of every set that the page does not call closed.
+/// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, described by its stage and by where its row says that it is given, each link written as its text, with the keys beside it. The line's schema takes any other word with any keys, as it takes a later word of every set that the page does not call closed.
 fn store_refused() -> Schema {
     let text = |description: &str| json!({"type": "string", "description": description});
     let version = |description: &str| json!({"type": "integer", "format": "uint32", "minimum": 0, "description": description});
     let path = text("The file, as the system resolves it.");
+    let schema = text("The schema, as the settings name it.");
     let sqlstate = text("The database's own code for its refusal.");
     let case = |why: &str, description: &str, keys: Value, required: &[&str]| {
         let mut properties = json!({"why": {"type": "string", "const": why}});
@@ -192,18 +193,18 @@ fn store_refused() -> Schema {
         "description": "The details of `store_refused`: why the store is refused, with the keys beside it (command line §5).",
         "oneOf": [
             case("memory", "Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3).", json!({}), &[]),
-            case("not_verified", "Reaching it: the server does not verify a `postgres` database's certificate or its name (settings §2).", json!({"host": text("The host, as `store.url` names it.")}), &["host"]),
-            case("not_a_store", "At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version (versions §3) a number below 0, which no move writes.", json!({"path": path}), &["path"]),
+            case("not_verified", "Reaching it: a `postgres` database is reached, and the connection to it is not verified (settings §2): the database offers no encryption, the server does not verify its certificate or its name, or the TLS of the connection is refused for another cause.", json!({"host": text("The host, as `store.url` names it.")}), &["host"]),
+            either(case("not_a_store", "At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version (versions §3) a number below 0, which no move writes; or the schema that `store.schema` names is there, and holds a table or another relation and no store's version, or for that version what no move writes.", json!({"path": path, "schema": schema}), &[]), "path", "schema"),
             either(case("not_admitted", "At any stage: the store answers and refuses the server for a cause that no other `why` and no reason for now names: a `postgres` database refuses its connection or its use of the store's schema and tables, or the system refuses it the writing of a `sqlite` store's file that is there, or that file does not keep a setting that the server gives its connection and rests on.", json!({"sqlstate": sqlstate, "path": path, "setting": text("The setting that the file does not keep, as SQLite names it.")}), &[]), "sqlstate", "path"),
             case("in_use", "Holding it, or at any stage: another server, or another program, holds the store: it does not give a server whose runner is local sole use, or, at any stage, it holds the store locked against whoever meets it: a `sqlite` file, or a `postgres` store's tables, where the database answers that the lock is not to be had (`sqlstate` `55P03`) or ends a deadlock (`40P01`).", json!({"sqlstate": sqlstate}), &[]),
             case("other_runner", "Holding it: a server finds that the other runner has served the store (local runner §1).", json!({}), &[]),
-            either(case("not_made", "Reading it: the store is missing, and the system or the database refuses to make it: the file of a `sqlite` store, or the schema and tables of a `postgres` one.", json!({"path": path, "schema": text("The schema, as the settings name it.")}), &[]), "path", "schema"),
+            either(case("not_made", "Reading it: the store is missing, and the system or the database refuses to make it: the file of a `sqlite` store, or the schema and tables of a `postgres` one.", json!({"path": path, "schema": schema}), &[]), "path", "schema"),
             case("version", "Reading it: the store is at a version that the build does not serve, or a server in production finds none.", json!({"server_version": version("The version of the store that the build is at."), "store_version": version("The store's version, where there is a store.")}), &["server_version"]),
             either(case("not_moved", "Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it (versions §3): the database refuses the move, from its first statement to its commit, for what a statement says or for what the store holds, or a row of a table references no row once the move's statements have run. A move that fails for another cause, as on a full disk, is answered as that cause is at any stage: `store_unreachable`, or the `why` that names it.", json!({"server_version": version("The version of the store that the build is at."), "store_version": version("The store's version: the one before the move that was not made."), "said": text("What the database said as it refused, in its words."), "table": text("The table of the row that references no row, as the database names it.")}), &["server_version", "store_version"]), "said", "table"),
         ],
     });
-    let Ok(schema) = Schema::try_from(cases) else {
+    let Ok(stated) = Schema::try_from(cases) else {
         return json_schema!({"type": "object"});
     };
-    schema
+    stated
 }

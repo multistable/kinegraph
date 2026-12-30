@@ -139,6 +139,7 @@ rehearsal = { package = "kinegraph-rehearsal", path = "crates/contexts/rehearsal
 rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
 release-calls = { package = "kinegraph-release-calls", path = "crates/contexts/releases/api/release-calls" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
+releases-postgres = { package = "kinegraph-releases-postgres", path = "crates/contexts/releases/infrastructure/releases-postgres" }
 releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contexts/releases/infrastructure/releases-sqlite" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 run-calls = { package = "kinegraph-run-calls", path = "crates/contexts/runs/api/run-calls" }
@@ -147,6 +148,8 @@ runner-local = { package = "kinegraph-runner-local", path = "crates/contexts/run
 runner-temporal = { package = "kinegraph-runner-temporal", path = "crates/contexts/runs/processes/runner-temporal" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 runs-clock = { package = "kinegraph-runs-clock", path = "crates/contexts/runs/infrastructure/runs-clock" }
+# runs' tables in Postgres, which the program makes in a store whose kind is `postgres`.
+runs-postgres = { package = "kinegraph-runs-postgres", path = "crates/contexts/runs/infrastructure/runs-postgres" }
 # runs' tables in SQLite, in which the server and the local runner's tests keep runs.
 runs-sqlite = { package = "kinegraph-runs-sqlite", path = "crates/contexts/runs/infrastructure/runs-sqlite" }
 sdk = { package = "kinegraph-sdk", path = "crates/sdk/sdk" }

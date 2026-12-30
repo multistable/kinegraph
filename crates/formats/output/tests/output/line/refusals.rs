@@ -22,9 +22,6 @@ use crate::tables::quoted;
 /// The page that states the program's reasons, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 
-/// The keys that a reason's row gives and that this build does not write: `sqlstate`, which only a `postgres` database gives.
-const NOT_WRITTEN: [(&str, &str); 1] = [("store_unreachable", "sqlstate")];
-
 /// Returns one, as a line or a column counts from it.
 fn one() -> NonZeroU32 {
     NonZeroU32::MIN
@@ -143,7 +140,8 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
         | ProgramRefusal::LockStale(_)
         | ProgramRefusal::NoKind(_) => return crate::line::project::after_a_write(refusal),
         ProgramRefusal::StoreRefused(_) => ProgramRefusal::StoreUnreachable(StoreUnreachable {
-            why: "disk I/O error".to_owned(),
+            why: "canceling statement due to user request".to_owned(),
+            sqlstate: Some("57014".to_owned()),
         }),
         ProgramRefusal::StoreUnreachable(_) => ProgramRefusal::ListenRefused(ListenRefused {
             listen: "127.0.0.1:5463".to_owned(),
@@ -196,7 +194,7 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
 ///
 /// Expected behavior:
 /// - no refusal writes a key that its reason does not state, but `store_refused`, whose keys beside `why` the stores' test holds;
-/// - the cases of each reason write together every key that it states, in any order (command line §13), but `sqlstate`, which only a `postgres` database gives;
+/// - the cases of each reason write together every key that it states, in any order (command line §13);
 /// - the reasons of the cases, each once where it is listed twice in a row, are every reason, in the type's order.
 #[test]
 fn each_program_refusal_writes_its_reasons_keys_alone() {
@@ -214,7 +212,6 @@ fn each_program_refusal_writes_its_reasons_keys_alone() {
             written.extend(keys);
         }
         let mut stated: Vec<String> = (reason.details().iter())
-            .filter(|key| !NOT_WRITTEN.contains(&(reason.name(), key)))
             .map(|&key| key.to_owned())
             .collect();
         written.sort();
