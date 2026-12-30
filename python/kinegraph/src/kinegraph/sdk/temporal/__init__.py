@@ -115,11 +115,12 @@ class Worker:
 
         Stopped once Temporal is reached, it cancels the work in hand, and waits for Temporal's
         workers to end for five seconds at most. Where one has not ended by then, as where
-        Temporal is away, it says so in its log, cancels once more the work that goes on, and
-        returns once that has ended. After it has returned, the polls that Temporal's library left
-        open go on, until Temporal answers them or the program ends: each may then take one job
-        more, which is given no work, and whose attempt ends as one that nobody settles ends
-        (worker §4). So let the program end with the serving.
+        Temporal is away, it says so in its log and cancels once more the work that goes on. It
+        returns once that work has ended, and once Temporal's library has sent, or given up, the
+        heartbeat that it may be sending for its attempt. After it has returned, the polls that
+        Temporal's library left open go on, until Temporal answers them or the program ends: each
+        may then take one job more, which is given no work, and whose attempt ends as one that
+        nobody settles ends (worker §4). So let the program end with the serving.
 
         Raises:
             SystemExit: Where two handlers are of one kind and version, before anything else,
