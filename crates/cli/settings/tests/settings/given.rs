@@ -2,10 +2,13 @@
 //! A start's settings read as the tests give them: a file written for the test, options and variables.
 
 use std::ffi::OsString;
+use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kinegraph_settings::{Given, Layer, NotRead, Settings, read, read_in_project};
+use kinegraph_settings::{
+    AnyStore, Given, Layer, NotRead, Settings, read, read_in_project, read_store,
+};
 
 /// The variables of a `sqlite` store whose file is not in the tests' folder, which a start makes no refusal of: a server in production is given them, since it states its store (settings §4).
 pub(crate) const SQLITE: [(&str, &str); 2] = [
@@ -86,6 +89,28 @@ pub(crate) fn read_in(
     read(&given)
 }
 
+/// Returns the store that `migrate` moves, given the file that `text` holds, where it holds one, with the options `options` and the variables `variables`, the folder that the program was started in being what `folder` gives.
+pub(crate) fn store_in(
+    folder: &dyn Fn() -> Option<PathBuf>,
+    text: Option<&str>,
+    options: &[(&str, &str)],
+    variables: &[(&str, &str)],
+) -> Result<AnyStore, NotRead> {
+    let file = text.map(|text| self::folder().join(written(text.as_bytes())));
+    let variables = |name: &str| {
+        (variables.iter())
+            .find(|(variable, _)| *variable == name)
+            .map(|(_, value)| OsString::from(value))
+    };
+    let given = Given {
+        config: file.as_deref(),
+        options,
+        variables: &variables,
+        folder,
+    };
+    read_store(&given)
+}
+
 /// Returns the settings of a start that serves in development alone, as `dev` does, given the file that `text` holds, where it holds one, with the options `options` and the variables `variables`.
 pub(crate) fn in_development(
     text: Option<&str>,
@@ -112,7 +137,7 @@ pub(crate) fn in_development(
 /// # Panics
 ///
 /// Where the settings are read, or the file is not.
-pub(crate) fn refused(read: Result<Settings, NotRead>) -> Vec<(String, Layer, String)> {
+pub(crate) fn refused<S: Debug>(read: Result<S, NotRead>) -> Vec<(String, Layer, String)> {
     let Err(NotRead::Refused(refusals)) = read else {
         panic!("the settings are not refused: {read:?}");
     };
@@ -126,7 +151,7 @@ pub(crate) fn refused(read: Result<Settings, NotRead>) -> Vec<(String, Layer, St
 /// # Panics
 ///
 /// Where the settings are read, or the file is not.
-pub(crate) fn named(read: Result<Settings, NotRead>) -> Vec<(String, Layer)> {
+pub(crate) fn named<S: Debug>(read: Result<S, NotRead>) -> Vec<(String, Layer)> {
     (refused(read).into_iter())
         .map(|(setting, layer, _)| (setting, layer))
         .collect()

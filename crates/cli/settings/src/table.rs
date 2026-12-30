@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The settings that a start reads, each with its name, its variable and its option (settings §2). The variable of `runner.kind`, and the five by which a worker is told Temporal too (worker §5), are named once, by `runs`.
+//! The settings that a server and `migrate` read, each with its name, its variable and its option (settings §2). The variable of `runner.kind`, and the five by which a worker is told Temporal too (worker §5), are named once, by `runs`.
 
 use runs::{
     RUNNER_KIND_VARIABLE, TEMPORAL_ADDRESS_VARIABLE, TEMPORAL_API_KEY_FILE_VARIABLE,
@@ -49,6 +49,48 @@ pub(crate) const STORE_KIND: Setting = Setting {
 pub(crate) const STORE_DATA: Setting = Setting {
     name: "store.data",
     variable: Some("KINEGRAPH_STORE_DATA"),
+    option: None,
+};
+
+/// `store.url`: the database of a `postgres` store.
+pub(crate) const STORE_URL: Setting = Setting {
+    name: "store.url",
+    variable: Some("KINEGRAPH_STORE_URL"),
+    option: None,
+};
+
+/// `store.ca`: the certificates against which the database's is verified.
+pub(crate) const STORE_CA: Setting = Setting {
+    name: "store.ca",
+    variable: Some("KINEGRAPH_STORE_CA"),
+    option: None,
+};
+
+/// `store.password_file`: the file that holds the password of the database's user, read each time that a connection is made (settings §1).
+pub(crate) const STORE_PASSWORD_FILE: Setting = Setting {
+    name: "store.password_file",
+    variable: Some("KINEGRAPH_STORE_PASSWORD_FILE"),
+    option: None,
+};
+
+/// `store.schema`: the schema of the database in which the store's tables are.
+pub(crate) const STORE_SCHEMA: Setting = Setting {
+    name: "store.schema",
+    variable: Some("KINEGRAPH_STORE_SCHEMA"),
+    option: None,
+};
+
+/// `store.pool`: how many connections to the database are held.
+pub(crate) const STORE_POOL: Setting = Setting {
+    name: "store.pool",
+    variable: Some("KINEGRAPH_STORE_POOL"),
+    option: None,
+};
+
+/// `store.timeout`: how many seconds the database is waited for.
+pub(crate) const STORE_TIMEOUT: Setting = Setting {
+    name: "store.timeout",
+    variable: Some("KINEGRAPH_STORE_TIMEOUT"),
     option: None,
 };
 
@@ -115,13 +157,29 @@ pub(crate) const CREDENTIALS: Setting = Setting {
     option: None,
 };
 
-/// Every setting that a start reads, in the order of settings §2.
-pub(crate) const SETTINGS: [&Setting; 14] = [
+/// The settings of a `postgres` store, in the order of settings §2: `migrate` reads them, and a server does not.
+pub(crate) const POSTGRES: [&Setting; 6] = [
+    &STORE_URL,
+    &STORE_CA,
+    &STORE_PASSWORD_FILE,
+    &STORE_SCHEMA,
+    &STORE_POOL,
+    &STORE_TIMEOUT,
+];
+
+/// Every setting that a leaf reads, in the order of settings §2: a server reads them all but those of [`POSTGRES`], and `migrate` them all.
+pub(crate) const SETTINGS: [&Setting; 20] = [
     &MODE,
     &LISTEN,
     &ADDRESS,
     &STORE_KIND,
     &STORE_DATA,
+    &STORE_URL,
+    &STORE_CA,
+    &STORE_PASSWORD_FILE,
+    &STORE_SCHEMA,
+    &STORE_POOL,
+    &STORE_TIMEOUT,
     &RUNNER_KIND,
     &RUNNER_ADDRESS,
     &RUNNER_NAMESPACE,
@@ -133,7 +191,7 @@ pub(crate) const SETTINGS: [&Setting; 14] = [
     &CREDENTIALS,
 ];
 
-/// Returns the option of each setting that a start takes as an option, in the order of settings §2: those that an invocation may give it, beside `--config`.
+/// Returns the option of each setting that a leaf takes as an option, in the order of settings §2: those that an invocation may give it, beside `--config`.
 ///
 /// # Examples
 ///
@@ -145,7 +203,7 @@ pub fn options() -> impl Iterator<Item = &'static str> {
     SETTINGS.iter().filter_map(|setting| setting.option)
 }
 
-/// Returns the name of each setting that a start reads, as a file writes it, in the order of settings §2: the settings whose names `describe` answers (command line §7).
+/// Returns the name of each setting that a leaf reads, as a file writes it, in the order of settings §2: the settings whose names `describe` answers (command line §7).
 ///
 /// # Examples
 ///
@@ -159,6 +217,12 @@ pub fn options() -> impl Iterator<Item = &'static str> {
 ///         "address",
 ///         "store.kind",
 ///         "store.data",
+///         "store.url",
+///         "store.ca",
+///         "store.password_file",
+///         "store.schema",
+///         "store.pool",
+///         "store.timeout",
 ///         "runner.kind",
 ///         "runner.temporal.address",
 ///         "runner.temporal.namespace",
