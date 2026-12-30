@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight; and an ask takes away the doubts that stood as it was sent, and none that was left since, and none where the database refuses it. While no doubt stands, a live write holds no call up.
+//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight; and an ask takes away the doubts that stood as it was sent, and none that was left since, and none where the database refuses it. While no doubt stands, a live write holds no call up at the gate.
 
 use std::future::{Future, poll_fn};
 use std::num::NonZeroU64;
@@ -384,7 +384,7 @@ fn an_adapter_made_while_a_live_write_is_in_flight_serves_no_call_until_it_is_ov
     });
 }
 
-/// While no doubt stands, a live write holds no other call up: a request that reads a run meanwhile is served, and so is another live write.
+/// While no doubt stands, a live write holds no other call up at the gate: a request that reads a run meanwhile is served, and so is another live write.
 ///
 /// Scenario: in a schema as `kept` leaves it, the adapter that wrote it, in which no doubt stands, makes a step while a transaction of another's holds what its commit waits for; once it waits there, each read of the port and the record of the step's run are asked of the same adapter, and a hand-out of another run is made; then the other lets go.
 ///
