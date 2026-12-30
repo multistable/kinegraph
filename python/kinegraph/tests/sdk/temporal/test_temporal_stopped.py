@@ -7,6 +7,7 @@ test reads the seconds that the worker waited, whole, and waits none of them.
 """
 
 import asyncio
+import gc
 import logging
 import selectors
 import signal
@@ -70,14 +71,15 @@ class Ending:
 
     def __init__(
         self,
-        shutdown: float | None,
-        run: float | None,
+        shutdown: float | Exception | None,
+        run: float | Exception | None,
         fails: tuple[float, Exception] | None = None,
     ) -> None:
         """Holds how many seconds after its shutdown is asked for that returns, and its `run` ends.
 
-        Either is none where it never does, as where Temporal is away. `fails` is the error that
-        ends its `run` where it ends by itself, after so many seconds.
+        Either is none where it never does, as where Temporal is away, or the error that it ends
+        with at once. `fails` is the error that ends its `run` where it ends by itself, after so
+        many seconds.
         """
         self._shutdown = shutdown
         self._run = run
@@ -91,20 +93,22 @@ class Ending:
             await asyncio.sleep(after)
             raise error
         await self._asked.wait()
-        await passed(self._run)
+        await over(self._run)
 
     async def shutdown(self) -> None:
         """Shuts the worker down, in the seconds that it takes."""
         self._asked.set()
-        await passed(self._shutdown)
+        await over(self._shutdown)
 
 
-async def passed(seconds: float | None) -> None:
-    """Returns once so many seconds have passed, or never where there are none."""
-    if seconds is None:
+async def over(end: float | Exception | None) -> None:
+    """Returns once so many seconds have passed, or never where it is none, or raises the error."""
+    if isinstance(end, Exception):
+        raise end
+    if end is None:
         await asyncio.Event().wait()
     else:
-        await asyncio.sleep(seconds)
+        await asyncio.sleep(end)
 
 
 def served(monkeypatch: pytest.MonkeyPatch, stop: float | None, **queues: Ending) -> Clock:
@@ -136,6 +140,20 @@ def of_two_queues() -> Worker:
     """Returns a worker that carries a kind of `desk` and one of `shop`."""
     desk = effect("desk.order@1", examples=EXAMPLES)(plain)
     return Worker([ORDER, desk], address="127.0.0.1:7233")
+
+
+def raises(first: Exception) -> None:
+    """Runs a worker of two queues, which raises that error, and lets asyncio write of the others.
+
+    What asyncio writes of an error that nobody read, it writes as the task that ended with it is
+    collected; and the tasks are held for as long as the error that was raised holds its frames.
+    """
+    with pytest.raises(type(first)) as raised:
+        ran(of_two_queues(), signal.SIGTERM)
+    assert raised.value is first
+    del raised
+    first.__traceback__ = None
+    gc.collect()
 
 
 def test_a_stopped_worker_ends_within_five_seconds_though_temporal_is_away(
@@ -229,3 +247,45 @@ def test_an_error_of_one_queue_s_worker_ends_run_though_another_s_does_not_end(
     assert [(each.levelno, each.getMessage()) for each in caplog.records] == [
         (logging.WARNING, LEFT)
     ]
+
+
+def test_the_errors_of_two_queues_workers_are_all_read_and_the_first_is_raised(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Where Temporal's workers of two queues end with errors, `run()` raises the first of them.
+
+    Scenario: a worker of two queues that nobody stops, whose worker of Temporal's of each queue
+    ends with an error of its own, as where Temporal holds no namespace of the name told.
+
+    Expected behavior:
+    - `run()` raises the error of the first queue by name, as it came;
+    - nothing is written of the other, which asyncio writes of where nobody has read it.
+    """
+    desk, shop = RuntimeError("desk is refused"), RuntimeError("shop is refused")
+    fails = {"desk": (AN_HOUR, desk), "shop": (AN_HOUR, shop)}
+    served(monkeypatch, None, **{queue: Ending(0, 0, fails=how) for queue, how in fails.items()})
+
+    raises(desk)
+
+    assert caplog.records == []
+
+
+def test_the_error_of_a_shutdown_is_raised_before_that_of_a_run(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Where a shutdown and a run of Temporal's workers end with errors, the shutdown's is raised.
+
+    Scenario: a worker of two queues that nobody stops; Temporal's worker of the first ends with an
+    error, and the shutdown of the other's, which that end asks for, fails with one of its own.
+
+    Expected behavior:
+    - `run()` raises the error of the shutdown, as it came;
+    - nothing is written of the other, which asyncio writes of where nobody has read it.
+    """
+    ended, shut = RuntimeError("desk ended"), ValueError("shop does not shut down")
+    failing = Ending(0, 0, fails=(AN_HOUR, ended))
+    served(monkeypatch, None, desk=failing, shop=Ending(shut, 0))
+
+    raises(shut)
+
+    assert caplog.records == []

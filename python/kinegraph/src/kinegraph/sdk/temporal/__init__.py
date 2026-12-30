@@ -157,8 +157,9 @@ async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None
     A signal that comes before Temporal is reached ends it with no worker of Temporal's made. One
     that comes after, or the end of one queue's worker, shuts each of Temporal's workers down,
     which cancels the work of its attempts at once, and waits for all to end, for five seconds at
-    most. The error of one that has ended by then is raised as it came. What has not ended is
-    cancelled as the event loop is closed.
+    most. The first error of those that have ended by then is raised as it came: that of a shutdown
+    before that of a run, and each in the order of the queues. What has not ended is cancelled as
+    the event loop is closed.
     """
     activities = carrying(carried, secrets())
     workers: list[temporalio.worker.Worker] = []
@@ -181,22 +182,22 @@ async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None
         for stop in (signal.SIGINT, signal.SIGTERM):
             loop.remove_signal_handler(stop)
         stopping.cancel()
-        await _shut_down(workers, running)
-    for worker in running:
-        if worker.done():
-            worker.result()
+        errors = await _shut_down(workers, running)
+    if errors:
+        raise errors[0]
 
 
 async def _shut_down(
     workers: Sequence[temporalio.worker.Worker], running: Sequence[asyncio.Task[None]]
-) -> None:
+) -> list[BaseException]:
     """Shuts each of Temporal's workers down, and waits for all to end, or for five seconds.
 
-    `running` holds each worker's own `run`. Where one has not ended in that time, it is said and
-    left as it is. With no worker there is nothing to wait for.
+    `running` holds each worker's own `run`. Returns every error of what has ended, those of the
+    shutdowns first: asyncio writes to the log of each that nobody reads. Where one has not ended in
+    that time, it is said and left as it is. With no worker there is nothing to wait for.
     """
     if not workers:
-        return
+        return []
     shutting = [asyncio.create_task(worker.shutdown()) for worker in workers]
     _, left = await asyncio.wait({*shutting, *running}, timeout=_ENDS_WITHIN)
     if left:
@@ -205,3 +206,6 @@ async def _shut_down(
             "longer",
             _ENDS_WITHIN,
         )
+    over = [each for each in (*shutting, *running) if each.done()]
+    ends = await asyncio.gather(*over, return_exceptions=True)
+    return [end for end in ends if isinstance(end, BaseException)]
