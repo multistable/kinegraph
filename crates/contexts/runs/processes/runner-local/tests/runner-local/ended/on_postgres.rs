@@ -127,7 +127,7 @@ fn the_local_runner_passes_the_runners_suite_over_postgres() {
     assert_eq!(kept(&place), (5, 0));
 }
 
-/// Two runs whose occurrences are recorded at once go on one step at a time, in turn, each in the order of its occurrences, over a store in Postgres, which gives the timers of both in the order of their instants.
+/// Two runs whose occurrences are recorded at once go on one step at a time, in turn, each in the order of its occurrences, over a store in Postgres.
 ///
 /// Scenario: two runs of the two waits are started, and each is stepped once; then the clock is moved a minute on, so that both timers of each come at once, and the runner is asked twice to carry out the run stepped first, before the task records the four firings, in the order of their instants.
 ///
