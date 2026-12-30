@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How long a call may take: the database answers a wait on a lock, and ends a transaction whose next call does not come, at limits of its own; a call that is not answered, a `ROLLBACK` among it, is given up at the pool's, and its connection is closed; the time of a take is counted in the first call alone; and a move has no limit.
 //!
-//! No case turns on how fast it is run. A call that must be answered has the patient limit, or is asked again where it was given up ([`taken`], [`begun`]); and one that must be given up asks for what no pause of the test brings.
+//! A call that must be answered has the patient limit at least, or is asked again where it was given up, for no longer than that limit ([`asked_again`]), unless to ask it again would pass over what its case is there for; and one that must be given up asks for what comes well after its limit, or never.
 
 use std::num::NonZeroUsize;
 use std::sync::Mutex;
@@ -13,11 +13,10 @@ use kinegraph_postgres::{
 };
 use tokio::time::{Instant, timeout_at};
 
-use crate::place::{both, database, first, moving, plain, process, row, run, said_to};
+use crate::place::{
+    HURRIED, asked_again, both, database, first, moving, plain, process, row, run, said_to, taken,
+};
 use crate::relay::{Way, relayed};
-
-/// The limit of the pools whose calls are given up.
-pub(crate) const HURRIED: Duration = Duration::from_millis(800);
 
 /// A statement that takes half a second, by which a take of a pool of one connection waits for most of [`HURRIED`].
 const HOLDING: [Statement<'static>; 1] = [plain("SELECT pg_catalog.pg_sleep(0.5)")];
@@ -35,43 +34,29 @@ const LONG: Statement<'static> = plain("SELECT pg_catalog.pg_sleep(3)");
 const OWN: &str = "SELECT array_agg(setting ORDER BY name) FROM pg_catalog.pg_settings \
      WHERE name IN ('statement_timeout', 'idle_in_transaction_session_timeout')";
 
-/// Returns a connection of `pool`, taken again where the take was given up.
-pub(crate) async fn taken(pool: &Pool) -> Connection {
-    loop {
-        match pool.take().await {
-            Ok(connection) => return connection,
-            Err(fault) => assert_eq!(fault, Fault::Waited),
-        }
-    }
-}
-
 /// Returns a write on a connection that `taking` gives, of which `statements` were sent, begun again on another where the call was given up.
-async fn begun<T: Future<Output = Connection>>(
-    taking: impl Fn() -> T,
-    statements: &[Statement<'_>],
-) -> Transaction {
-    loop {
-        match taking().await.write().send(statements).await {
-            Ok((writing, _)) => return writing,
-            Err(fault) => assert_eq!(fault, Fault::Waited),
-        }
-    }
+async fn begun(taking: impl AsyncFn() -> Connection, statements: &[Statement<'_>]) -> Transaction {
+    asked_again(async || {
+        let writing = taking().await.write();
+        writing.send(statements).await.map(|(writing, _)| writing)
+    })
+    .await
 }
 
 /// Returns a connection of `pool` with the process of the database that serves it, taken again where the take or the reading was given up.
 async fn served(pool: &Pool) -> (Connection, i32) {
     let asked = [plain("SELECT pg_catalog.pg_backend_pid()")];
-    loop {
-        match taken(pool).await.read().commit(&asked).await {
-            Ok((connection, answers)) => return (connection, first(&answers).get(0)),
-            Err(why) => assert_eq!(why.into_fault(), Fault::Waited),
-        }
-    }
+    asked_again(async || {
+        let answered = taken(pool).await.read().commit(&asked).await;
+        let (connection, answers) = answered.map_err(NotCommitted::into_fault)?;
+        Ok((connection, first(&answers).get(0)))
+    })
+    .await
 }
 
 /// Returns the connection of `pool`, a pool of one, for which a take waited as long as [`HOLDING`] takes, and when that take began; again where it was given up.
 async fn waited_for(pool: &Pool) -> (Connection, Instant) {
-    loop {
+    asked_again(async || {
         let held = taken(pool).await;
         let began = Instant::now();
         let (_, waited) = both(
@@ -79,11 +64,9 @@ async fn waited_for(pool: &Pool) -> (Connection, Instant) {
             Box::pin(pool.take()),
         )
         .await;
-        match waited {
-            Ok(connection) => return (connection, began),
-            Err(fault) => assert_eq!(fault, Fault::Waited),
-        }
-    }
+        waited.map(|connection| (connection, began))
+    })
+    .await
 }
 
 /// The database's two limits are nine tenths of the pool's, for a write and for a read, and stand for the transaction alone; the longest limit that a caller can give is one that the database and the clock take; and a move sets neither.
@@ -172,7 +155,7 @@ fn a_wait_on_a_lock_is_refused_at_the_database_s_own_limit_on_its_connection() {
 
 /// A transaction whose next call does not come is ended by the database, and what it wrote and locked goes with it.
 ///
-/// Scenario: a write on a pool whose limit is short writes a row, and its transaction is held, with nothing more asked; another transaction, whose limit is three seconds, locks the table whole, which waits for the write to end; the write is then committed, and the rows of the table are counted.
+/// Scenario: a write on a pool whose limit is short writes a row, and its transaction is held, with nothing more asked; another transaction, whose limit is the patient one, locks the table whole, which waits for the write to end; the write is then committed, and the rows of the table are counted.
 ///
 /// Expected behavior:
 /// - the lock is given, while the transaction is still held;
@@ -180,10 +163,9 @@ fn a_wait_on_a_lock_is_refused_at_the_database_s_own_limit_on_its_connection() {
 /// - the table holds no row.
 #[test]
 fn a_transaction_whose_next_call_does_not_come_is_ended_by_the_database() {
-    let Some(mut tests) = database("idle") else {
+    let Some(tests) = database("idle") else {
         return;
     };
-    tests.limit = Duration::from_secs(3);
     let table = tests.schema.table("kept");
     let mut hurried = (*tests).clone();
     hurried.limit = HURRIED;
@@ -248,17 +230,16 @@ fn a_call_that_is_not_answered_is_given_up_at_the_limit() {
 
 /// What a call that was given up had locked is let go once the database is done with it, though the database's own limits would end nothing: its connection is closed, and not only kept from the pool.
 ///
-/// Scenario: a write on a pool whose limit is short takes the database's own limits off, writes a row, and then waits for a table that another transaction holds; once it is given up, the other lets go, and the table of the row is locked whole, by a transaction whose limit is three seconds.
+/// Scenario: a write on a pool whose limit is short takes the database's own limits off, writes a row, and then waits for a table that another transaction holds; once it is given up, the other lets go, and the table of the row is locked whole, by a transaction whose limit is the patient one.
 ///
 /// Expected behavior:
 /// - the write is `Waited`;
 /// - the lock is given.
 #[test]
 fn a_call_that_is_given_up_lets_go_of_what_it_locked() {
-    let Some(mut tests) = database("letgo") else {
+    let Some(tests) = database("letgo") else {
         return;
     };
-    tests.limit = Duration::from_secs(3);
     let (table, gate) = (tests.schema.table("kept"), tests.schema.table("gate"));
     let mut hurried = (*tests).clone();
     hurried.limit = HURRIED;
@@ -286,7 +267,7 @@ fn a_call_that_is_given_up_lets_go_of_what_it_locked() {
 
 /// A `ROLLBACK` that is not answered is given up within the limit of its call, whose answer is the refusal that it followed; and its connection goes back to no caller.
 ///
-/// Scenario: a pool of one connection, whose limit is two seconds, reaches the database through a relay that passes no `ROLLBACK` on; its connection's process is read, and a write on it sends a statement that divides by zero, bounded by three seconds of the test's own; then a connection is taken again and its process read.
+/// Scenario: a pool of one connection, whose limit is two seconds, reaches the database through a relay that passes no `ROLLBACK` on; its connection's process is read, and a write on it sends a statement that divides by zero, bounded by three seconds of the test's own, both again where the statement was not answered within the limit; then a connection is taken again and its process read.
 ///
 /// Expected behavior:
 /// - the call ends within the test's bound, with `22012`;
@@ -307,11 +288,18 @@ fn a_rollback_that_is_not_answered_is_given_up_with_its_call() {
 
     let (refused, same) = run(async {
         let pool = Pool::new(&place).unwrap();
-        let (held, before) = served(&pool).await;
-        let bound = Instant::now() + Duration::from_secs(3);
-        let refused = timeout_at(bound, held.write().send(&[plain("SELECT 1 / 0")])).await;
-        let (_, after) = process(pool.take().await.unwrap()).await;
-        (refused.map(|sent| sent.map(drop)), after == before)
+        let (refused, before) = asked_again(async || {
+            let (held, before) = served(&pool).await;
+            let bound = Instant::now() + Duration::from_secs(3);
+            let refused = timeout_at(bound, held.write().send(&[plain("SELECT 1 / 0")])).await;
+            match refused.map(|sent| sent.map(drop)) {
+                Ok(Err(Fault::Waited)) => Err(Fault::Waited),
+                refused => Ok((refused, before)),
+            }
+        })
+        .await;
+        let (_, after) = process(taken(&pool).await).await;
+        (refused, after == before)
     });
     drop(kept);
 

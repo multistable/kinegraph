@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the adapter asks of the database to know whether a live write is in flight: when it asks, in how many round trips beside a call's own, and which locks it takes for a live write's.
+//! What the adapter asks of the database to know whether a live write is in flight: when it asks, in how many round trips beside a call's own, which answers it takes for none, and which locks it takes for a live write's.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use kept_live_runs::KeptLiveRuns;
@@ -9,6 +10,7 @@ use kept_starts::KeptStarts;
 use kinegraph_runs_postgres::Tables;
 use postgres::Pool;
 
+use super::kept;
 use crate::all_or_none::{REFUSING, Refuses, refusing};
 use crate::answer::Answer;
 use crate::answers::answered;
@@ -127,6 +129,75 @@ fn the_first_call_asks_once_and_no_later_one_while_every_commit_is_settled() {
         tables.live().await.unwrap();
         assert_eq!(refused, Answer::Unavailable);
         assert_eq!(asked(&turns), ["begin lock", "commit", "begin commit"]);
+    });
+}
+
+/// How a relay spoils an ask, so that no boolean of the database's answers it.
+#[derive(Clone, Copy, Debug)]
+enum Spoiled {
+    /// It asks for a row of each lock that is held in place of whether one is: no row answers it where none is held.
+    Rowless,
+    /// The type of the column that answers it is a whole number's.
+    WholeNumber,
+    /// Its `BEGIN` is a word that the database refuses, though what comes after it is answered.
+    Unbegun,
+}
+
+impl Spoiled {
+    /// Changes `piece`, which goes `way`, where what it spoils stands in it.
+    fn spoils(self, way: Way, piece: &mut [u8]) {
+        let (goes, stands, put): (_, &[u8], &[u8]) = match self {
+            Self::Rowless => (
+                Way::Asked,
+                b"SELECT EXISTS (SELECT",
+                b"SELECT 1 FROM (SELECT",
+            ),
+            Self::WholeNumber => (
+                Way::Answered,
+                b"exists\0\0\0\0\0\0\0\0\0\0\x10",
+                b"exists\0\0\0\0\0\0\0\0\0\0\x17",
+            ),
+            Self::Unbegun => (Way::Asked, b"BEGIN ", b"PEGIN "),
+        };
+        let at = piece.windows(stands.len()).position(|at| at == stands);
+        if let Some(at) = at.filter(|_| way == goes) {
+            piece[at..at + put.len()].copy_from_slice(put);
+        }
+    }
+}
+
+/// A call whose ask is answered with no row, or with no boolean, or whose ask's transaction was not begun, is unavailable, though no live write is in flight.
+///
+/// Scenario: in a schema as `kept` leaves it, where every write is over, for each way in which [`Spoiled`] has a relay spoil an ask, an adapter is made whose connections go through that relay, and each read of the port is asked for; then the relay changes nothing, and each is asked for again.
+///
+/// Expected behavior:
+/// - each read is unavailable while its ask is spoiled;
+/// - each is answered once it is not.
+#[test]
+fn a_call_whose_ask_is_not_answered_with_its_boolean_is_not_served() {
+    let Some(place) = database("live_unanswered") else {
+        return;
+    };
+    run(async {
+        let (_, tables) = store(&place).await;
+        let asks = kept(&tables, &kit()).await;
+        for spoiled in [Spoiled::Rowless, Spoiled::WholeNumber, Spoiled::Unbegun] {
+            let spoiling = Arc::new(AtomicBool::new(true));
+            let on = Arc::clone(&spoiling);
+            let through = relayed(&place, move |way, piece| {
+                if on.load(Ordering::SeqCst) {
+                    spoiled.spoils(way, piece);
+                }
+            });
+            let through = Tables::new(Arc::new(Pool::new(&through).unwrap()));
+
+            let unanswered = asks.reads(&through).await;
+            spoiling.store(false, Ordering::SeqCst);
+
+            assert_eq!(unanswered, [Answer::Unavailable; 6], "{spoiled:?}");
+            let after = asks.reads(&through).await;
+            assert_eq!(after, [Answer::Answered; 6], "{spoiled:?}");
+        }
     });
 }
 

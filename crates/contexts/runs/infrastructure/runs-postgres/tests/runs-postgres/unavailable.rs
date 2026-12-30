@@ -20,7 +20,7 @@ use crate::waiting::{standing, waited_on};
 
 /// Each call that has no connection within the pool's limit answers that it is unavailable.
 ///
-/// Scenario: an adapter over a pool whose limit is 50 milliseconds, and whose port is a listener that never answers one, is asked each call of both ports.
+/// Scenario: an adapter over a pool whose limit is 50 milliseconds, and whose port is a listener that never answers one, is asked each call of the port that keeps the runs and of the one that reads starts back.
 ///
 /// Expected behavior:
 /// - each answers that it is unavailable.
@@ -43,7 +43,7 @@ fn each_call_that_waits_past_the_pool_s_time_is_unavailable() {
 
 /// Each call that finds no database answers that it is unavailable.
 ///
-/// Scenario: an adapter over a pool whose port no program listens on is asked each call of both ports.
+/// Scenario: an adapter over a pool whose port no program listens on is asked each call of the port that keeps the runs and of the one that reads starts back.
 ///
 /// Expected behavior:
 /// - each answers that it is unavailable.
@@ -60,7 +60,7 @@ fn each_call_with_no_database_to_reach_is_unavailable() {
 
 /// Each call whose connection cannot be made, whatever keeps it from being made, answers that it is unavailable.
 ///
-/// Scenario: an adapter is asked each call of both ports over the tests' database with one thing of it changed: its password's file is one that is not there; its connections are to be verified against the machine's certificates, and it offers no encryption; its user's name holds U+0000, which the driver cannot send. From each pool a connection is first taken, to see the fault that the calls meet.
+/// Scenario: an adapter is asked each call of the port that keeps the runs and of the one that reads starts back over the tests' database with one thing of it changed: its password's file is one that is not there; its connections are to be verified against the machine's certificates, and it offers no encryption; its user's name holds U+0000, which the driver cannot send. From each pool a connection is first taken, to see the fault that the calls meet.
 ///
 /// Expected behavior:
 /// - the faults are, in turn, the password's file that cannot be read, a connection that is not verified, and a failure with no code;

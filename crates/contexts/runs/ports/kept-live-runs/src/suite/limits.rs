@@ -132,7 +132,7 @@ pub(super) async fn limits_of(
 }
 
 /// Returns `limits` in the read's order: by their instants, then their keys, then their spaces.
-fn in_order(mut limits: Vec<KeptLimit>) -> Vec<KeptLimit> {
+pub(super) fn in_order(mut limits: Vec<KeptLimit>) -> Vec<KeptLimit> {
     limits.sort_by(|one, other| {
         (one.first.at, &one.key.0, &one.space).cmp(&(other.first.at, &other.key.0, &other.space))
     });

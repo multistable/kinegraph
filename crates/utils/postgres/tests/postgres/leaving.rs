@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A transaction is never handed to another caller open: one that its caller leaves, or whose call its caller gives up, takes its connection out of the pool; and one whose statement the database refuses is rolled back, and its connection kept.
+//! A transaction is never handed to another caller open: one that its caller leaves, or whose call its caller gives up, takes its connection out of the pool; and one whose statement the database refuses, or whose end it refuses before it runs, is rolled back, and its connection kept.
 
 use std::num::NonZeroUsize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use kinegraph_postgres::{Fault, Pool};
+use kinegraph_postgres::{Fault, NotCommitted, Pool};
 
-use crate::place::{database, plain, process, row, run, said_to};
+use crate::place::{database, first, plain, process, row, run, said_to};
+use crate::relay::{Way, relayed};
 
 /// A transaction that its caller leaves before its end is not handed to the next caller open: its connection is taken out of the pool, and what it wrote is not kept.
 ///
@@ -142,4 +144,67 @@ fn a_call_that_the_database_refuses_rolls_back_and_keeps_its_connection() {
     );
     assert!(same);
     assert_eq!(kept, 2);
+}
+
+/// A transaction whose `COMMIT` or whose `ROLLBACK` the database refuses before it runs, as where a cancel meets it, is ended before its call answers, so the connection is clean and serves the next caller.
+///
+/// Scenario: for each of the two, a pool of one connection reaches the database through a relay that changes the word as it first goes by, so that the database refuses it; a write that wrote a row is ended by it, and then the connection's process is read by the next caller, and the table's rows are counted.
+///
+/// Expected behavior:
+/// - each is refused with `42601`, the code of the word that is none, and the commit is `Never`;
+/// - the next caller is answered, by the same process as before;
+/// - the table holds no row.
+#[test]
+fn a_transaction_whose_end_is_refused_before_it_runs_is_ended_and_its_connection_is_clean() {
+    for word in [b"COMMIT\0".as_slice(), b"ROLLBACK\0"] {
+        let Some(mut tests) = database("refusedend") else {
+            return;
+        };
+        tests.connections = NonZeroUsize::MIN;
+        let table = tests.schema.table("kept");
+        let met = AtomicBool::new(false);
+        let place = relayed(&tests, move |way, piece| {
+            let at = piece.windows(word.len()).position(|bytes| bytes == word);
+            if let (Way::Asked, Some(at)) = (way, at)
+                && !met.swap(true, Ordering::SeqCst)
+            {
+                piece[at] = b'_';
+            }
+        });
+
+        let (refused, before, next, rows) = run(async {
+            let (pool, through) = (Pool::new(&tests).unwrap(), Pool::new(&place).unwrap());
+            said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
+            let asked = [plain("SELECT pg_catalog.pg_backend_pid()")];
+            let writing = through.take().await.unwrap().write();
+            let insert = format!("INSERT INTO {table} VALUES (1)");
+            let (writing, _) = writing.send(&[plain(&insert)]).await.unwrap();
+            let (writing, answers) = writing.send(&asked).await.unwrap();
+            let before: i32 = first(&answers).get(0);
+            let refused = if word.starts_with(b"COMMIT") {
+                writing.commit(&[]).await.map(drop)
+            } else {
+                writing
+                    .rollback()
+                    .await
+                    .map(drop)
+                    .map_err(NotCommitted::Never)
+            };
+            let next = through.take().await.unwrap().read();
+            let next = next.commit(&asked).await;
+            let next = next.map(|(_, answers)| first(&answers).get::<_, i32>(0));
+            let counted = format!("SELECT count(*) FROM {table}");
+            let rows: i64 = row(&pool, &counted).await.get(0);
+            (refused, before, next, rows)
+        });
+
+        assert!(
+            matches!(
+                &refused,
+                Err(NotCommitted::Never(Fault::Failed { sqlstate: Some(sqlstate), said: _ })) if sqlstate == "42601"
+            ),
+            "{refused:?}"
+        );
+        assert_eq!((next, rows), (Ok(before), 0));
+    }
 }

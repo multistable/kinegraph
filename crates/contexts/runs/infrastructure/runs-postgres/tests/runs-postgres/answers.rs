@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What each call of both ports answers, written so that the answers of every call compare as one.
+//! What each call of the port that keeps the runs and of the one that reads starts back answers, written so that the answers of every call compare as one.
 
 use kept_runs::KeptRuns;
 use kept_starts::KeptStarts;

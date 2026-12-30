@@ -47,7 +47,7 @@ pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
     )
 }
 
-/// Holds a worker's settlement of an attempt that was never handed out, the engine's after it, a worker's again once the attempt has ended, and settlements of an attempt that no step asked for, to [`Clause::NeverHandedOut`].
+/// Holds a worker's settlement of an attempt that was never handed out, the engine's after it, a worker's again once the attempt has ended, and settlements of an attempt that no step asked for and of one of a second run of the space, handed out, to [`Clause::NeverHandedOut`].
 pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -83,12 +83,24 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     .await?;
     let given = adapter.record_settled(space, &walk.run, &key, &kit.refunded, kit.at(8, 3));
     answers(given.await, &Err(NotSettled::Unknown), clause)?;
-    let never = unknown_attempt();
-    for settled in [&kit.refunded, &kit.no_worker] {
-        let answer = adapter.record_settled(space, &walk.run, &never, settled, at);
-        answers(answer.await, &Err(NotSettled::Unknown), clause)?;
+    let mut other = built(Walk::start(&kit.thin, space, "never-other", at), clause)?;
+    started(adapter, &other, clause).await?;
+    stepped(adapter, &mut other, clause).await?;
+    let (hand_out, record) = built(other.hand_out("refund", Some(&kit.worker), at), clause)?;
+    answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
+    other.handed_out(record);
+    let another_s = built(other.attempt("refund"), clause)?.key.clone();
+    for key in [&unknown_attempt(), &another_s] {
+        for settled in [&kit.refunded, &kit.no_worker] {
+            let answer = adapter.record_settled(space, &walk.run, key, settled, at);
+            answers(answer.await, &Err(NotSettled::Unknown), clause)?;
+        }
     }
-    holds(adapter, &walk, clause).await
+    holds(adapter, &walk, clause).await?;
+    holds(adapter, &other, clause).await?;
+    let kept = read(adapter.attempt(space, &another_s).await, clause)?;
+    let open = other.kept_attempt("refund", Some(at), AttemptStands::Open);
+    same(&kept, &open, clause)
 }
 
 /// Holds hand-outs of the suite's own document, kept, made from the record before the last and from one above the store's, and of an attempt that the engine ended, to [`Clause::HandOut`].

@@ -8,9 +8,8 @@ use std::time::Duration;
 
 use kinegraph_postgres::{Fault, NotCommitted, Pool};
 
-use crate::limits::{HURRIED, taken};
 use crate::losing::{Lost, losing};
-use crate::place::{database, plain, process, row, run, said_to};
+use crate::place::{HURRIED, database, plain, process, row, run, said_to, taken};
 use crate::relay::{Way, relayed};
 
 /// How the database answers that a commit is made: the kind of the message, its length and its words.
@@ -68,7 +67,7 @@ fn a_commit_is_made_or_refused_and_never_made() {
     assert_eq!(kept, [1]);
 }
 
-/// Nothing is kept of a call whose `BEGIN` the database refuses, though the statements after it went with it and run all the same: each that writes is refused too.
+/// No row is kept of a call whose `BEGIN` the database refuses, though the statements after it went with it and run all the same: each that writes is refused too.
 ///
 /// Scenario: a pool reaches the database through a relay that changes the word `BEGIN`, so that the database refuses it; a write commits two numbers into a table in one call, and another sends a third. The numbers of the table are then read, past the relay.
 ///

@@ -47,7 +47,7 @@ mod order;
 #[path = "../../../../../../utils/postgres/tests/postgres/place.rs"]
 #[expect(
     dead_code,
-    reason = "the file is shared; these tests ask a schema for the count of its runs alone"
+    reason = "the file is shared; these tests take from it `Place`, `database`, `moving`, `row` and `run` alone"
 )]
 mod place;
 #[cfg(test)]
