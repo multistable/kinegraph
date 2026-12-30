@@ -243,6 +243,25 @@ impl Keeping {
         }
     }
 
+    /// Ends, with the fault `EndInEverySpace`, each other run of the id of `ended` among `runs` as far as what it goes on from is removed, and leaves it unmarked.
+    fn end_the_rest(
+        &self,
+        runs: &mut BTreeMap<(Space, RunId), Run>,
+        (space, id): (&Space, &RunId),
+    ) {
+        if self.has(Fault::EndInEverySpace) {
+            for ((_, _), run) in (runs.iter_mut()).filter(|((of, run), _)| of != space && run == id)
+            {
+                run.occurrences.clear();
+                run.timers.clear();
+                run.taken = 0;
+                for row in run.attempts.values_mut() {
+                    row.attempt = None;
+                }
+            }
+        }
+    }
+
     /// Makes `step` of `run`, kept at `place`, all of it or none of it.
     fn stepped(&self, place: Place<'_>, run: &mut Run, step: &StepWrite) -> Result<(), NotStepped> {
         if run.ended {
@@ -440,6 +459,9 @@ impl KeptRuns for Keeping {
             None => place.write(write),
             Some(row) => self.wrote(place, row, write),
         };
+        if write.ends {
+            self.end_the_rest(runs, (space, run));
+        }
         ready(answer)
     }
 }

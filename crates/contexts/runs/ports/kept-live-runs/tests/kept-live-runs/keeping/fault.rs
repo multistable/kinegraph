@@ -92,6 +92,18 @@ pub(crate) enum Fault {
     AttemptAnySpace,
     /// It records a settlement for the first run of that id in any space.
     SettledAnySpace,
+    /// It judges and ends an attempt of that key of any run of the space, whichever run a settlement names.
+    SettledOfAnyRun,
+    /// It takes a timer of that key of any run of the space, whichever run a firing names.
+    FiredOfAnyRun,
+    /// It takes a timer of that key of a run of that id in any space.
+    FiredAnySpace,
+    /// It moves the first limit of the attempt of a beat's key in every space.
+    BeatInEverySpace,
+    /// It removes, as a write of `KeptRuns` ends a run, what each run of that id goes on from in every space.
+    EndInEverySpace,
+    /// It gives, as the last occurrence taken of each live run, that of the first run of its id in any space.
+    TakenAnySpace,
     /// It gives the live runs of a space with their ids in the order down.
     LiveIdsDown,
     /// It gives the timers of one instant with their keys in the order down.
