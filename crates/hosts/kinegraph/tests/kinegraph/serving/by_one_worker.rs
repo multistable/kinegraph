@@ -1,26 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What one worker of the Rust library does on a server of each runner (worker §5): the program and the kinds are the same, and the variables alone say which runner is served. And how a worker on Temporal ends, sends its heartbeats and answers a job of a kind that it does not carry, each read in the run's record, or in Temporal by the pinned `temporal`.
+//! What one worker of the Rust library does on a server of each runner (worker §5): the program and the kinds are the same, and the variables alone say which runner is served. And how a worker on Temporal asks on its queues, ends, sends its heartbeats, finds its secrets and answers a job of a kind that it does not carry, each read in the run's record, in Temporal by the pinned `temporal`, or of the work itself.
 //!
 //! Each server is in development, in a folder of the test's own, and a server of the Temporal runner stands over a development server of Temporal's that the test starts. Each worker but the program's runs on a runtime of its own, on a thread of its own, told by variables that the test gives.
 
 mod given;
 
-use std::collections::HashMap;
-use std::ffi::OsString;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sdk::{NotRun, Worker};
 use serde_json::{Value, json};
 
-use super::{read, working};
+use super::read;
 use crate::built::example;
 use crate::dev_process::DevProcess;
 use crate::developing::DOCUMENT;
 use crate::running::{PATIENCE, within};
 use crate::shared::folder;
-use given::{LONG, Served, Told, Working, calling, close, echo, failures, wait};
+use given::{LONG, Served, Told, Working, calling, close, echo, failures, tell, wait};
 
 /// The pinned `temporal`, as `cargo xtask doctor --install` puts it in `target/tools`.
 const TEMPORAL: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/../tools/bin/temporal");
@@ -124,6 +122,102 @@ fn a_kind_s_result_and_its_failure_are_the_same_on_either_runner() {
     }
 }
 
+/// A worker told `temporal` serves the Temporal runner with the kinds and the slots of its code: it asks on the queue of each namespace of its kinds, and holds as many attempts as it has slots on each (worker §5).
+///
+/// Scenario: a server of the Temporal runner; a workflow of `desk.wait@1` and one of `shop.wait@1` are deployed, and two runs of each started; one worker of two slots carries both kinds, whose work never ends, and is stopped once two works of each have begun.
+///
+/// Expected behavior:
+/// - two works of each kind begin, with none ended, so the worker holds two attempts of each queue at once;
+/// - the worker ends with no error at its stop.
+#[test]
+fn a_worker_told_temporal_serves_the_temporal_runner() {
+    let served = Served::by(Told::Temporal, &folder("two-queues-of-two-slots"));
+    let begun = [(); 2].map(|()| Arc::new(AtomicUsize::new(0)));
+    let worker = Worker::default()
+        .max_jobs(2)
+        .carry(wait("desk.wait@1", &begun[0]))
+        .carry(wait("shop.wait@1", &begun[1]));
+    let documents = [
+        calling("at-the-desk", "desk.wait@1", LONG),
+        calling("in-the-shop", "shop.wait@1", LONG),
+    ];
+    served.deployed(&documents, &worker);
+    for workflow in ["at-the-desk", "in-the-shop"] {
+        served.started(workflow);
+        served.started(workflow);
+    }
+
+    let working = served.worked(worker);
+    let mut held = Vec::new();
+    within(PATIENCE, || {
+        held = (begun.iter())
+            .map(|begun| begun.load(Ordering::Relaxed))
+            .collect();
+        held == [2, 2]
+    });
+    let ended = working.stopped();
+
+    assert_eq!(held, [2, 2]);
+    assert!(ended.is_ok(), "{ended:?}");
+}
+
+/// Returns what a job of `shop.tell@1`, whose key is the secret `desk`, gives on the queue `shop` of `temporal`: the pinned `temporal` asks for it as an activity of its own, which Temporal hands over as it hands a run's.
+fn told_by_the_desk(temporal: &DevProcess) -> Value {
+    let job = json!({
+        "key": "k1",
+        "attempt": 1,
+        "kind": "shop.tell",
+        "version": "1",
+        "run": "r1",
+        "node": "call",
+        "tag": "t1",
+        "space": "shop",
+        "given": {"config": {"key": null}},
+        "secrets": [{"name": "desk", "at": "/key"}],
+        "trace": format!("00-{}-{}-01", "1".repeat(32), "2".repeat(16)),
+    });
+    let given = Command::new(TEMPORAL)
+        .args(["activity", "execute", "--output", "json"])
+        .args(["--address", &temporal.address(), "--activity-id", "a1"])
+        .args(["--type", "shop.tell@1", "--task-queue", "shop"])
+        .args(["--schedule-to-close-timeout", "30s"])
+        .args(["--retry-maximum-attempts", "1"])
+        .args(["--input", &job.to_string()])
+        .env_clear()
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&given.stdout).into_owned();
+    serde_json::from_str(&said).unwrap_or(Value::String(said))
+}
+
+/// A worker on Temporal finds its secrets under the folder that `KINEGRAPH_SECRETS` names, and withholds them from what crosses (worker §2, Temporal runner §11, E5).
+///
+/// Scenario: Temporal's development server alone; a worker of `shop.tell@1`, which gives the desk's key back, is told a folder that holds the secret `desk` of the space `shop`; a job of the kind whose key is that secret is asked for on the queue of `shop`, since no run of this build reads a secret; and the worker is stopped once the job has ended.
+///
+/// Expected behavior:
+/// - the job completes, and its result, as Temporal holds it, says `[withheld]` where the key stood;
+/// - the worker ends with no error at its stop.
+#[test]
+fn a_worker_on_temporal_finds_its_secrets_and_withholds_them() {
+    let secrets = folder("secrets-on-temporal");
+    std::fs::create_dir(secrets.join("shop")).unwrap();
+    std::fs::write(secrets.join("shop/desk"), "invented-key").unwrap();
+    let temporal = DevProcess::listening();
+    let variables = [
+        ("KINEGRAPH_RUNNER_KIND", "temporal".to_owned()),
+        ("KINEGRAPH_RUNNER_TEMPORAL_ADDRESS", temporal.address()),
+        ("KINEGRAPH_SECRETS", secrets.to_str().unwrap().to_owned()),
+    ];
+
+    let working = Working::told(Worker::default().carry(tell()), &variables);
+    let given = told_by_the_desk(&temporal);
+    let ended = working.stopped();
+
+    assert_eq!(given["status"], "COMPLETED", "{given}");
+    assert_eq!(given["result"], json!({"words": "[withheld]"}), "{given}");
+    assert!(ended.is_ok(), "{ended:?}");
+}
+
 /// The stop of the one worker ends its serving on Temporal, and the work in hand settles nothing (Temporal runner §11, E6).
 ///
 /// Scenario: a server of the Temporal runner; a workflow of `shop.wait@1`, whose node states a `timeout_seconds` of 15, is deployed and a run of it started; a worker whose work never ends is stopped once the work has begun; then the run is read until it has failed.
@@ -134,13 +228,13 @@ fn a_kind_s_result_and_its_failure_are_the_same_on_either_runner() {
 #[test]
 fn a_stop_ends_the_worker_on_temporal_and_settles_nothing() {
     let served = Served::by(Told::Temporal, &folder("stopped-on-temporal"));
-    let begun = Arc::new(AtomicBool::new(false));
-    let worker = Worker::default().carry(wait(&begun));
+    let begun = Arc::new(AtomicUsize::new(0));
+    let worker = Worker::default().carry(wait("shop.wait@1", &begun));
     served.deployed(&[calling("waits", "shop.wait@1", 15)], &worker);
     let run = served.started("waits");
 
     let working = served.worked(worker);
-    assert!(within(PATIENCE, || begun.load(Ordering::Relaxed)));
+    assert!(within(PATIENCE, || begun.load(Ordering::Relaxed) == 1));
     let ended = working.stopped();
     let left = read(served.address, &json!({"run": run})).1;
     let record = served.come_to(&run, "failed");
@@ -162,8 +256,10 @@ fn a_stop_ends_the_worker_on_temporal_and_settles_nothing() {
 #[test]
 fn work_past_its_limit_on_temporal_is_ended_and_the_worker_goes_on() {
     let served = Served::by(Told::Temporal, &folder("limited-on-temporal"));
-    let begun = Arc::new(AtomicBool::new(false));
-    let worker = Worker::default().carry(wait(&begun)).carry(echo());
+    let begun = Arc::new(AtomicUsize::new(0));
+    let worker = Worker::default()
+        .carry(wait("shop.wait@1", &begun))
+        .carry(echo());
     let documents = [
         calling("waits", "shop.wait@1", 2),
         calling("echoes", "shop.echo@1", LONG),
@@ -175,7 +271,7 @@ fn work_past_its_limit_on_temporal_is_ended_and_the_worker_goes_on() {
     served.come_to(&served.started("echoes"), "completed");
     let ended = working.stopped();
 
-    assert!(begun.load(Ordering::Relaxed));
+    assert_eq!(begun.load(Ordering::Relaxed), 1);
     let failures = failures(&record);
     assert_eq!(failures.len(), 1, "{record}");
     assert_eq!(failures[0]["type"], "attempt.timed_out", "{record}");
@@ -228,13 +324,13 @@ fn heartbeat(temporal: &DevProcess, run: &Value) -> Value {
 fn a_worker_s_heartbeats_reach_temporal_while_its_work_runs() {
     let served = Served::by(Told::Temporal, &folder("beaten-on-temporal"));
     let temporal = served.temporal.as_ref().unwrap();
-    let begun = Arc::new(AtomicBool::new(false));
-    let worker = Worker::default().carry(wait(&begun));
+    let begun = Arc::new(AtomicUsize::new(0));
+    let worker = Worker::default().carry(wait("shop.wait@1", &begun));
     served.deployed(&[calling("waits", "shop.wait@1", LONG)], &worker);
     let run = served.started("waits");
 
     let working = served.worked(worker);
-    assert!(within(PATIENCE, || begun.load(Ordering::Relaxed)));
+    assert!(within(PATIENCE, || begun.load(Ordering::Relaxed) == 1));
     let (mut first, mut second) = (Value::Null, Value::Null);
     let had = within(PATIENCE, || {
         first = heartbeat(temporal, &run);
@@ -264,12 +360,8 @@ fn a_temporal_namespace_that_is_not_held_ends_the_one_worker() {
         ("KINEGRAPH_RUNNER_TEMPORAL_ADDRESS", temporal.address()),
         ("KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE", "absent".to_owned()),
     ];
-    let told = variables.map(|(name, value)| (OsString::from(name), OsString::from(value)));
-    let halt = Arc::new(AtomicBool::new(false));
-    let worker = Worker::default().carry(echo());
-    let thread = working(worker, HashMap::from(told), Arc::clone(&halt));
 
-    let ended = Working { thread, halt }.ended();
+    let ended = Working::told(Worker::default().carry(echo()), &variables).ended();
 
     let Err(NotRun::Ended(said)) = ended else {
         panic!("the worker ended otherwise: {ended:?}");

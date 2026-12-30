@@ -6,7 +6,7 @@ use std::ffi::OsString;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -78,14 +78,7 @@ impl Served {
 
     /// Starts `worker` as this server's workers are told.
     pub(super) fn worked(&self, worker: Worker) -> Working {
-        let told = (self.variables.iter())
-            .map(|(name, value)| (OsString::from(name), OsString::from(value)))
-            .collect::<HashMap<_, _>>();
-        let halt = Arc::new(AtomicBool::new(false));
-        Working {
-            thread: working(worker, told, Arc::clone(&halt)),
-            halt,
-        }
+        Working::told(worker, &self.variables)
     }
 
     /// Deploys the workflows of `documents` in `shop` with the manifests of the kinds that `worker` carries.
@@ -131,12 +124,24 @@ impl Served {
 /// A worker that serves on a thread of its own.
 pub(super) struct Working {
     /// Its thread, which gives what its `serve` gave.
-    pub(super) thread: JoinHandle<Result<(), NotRun>>,
+    thread: JoinHandle<Result<(), NotRun>>,
     /// What stops it.
-    pub(super) halt: Arc<AtomicBool>,
+    halt: Arc<AtomicBool>,
 }
 
 impl Working {
+    /// Starts `worker`, told by `variables`.
+    pub(super) fn told(worker: Worker, variables: &[(&str, String)]) -> Self {
+        let told = (variables.iter())
+            .map(|(name, value)| (OsString::from(name), OsString::from(value)))
+            .collect::<HashMap<_, _>>();
+        let halt = Arc::new(AtomicBool::new(false));
+        Self {
+            thread: working(worker, told, Arc::clone(&halt)),
+            halt,
+        }
+    }
+
     /// Stops the worker, and returns what its `serve` gave; fails where it does not end within the tests' patience.
     pub(super) fn stopped(self) -> Result<(), NotRun> {
         self.halt.store(true, Ordering::Relaxed);
@@ -162,6 +167,15 @@ pub(super) struct Order {
     order_id: String,
 }
 
+/// What a call to the desk takes that is let in by a key: the key, which takes a secret.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Keyed {
+    /// The desk's key.
+    #[schemars(transform = kinegraph_sdk::takes::secret)]
+    key: String,
+}
+
 /// What the desk says.
 #[derive(Serialize, JsonSchema)]
 pub(super) struct Said {
@@ -180,7 +194,7 @@ struct Window {
 const CLOSED: StatedFailure<Window> =
     StatedFailure::new("shop.closed", "The desk is closed until it opens again.");
 
-/// Returns the kind `name` of the shop, whose handler is `handler`, with one example.
+/// Returns the kind `name`, whose handler is `handler`, with one example.
 fn kind<F, W>(name: &str, handler: F) -> Effect<Order, Said>
 where
     F: Fn(Job, Order) -> W + Send + Sync + 'static,
@@ -211,13 +225,21 @@ pub(super) fn close() -> Effect<Order, Said> {
     kind("shop.close@1", closed).failure(&CLOSED)
 }
 
-/// Returns `shop.wait@1`, whose work says by `begun` that it began, and then never ends.
-pub(super) fn wait(begun: &Arc<AtomicBool>) -> Effect<Order, Said> {
+/// Returns the kind `name`, whose work counts by `begun` that it began, and then never ends.
+pub(super) fn wait(name: &str, begun: &Arc<AtomicUsize>) -> Effect<Order, Said> {
     let begun = Arc::clone(begun);
-    kind("shop.wait@1", move |_job, _config| {
-        begun.store(true, Ordering::Relaxed);
+    kind(name, move |_job, _config| {
+        begun.fetch_add(1, Ordering::Relaxed);
         std::future::pending()
     })
+}
+
+/// Returns `shop.tell@1`, which gives the desk's key back.
+pub(super) fn tell() -> Effect<Keyed, Said> {
+    let key = "invented".to_owned();
+    let words = "o1".to_owned();
+    let tells = async |_job, config: Keyed| Ok(Said { words: config.key });
+    effect("shop.tell@1", "Ask the desk for its key.", tells).example(Keyed { key }, Said { words })
 }
 
 /// Returns a workflow of one node, `call`, of the kind `kind`, given the order of the run's input, whose `timeout_seconds` is `timeout`, and which is tried once.
