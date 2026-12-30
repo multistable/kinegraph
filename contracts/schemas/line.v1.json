@@ -2738,7 +2738,7 @@
       "properties": {
         "why": {
           "type": "string",
-          "description": "What the system says, in its words; or, where a `postgres` database, or the wait for it, gives a cause and no words, the program's one sentence of that cause, the same each time."
+          "description": "What the system says, in its words; but where a `postgres` database does not answer within `store.timeout`, or answers that it cannot serve for now, the program's one sentence of that cause, the same each time."
         },
         "sqlstate": {
           "type": "string",

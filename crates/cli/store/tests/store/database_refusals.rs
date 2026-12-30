@@ -45,7 +45,7 @@ fn held(cases: impl IntoIterator<Item = (Fault, StoreRefusal)>) {
     }
 }
 
-/// A database that does not answer, or not for now, and what fails for a cause that no other row names, is `store_unreachable`, with the database's code where it gave one, and what was said, or one sentence of the program's where nothing was.
+/// A database that does not answer, or not for now, and what fails for a cause that no other row names, is `store_unreachable`, with the database's code where it gave one, and what was said; or, where the database does not answer in time or cannot serve for now, one sentence of the program's.
 ///
 /// Scenario: a store is refused for a connection that is lost, a file of the password and one of certificates that cannot be read, a limit that passed, a database that has as many connections as it takes, and a statement that failed with a code, and with none.
 ///

@@ -104,7 +104,7 @@ pub enum MoveNotMade {
 /// The details of `store_unreachable`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct StoreUnreachable {
-    /// What the system says, in its words; or, where a `postgres` database, or the wait for it, gives a cause and no words, the program's one sentence of that cause, the same each time.
+    /// What the system says, in its words; but where a `postgres` database does not answer within `store.timeout`, or answers that it cannot serve for now, the program's one sentence of that cause, the same each time.
     pub why: String,
     /// The code that a `postgres` database gave, where it gave one.
     #[serde(skip_serializing_if = "Option::is_none")]
