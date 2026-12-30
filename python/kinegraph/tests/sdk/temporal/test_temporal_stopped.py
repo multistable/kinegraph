@@ -62,37 +62,49 @@ class Clocked(asyncio.SelectorEventLoop):
 
 
 class Ending:
-    """Temporal's worker of one queue, stood in for, whose shutdown takes as long as a test says.
+    """Temporal's worker of one queue, stood in for, which ends as long after its stop as is said.
 
-    Its `run` ends once its shutdown has, as that of Temporal's worker does, or with an error of
-    its own.
+    Temporal's own ends its `run`, and its shutdown returns a turn of the event loop later. Here
+    each has seconds of its own, so that a test tells which of the two the worker waits for.
     """
 
-    def __init__(self, takes: float | None, fails: tuple[float, Exception] | None = None) -> None:
-        """Holds the seconds that its shutdown takes, or none where it never returns.
+    def __init__(
+        self,
+        shutdown: float | None,
+        run: float | None,
+        fails: tuple[float, Exception] | None = None,
+    ) -> None:
+        """Holds how many seconds after its shutdown is asked for that returns, and its `run` ends.
 
-        It never returns where Temporal is away. `fails` is the error that ends its `run` where it
-        ends by itself, after so many seconds.
+        Either is none where it never does, as where Temporal is away. `fails` is the error that
+        ends its `run` where it ends by itself, after so many seconds.
         """
-        self._takes = takes
+        self._shutdown = shutdown
+        self._run = run
         self._fails = fails
-        self._ended = asyncio.Event()
+        self._asked = asyncio.Event()
 
     async def run(self) -> None:
-        """Runs until its shutdown has ended, or raises its error once its time has come."""
+        """Runs for its seconds once its shutdown is asked for, or raises its error at its time."""
         if self._fails is not None:
             after, error = self._fails
             await asyncio.sleep(after)
             raise error
-        await self._ended.wait()
+        await self._asked.wait()
+        await passed(self._run)
 
     async def shutdown(self) -> None:
-        """Shuts the worker down, which ends its `run`, in the time that it takes."""
-        if self._takes is None:
-            await asyncio.Event().wait()
-        else:
-            await asyncio.sleep(self._takes)
-        self._ended.set()
+        """Shuts the worker down, in the seconds that it takes."""
+        self._asked.set()
+        await passed(self._shutdown)
+
+
+async def passed(seconds: float | None) -> None:
+    """Returns once so many seconds have passed, or never where there are none."""
+    if seconds is None:
+        await asyncio.Event().wait()
+    else:
+        await asyncio.sleep(seconds)
 
 
 def served(monkeypatch: pytest.MonkeyPatch, stop: float | None, **queues: Ending) -> Clock:
@@ -138,7 +150,7 @@ def test_a_stopped_worker_ends_within_five_seconds_though_temporal_is_away(
     - `run()` returns five seconds after the stop, and not sooner or later, with no error;
     - the worker says once at warning that Temporal's worker did not end in that time.
     """
-    clock = served(monkeypatch, AN_HOUR, desk=Ending(None), shop=Ending(None))
+    clock = served(monkeypatch, AN_HOUR, desk=Ending(None, None), shop=Ending(None, None))
 
     ran(of_two_queues(), signal.SIGTERM)
 
@@ -160,11 +172,36 @@ def test_a_stopped_worker_waits_for_each_of_temporal_s_workers_that_ends(
     - `run()` returns four seconds after the stop, with no error;
     - the worker says nothing.
     """
-    clock = served(monkeypatch, AN_HOUR, desk=Ending(1), shop=Ending(4))
+    clock = served(monkeypatch, AN_HOUR, desk=Ending(1, 1), shop=Ending(4, 4))
 
     ran(of_two_queues(), signal.SIGTERM)
 
     assert clock.now == AN_HOUR + 4
+    assert caplog.records == []
+
+
+@pytest.mark.parametrize(
+    ("shutdown", "run"),
+    [pytest.param(1, 2, id="its-run-last"), pytest.param(2, 1, id="its-shutdown-last")],
+)
+def test_a_stopped_worker_waits_for_each_shutdown_and_for_each_run(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, shutdown: float, run: float
+) -> None:
+    """A stopped worker ends once each worker of Temporal's has shut down and its run has ended.
+
+    Scenario: a worker is stopped an hour after its start; of Temporal's worker of each queue the
+    shutdown returns one second after the stop and the run ends two after it, or the other way.
+
+    Expected behavior:
+    - `run()` returns two seconds after the stop, with the last of the two;
+    - the worker says nothing.
+    """
+    each = {"desk": Ending(shutdown, run), "shop": Ending(shutdown, run)}
+    clock = served(monkeypatch, AN_HOUR, **each)
+
+    ran(of_two_queues(), signal.SIGTERM)
+
+    assert clock.now == AN_HOUR + 2
     assert caplog.records == []
 
 
@@ -181,8 +218,8 @@ def test_an_error_of_one_queue_s_worker_ends_run_though_another_s_does_not_end(
     - the worker says once at warning that Temporal's worker did not end in that time.
     """
     ended = RuntimeError("Activity worker failed")
-    failing = Ending(0, fails=(AN_HOUR, ended))
-    clock = served(monkeypatch, None, desk=Ending(None), shop=failing)
+    failing = Ending(0, 0, fails=(AN_HOUR, ended))
+    clock = served(monkeypatch, None, desk=Ending(None, None), shop=failing)
 
     with pytest.raises(RuntimeError) as raised:
         ran(of_two_queues(), signal.SIGTERM)
