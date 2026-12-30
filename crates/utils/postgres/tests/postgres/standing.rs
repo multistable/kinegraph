@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What stands where a store would be is one of four cases, a schema that is not there is made by the first move forward, and the table of the version that it makes is as it is stated.
 
-use kinegraph_postgres::{Fault, Found, Moved, Pool, Statement, Type};
+use kinegraph_postgres::{Fault, Found, Moved, NotCommitted, Pool, Statement, Type};
 
 use crate::place::{database, moving, plain, run, said_to, stands};
 
@@ -101,7 +101,7 @@ fn the_table_of_the_version_is_as_it_is_stated() {
                 .commit(&[plain(text)])
                 .await
                 .map(drop);
-            answers.push(answer.map_err(|fault| {
+            answers.push(answer.map_err(NotCommitted::into_fault).map_err(|fault| {
                 if let Fault::Failed {
                     sqlstate: Some(sqlstate),
                     said: _,

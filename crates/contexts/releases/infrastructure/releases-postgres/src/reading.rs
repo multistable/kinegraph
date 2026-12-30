@@ -23,8 +23,8 @@ pub(crate) async fn read<const COUNT: usize>(
     let parameters = parameters(&asked);
     let statements = statements(&asked, &parameters);
     let connection = (pool.take().await).map_err(|fault| unserved(&fault))?;
-    let (_, answers) =
-        (connection.read().commit(&statements).await).map_err(|fault| unserved(&fault))?;
+    let (_, answers) = (connection.read().commit(&statements).await)
+        .map_err(|not_committed| unserved(&not_committed.into_fault()))?;
     answers.try_into().map_err(|_| NotRead::Unavailable)
 }
 

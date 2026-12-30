@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's wait, no database to connect to, a password that cannot be read, a connection that cannot be verified, one that the driver cannot ask for, a deadlock, and each code that says another cause. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
+//! A call answers that it is unavailable where the database does not serve it for any cause but what the store holds: no connection within the pool's limit, no database to connect to, a password that cannot be read, a connection that cannot be verified, one that the driver cannot ask for, a deadlock, and each code that says another cause. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
 
 use std::net::TcpListener;
 use std::num::{NonZeroU32, NonZeroUsize};
@@ -18,9 +18,9 @@ use crate::place::{both, database, plain, run, said_to};
 use crate::store::{NOTHING, shop, store};
 use crate::waiting::{standing, waited_on};
 
-/// Each call that has no connection within the pool's wait answers that it is unavailable.
+/// Each call that has no connection within the pool's limit answers that it is unavailable.
 ///
-/// Scenario: an adapter over a pool that waits 50 milliseconds for a connection, and whose port is a listener that never answers one, is asked each call of both ports.
+/// Scenario: an adapter over a pool whose limit is 50 milliseconds, and whose port is a listener that never answers one, is asked each call of both ports.
 ///
 /// Expected behavior:
 /// - each answers that it is unavailable.
@@ -32,7 +32,7 @@ fn each_call_that_waits_past_the_pool_s_time_is_unavailable() {
     let silent = TcpListener::bind("127.0.0.1:0").unwrap();
     place.host = "127.0.0.1".to_owned();
     place.port = silent.local_addr().unwrap().port();
-    place.wait = Duration::from_millis(50);
+    place.limit = Duration::from_millis(50);
     run(async {
         let tables = Tables::new(Arc::new(Pool::new(&place).unwrap()));
 

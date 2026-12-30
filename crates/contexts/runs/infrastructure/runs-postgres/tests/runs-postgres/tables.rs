@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! runs' tables: each is named for runs, each refuses what its types, checks and keys do not admit, each is keyed by the columns that name its row, each index holds what the crate's head says that it orders, each text of a key, a reference or an index is compared byte by byte, and the two moves leave a store at version 2.
 
-use postgres::{Found, Pool};
+use postgres::{Fault, Found, NotCommitted, Pool};
 
 use crate::made::COMPARED;
 use crate::nullable::NULLABLE;
@@ -250,7 +250,7 @@ async fn refused(place: &Place, pool: &Pool, text: &str) -> Option<String> {
     let connection = pool.take().await.unwrap();
     let text = placed(place, text);
     match connection.write().commit(&[plain(&text)]).await {
-        Err(postgres::Fault::Failed { sqlstate, said: _ }) => sqlstate,
+        Err(NotCommitted::Never(Fault::Failed { sqlstate, said: _ })) => sqlstate,
         Err(other) => panic!("{other:?}"),
         Ok(_) => None,
     }

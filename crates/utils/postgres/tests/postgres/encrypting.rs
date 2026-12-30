@@ -66,7 +66,7 @@ fn nothing_is_sent_in_plain_to_a_database_that_offers_no_encryption() {
         password_file: None,
         schema: Schema::named("kinegraph").unwrap(),
         connections: NonZeroUsize::MIN,
-        wait: PATIENT,
+        limit: PATIENT,
     };
 
     let taken = run(async { Pool::new(&verified).unwrap().take().await.map(drop) });
@@ -105,7 +105,7 @@ fn a_file_of_certificates_that_holds_none_makes_no_pool() {
             password_file: None,
             schema: Schema::named("kinegraph").unwrap(),
             connections: NonZeroUsize::MIN,
-            wait: PATIENT,
+            limit: PATIENT,
         });
 
         assert!(
