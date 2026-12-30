@@ -15,7 +15,7 @@ import sys
 import pytest
 import temporalio.worker
 from shop import EXAMPLES, ORDER, plain
-from temporal import Ending, connects, ran
+from temporal import connects, ran
 
 from kinegraph import effect
 from kinegraph.sdk.temporal import Worker
@@ -59,6 +59,40 @@ class Clocked(asyncio.SelectorEventLoop):
     def time(self) -> float:
         """Returns the clock's time."""
         return self._told.now
+
+
+class Ending:
+    """Temporal's worker of one queue, stood in for, whose shutdown takes as long as a test says.
+
+    Its `run` ends once its shutdown has, as that of Temporal's worker does, or with an error of
+    its own.
+    """
+
+    def __init__(self, takes: float | None, fails: tuple[float, Exception] | None = None) -> None:
+        """Holds the seconds that its shutdown takes, or none where it never returns.
+
+        It never returns where Temporal is away. `fails` is the error that ends its `run` where it
+        ends by itself, after so many seconds.
+        """
+        self._takes = takes
+        self._fails = fails
+        self._ended = asyncio.Event()
+
+    async def run(self) -> None:
+        """Runs until its shutdown has ended, or raises its error once its time has come."""
+        if self._fails is not None:
+            after, error = self._fails
+            await asyncio.sleep(after)
+            raise error
+        await self._ended.wait()
+
+    async def shutdown(self) -> None:
+        """Shuts the worker down, which ends its `run`, in the time that it takes."""
+        if self._takes is None:
+            await asyncio.Event().wait()
+        else:
+            await asyncio.sleep(self._takes)
+        self._ended.set()
 
 
 def served(monkeypatch: pytest.MonkeyPatch, stop: float | None, **queues: Ending) -> Clock:

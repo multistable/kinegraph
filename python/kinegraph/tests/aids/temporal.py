@@ -8,9 +8,8 @@ Temporal's `raise_complete_async`, which a test replaces with one that records t
 that Temporal's library names an activity by is read from its definition, as the library reads it
 when its worker is made (`named`).
 
-Where a worker serves, Temporal's client (`connects`) and Temporal's worker of each queue (`Stood`,
-or `Ending` where a test says how long its shutdown takes) are stood in for, and `ran` runs the
-worker until a signal stops it.
+Where a worker serves, Temporal's client (`connects`) and Temporal's worker of each queue (`Stood`)
+are stood in for, and `ran` runs the worker until a signal stops it.
 """
 
 import asyncio
@@ -172,40 +171,6 @@ class Stood:
         """Shuts the worker down, which ends its `run`."""
         self.shut = True
         self._stopped.set()
-
-
-class Ending:
-    """Temporal's worker of one queue, stood in for, whose shutdown takes as long as a test says.
-
-    Its `run` ends once its shutdown has, as that of Temporal's worker does, or with an error of
-    its own.
-    """
-
-    def __init__(self, takes: float | None, fails: tuple[float, Exception] | None = None) -> None:
-        """Holds the seconds that its shutdown takes, or none where it never returns.
-
-        It never returns where Temporal is away. `fails` is the error that ends its `run` where it
-        ends by itself, after so many seconds.
-        """
-        self._takes = takes
-        self._fails = fails
-        self._ended = asyncio.Event()
-
-    async def run(self) -> None:
-        """Runs until its shutdown has ended, or raises its error once its time has come."""
-        if self._fails is not None:
-            after, error = self._fails
-            await asyncio.sleep(after)
-            raise error
-        await self._ended.wait()
-
-    async def shutdown(self) -> None:
-        """Shuts the worker down, which ends its `run`, in the time that it takes."""
-        if self._takes is None:
-            await asyncio.Event().wait()
-        else:
-            await asyncio.sleep(self._takes)
-        self._ended.set()
 
 
 def ran(worker: Worker | OnTemporal, stop: signal.Signals) -> None:
