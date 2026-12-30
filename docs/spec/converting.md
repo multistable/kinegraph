@@ -6,40 +6,52 @@ How a document, or a scenario, of the format that came before this one becomes o
 
 The *old format* is the one in which a workflow was written before this format: a JSON object whose `agent_spec_version` is `4`, with its nodes and edges under `graph`. An *old scenario* is a scenario written for such a document. *Converting* gives, for a file of the old format, the file of this format that says the same: a document (document §1) for a document, and a scenario (scenario §1) for a scenario.
 
-**Converting a document is a matter of form.** It reads the one file and nothing else: no manifest, no lock file and no other document. It runs no check, so a converted document is one that `check` judges like any other, and may refuse: the check holds a document to more than the old format's did ([types](types.md) §2). What converting changes in meaning is little, is listed in §4, and is said of each file where it applies.
+**Converting a document is a matter of form.** It reads the one file and nothing else: no manifest, no lock file and no other document. It runs no check, so a converted document is one that `check` judges like any other, and may refuse: the check holds a document to more than the old format's did ([types](types.md) §2). What may mean something else in the new file than it meant in the old is little, is listed in §4, and is said of each file where it applies.
 
-**What this format has no form for is left, and listed.** A thing of the old file to which §3 gives no form of this format stays in the new file as it stood, under the name that it had: a node keeps its old type as its `kind`, with no version, and its own fields as they stood under `with`; a guard written in CEL stays the text that it was; a field that the node's new kind does not have stays under its old name. Converting translates no CEL, since this format has none. It goes on with the rest of the file, and names each such thing in its result, with its line (§2). The check refuses each: a kind is written with its version (document §2), a guard is an expression or a predicate (document §4), and a kind's configuration takes no field that its manifest does not state (document §7, which refuses a value of a form that the page does not give its field, and a field that an object does not take). So one thing that this format cannot say keeps no other line from being converted, and the new file is not deployed until its author has written that thing in this format.
+**What this format has no form for is left, and listed.** A thing of the old file to which §3 or §6 gives no form of this format stays in the new file as it stood, under the name that it had: a node keeps its old type as its `kind`, with no version, and its own fields as they stood under `with`; a guard written in CEL stays the text that it was; a field that the object which holds it does not have here stays under its old name. A node or a trigger to whose type §3 gives no kind is left so too, though this format may have a kind of its name: a row of §3 is what says that a node means here what it meant, field by field. Converting translates no CEL, since this format has none. It goes on with the rest of the file, and names each such thing in its result, with its line (§2). The check refuses each, a document's (document §7) or a scenario's (scenario §6): a kind is written with its version (document §2), a guard is an expression or a predicate (document §4), and an object takes no field that its page does not give it, and no value of a form that its page does not give the field. So one thing that this format cannot say keeps no other line from being converted, and the new file is not deployed until its author has written that thing in this format.
 
 **Converting a scenario reads its document too.** An old scenario leaves to its document what this format has a scenario say: which trigger the run starts from where there are several, and what becomes of a node that it gives no stub. So a scenario is converted beside the converted document that it rehearses (§6), which the check must pass, with the lock file of its folder (manifest §5): a kind that the project's workers carry says in its manifest alone whether its work is an effect's or a process's.
 
-**Converting a converted file changes nothing** (foundations, L15). `convert` given a document or a scenario of this format writes nothing, and is not refused: its result holds `from` and `what`, and no `to` (§2).
+**A file of this format is converted no further.** A file is of this format where its top holds the key by which this format states its version: `kinegraph` in a document (document §1), `scenario` in a scenario (scenario §1). `convert` given such a file writes nothing, whatever its options, and is not refused for it: its result holds `from` and `what`, and no `to` (§2). So converting what was converted changes nothing, as L15 of the foundations asks of a document (§7, G4).
 
 ## 2. `convert`
 
-**`convert <file> [--into <folder>]` converts one file of the old format.** It asks no server and reaches no network. `<file>` is a file that the invocation names (command line §5). It takes one file, so that a refusal is about that file.
+**`convert <file> [--dir <folder>]` converts one file of the old format.** It asks no server and reaches no network. `<file>` is a file that the invocation names (command line §5). It takes one file, so that a refusal is about that file.
 
-It writes one file, and never the one that it read:
+It writes one new file, and never the one that it read:
 
 | The file holds | It writes |
 |---|---|
-| a document of the old format | `<name>.workflow.json`, where `<name>` is the document's `name` |
+| a document of the old format | `<name>.workflow.json`, where `<name>` is the document's `name`. Where that is no name as document §1 writes one, the file takes the old file's own name, its last `.json` made `.workflow.json` |
 | an old scenario | a file of the old file's own name, its ending made `.scenario.json` where it is another: an old scenario's `name` is a sentence, and no file's name |
 
-into the folder that `--into` names, and into the old file's own folder where none is given. Where a file stands at that path it is refused as `path_taken` (project §7): converting writes over nothing.
+into the folder that `--dir` names, which it makes where it is missing, and into the old file's own folder where none is given. Where something stands at the new file's path it is refused as `path_taken`, the reason of a path where something stands (project §7): converting writes over nothing.
 
 Its result holds:
 
 - `from`, the old file's path, and `to`, the new file's, each as the system resolves it;
 - `what`, which is `document` or `scenario`;
-- `changes`, what converting changed that is more than form (§4): a list in the order of the old file, each item with its `line` in the old file, its `pointer`, a JSON Pointer into the old file, and `change`, a word of §4's table; and `count`, how many there are, since the list holds as many as fit the line (command line §10);
-- `left`, what converting left as it stood, since this format has no form for it (§1): a list in the order of the old file, each item with its `line`, its `pointer` and `what`; and its `count`. `what` is `kind`, of a node to whose type §3 gives no kind; `guard`, of a guard written as a text; `field`, of a field that its node's kind does not have here; or `value`, of a value in a form that this format does not have, as an `auth` that asks for no proof is;
+- `changes`, what may mean something else in the new file than it meant in the old (§4): a list in the order of the old file, each item with `change`, a word of §4's table; with its `line` in the old file and its `pointer`, a JSON Pointer into the old file, where the old file holds what the item is about; and with `node`, a node's id, where the item is about a node that the old scenario gives no stub (§6). And `count`, how many there are, since the list holds as many as fit the line (command line §10);
+- `left`, what converting left as it stood (§1): a list in the order of the old file, each item with its `line`, its `pointer` and `what`; and its `count`. `what` is `kind`, of a node or a trigger to whose type §3 gives no kind; `guard`, of a guard written as a text; `field`, of a field that the object which holds it does not have here; or `value`, of a value in a form that this format does not have for its place, as an `auth` that asks for no proof is;
 - `lines`, with `--out` alone: for each line of the new file, the line of the old file that it came from, so that a finding of the check about the new file can be said of the old one: a list of one whole number for each line of the new file, in their order, and 0 for a line that came from none.
 
-It takes `--kind <type>=<kind>`, as often as there are types to name: a node of the old type `<type>`, to which §3 gives no kind, takes the kind `<kind>`, written with its version, and its own fields go under `with` as they stand. The kind is its owner's to name: a worker of the project's carries it (manifest §1). Without the option such a node is left (§1). The option names a node's `type` and no trigger's: a `source` to whose type §3 gives no kind is left. It takes `--document <file>`: the file that it converts is then an old scenario, and `<file>` is the converted document that it rehearses (§6). It takes `--out` (command line §10). Its next action is `check` of a new document, and `test` of a new scenario.
+It takes `--kind <type>=<kind>`, as often as there are types to name, each type once: a node of the old type `<type>`, to which §3 gives no kind, takes the kind `<kind>`, written with its version, and its own fields go under `with`, under their old names, their values written as §3's rows on a value say. The kind is its owner's to name: a worker of the project's carries it (manifest §1), or it is one of this format's own. Without the option such a node is left (§1). The option names a node's `type` and no trigger's: a `source` to whose type §3 gives no kind is left.
 
-A file that is converted with something left is converted: the leaf's `ok` is `true` (command line §7), and its next action is the judge of the new file.
+It takes `--document <file>`: the file that it converts is then an old scenario, and `<file>` is the converted document that it rehearses (§6). `--kind` is a document's option, and is not taken beside it. It takes `--out` (command line §10), which writes as that section says. Its next action is `check` of a new document, and `test` of a new scenario.
 
-It is refused as command line §5 says of a file that the invocation names; as `invalid_argument`, where `--into` names no folder, or `--kind` names a type to which §3 gives a kind, or a kind that is not written as one (document §2); as `not_converted` (§5), where the file is not of the old format; as `document_refused` (command line §5), where the document that a scenario is given with is one that the check refuses; and as `write_refused`. It is not refused for what a file of the old format holds (§1).
+A file that is converted with something left is converted: the leaf's `ok` is `true` (command line §2), and its next action is the judge of the new file.
+
+It is refused for the first of these that holds, in this order:
+
+1. as `invalid_argument`, where `--dir` names a file; where `--kind` names a type to which §3 gives a kind, a type that another `--kind` names, or a kind that is not written as one (document §2); or where `--kind` is given beside `--document`;
+2. as command line §5 says of a file that the invocation names, of `<file>` and then of the file that `--document` names;
+3. as `not_converted` (§5), where `<file>` is not JSON, or is JSON, is not of this format (§1) and is none that the invocation converts;
+4. as `document_refused`, the reason of a document that the check refuses (command line §5), where the check refuses the document that a scenario is given with, or the lock file beside it;
+5. as `not_converted`, where the scenario cannot be converted beside its document (§6);
+6. as `path_taken`;
+7. as `write_refused`.
+
+A document of the old format is refused for nothing that it holds (§1). A file of this format meets the first three of these alone: nothing more is read for it, and nothing is written.
 
 ## 3. A document, field by field
 
@@ -48,69 +60,81 @@ The new side of each row is the [document](document.md) page's. A trigger's outp
 | The old document | This format |
 |---|---|
 | `agent_spec_version: 4`, with `graph` holding `nodes` and `edges` | `"kinegraph": 1`, with `nodes` and `edges` at the top |
+| `graph.schema_version` | nothing, and without a word: it said which version of the old format the file was |
+| `name` | stays, and names the new file (§2). One that is no name as document §1 writes one stays as it is, and is left (§1) |
+| `description` | stays |
+| `output` | stays, its values written as the rows on a value below say |
 | a node's `node_id` and `type` | `id`, and `kind` with its version: every kind of the old format is version `1` |
 | a kind's own fields, which stood beside the node's | under `with` |
-| `join_rule`; `on_error: fail_graph` | `join`, with the same six words; `on_error: fail_run` |
-| a node's `label`, `description`, `when` and `timeout_seconds` | stay |
+| `join_rule`; `on_error` | `join`, with the same six words; `on_error`, where `fail_graph` becomes `fail_run` and `continue` stays. A node with more than one in-edge that states no `join_rule` gets `join: all_success`, which the old format took for it: this format has such a node name its join (document §2). A collect and a receive are apart: neither takes a join here, and a receive takes no `on_error` (document §7). One that states no `join_rule` gets no `join`, and a `join_rule` that one states, like an `on_error` that a receive states, is left as it stood (§1) |
+| a node's `label`, `description`, `when` and `timeout_seconds` | stay. A `when` that a collect or a receive states is left as it stood (§1): neither takes one here (document §7) |
 | a node's `retry`, of `maximum_attempts`, `initial_interval_seconds`, `backoff_coefficient` and `non_retryable_error_types` | `retry`, of `attempts`, `first_seconds`, `factor` and `non_retryable_error_types`. A `maximum_interval_seconds` is left as it stood (§1): a wait between attempts has no most here. |
 | an edge's `source`, `target`, `source_port`, `condition` | `from`, `to`, `port`, `when` |
 | an edge's `id` | nothing: an edge has no name here (`dropped`) |
 | `message_edges`, each of `id`, `source`, `target`, `source_port`, `condition`, `receive` and `payload` | `messages`, each of `id`, `from`, `to`, `port`, `when`, `receive` and `payload` |
-| `input_data_schema` | `input_schema`. A converted document's input is an object with the old format's three keys, `scope`, `data` and `artifacts`, so that no path into it changes |
+| `input_data_schema`, the schema of the input's `data` | `input_schema`, the schema of the whole input, which is an object with the old format's three keys, so that no path into it changes: `{"type": "object", "properties": {"scope": {"type": "object"}, "data": S, "artifacts": {"type": "array"}}, "additionalProperties": false}`, where `S` is the old schema. It requires none of the three, as the old format required none. Where the old document states no `input_data_schema`, `S` is `{"type": "object"}` |
 | a `source` node, with its `source.type` | a trigger node of the kind for that type; its `input_mapping` stays, under `with` |
-| `human_approval` | `approval@1` |
-| a node of a type to which the table below gives no kind | left as it stood (§1), or the kind that `--kind` names for its type (§2) |
-| a trigger of a type to which the table below gives no kind | left as it stood (§1) |
+| a node or a trigger of a type to which the table of kinds below gives no kind | left as it stood (§1); a node takes the kind that `--kind` names for its type (§2) |
 | a guard written in CEL, which the old format wrote as a text | left as it stood (§1) |
-| a kind named `ctx_<context>_<name>` | `<context>.<name>@1` |
+| a kind named `ctx_<context>_<name>` | `<context>.<name>@1`, where `<context>` is what stands between `ctx_` and the next `_` |
 | `tolerated_failures`, a number: a count where it is written as an integer, a fraction where it is written with a point | `{"count": n}` or `{"fraction": f}`, since a canonical form writes `1` and `1.0` alike |
+
+**A value.** The rows below speak of a value where the old format could read one: in a kind's own field, at any depth inside it; in a message edge's `payload`; in a trigger's `input_mapping`; and in the document's `output`. A guard is no such value, and has rows of its own. Every other text of the old file, a `description` among them, is the text that it is.
+
+| The old document | This format |
+|---|---|
 | a value written as `{"$path": "$.a.b"}` | the expression `{"$expr": "$.a.b"}` (document §4), which reads the same path. The path keeps its `$.`, and is written as the rows on a path below say |
-| a value written as a text that is nothing but a path. The old format took it as a read in the fields that a kind marked for it, and as the text that it is everywhere else, so the file alone does not say which | the text that it is. Where its field takes an expression, the check refuses it and gives the expression that was meant (document §4); anywhere else it is the text that it was |
+| a value written as `{"$expr": "…"}`, or a `transform`'s `expression` | an expression, its text as it stands. Converting reads no JSONata: the check holds the text to what an expression may write here, and refuses a read of a source that this format does not have (document §4) |
+| a value written as a text that is nothing but a `$.` path. The old format took it as a read in the fields that a kind marked for it, and as the text that it is in any other, and the file does not say which | the expression that reads it, as the first row writes one (§4, `text_read`). Where its field takes no expression, the check refuses the expression (document §4), and the text is its author's to write back |
 | a template, `{{ $.a.b }}` inside a text, in a field that takes a template here: an approval's `title` and `context`, an `llm`'s `prompt` and `system_prompt` | a template (document §4): the text as it stands, each slot's path written as the rows on a path below say |
-| a template in a field that takes an expression and no template here, as an emit's `payload`, a call's `arguments`, a message edge's `payload` and the document's `output` do, at any depth inside them | an expression that joins the template's texts and its reads, in their order (§4, `template_joined`). Left as it stood, it would be plain text, which the check does not refuse. |
-| a template in a field of a kind that this page gives no table: a kind named `ctx_<context>_<name>`, or one that `--kind` names | the text as it stands, each slot's path written as a path is. Whether a text is a template there is the kind's manifest's to say (manifest §2), which converting does not read |
+| a template in a field that takes an expression and no template here: such a field of a kind that the table below gives its fields, as an emit's `payload` and a call's `arguments` are; a message edge's `payload`; a trigger's `input_mapping`; and the document's `output` | an expression that joins the template's texts and its reads, in their order (§4, `template_joined`). Left as it stood, it would be plain text, which the check does not refuse. |
+| a template anywhere else: in a field of a kind that this page does not give its fields, as a kind named `ctx_<context>_<name>` and one that `--kind` names are, or in a field that takes a literal alone | the text as it stands, each slot's path written as a path is (§4, `template_kept`). In a field that takes a template it is one, and in any other it is plain text; of a kind that a project's workers carry, its manifest says which (manifest §2), and converting does not read it |
 | a predicate tree | a predicate (document §4), key for key: the old format writes the same 22 operators under `op`, with `conditions`, `condition`, `subject` and `value` as this one does. Its subject is written as the rows on a path below say. A subject that is no `$.` path, which the old format took as a text, is left as it stood (§1): here a subject is a path. |
 | in a path, a key that is not a plain name, as a node's id with a hyphen is | the same key between backticks: `$.steps.fetch-order.output` becomes `` $.steps.`fetch-order`.output `` (document §4). |
-| in a path, an index written `.0` | `[0]` |
-| the sources `$.workflow.id`, `.spec_id`, `.started_at`, `.call_depth`; `$.org_name`; `$.now` and `$.now_iso` | `run.id`, `run.revision`, `run.started_at`, `run.depth`; `space`; `now` |
+| in a path, an index written `.0` | `[0]`, which reads the item of a list, as the old engine did. Of an object that has a key `0`, the old engine read that key, and `[0]` reads the object itself (document §4): the file does not say which the value is, and converting takes the list |
+| the sources `$.workflow.id`, `.spec_id`, `.started_at`, `.call_depth`; `$.org_name`; `$.now` and `$.now_iso` | `run.id`, `run.revision`, `run.started_at`, `run.depth`; `space`; `now`. `$.input`, `$.steps` and `$.secrets` keep their names |
 
-**A node's kind and its own fields.** The new side of each row is the [kinds](kinds.md) page's and, for `llm`, the [pack](pack.md)'s.
+**A node's kind and its own fields.** The new side of each row is the [kinds](kinds.md) page's and, for `llm`, the [pack](pack.md)'s. The table speaks of each type that the documents which this page was written from hold. A node of any other type is left (§1), and its type gets a row with the first document that holds one.
 
 | The old node | This format | Its fields |
 |---|---|---|
 | `transform` | `transform@1` | `expression` becomes `value`, an expression |
 | `switch` | `switch@1` | each case's `condition` becomes `when`; `default_port` and `mode` stay |
-| `if_else` | `switch@1` (§4) | `condition` becomes the `when` of a case whose port is `true`, and `default_port` is `false`. The old node's output held `result` beside `active_ports`, and a switch's holds `active_ports` alone: a read of `result` is written as any read is, and the check refuses it, since a switch's output holds no such key |
+| `if_else` | `switch@1` (§4) | `condition` becomes the `when` of a case whose port is `true`. `default_port` is `false` where an edge leaves the old node's `false` port, and is left out where none does: a switch names no port that leads nowhere (kinds §2). An `if_else` whose `true` port no edge leaves makes a switch whose one case the check refuses for that, and its author writes the opposite guard, on a case whose port is `false`. The old node's output held `result` beside `active_ports`, and a switch's holds `active_ports` alone: a read of `result` is written as any read is, and the check refuses it, since a switch's output holds no such key |
 | `map` | `map@1` | `over`, `max_items` and `max_concurrent` stay |
-| `collect` | `collect@1` | `tolerated_failures` as §3's table says; `straggler_timeout_seconds` stays |
+| `collect` | `collect@1` | `tolerated_failures` as the first table says; `straggler_timeout_seconds` stays |
 | `wait` | `wait@1` | `duration_seconds` and `until` stay |
 | `emit` | `emit@1` | `emit` becomes `name`; `payload` and `data_schema` stay; `cardinality` becomes `cap`: 1 for `once`, and for `repeatable` its `max_firings`, or no `cap` where it states none. An old emit that states no `cardinality` is repeatable, and has no `cap` here: either takes 500 at most |
 | `receive` | `receive@1` | `receive` becomes `name`; `data_schema` stays; `cardinality` becomes `cap`, as an emit's |
-| `workflow_call` | `call@1` | `workflow` and `arguments` stay |
+| `workflow_call` | `call@1` | `workflow` and `arguments` stay. `ports` goes (`dropped`): a call states none here, and has a port for each emit of its callee that an edge leaves (kinds §5) |
 | `human_approval` | `approval@1` | `title` and `context` stay; `timeout_seconds` becomes `window_seconds` |
 | a `source` whose type is `direct` | `on_start@1` | the old trigger holds nothing of its own, and the old format refuses it an `input_mapping`: the event is the input |
 | a `source` whose type is `call` | `on_call@1` | the old trigger holds nothing of its own. An `on_call` takes no `input_mapping` (kinds §7): one that the old node holds is left as it stood (§1) |
-| a `source` whose type is `webhook` | `on_webhook@1` | `slug` stays; where the old trigger states none, the new one's is the document's `name` in lower case, which is the slug that the old format gave it. `allowed_methods` becomes `methods`, and a method that is none of the three of starts §4.1 stays among them for the check to refuse. `auth` is written as starts §4.2 writes it: `{"type": "bearer", "token": {"key": "k"}}` becomes `{"bearer": {"secret": "k"}}`, and `{"type": "hmac", "secret": {"key": "k"}, ...}` becomes `{"hmac": {"secret": "k", ...}}`, its other six fields under their old names, which are this format's, with the same values where left out. An `auth` that asks for no proof, `{"type": "none"}`, and one whose credential is written into the file as a text, are left as they stood (§1): a door here takes no request without proof, and a document names a secret and never holds one. Where the old trigger states no `auth`, the new one has none, which the check refuses. `content_type` goes where it says JSON, which is what a body is read as here; any other is left as it stood, under its old name. `input_mapping` stays. The trigger's own `description` becomes the node's where the node states none, and is dropped where it states one (`dropped`) |
+| a `source` whose type is `webhook` | `on_webhook@1` | `slug` stays; where the old trigger states none, the new one's is the document's `name` in lower case, which is the slug that the old format gave it. `allowed_methods` becomes `methods`; a method that is none of the three of starts §4.1 stays among them, and is left (§1). `auth` is written as starts §4.2 writes it: `{"type": "bearer", "token": {"key": "k"}}` becomes `{"bearer": {"secret": "k"}}`, and `{"type": "hmac", "secret": {"key": "k"}, ...}` becomes `{"hmac": {"secret": "k", ...}}`, its other six fields under their old names, which are this format's, with the same values where left out. An `auth` that asks for no proof, `{"type": "none"}`, and one whose credential is written into the file as a text, are left as they stood (§1): a door here takes no request without proof, and a document names a secret and never holds one. Where the old trigger states no `auth`, the new one has none, which the check refuses. `content_type` goes without a word where it says JSON, which is what a body is read as here; any other is left as it stood (§1), under its old name. `input_mapping` stays. The trigger's own `description` becomes the node's where the node states none, and is dropped where it states one (`dropped`) |
 | what the old format stamped on a trigger: `_id`, `created_at`, `updated_at` | | nothing, and without a word: the old format wrote them, and no author did. An `_id` that does not repeat its node's id is said (`dropped`) |
 | a `source` whose type is `phone_call` | `on_start@1` | the old trigger holds nothing of its own, and the old format refuses it an `input_mapping`: the event is the input. The old engine started the run itself when a call ended; here whoever takes the call starts the workflow by its name, with the call as the event (starts §1) |
-| a `source` of any other type | | no kind here: left as it stood (§1) |
+| a `source` of any other type | | it has no row here: left as it stood (§1) |
 | `llm` | `llm@1` ([pack](pack.md) §6) | `prompt`, `system_prompt`, `max_tokens`, `temperature` and `output_schema` stay. `model` stays: the old format's three words for a model are names that the model's service writes. Where the old node states none, the new one states `claude-sonnet-4-6`, which the old format then took. The old node holds no key for the model's service, which the old engine had of its own, and an `llm` here states `api_key`, the read of a secret (document §4). Converting writes none, since the file names no secret, and the check refuses the document until its author states it. |
-| `agent` | | no kind here: left as it stood (§1), or the kind that `--kind` names (§2). The old node starts a conversation that its owner keeps going outside the workflow, and this format's `agent` ([agent](agent.md)) is another thing, a loop that the engine runs |
-| `agent_task` | the kind that the caller names, `--kind agent_task=<kind>` (§2) | every field of its own goes under `with`, as it stands. The old engine carried the kind itself, and here a worker of the project's does (manifest §1), under a name with a namespace, which is its owner's to choose. With none named, the node is left as it stood (§1). |
-| a type named `ctx_<context>_<name>` | `<context>.<name>@1` | every field of its own goes under `with`, as it stands |
-| a type that no row above names | | no kind here: left as it stood (§1), or the kind that `--kind` names (§2) |
+| `agent` | | it has no kind here: left as it stood (§1), or the kind that `--kind` names (§2). The old node starts a conversation that its owner keeps going outside the workflow, and this format's `agent` ([agent](agent.md)) is another thing, a loop that the engine runs |
+| `agent_task` | the kind that the caller names, `--kind agent_task=<kind>` (§2) | every field of its own goes under `with`, as §2 says of `--kind`. The old engine carried the kind itself, and here a worker of the project's does (manifest §1), under a name with a namespace, which is its owner's to choose. With none named, the node is left as it stood (§1). |
+| a type named `ctx_<context>_<name>` | `<context>.<name>@1` | every field of its own goes under `with`, under its old name, its values written as the rows on a value say |
+| a type that no row above names, `http_request` and `webhook` among them, though this format has kinds of those two names ([pack](pack.md) §3, §4) | | it has no row here: left as it stood (§1), or the kind that `--kind` names (§2), as `--kind http_request=http_request@1` does |
 
-## 4. What changes in more than form
+**A field that the old file leaves out is left out,** and means what it meant. This format gives each of these the value that the old format gave it where it was left out: a node's `retry`, `timeout_seconds` and `on_error`, and its `join` where it takes one and has one in-edge or none; a switch's `mode`; a map's `max_items` and `max_concurrent`; a collect's two fields; an approval's window; an `llm`'s `max_tokens` and `temperature`; and a webhook trigger's methods. What would change by being left out is written out, as the rows above say: the `join` of a node that takes one and has more than one in-edge, a webhook trigger's `slug`, and an `llm`'s `model`.
+
+## 4. What may mean something else
 
 Each is said in the result's `changes`, by its word.
 
 | `change` | What the old file held | What the new one holds |
 |---|---|---|
 | `dropped` | a field that this format has none for and whose row says that it goes: of a document, `display_name`, `language`, `priority`, `terminations` and `outcome_policies` at its top, and what §3's rows name; of a scenario, what §6's rows name, `trajectory_hash` among them | nothing |
-| `choice_rewritten` | an `if_else` node | a `switch` with the two ports `true` and `false` (kinds §2) |
+| `choice_rewritten` | an `if_else` node | a `switch` with the port `true`, and `false` where an edge leaves it (kinds §2) |
 | `index_reads` | a path's index written `[0]`, which the old engine read as a key and so read nothing | the same text, which now reads the item |
-| `template_joined` | a template in a field that takes an expression and no template (§3) | an expression that joins the template's texts and its reads with `&`, in their order: `"Order {{ $.input.id }}"` becomes `{"$expr": "\"Order \" & $.input.id"}`. One slot alone is joined to an empty text, so that it gives text too: `"{{ $.input.id }}"` becomes `{"$expr": "\"\" & $.input.id"}`. The expression gives text, as the template did, and a read that gives nothing prints nothing in both. They differ in one thing: a read that gives null prints `null` in the joining, where a slot prints nothing (types §2.6) |
-| `unstubbed` | of a scenario: a node with no stub, under an `on_unstubbed` whose meaning this format's one rule does not keep (§6) | no stand-in: the node is answered as scenario §2 says |
+| `text_read` | a value written as a text that is nothing but a `$.` path (§3) | the expression that reads the path. It is what the old file meant wherever the old format read the text, and not where the old format took it as a text |
+| `template_joined` | a template in a field that takes an expression and no template (§3) | an expression that joins the template's texts and its reads with `&`, in their order: `"Order {{ $.input.id }}"` becomes `{"$expr": "\"Order \" & $.input.id"}`. One slot alone is joined to an empty text, so that it gives text too: `"{{ $.input.id }}"` becomes `{"$expr": "\"\" & $.input.id"}`. The expression gives text, as the template did, and a read that gives nothing prints nothing in both. They differ in how three things print: null, which a joining prints as `null` and a slot as nothing; a number of more than 15 significant digits, which a joining rounds to 15, inside a list or an object too, and a slot prints as JSON writes it; and an object, whose keys a joining prints in their own order and a slot in the canonical form's (types §2.6) |
+| `template_kept` | a template in a field of which converting does not know what it takes (§3) | the same text, which is a template where its field takes one, and plain text where it does not |
+| `answered_otherwise` | of a scenario: a node with no stub, under an `on_unstubbed` whose meaning for that node this format does not keep (§6) | what §6 says of the node. The item names the node, as `node`, and has the `line` and the `pointer` of `on_unstubbed` where the old scenario states it |
 
 What is left as it stood (§1) is no change of this table: it is named in the result's `left`. A pattern of `matches` is written as it stands, and converting does not judge it: the check builds each pattern, and refuses one that this format's dialect does not take (document §4).
 
@@ -118,13 +142,13 @@ What is left as it stood (§1) is no change of this table: it is named in the re
 
 | Reason | Code | Answers | Given where | Keys of `details` |
 |---|---|---|---|---|
-| `not_converted` | `invalid_input` | `caller` | the file is JSON and is no document of the old format, or is a scenario, given with `--document`, that is no old scenario or that cannot be converted beside its document | `path`, as the system resolves it; `why`: `not_old`, where it is neither; `input_by_mapping`, of a scenario whose trigger makes the run's input from its event by a mapping (§6), with `trigger`, the trigger's id |
+| `not_converted` | `invalid_input` | `caller` | the file that `convert` is given is text and cannot be converted: it is no JSON, it is none that the invocation converts, or it is a scenario that cannot be converted beside its document | `path`, as the system resolves it; and `why`. `not_json`, where the file is not JSON, names a key twice, or nests deeper than a file may (document §7), with `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being such a file. `not_old`, where the file is JSON, is not of this format (§1) and is none that the invocation converts: given without `--document`, it is no document of the old format, and the fix says that a scenario is converted with `--document`; given with it, it is a document of the old format. `input_by_mapping`, of a scenario whose trigger makes the run's input from its event by a mapping (§6), with `trigger`, the trigger's id |
 
 ## 6. A scenario, field by field
 
 The new side is the [scenario](scenario.md) page's.
 
-An old scenario names no document: it stood in a folder beside one. So a scenario is converted with the converted document that it rehearses, `convert <scenario> --document <file>`: the option says that the file is a scenario, and names the document. Converting reads that document, which the check must pass, to know its triggers and, of each node, whether it takes a stand-in and of which shape.
+An old scenario names no document: it stood in a folder beside one. So a scenario is converted with the converted document that it rehearses, `convert <scenario> --document <file>`: the option says that the file is a scenario, and names the document. A scenario of this format holds `scenario` (scenario §1), and any other object that is no document is taken as an old scenario. Converting reads the document, which the check must pass, to know its triggers and, of each node, whether it takes a stand-in and of which shape.
 
 | The old scenario | This format |
 |---|---|
@@ -133,19 +157,20 @@ An old scenario names no document: it stood in a folder beside one. So a scenari
 | | `document`, the path of the document given, from the folder that the new scenario is written into |
 | `input`, the run's input as the old format has it, an object of `scope`, `data` and `artifacts` | `event` (the start, below) |
 | `source`, the id of the trigger that the run starts from | `trigger`, the same id. Where the old scenario names none, the old format took the first trigger of the document, and `trigger` names that one where the document has several |
-| `virtual_start_at` | `at` |
+| `virtual_start_at` | `at`. Left out, it stays out, and the run starts at the instant that scenario §1 gives: the old rehearsal then started at an instant of its caller's choosing |
 | `node_stubs`, by node | `stand_ins`, by node |
 | an effect's stub with `output` | the answer `{"output": …}` |
 | an effect's stub with `error`, of `type` and `message` | the answer `{"error": …}`, its `type` and `message` as they stand, with `retryable` false, since the old stub failed its node in one attempt. A scenario is refused where that type is one that an attempt of its node cannot fail with (scenario §2) |
-| an effect's stub's `after` | nothing: an attempt's work takes no time on the held clock (scenario §2). Said as `dropped` where it is not zero |
+| an effect's stub's `after` | nothing: an attempt's work takes no time on the held clock (scenario §2). It goes without a word where it is zero, and is said where it is not (`dropped`) |
 | an effect's stub's `recorded_from` | nothing (`dropped`) |
 | a process's stub's `emissions`, each of `after`, `port`, `payload` | `emits`, each of `after_seconds`, `port`, `payload` |
-| an emission's `port_id` | nothing: the old format stamped it, and no one wrote it |
+| an emission's `port_id` | nothing, and without a word: the old format stamped it, and no one wrote it |
 | a process's stub's `terminal` of `status` `completed` or `failed`, with `after` and `payload` | one more entry of `emits`, the last, on the port of that name |
 | a `terminal` of `status` `hang` | no entry: a stand-in with no closing emission leaves its firing open (scenario §2) |
-| a `terminal` of `status` `crash` | one more entry of `emits`, the last, on `failed`, whose error is `closing.missing` (errors §3.1): the old engine made the kind's `failed` token for a child that ended with nothing said. |
+| a `terminal` of `status` `crash`, with `after` | one more entry of `emits`, the last, which is the entry that the table of a node with no stub writes under `fail`, for a process or for a call (below): the old engine made the kind's own `failed` token for a child that ended with nothing said |
+| a stub of a node that takes no stand-in here, as an approval node does | left as it stood (§1). An approval is answered by an arrival (scenario §3), at an instant counted from the run's start, where the old stub counted from its firing's: converting has no instant to write. The scenario's check refuses a stand-in that its node does not take (scenario §6) |
 | `deliveries`, each of `after`, `receive`, `payload` | `arrivals`, each of `after_seconds` and a `message` of `receive` and `payload` |
-| `timer_policy` | nothing. `auto` is how the held clock moves (scenario §4). `step` said how a person stepped through a rehearsal, and nothing of what the run does: `dropped` |
+| `timer_policy` | nothing. `auto` goes without a word: it is how the held clock moves (scenario §4). `step` said how a person stepped through a rehearsal, and nothing of what the run does (`dropped`) |
 | `on_unstubbed` | nothing of its own (a node with no stub, below) |
 | `expectations.run_status` | `expect.status`, the word in small letters: `completed`, `failed`, `cancelled`, `running`. `PENDING`, `TERMINATED` and `TIMED_OUT` are words with which no rehearsal stops (scenario §5): each stays as it is written and is named in the result's `left`, as a `value` (§2), and a scenario that holds it is refused (scenario §6) |
 | `expectations.firings`, each of `node`, `port`, `payload_matcher` | `expect.tokens`, each of `node`, `port`, `holds`. A matcher is a map from JSON Pointers to the values expected there, which is what `holds` is |
@@ -157,18 +182,20 @@ An old scenario names no document: it stood in a folder beside one. So a scenari
 
 **The start.** The old scenario states the run's input, and the old rehearsal took it as it stood: it gave the trigger an empty event, and applied no `input_mapping`. This format states the trigger's event, and the start's steps make the input from it (starts §2). So:
 
-- Where the trigger that the run starts from has no `input_mapping`, the event is the input (document §5), and `event` is the old `input` as it stands. That is every `on_start` that was a `direct` trigger, and every `on_call`.
+- Where the trigger that the run starts from has no `input_mapping`, the event is the input (document §5), and `event` is the old `input` as it stands. That is every `on_start` and every `on_call` that converting writes, and an `on_webhook` that states no mapping.
 - Where it has one, converting has no event to write: no event is known from which the mapping gives that input. The scenario is not converted (`not_converted`, with the cause `input_by_mapping`), and its fix says to write the scenario's `event` by hand.
 
-A node that reads the trigger's own output reads the event here, where the old rehearsal showed it an empty one. That is a difference of the old rehearsal from the old engine itself, and it is listed among the differences, not said by `convert`.
+A node that reads the trigger's own output reads the event here, where the old rehearsal showed it an empty one. In that the old rehearsal differed from the old engine itself, and `convert` says it of no scenario.
 
-**A node with no stub.** The old scenario says, by `on_unstubbed`, what its rehearsal does at a node that has none: `park` leaves the node's firing open, `fail` fails it, and `auto_complete` completes it with a made-up payload. This format has one rule, scenario §2's: such a node is answered from its kind's first example, and a call stops the rehearsal. Converting writes what keeps the old scenario's meaning, for each node of the document that takes a stand-in and has no stub:
+**A node with no stub.** The old scenario says, by `on_unstubbed`, what its rehearsal does at a node that has none: `park` leaves the node's firing open, `fail` fails it, and `auto_complete` completes it with a made-up payload. Left out, it is `park`. This format has one rule, scenario §2's: such a node is answered from its kind's first example, and a call stops the rehearsal. Converting writes what keeps the old scenario's meaning, for each node of the document that takes a stand-in and has no stub, and says of each node where it cannot (`answered_otherwise`):
 
 | `on_unstubbed` | an effect | a process | a call |
 |---|---|---|---|
-| `fail` | the answer `{"error": …}` of the type `attempt.crashed`, which every attempt then ends in, so the firing fails once its attempts are spent. The old rehearsal failed it in one attempt, with a type of its own that no kind states | one entry of `emits`, on `failed`, whose error is `closing.missing`: what the engine makes of a process whose work ended with nothing said, as the old rehearsal made the kind's own token for a child that crashed. None where the node has no `failed` port, as the old rehearsal parked it | one entry of `emits`, on `failed`, whose error is `engine.failed`, the one error of a run that states no details (errors §3.3) |
-| `park` | nothing, and it is said (`unstubbed`): the format has no stand-in that leaves an attempt unanswered | `{"emits": []}`, which leaves the firing open | nothing: the rehearsal stops there, as the old one parked |
-| `auto_complete` | nothing, and it is said (`unstubbed`): the kind's first example answers, where the old rehearsal gave an empty output | nothing, and it is said: the kind's first example is its one emission, where the old rehearsal closed on `completed` with a made-up payload | nothing, and it is said: the rehearsal stops there |
+| `fail` | the answer `{"error": …}` of the type `attempt.crashed`, with `retryable` false, so that the firing fails in one attempt, as the old rehearsal failed it. The old one gave an error type of its own, which no kind states | one entry of `emits`, on `failed`, whose error is `closing.missing`. No kind states that type, so the firing closes on `failed` with `emission.violated` (types §2.5): it fails where the old rehearsal failed it, which gave the kind's own token for a child that crashed | one entry of `emits`, on `failed`, whose error is `engine.failed`, an error of a run that states no details and that either runner writes (errors §3.3): the called run is taken to have ended as `failed` (scenario §2) |
+| `park` | nothing, and it is said: the format has no stand-in that leaves an attempt unanswered, and the kind's first example answers | `{"emits": []}`, which leaves the firing open | `{"emits": []}`, which leaves the firing open |
+| `auto_complete` | nothing, and it is said: the kind's first example answers, where the old rehearsal gave an empty output | nothing, and it is said: the kind's first example is its one emission, where the old rehearsal closed on `completed` with a payload that it made up | one entry of `emits`, on `completed`, with no payload, and it is said: the called run's output is an empty object, where the old rehearsal made one up |
+
+An approval node takes no stand-in, and the table has no column for it. With no arrival to answer it, it closes on `timed_out` when its window ends (scenario §3), where the old rehearsal left its firing open under each of the three words. It is said of each approval node that the old scenario gives no stub.
 
 **The receipts.** An old entry of `sends` says `delivered`, true or false, a `verdict`, or neither. A new entry names one receipt (foundations §2.5):
 
@@ -187,11 +214,12 @@ Each law names what holds it, as [foundations](foundations.md) §4 says a cell d
 
 | | Law | Held by |
 |---|---|---|
-| G1 | **Nothing of the old file goes unsaid.** Each field of the old file stands in the new file as a row of §3 or of §6 says, goes without a word where such a row says that it does, or is named in the result: in `changes`, where converting dropped it or changed what it means, or in `left`, where it stands as it stood | a suite of properties over generated files of the old format |
-| G2 | **The same file, the same result.** Converting reads the file that it is given, and for a scenario its document and that document's lock file, and nothing else: no clock, no network and no setting. The same files give the same new file, byte for byte, and the same result | a suite of properties |
-| G3 | **Nothing is written over.** `convert` never writes the file that it read, and writes at no path where a file stands | a test of the leaf |
+| G1 | **Nothing of the old file goes unsaid.** Each field of the old file stands in the new file as a row of §3 or of §6 says, goes without a word where such a row says that it does, or is named in the result: in `changes`, where converting dropped it or where it may mean something else in the new file, or in `left`, where it stands as it stood | a suite of properties over generated files of the old format |
+| G2 | **The same invocation, the same result.** Converting reads the file that it is given, and for a scenario its document and that document's lock file, and nothing else: no clock, no network and no setting. The same invocation over the same files at the same paths, with nothing at the new file's path, gives the same new file, byte for byte, and the same result | a suite of properties |
+| G3 | **The new file is written over nothing.** It is never the file that was read, and `convert` writes it at no path where something stands | a test of the leaf |
+| G4 | **A file of this format is converted no further.** `convert` given a document or a scenario of this format writes nothing, whatever its options, and is not refused for it | a test of the leaf |
 
-L15 of the [foundations](foundations.md) holds the rest: converting a converted document changes nothing.
+L15 of the [foundations](foundations.md) says of a document what G4 holds the leaf to: converting what was converted changes nothing.
 
 ## 8. Words
 
@@ -200,7 +228,7 @@ L15 of the [foundations](foundations.md) holds the rest: converting a converted 
 | **old format** | the format in which a workflow was written before this one, told by its `agent_spec_version` of `4` |
 | **old scenario** | a scenario written for a document of the old format |
 | **converting** | giving, for a file of the old format, the file of this format that says the same |
-| **left**, of a thing of the old file | standing in the new file as it stood, since this format has no form for it, and named in the result |
+| **left**, of a thing of the old file | standing in the new file as it stood, since this format has no form for it or this page gives it none, and named in the result |
 
 Never said, with what is said instead:
 
@@ -216,10 +244,12 @@ Never said, with what is said instead:
 
 **Why what has no form is left and not refused.** A file that is refused whole for one node tells its author of that node and nothing of the rest: each mend would show the next refusal. Left as it stood and listed, every such thing is known after one invocation, the rest of the file is converted, and the check keeps the new file from being deployed until each is written in this format. The thing stays under its old name so that the check's finding points at it, and so that nothing is made up in its place.
 
+**Why a type may have no row, though this format has a kind of its name.** A row says that a node means here what it meant in the old format, field by field, and a test holds it to that. A row that no document needs would be a promise that nothing tries. So a type that none of the known documents holds is left and listed, as a thing with no form is, and `--kind` gives it a kind where its author has one for it.
+
 **Why no CEL is translated.** This format has no CEL (document §4). A translation into JSONata would be a second evaluator's worth of rules, for guards that an author can write in a line, and it would have to be right about what each language does with a value that is missing.
 
-**Why a type with no kind here takes the kind that the caller names.** A kind that a project's workers carry has a name with a namespace, which is its owner's (manifest §1). The old format gave such a type one fixed name, and no page of this format can say what a project calls its own.
+**Why a type with no kind takes the kind that the caller names.** A kind that a project's workers carry has a name with a namespace, which is its owner's (manifest §1). The old format gave such a type one fixed name, and no page of this format can say what a project calls its own.
 
 **Why a scenario is converted beside its document.** The old format left to the document, and to its rehearsal's own rules, what a scenario of this format states: the trigger, the event, and what answers a node with no stand-in. Only the document says which nodes those are.
 
-**Why a template becomes an expression where the field takes none.** There the same characters would be plain text, and the check, which sees a text where a text may stand, would not refuse it. A change that nothing shows is the one kind that converting may not make.
+**Why a text that is nothing but a path becomes a read, and a template an expression where the field takes none.** Left as they stood, each could become plain text where the old format read it, and the check, which sees a text where a text may stand, would not refuse it. Written as an expression, a read is right wherever the old format read the text; where it did not, the check refuses an expression in a field that takes none, and the result names each one either way. A change that nothing shows is the one kind that converting may not make.
