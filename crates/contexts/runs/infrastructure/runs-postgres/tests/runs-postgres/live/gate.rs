@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, nor by an adapter that is made while a write of another's is in flight. A write whose commit nobody gave up holds nothing up.
+//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight. A write whose commit nobody gave up holds nothing up.
 
 use std::future::{Future, poll_fn};
 use std::num::NonZeroU64;
@@ -22,16 +22,21 @@ use crate::store::{placed, planted, run_of, store};
 use crate::waiting::{committed, standing, waited_on};
 use crate::walked::{Walking, at, begin, kit};
 
-/// What locks the table on which a commit waits that [`commits_wait`] makes wait.
+/// What locks the table for which [`waits`] has a commit or a statement wait.
 const HELD: &str = "LOCK TABLE @held";
 
-/// Makes each transaction that wrote a row of any of `tables` wait, as it commits, until nobody holds the table `held`, and then do `then`, in the schema of `place`.
-async fn commits_wait(place: &Place, pool: &Pool, tables: &[&str], then: &str) {
+/// Makes the table `held`, and the function of a trigger that waits until nobody holds it and then does `then`, in the schema of `place`.
+async fn waits(place: &Place, pool: &Pool, then: &str) {
     let waits = format!(
         "CREATE FUNCTION @waits() RETURNS trigger LANGUAGE plpgsql \
          AS $$ BEGIN LOCK TABLE @held IN SHARE MODE; {then} RETURN NULL; END $$"
     );
     planted(place, pool, &["CREATE TABLE @held ()", &waits]).await;
+}
+
+/// Makes each transaction that wrote a row of any of `tables` wait, as it commits, until nobody holds the table `held`, and then do `then`, in the schema of `place`.
+async fn commits_wait(place: &Place, pool: &Pool, tables: &[&str], then: &str) {
+    waits(place, pool, then).await;
     for table in tables {
         let waited = format!(
             "CREATE CONSTRAINT TRIGGER waited AFTER INSERT OR UPDATE OR DELETE ON @{table} \
@@ -41,10 +46,30 @@ async fn commits_wait(place: &Place, pool: &Pool, tables: &[&str], then: &str) {
     }
 }
 
-/// Waits until every transaction that wrote an attempt or a timer in the schema of `place` has ended.
+/// Makes the statement by which a step sets its timer wait until nobody holds the table `held`, for as long as it is held: the statement before it, which writes the step's attempts, takes the database's own limit off those after it. In the schema of `place`.
+async fn timers_wait(place: &Place, pool: &Pool) {
+    waits(place, pool, "").await;
+    let unhurried = "CREATE FUNCTION @unhurried() RETURNS trigger LANGUAGE plpgsql \
+         AS $$ BEGIN SET LOCAL statement_timeout = 0; RETURN NULL; END $$";
+    let after = |name: &str, table: &str| {
+        format!(
+            "CREATE TRIGGER {name} AFTER INSERT ON @{table} \
+             FOR EACH STATEMENT EXECUTE FUNCTION @{name}()"
+        )
+    };
+    let (attempts, timers) = (
+        after("unhurried", "runs_attempts"),
+        after("waits", "runs_timers"),
+    );
+    planted(place, pool, &[unhurried, &attempts, &timers]).await;
+}
+
+/// Waits until every live write of the store in the schema of `place` is over, by the lock that each holds until it is, taken alone.
 async fn all_over(place: &Place, pool: &Pool) {
-    let locking = placed(place, "LOCK TABLE @runs_attempts, @runs_timers");
-    said_to(pool, &[&locking]).await;
+    let class = i32::from_be_bytes(*b"kglw");
+    let schema = place.schema.name();
+    let alone = format!("SELECT pg_advisory_xact_lock({class}, hashtext('{schema}'))");
+    said_to(pool, &[&alone]).await;
 }
 
 /// Polls `call` until `until` gives, drops it there, unanswered, and returns what `until` gave.
@@ -92,18 +117,34 @@ fn a_live_write_dropped_at_its_commit_lets_no_call_through_until_it_is_over() {
     }
 }
 
-/// Has the first step of the run `a` given up at an adapter's limit while the database commits it, in the schema of `place`, where the commit then does `then`; asks that adapter for each call of the port that keeps the runs and of the one that reads starts back while the step is in flight, a start of `b` with a key among them, and for a start of `c` with none; and, once the step is over, returns the number of `a`'s record and the live runs, as the adapter reads them, with the live run as the start left it and as the step leaves it.
+/// Where the first step of a run waits until its caller has given it up, and what the database makes of it after.
+#[derive(Clone, Copy)]
+enum GivenUp {
+    /// As it commits, and it is kept.
+    Kept,
+    /// As it commits, and it is refused.
+    Refused,
+    /// At the statement that sets its timer; those after it are made, and it is kept.
+    Midway,
+}
+
+/// Has the first step of the run `a` given up at an adapter's limit of three seconds, in the schema of `place`, as `how` says; asks that adapter for each call of the port that keeps the runs and of the one that reads starts back while the step is in flight, a start of `b` with a key among them, and for a start of `c` with none; and, once the step is over, returns the number of `a`'s record and the live runs, as the adapter reads them, with the live run as the start left it and as the step leaves it.
 ///
 /// It holds that the step and each call meanwhile are unavailable, and that nothing of the two starts is kept.
-async fn given_up(place: &Place, then: &str) -> (NonZeroU64, Vec<LiveRun>, [LiveRun; 2]) {
+async fn given_up(place: &Place, how: GivenUp) -> (NonZeroU64, Vec<LiveRun>, [LiveRun; 2]) {
     let mut hurried = (*place).clone();
-    hurried.limit = Duration::from_secs(1);
+    hurried.limit = Duration::from_secs(3);
     let (pool, tables) = store(place).await;
     let (space, kit) = (shop(), kit());
     let (mut a, started) = begin(&kit.both, "a", at(0));
     tables.start(&space, &started).await.unwrap();
     let before = a.live();
-    commits_wait(place, &pool, &["runs_attempts"], then).await;
+    let refuses = "RAISE EXCEPTION 'refused';";
+    match how {
+        GivenUp::Kept => commits_wait(place, &pool, &["runs_attempts"], "").await,
+        GivenUp::Refused => commits_wait(place, &pool, &["runs_attempts"], refuses).await,
+        GivenUp::Midway => timers_wait(place, &pool).await,
+    }
     let apart = Pool::new(place).unwrap();
     let holder = standing(&apart, &[&placed(place, HELD)]).await;
     let hurried = Tables::new(Arc::new(Pool::new(&hurried).unwrap()));
@@ -147,7 +188,7 @@ fn a_live_write_given_up_at_the_limit_and_kept_is_seen_by_every_call_that_is_ser
         return;
     };
     run(async {
-        let (number, live, [_, stepped]) = given_up(&place, "").await;
+        let (number, live, [_, stepped]) = given_up(&place, GivenUp::Kept).await;
 
         assert_eq!((number, live), (numbered(2), vec![stepped]));
     });
@@ -166,9 +207,28 @@ fn a_live_write_given_up_at_the_limit_and_refused_is_seen_by_no_call_that_is_ser
         return;
     };
     run(async {
-        let (number, live, [started, _]) = given_up(&place, "RAISE EXCEPTION 'refused';").await;
+        let (number, live, [started, _]) = given_up(&place, GivenUp::Refused).await;
 
         assert_eq!((number, live), (numbered(1), vec![started]));
+    });
+}
+
+/// After a live write that was given up at the pool's limit amid its statements, which the database goes on with, no call is served until it is kept, and every one after sees it.
+///
+/// Scenario: a step is given up as [`given_up`] has it, while the statement that sets its timer waits; let go, that statement and those after it are made, the commit among them.
+///
+/// Expected behavior:
+/// - the step and each call while it is in flight are unavailable, and nothing of a start asked for then is kept, as [`given_up`] holds;
+/// - the record and the live run are as the step leaves them.
+#[test]
+fn a_live_write_given_up_amid_its_statements_and_kept_is_seen_by_every_call_that_is_served() {
+    let Some(place) = database("live_midway") else {
+        return;
+    };
+    run(async {
+        let (number, live, [_, stepped]) = given_up(&place, GivenUp::Midway).await;
+
+        assert_eq!((number, live), (numbered(2), vec![stepped]));
     });
 }
 
