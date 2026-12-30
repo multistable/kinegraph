@@ -289,14 +289,15 @@ fn each_refusal_writes_its_details() {
     );
 }
 
-/// Each reason of a store has a message and a fix of its own, each one sentence, and its fix names every `why`, and the settings of either kind of store that a `why` asks to be mended.
+/// Each reason of a store has a message and a fix of its own, each one sentence, and its fix names every `why`, the settings of either kind of store that a `why` asks to be mended, and, where the two kinds are refused for one `why` with keys of their own, the keys by which a reader tells whose acts are whose.
 ///
-/// Scenario: the message and the fix of both reasons are read.
+/// Scenario: the message and the fix of both reasons are read, and of `store_refused`'s fix the part that opens with each `why`.
 ///
 /// Expected behavior:
 /// - each opens with a capital and ends with a full stop, and holds no line feed and no full stop followed by a space;
 /// - the two messages differ, and so do the two fixes, and no fix is its message;
-/// - `store_refused`'s fix names each `why` in backticks, and `runner.kind`, which a store that the other runner has served asks to be set, with the settings that say where a store of either kind is, how its database is verified and by what password it lets the server in: `store.data`, `store.schema`, `store.url`, `store.ca` and `store.password_file`.
+/// - `store_refused`'s fix names each `why` in backticks, and `runner.kind`, which a store that the other runner has served asks to be set, with the settings that say where a store of either kind is, how its database is verified and by what password it lets the server in: `store.data`, `store.schema`, `store.url`, `store.ca` and `store.password_file`;
+/// - its part for `not_a_store`, and its part for `not_admitted` and `not_made`, name every key that a store of either kind writes beside the `why`.
 #[test]
 fn each_reason_of_a_store_has_two_sentences_of_its_own() {
     let [refused, unreachable] = both().map(|refusal| refusal.reason());
@@ -329,5 +330,18 @@ fn each_reason_of_a_store_has_two_sentences_of_its_own() {
         "store.password_file",
     ] {
         assert!(named.contains(&setting.to_owned()), "{setting}: {named:?}");
+    }
+    let parts: Vec<Vec<String>> = refused.fix().split("; ").map(quoted).collect();
+    for refused in every_why() {
+        let why = why(&refused);
+        if ["not_a_store", "not_admitted", "not_made"].contains(&why.as_str()) {
+            let part = parts.iter().find(|part| part.contains(&why)).unwrap();
+            for key in keys(&refused) {
+                assert!(
+                    key == "why" || part.contains(&key),
+                    "{why}, {key}: {part:?}"
+                );
+            }
+        }
     }
 }
