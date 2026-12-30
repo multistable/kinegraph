@@ -43,7 +43,8 @@ allow = [
 include-dev = true
 # So the list stays the list of what is in fact carried.
 unused-allowed-license = "deny"
-# ar_archive_writer, a build dependency of psm, under stacker.
+# ar_archive_writer, a build dependency of psm, under stacker; notify, which watches a
+# project's files for `dev`; and xxhash-rust, under notify.
 exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer" }, { allow = ["CC0-1.0"], crate = "notify" }, { allow = ["BSL-1.0"], crate = "xxhash-rust" }]
 
 [bans]
