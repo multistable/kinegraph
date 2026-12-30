@@ -6,9 +6,11 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use kinegraph_store::{StoreRefusal, database_refusal};
-use output::{MoveNotMade, StoreRefused, StoreUnreachable};
+use output::{MoveNotMade, StoreRefused};
 use postgres::{Fault, Unverified};
 use settings::{Encryption, Postgres};
+
+use crate::database::unreachable;
 
 /// Returns a `postgres` store on `host`, in the schema `schema`.
 fn store(host: &str, schema: &str) -> Postgres {
@@ -23,14 +25,6 @@ fn store(host: &str, schema: &str) -> Postgres {
         pool: NonZeroUsize::MIN,
         timeout: Duration::from_secs(10),
     }
-}
-
-/// Returns `store_unreachable` with `why`, and `sqlstate` where there is one.
-fn unreachable(why: &str, sqlstate: Option<&str>) -> StoreRefusal {
-    StoreRefusal::Unreachable(StoreUnreachable {
-        why: why.to_owned(),
-        sqlstate: sqlstate.map(str::to_owned),
-    })
 }
 
 /// Holds each fault of `cases`, of a store on `db.example` in the schema `flows` and a build at 2, to the refusal beside it.

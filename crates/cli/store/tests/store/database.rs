@@ -54,8 +54,8 @@ fn not_moved(said: &str) -> StoreRefusal {
     })
 }
 
-/// Returns `store_unreachable` with `why` and `sqlstate`.
-fn unreachable(why: &str, sqlstate: Option<&str>) -> StoreRefusal {
+/// Returns `store_unreachable` with `why`, and `sqlstate` where there is one.
+pub(crate) fn unreachable(why: &str, sqlstate: Option<&str>) -> StoreRefusal {
     StoreRefusal::Unreachable(StoreUnreachable {
         why: why.to_owned(),
         sqlstate: sqlstate.map(str::to_owned),
