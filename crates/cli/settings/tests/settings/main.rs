@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A server's settings against `docs/spec/settings.md` and principals §6: the layers, the strict file, what each setting takes, the listed credentials, the store, the runner, and the rules that rest on more than one setting.
+//! A server's settings against `docs/spec/settings.md` and principals §6: the layers, the strict file, what each setting takes, the listed credentials, the store, the runner, what a worker is told of it, and the rules that rest on more than one setting.
 
 #[cfg(test)]
 mod credentials;
@@ -22,5 +22,7 @@ mod store;
 #[cfg(test)]
 #[path = "../../../../formats/access/tests/access/tables.rs"]
 mod tables;
+#[cfg(test)]
+mod telling;
 #[cfg(test)]
 mod values;

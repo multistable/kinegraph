@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The workers' programs that `dev` starts to work (project §5): started, heard, and ended.
 //!
-//! Each is started as the project file gives it (project §2), in the order of its list, with no shell, in the project's folder, standard input closed, and in a group of programs of its own. It is told its server and its space as a worker is told them (worker §5), `KINEGRAPH_SERVER` the address at which `dev`'s server listens and `KINEGRAPH_SPACE` `dev`; neither `KINEGRAPH_CREDENTIAL` nor `KINEGRAPH_CREDENTIAL_FILE` reaches it, and every other variable does, as `dev` has it. A program that the system cannot start is no refusal: it is told as `worker`, with no status, and the kind of the system's error is for `dev`'s log.
+//! Each is started as the project file gives it (project §2), in the order of its list, with no shell, in the project's folder, standard input closed, and in a group of programs of its own. It is told its server and its space as a worker is told them (worker §5), `KINEGRAPH_SERVER` the address at which `dev`'s server listens and `KINEGRAPH_SPACE` `dev`, and the variables that [`Developing`](crate::Developing) holds, by which it is told the runner that `dev` serves; neither `KINEGRAPH_CREDENTIAL` nor `KINEGRAPH_CREDENTIAL_FILE` reaches it, and every other variable does, as `dev` has it. A program that the system cannot start is no refusal: it is told as `worker`, with no status, and the kind of the system's error is for `dev`'s log.
 //!
 //! Each of its two streams is read a line at a time, and only while `dev` has room for the line's event, so that a program which writes faster than `dev`'s events are taken waits on its own stream, and nothing that `dev` holds grows.
 //!
@@ -9,6 +9,7 @@
 //!
 //! A group's number is the system's to give again once the group is empty, so `dev` signals it at three moments alone, and keeps it no longer: as its program is heard as ended, while the number is held by what is left of the group or has been freed that instant; at the end of the grace, where a signal of none finds the group there; and as `dev` lets go of a program before it is through with its group. A group whose program has ended and whose two streams have closed is asked whether it is there, and is through where it is not. The grace's end is the last moment that `dev` holds a group's number: between the program's end and it, another program takes the number only where the system has given every other number of its range within the grace. A program that `dev` lets go of, by any road, an unwind among them, before it is through with its group has what is left of the group ended outright at once: its end not taken, its program holds the number; its end taken, `dev` is within the grace.
 
+use std::ffi::OsString;
 use std::future::Future;
 use std::io;
 use std::num::NonZeroU32;
@@ -107,19 +108,36 @@ pub(crate) struct NotStarted {
 /// The workers' programs that run.
 #[derive(Default)]
 pub(crate) struct Programs {
+    /// The variables that each is told beside its server and its space, by their names.
+    variables: Vec<(&'static str, OsString)>,
     /// Each that runs, or has ended and whose streams are still read.
     running: Vec<Running>,
 }
 
 impl Programs {
-    /// Starts each worker's program of `project`, in the order of its list, told `url`, the address at which `dev`'s server listens; returns those that the system could not start.
+    /// Returns the programs of a `dev` that tells each of them `variables` beside its server and its space, none of which runs.
+    pub(crate) const fn telling(variables: Vec<(&'static str, OsString)>) -> Self {
+        Self {
+            variables,
+            running: Vec::new(),
+        }
+    }
+
+    /// Starts each worker's program of `project`, in the order of its list, told `url`, the address at which `dev`'s server listens, and the variables that `dev` tells each; returns those that the system could not start.
     pub(crate) fn start(&mut self, project: &Project, url: &str) -> Vec<NotStarted> {
         let mut not_started = Vec::new();
         for (place, worker) in (1_u32..).zip(&project.workers) {
             let Some(worker_place) = NonZeroU32::new(place) else {
                 continue;
             };
-            match started(worker_place, &project.folder, &worker.command(), url) {
+            let command = worker.command();
+            match started(
+                worker_place,
+                &project.folder,
+                &command,
+                url,
+                &self.variables,
+            ) {
                 Ok(running) => self.running.push(running),
                 Err(said) => not_started.push(NotStarted {
                     worker: worker_place,
@@ -272,16 +290,18 @@ impl<R: tokio::io::AsyncRead + Unpin> PollLine for Option<Lines<R>> {
     }
 }
 
-/// Returns the program of `command`, the worker's at the place `worker`, started in `folder` in a group of its own and told `url`, with its streams read; or what the system said where it could not start it.
+/// Returns the program of `command`, the worker's at the place `worker`, started in `folder` in a group of its own and told `url` and `variables`, with its streams read; or what the system said where it could not start it.
 fn started(
     worker: NonZeroU32,
     folder: &std::path::Path,
     command: &[String],
     url: &str,
+    variables: &[(&'static str, OsString)],
 ) -> io::Result<Running> {
     let no_word = || io::Error::new(io::ErrorKind::InvalidInput, "the command holds no word");
     let mut std = program(folder, command, &[]).ok_or_else(no_word)?;
     std.process_group(0)
+        .envs(variables.iter().map(|(name, value)| (name, value)))
         .env(SERVER_VARIABLE, url)
         .env(SPACE_VARIABLE, SPACE)
         .env_remove(CREDENTIAL_VARIABLE)
