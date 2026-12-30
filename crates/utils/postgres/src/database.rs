@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where a Postgres database is, as typed values and never as the text of an address: its user, host, port and name, whether a connection to it is encrypted, the file of its password, the schema of the store, how many connections a pool holds and how long a take waits for one.
+//! Where a Postgres database is, as typed values and never as the text of an address: its user, host, port and name, whether a connection to it is encrypted, the file of its password, the schema of the store, how many connections a pool holds and how long one call may take.
 
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -27,8 +27,8 @@ pub struct Database {
     pub schema: Schema,
     /// How many connections the pool holds at most.
     pub connections: NonZeroUsize,
-    /// How long a take waits for a connection, making it among the rest, before it is refused.
-    pub wait: Duration,
+    /// How long one call to the database may take before it is given up: a take, which waits for a connection or makes one, and each call of a transaction, the time that the take took counted in the first. A move's calls alone have no limit, since a move takes as long as what the store holds asks.
+    pub limit: Duration,
 }
 
 /// Whether a connection to the database is encrypted: one of two cases, matched whole.

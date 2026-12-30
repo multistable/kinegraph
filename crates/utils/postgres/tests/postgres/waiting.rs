@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A transaction of another's that stands in the adapter's way, and that waits, in the database, until the adapter waits on it: so a test puts one act between two statements of another by the locks that they take, and never by a time.
 
-use kinegraph_postgres::{Fault, Pool, Transaction};
+use kinegraph_postgres::{NotCommitted, Pool, Transaction};
 
 use crate::place::plain;
 
@@ -42,7 +42,7 @@ pub(crate) async fn waited_on(holder: Transaction, count: usize) -> Transaction 
 }
 
 /// Sends `texts` in `holder`, each one statement, and commits it.
-pub(crate) async fn committed(holder: Transaction, texts: &[&str]) -> Result<(), Fault> {
+pub(crate) async fn committed(holder: Transaction, texts: &[&str]) -> Result<(), NotCommitted> {
     let statements: Vec<_> = texts.iter().map(|text| plain(text)).collect();
     holder.commit(&statements).await.map(|_| ())
 }
