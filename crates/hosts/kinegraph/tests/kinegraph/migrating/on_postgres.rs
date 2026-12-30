@@ -261,6 +261,53 @@ fn a_postgres_store_that_is_not_to_be_had_is_the_line_of_its_cause() {
     assert_eq!(ran, expected);
 }
 
+/// A schema that holds another program's table of the name that a store's version has is no store: its line is `not_a_store`, and the table is left as it stood (command line §5).
+///
+/// Scenario: `migrate` is run on a store in the test's schema, which holds a table `store_version` of two columns, `version`, a `bigint`, and `name`, a text, with two rows.
+///
+/// Expected behavior:
+/// - nothing on standard error, and one line, the refusal `not_a_store` with the schema, and exit 4;
+/// - the schema holds that table alone, with its two columns, each of its type, and its two rows.
+#[test]
+fn another_program_s_table_of_the_version_s_name_is_no_store_and_is_left() {
+    let Some(place) = database("another") else {
+        return;
+    };
+    let table = place.schema.table("store_version");
+    run(async {
+        let pool = Pool::new(&place).unwrap();
+        let made = format!("CREATE TABLE {table} (version bigint, name text)");
+        let filled = format!("INSERT INTO {table} VALUES (1, 'one'), (4, 'four')");
+        said_to(&pool, &[&made, &filled]).await;
+    });
+
+    let ran = migrated(&place);
+
+    let schema = place.schema.name().to_owned();
+    let columns = format!(
+        "SELECT string_agg(concat_ws(' ', table_name, column_name, data_type), ', ' ORDER BY table_name, ordinal_position) FROM information_schema.columns WHERE table_schema = '{schema}'"
+    );
+    let cause = StoreRefused::SchemaNotAStore { schema };
+    let [ran, expected] = refused(&ran, &ProgramRefusal::StoreRefused(cause), 4);
+    assert_eq!(ran, expected);
+    let rows =
+        format!("SELECT string_agg(version || ' ' || name, ', ' ORDER BY version) FROM {table}");
+    let stood: [String; 2] = run(async {
+        let pool = Pool::new(&place).unwrap();
+        [
+            row(&pool, &columns).await.get(0),
+            row(&pool, &rows).await.get(0),
+        ]
+    });
+    assert_eq!(
+        stood,
+        [
+            "store_version version bigint, store_version name text",
+            "1 one, 4 four",
+        ]
+    );
+}
+
 /// A server takes no store in Postgres: `serve` and `dev` refuse the setting of its kind, and reach nothing, where `migrate` takes it.
 ///
 /// Scenario: `serve`, and `dev` of a folder of the test's, are run with the variables of a `postgres` store in the test's schema, which holds nothing.

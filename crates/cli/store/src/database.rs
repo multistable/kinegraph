@@ -80,7 +80,7 @@ fn database(store: &settings::Postgres, schema: Schema) -> Database {
 /// Returns the refusal of the `postgres` store `store`, of a build at `server_version`, for what Postgres met there (command line §5). The host, the schema and the path of the file of certificates are cut as texts that the caller gave (command line §10), and nothing that the database said beside its code is held where its row gives it no key.
 ///
 /// - A database that is reached, and whose connection is not verified, is `not_verified`, with its host: it offers no encryption, its certificate or its name is not verified, or the TLS of the connection is refused for another cause.
-/// - A schema that holds tables and no store's version, or for that version what no move writes, is `not_a_store`, with the schema.
+/// - A schema that holds tables, such as another program's table of the version's name, and no store's version, or for that version what no move writes, is `not_a_store`, with the schema.
 /// - A database that refuses the connection, or the use of the schema and its tables, is `not_admitted`, with its code: a user or a password that it refuses, a database that it does not have or that takes no connections, a privilege that the user lacks.
 /// - A lock that is not to be had, or a deadlock that the database ended, is `in_use`, with its code.
 /// - A schema, or the table of the version in it, that the database refuses to make is `not_made`, with the schema.
