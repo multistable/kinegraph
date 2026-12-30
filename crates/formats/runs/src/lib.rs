@@ -172,9 +172,9 @@ impl ServerRunner {
 /// Whose a store is, as a server whose runner is the one that it names finds it: its own runner's, or another's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Whose {
-    /// The store is the server's own runner's: its runner is written there, by this server or by one before it.
+    /// The store is the server's own runner's: its runner is written there, by this server or by one before it; or none is written there and the store keeps a run, which was the local runner's, and the server's is the local runner.
     This,
-    /// The store is another runner's: the other runner is written there, or a word that this build does not know, which is another runner's too.
+    /// The store is another runner's: the other runner is written there, or a word that this build does not know, which is another runner's too; or none is written there and the store keeps a run, which was the local runner's, and the server's is not.
     Other,
 }
 
