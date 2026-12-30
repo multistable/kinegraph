@@ -87,6 +87,7 @@ fn a_refusal_of_the_leaf_s_own_is_followed_by_its_description_and_the_program_s(
     let path = "p".repeat(200);
     let refusal = ProgramRefusal::StoreUnreachable(StoreUnreachable {
         why: "disk I/O error".to_owned(),
+        sqlstate: None,
     });
 
     let line = refusal_line(

@@ -10,7 +10,7 @@ use cli_runtime::NotText;
 use output::{FileRefused, FileUnreadable, NoFile};
 use toml::Value;
 
-use crate::table::SETTINGS;
+use crate::table::{SETTINGS, Setting};
 use crate::{Layer, SettingRefusal};
 
 /// Why the file that `--config` names is not read (command line §5): the details of the line's reason, so that the page's words of `why` stand once.
@@ -46,7 +46,7 @@ impl Written {
     }
 }
 
-/// Returns what the file `named` writes for each setting, its path read from the folder that `folder` gives where it is relative, and only then, with a refusal in `refusals` for each key that names no setting.
+/// Returns what the file `named` writes for each setting that `reads` says is read, its path read from the folder that `folder` gives where it is relative, and only then, with a refusal in `refusals` for each key that names no such setting.
 ///
 /// # Errors
 ///
@@ -54,6 +54,7 @@ impl Written {
 pub(crate) fn written(
     named: &Path,
     folder: &dyn Fn() -> Option<PathBuf>,
+    reads: fn(&Setting) -> bool,
     refusals: &mut Vec<SettingRefusal>,
 ) -> Result<Written, Unread> {
     let Some(path) = cli_runtime::resolved(named, folder) else {
@@ -62,14 +63,15 @@ pub(crate) fn written(
     };
     let table = cli_runtime::file_toml(&path)?;
     let mut written = Written::default();
-    walk(table, "", &mut written, refusals);
+    walk(table, "", reads, &mut written, refusals);
     Ok(written)
 }
 
-/// Puts the value of each key of `table` that names a setting, its tables' keys before it in `within`, into `written`, walks each table that holds settings, and refuses each other key, named as the file writes it.
+/// Puts the value of each key of `table` that names a setting that `reads` says is read, its tables' keys before it in `within`, into `written`, walks each table that holds settings, and refuses each other key, named as the file writes it.
 fn walk(
     table: toml::Table,
     within: &str,
+    reads: fn(&Setting) -> bool,
     written: &mut Written,
     refusals: &mut Vec<SettingRefusal>,
 ) {
@@ -79,14 +81,14 @@ fn walk(
         } else {
             format!("{within}.{key}")
         };
-        let change = match Key::named(&name, &key) {
+        let change = match Key::named(&name, &key, reads) {
             Key::Setting(setting) => {
                 written.0.insert(setting, value);
                 continue;
             }
             Key::Table => match value {
                 Value::Table(inner) => {
-                    walk(inner, &name, written, refusals);
+                    walk(inner, &name, reads, written, refusals);
                     continue;
                 }
                 Value::String(_)
@@ -138,7 +140,7 @@ pub(crate) fn as_written(within: &str, key: &str) -> String {
     }
 }
 
-/// What a key of the file names.
+/// What a key of the file names, of the settings that are read.
 enum Key {
     /// A setting, by its name.
     Setting(&'static str),
@@ -146,25 +148,27 @@ enum Key {
     Table,
     /// A setting or a table of settings, written as one quoted key with a dot.
     Quoted,
-    /// Nothing that this server reads.
+    /// Nothing that is read.
     Other,
 }
 
 impl Key {
-    /// Returns what the key `key` names, whose name is `name` with its tables' keys before it. A key that holds a dot, which only quotes can write, is one key, and names no setting.
-    fn named(name: &str, key: &str) -> Self {
+    /// Returns what the key `key` names, whose name is `name` with its tables' keys before it, of the settings that `reads` says are read. A key that holds a dot, which only quotes can write, is one key, and names no setting.
+    fn named(name: &str, key: &str, reads: fn(&Setting) -> bool) -> Self {
         let holds =
             |setting: &str| (setting.strip_prefix(name)).is_some_and(|rest| rest.starts_with('.'));
-        let names = SETTINGS.iter().find(|setting| setting.name == name);
+        let read = || SETTINGS.iter().filter(|setting| reads(setting));
+        let names = read().find(|setting| setting.name == name);
+        let is_table = read().any(|setting| holds(setting.name));
         if key.contains('.') {
-            if names.is_some() || SETTINGS.iter().any(|setting| holds(setting.name)) {
+            if names.is_some() || is_table {
                 Self::Quoted
             } else {
                 Self::Other
             }
         } else if let Some(setting) = names {
             Self::Setting(setting.name)
-        } else if SETTINGS.iter().any(|setting| holds(setting.name)) {
+        } else if is_table {
             Self::Table
         } else {
             Self::Other

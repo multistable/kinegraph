@@ -2,6 +2,7 @@
 //! The built program, run as its caller runs it.
 
 extern crate deployments as kinegraph_deployments;
+extern crate postgres as kinegraph_postgres;
 extern crate sdk as kinegraph_sdk;
 
 #[cfg(test)]
@@ -65,6 +66,13 @@ mod migrating;
 #[cfg(test)]
 #[path = "authoring/ordered.rs"]
 mod ordered;
+#[cfg(test)]
+#[path = "../../../../utils/postgres/tests/postgres/place.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the program's tests drive no two movers at once, and read no process of the database's"
+)]
+mod place;
 #[cfg(test)]
 #[path = "authoring/ran.rs"]
 mod ran;

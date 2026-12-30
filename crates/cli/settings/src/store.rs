@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where the server keeps its store, as `store.kind` and `store.data` say (settings §2), and what a start refuses of them (settings §4): a server in production whose store is not said or is in memory (2), a `sqlite` store with no file and a file given for a store of another kind (3), and a store's file that the server cannot read, but for one that is missing (8). Each refusal names the given setting that makes its rule apply.
+//! Where the store is kept, as the settings of `store` say (settings §2), and what a leaf that reads them refuses of them (settings §4): a server in production whose store is not said or is in memory (2), a `sqlite` store with no file, and a setting given for a store of another kind (3), and a store's file that the server cannot read, but for one that is missing (8). Each refusal names the given setting that makes its rule apply.
 //!
-//! The third kind that the page names, `postgres`, is not kept yet: `store.kind` refuses it as a value that it does not take, and the file refuses each of its settings as a key that names no setting.
+//! A server keeps its store in memory or in a SQLite file, a [`Store`]: its `store.kind` refuses `postgres`, the third kind that the page names, as a value that it does not take, and its file refuses each setting of that kind as a key that names no setting. `migrate` takes a store of each of the three, an [`AnyStore`], and reads the settings of a `postgres` store too, which [`crate::postgres`] judges.
 
 use std::path::{Path, PathBuf};
 
 use reach::{Probed, probed};
 
 use crate::layer::Read;
+use crate::postgres::{self, Postgres};
+use crate::read::{Reading, Refused};
 use crate::readable::no_folder;
-use crate::table::{MODE, STORE_DATA, STORE_KIND};
+use crate::table::{MODE, POSTGRES, STORE_DATA, STORE_KIND, Setting};
 use crate::takes::Takes;
 use crate::{Layer, Mode, SettingRefusal};
 
@@ -25,13 +27,32 @@ pub enum Store {
     },
 }
 
-/// What `store.kind` says.
+/// Where `migrate` finds the store that it moves: in a store of any kind that `store.kind` names (settings §2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AnyStore {
+    /// A store of a kind in which a server keeps one.
+    Served(Store),
+    /// In a Postgres database.
+    Postgres(Postgres),
+}
+
+/// What `store.kind` says to a server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     /// `memory`.
     Memory,
     /// `sqlite`.
     Sqlite,
+}
+
+impl Kind {
+    /// Returns the kind's word.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Memory => "memory",
+            Self::Sqlite => "sqlite",
+        }
+    }
 }
 
 impl Takes for Kind {
@@ -46,24 +67,142 @@ impl Takes for Kind {
     }
 }
 
-/// The settings that the store rests on, each where it was read with no refusal. Production's own value of `store.kind` and of `store.data` is none.
-pub(crate) struct Stated<'s> {
-    /// `mode`.
-    pub(crate) mode: Option<&'s Read<Mode>>,
-    /// `store.kind`.
-    pub(crate) kind: Option<&'s Read<Option<Kind>>>,
-    /// `store.data`.
-    pub(crate) data: Option<&'s Read<Option<PathBuf>>>,
+/// What `store.kind` says to a leaf that takes a store of every kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AnyKind {
+    /// A kind in which a server keeps its store.
+    Served(Kind),
+    /// `postgres`.
+    Postgres,
 }
 
-/// Returns the store that `stated` says, its file's path read from the folder that `folder` gives where it is relative, and only then; or none, where a setting that it rests on was refused, or it breaks a rule, each such refusal put in `refusals`.
-pub(crate) fn store(
-    stated: &Stated<'_>,
+impl Takes for AnyKind {
+    const TAKES: &'static str = "`memory`, `sqlite` or `postgres`";
+
+    fn text(text: &str) -> Option<Self> {
+        match text {
+            "postgres" => Some(Self::Postgres),
+            _ => Kind::text(text).map(Self::Served),
+        }
+    }
+}
+
+/// A store as one reading of the settings ends in it: which settings the reading takes, and what it refuses of them. A server's reading ends in a [`Store`], and `migrate`'s in an [`AnyStore`].
+pub(crate) trait Stored: Sized {
+    /// The settings that the store rests on, each as it was read, or refused.
+    type Told;
+
+    /// Returns whether the reading takes `setting`. The file refuses the key of one that it does not take, as a key that names no setting.
+    fn reads(setting: &Setting) -> bool;
+
+    /// Returns the settings that the store rests on, each from the last layer that gives it, or from its default. `data` is the default of `store.data`, beside which `store.kind`'s is `sqlite`; in production, where it is none, neither has one.
+    fn told(reading: &mut Reading<'_, '_>, data: Option<PathBuf>) -> Self::Told;
+
+    /// Returns the store that `told` says in `mode`, a file's path read from the folder that `folder` gives where it is relative, and only then; or none, where a setting that it rests on was refused, or it breaks a rule, each such refusal put in `refusals`.
+    fn stored(
+        told: &Self::Told,
+        mode: Option<&Read<Mode>>,
+        folder: &dyn Fn() -> Option<PathBuf>,
+        refusals: &mut Vec<SettingRefusal>,
+    ) -> Option<Self>;
+}
+
+/// `store.kind`, as `K` takes it, and `store.data`, each where it was read, or refused. Production's own value of each is none.
+pub(crate) struct Told<K> {
+    /// `store.kind`.
+    kind: Result<Read<Option<K>>, Refused>,
+    /// `store.data`.
+    data: Result<Read<Option<PathBuf>>, Refused>,
+}
+
+impl<K: Takes> Told<K> {
+    /// Returns the two as `reading` reads them, `sqlite` and `data` their defaults, or neither with one where `data` is none.
+    fn read(reading: &mut Reading<'_, '_>, sqlite: K, data: Option<PathBuf>) -> Self {
+        Self {
+            kind: reading.given_or(&STORE_KIND, data.is_some().then_some(sqlite)),
+            data: reading.given_or(&STORE_DATA, data),
+        }
+    }
+}
+
+impl Stored for Store {
+    type Told = Told<Kind>;
+
+    fn reads(setting: &Setting) -> bool {
+        !POSTGRES.contains(&setting)
+    }
+
+    fn told(reading: &mut Reading<'_, '_>, data: Option<PathBuf>) -> Self::Told {
+        Told::read(reading, Kind::Sqlite, data)
+    }
+
+    fn stored(
+        told: &Self::Told,
+        mode: Option<&Read<Mode>>,
+        folder: &dyn Fn() -> Option<PathBuf>,
+        refusals: &mut Vec<SettingRefusal>,
+    ) -> Option<Self> {
+        let kind = told.kind.as_ref().ok()?;
+        store(kind, told.data.as_ref().ok(), mode, folder, refusals)
+    }
+}
+
+impl Stored for AnyStore {
+    type Told = (Told<AnyKind>, postgres::Told);
+
+    fn reads(_: &Setting) -> bool {
+        true
+    }
+
+    fn told(reading: &mut Reading<'_, '_>, data: Option<PathBuf>) -> Self::Told {
+        let kept = Told::read(reading, AnyKind::Served(Kind::Sqlite), data);
+        (kept, reading.postgres())
+    }
+
+    fn stored(
+        (kept, told): &Self::Told,
+        mode: Option<&Read<Mode>>,
+        folder: &dyn Fn() -> Option<PathBuf>,
+        refusals: &mut Vec<SettingRefusal>,
+    ) -> Option<Self> {
+        let Read { value: kind, layer } = *kept.kind.as_ref().ok()?;
+        let data = kept.data.as_ref().ok();
+        let before = refusals.len();
+        let served = |value, refusals: &mut Vec<SettingRefusal>| {
+            store(&Read { value, layer }, data, mode, folder, refusals).map(Self::Served)
+        };
+        let stored = match kind {
+            None => served(None, refusals),
+            Some(AnyKind::Served(kind)) => {
+                let stored = served(Some(kind), refusals);
+                for (setting, layer) in told.given() {
+                    let (name, kept) = (setting.name, kind.name());
+                    let change = format!(
+                        "Remove `{name}`, or set `store.kind` to `postgres`: `{name}` is of a `postgres` store, and this one is in `{kept}`."
+                    );
+                    refusals.push(SettingRefusal::new(name, layer, change));
+                }
+                stored
+            }
+            Some(AnyKind::Postgres) => {
+                no_file(data, "postgres", refusals);
+                let mode = mode.map(|mode| mode.value);
+                postgres::postgres(told, layer, mode, folder, refusals).map(Self::Postgres)
+            }
+        };
+        stored.filter(|_| refusals.len() == before)
+    }
+}
+
+/// Returns the store that `kind` and `data`, `store.data` where it was read, say in `mode`, its file's path read from the folder that `folder` gives where it is relative, and only then; or none, where `store.data` was refused and the store rests on it, or a rule is broken, each such refusal put in `refusals`.
+fn store(
+    kind: &Read<Option<Kind>>,
+    data: Option<&Read<Option<PathBuf>>>,
+    mode: Option<&Read<Mode>>,
     folder: &dyn Fn() -> Option<PathBuf>,
     refusals: &mut Vec<SettingRefusal>,
 ) -> Option<Store> {
-    let kind = stated.kind?;
-    let production = (stated.mode).filter(|mode| mode.value == Mode::Production);
+    let production = mode.filter(|mode| mode.value == Mode::Production);
     match kind.value {
         None => {
             if let Some(mode) = production {
@@ -86,20 +225,11 @@ pub(crate) fn store(
                     change.to_owned(),
                 ));
             }
-            if let Some(data) = stated.data
-                && is_given(data.layer)
-            {
-                let change = "Remove `store.data`, or keep the store in `sqlite`: `store.data` is the file of a `sqlite` store, and this one is in `memory`.";
-                refusals.push(SettingRefusal::new(
-                    STORE_DATA.name,
-                    data.layer,
-                    change.to_owned(),
-                ));
-            }
+            no_file(data, Kind::Memory.name(), refusals);
             (refusals.len() == before).then_some(Store::Memory)
         }
         Some(Kind::Sqlite) => {
-            let data = stated.data?;
+            let data = data?;
             let Some(path) = &data.value else {
                 let change = "Give `store.data`, the file of a `sqlite` store: in production it has no default.";
                 refusals.push(SettingRefusal::new(
@@ -109,9 +239,21 @@ pub(crate) fn store(
                 ));
                 return None;
             };
-            let data = readable(path, data.layer, folder, refusals)?;
+            let data = readable_or_missing(path, data.layer, folder, refusals)?;
             Some(Store::Sqlite { data })
         }
+    }
+}
+
+/// Puts the refusal of `data`, `store.data` where it was read, in `refusals` where a layer gives it, the store being in `kept`, a kind that has no file.
+fn no_file(data: Option<&Read<Option<PathBuf>>>, kept: &str, refusals: &mut Vec<SettingRefusal>) {
+    if let Some(data) = data
+        && is_given(data.layer)
+    {
+        let change = format!(
+            "Remove `store.data`, or keep the store in `sqlite`: `store.data` is the file of a `sqlite` store, and this one is in `{kept}`."
+        );
+        refusals.push(SettingRefusal::new(STORE_DATA.name, data.layer, change));
     }
 }
 
@@ -124,7 +266,7 @@ pub(crate) const fn is_given(layer: Layer) -> bool {
 }
 
 /// Returns the file that `path`, given by `layer`, names, read from the folder that `folder` gives where it is relative, where it names a file that the server can read or that is missing, which whatever makes the store makes; or none, with its refusal put in `refusals`. Neither refusal repeats the path: the setting and its layer say where it is.
-fn readable(
+fn readable_or_missing(
     path: &Path,
     layer: Layer,
     folder: &dyn Fn() -> Option<PathBuf>,

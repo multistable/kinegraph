@@ -228,7 +228,7 @@ impl LeafResult for Tested {
 pub struct Migrated {
     /// The version that the store was left at.
     pub left: u32,
-    /// The version that the store was found at: none where no file was there and no move had been made of it, since the store was made here.
+    /// The version that the store was found at: none where no store was there and no move had been made of it, since the store was made here.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub found: Option<u32>,
 }
