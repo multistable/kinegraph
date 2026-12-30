@@ -310,7 +310,7 @@ fn a_commit_past_the_limit_of_which_a_statement_was_not_sent_is_never_made() {
 ///
 /// Expected behavior:
 /// - the process ended;
-/// - the commit is `Unsettled`, and `Unreachable` with no code, since the driver keeps to itself what the database said between two calls.
+/// - the commit is `Unsettled`, and `Unreachable` with no code: what the database said between two calls goes to the connection's task, which the crate does not read, and the commit finds the connection closed.
 #[test]
 fn a_commit_alone_on_a_connection_that_the_database_ended_is_not_settled() {
     let Some(tests) = database("commitalone") else {

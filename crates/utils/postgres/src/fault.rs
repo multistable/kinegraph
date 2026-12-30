@@ -56,7 +56,7 @@ const NOT_A_REFUSED_MOVE: [&str; 3] = ["25006", "25P03", "42501"];
 pub enum Fault {
     /// The database cannot be reached, or the connection to it was lost: no answer, a refused or broken connection, or a session that the database ended. What the database answers as a connection is made is so by its code alone, one of class `08` but `08004`, `57P01` or `57P02`.
     Unreachable {
-        /// The database's code, where it gave one, as it ended the session in answer to a call, or as the connection was made. None where the system or the driver said what failed, as of a session that ended between two calls, which the driver finds closed and says no more of.
+        /// The database's code, where it gave one, as it ended the session in answer to a call, or as the connection was made. None where the system or the driver said what failed, and none of a session that ended between two calls: what the database said then goes to the connection's task, which this crate does not read, and a call finds the connection closed.
         sqlstate: Option<String>,
         /// What was said: where the driver met the system's failure, the system's words, such as that a connection was refused; where the database ended the session, the database's; otherwise the driver's own.
         said: String,
