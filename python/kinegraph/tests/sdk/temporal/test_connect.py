@@ -2,13 +2,15 @@
 """The tests of how a worker for the Temporal runner reaches Temporal: its tries and its waits.
 
 Temporal's client is stood in for, so that no test connects to anything, and so is the wait between
-two tries, which is recorded and ends at once. What a signal does to a worker that has not reached
-Temporal, `test_temporal.py` holds.
+two tries, which is recorded and ends at once. Where a try meets its limit, the event loop's clock
+is stood in for in place of that wait, so that neither the limit nor the wait takes any time. What a
+signal does to a worker that has not reached Temporal, `test_temporal.py` holds.
 """
 
 import asyncio
 import logging
-from collections.abc import Callable
+import selectors
+from collections.abc import Callable, Coroutine
 from datetime import timedelta
 from pathlib import Path
 
@@ -77,17 +79,53 @@ class Tried:
 
     def reached(self, *, ca: Path | None = None, key: Path | None = None) -> object:
         """Returns what a worker that is never stopped reaches, told the files given."""
-        tls = ca is not None or key is not None
-        told = Told("t.example:7233", "prod", tls=tls, ca=ca, api_key_file=key, queues=("shop",))
+        return asyncio.run(until(asyncio.Event(), ca=ca, key=key))
 
-        async def never_stopped() -> object:
-            stopping = asyncio.create_task(asyncio.Event().wait())
-            try:
-                return await reached(told, stopping)
-            finally:
-                stopping.cancel()
 
-        return asyncio.run(never_stopped())
+async def until(
+    stopped: asyncio.Event, *, ca: Path | None = None, key: Path | None = None
+) -> object:
+    """Returns what a worker that is stopped once `stopped` is set reaches, told the files given."""
+    tls = ca is not None or key is not None
+    told = Told("t.example:7233", "prod", tls=tls, ca=ca, api_key_file=key, queues=("shop",))
+    stopping = asyncio.create_task(stopped.wait())
+    try:
+        return await reached(told, stopping)
+    finally:
+        stopping.cancel()
+
+
+class Still(selectors.DefaultSelector):
+    """What an event loop waits with, and its clock, which stands still while the loop has work.
+
+    Where the loop has none, the clock moves at once to the end of the loop's next wait, so that no
+    wait takes any time. Where the loop has no wait that ends either, it waits for good.
+    """
+
+    def __init__(self) -> None:
+        """Makes the clock, which stands at 0 seconds."""
+        super().__init__()
+        self.now = 0.0
+
+    def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
+        """Moves the clock by the time that the loop would wait, and waits for none of it."""
+        if timeout is None:
+            return super().select()
+        self.now += timeout
+        return super().select(0)
+
+    def ran(
+        self, monkeypatch: pytest.MonkeyPatch, work: Coroutine[object, object, object]
+    ) -> object:
+        """Returns what the work gives, done in an event loop of this clock."""
+
+        def made() -> asyncio.AbstractEventLoop:
+            loop = asyncio.SelectorEventLoop(self)
+            monkeypatch.setattr(loop, "time", lambda: self.now)
+            return loop
+
+        with asyncio.Runner(loop_factory=made) as runner:
+            return runner.run(work)
 
 
 def test_each_wait_between_tries_doubles_from_one_second_up_to_a_minute() -> None:
@@ -264,6 +302,90 @@ def test_a_stop_cancels_the_try_in_hand(monkeypatch: pytest.MonkeyPatch) -> None
         return client, list(ended)
 
     assert asyncio.run(stopped()) == (None, ["cancelled"])
+
+
+def test_a_try_that_is_not_answered_is_given_up_at_the_limit(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A try that Temporal's library does not answer is given up at the limit of a try.
+
+    Scenario: Temporal's library does not answer the first try, and connects at the second. The
+    event loop's clock stands still, and moves to the next wait's end wherever nothing else is to
+    be done.
+
+    Expected behavior:
+    - the connecting of the first try ends cancelled 10 seconds after its start, and not sooner or
+      later;
+    - the second try starts a second after that, and the worker is given its client;
+    - the worker says at warning, in the fixed words of a connection that was not made, that it
+      tries again in 1 second, and says nothing of the second try.
+    """
+    still = Still()
+    client = object()
+    happened: list[tuple[str, float]] = []
+
+    async def connected(_address: str, **_given: object) -> object:
+        happened.append(("tried", still.now))
+        if len(happened) > 1:
+            return client
+        try:
+            return await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            happened.append(("cancelled", still.now))
+            raise
+
+    monkeypatch.setattr(temporalio.client.Client, "connect", connected)
+
+    met = still.ran(monkeypatch, until(asyncio.Event()))
+
+    assert happened == [("tried", 0), ("cancelled", 10), ("tried", 11)]
+    assert met is client
+    assert [(each.levelno, each.getMessage(), each.exc_info) for each in caplog.records] == [
+        (
+            logging.WARNING,
+            "Temporal is not reached: no connection was made; it is tried again in 1 s",
+            None,
+        )
+    ]
+
+
+def test_a_stop_as_a_try_is_given_up_ends_it_as_a_stop(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A stop that comes while a try is being given up ends it as a stop, not as one to try again.
+
+    Scenario: Temporal's library does not answer the first try, and connects at any other; the
+    connecting of the first takes a second to end once it is cancelled at the limit, and the worker
+    is stopped within that second. The event loop's clock stands still, and moves to the next
+    wait's end wherever nothing else is to be done.
+
+    Expected behavior:
+    - no client is reached, after one try, whose connecting is cancelled again before its second is
+      over;
+    - the worker says nothing of the try.
+    """
+    stopped = asyncio.Event()
+    happened: list[str] = []
+
+    async def connected(_address: str, **_given: object) -> object:
+        happened.append("tried")
+        if len(happened) > 1:
+            return object()
+        try:
+            return await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            happened.append("cancelled")
+            stopped.set()
+            await asyncio.sleep(1)
+            happened.append("ended by itself")
+            raise
+
+    monkeypatch.setattr(temporalio.client.Client, "connect", connected)
+
+    met = Still().ran(monkeypatch, until(stopped))
+
+    assert (met, happened) == (None, ["tried", "cancelled"])
+    assert caplog.records == []
 
 
 def test_an_error_that_is_no_failure_to_connect_is_raised(
