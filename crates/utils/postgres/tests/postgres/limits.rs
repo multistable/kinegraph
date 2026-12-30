@@ -280,11 +280,11 @@ fn a_call_that_is_given_up_lets_go_of_what_it_locked() {
 
 /// A `ROLLBACK` that is not answered is given up within the limit of its call, whose answer is the refusal that it followed; and its connection goes back to no caller.
 ///
-/// Scenario: a pool of one connection, whose limit is two seconds, reaches the database through a relay that passes no `ROLLBACK` on; its connection's process is read, and a write on it sends a statement that divides by zero, bounded by three seconds of the test's own; then the connection's process is read again.
+/// Scenario: a pool of one connection, whose limit is two seconds, reaches the database through a relay that passes no `ROLLBACK` on; its connection's process is read, and a write on it sends a statement that divides by zero, bounded by three seconds of the test's own; then a connection is taken again and its process read.
 ///
 /// Expected behavior:
 /// - the call ends within the test's bound, with `22012`;
-/// - the two processes are two.
+/// - the connection taken next answers, and is served by another process.
 #[test]
 fn a_rollback_that_is_not_answered_is_given_up_with_its_call() {
     let Some(mut tests) = database("norollback") else {
@@ -304,7 +304,7 @@ fn a_rollback_that_is_not_answered_is_given_up_with_its_call() {
         let (held, before) = served(&pool).await;
         let bound = Instant::now() + Duration::from_secs(3);
         let refused = timeout_at(bound, held.write().send(&[plain("SELECT 1 / 0")])).await;
-        let (_, after) = served(&pool).await;
+        let (_, after) = process(pool.take().await.unwrap()).await;
         (refused.map(|sent| sent.map(drop)), after == before)
     });
     drop(kept);

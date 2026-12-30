@@ -259,10 +259,10 @@ fn a_commit_past_the_limit_is_not_settled_and_may_be_made_after() {
 
 /// A commit past its limit of which a statement was not sent is never made: nothing after that statement was sent, `COMMIT` among it.
 ///
-/// Scenario: a pool whose limit is short reaches the database through a relay that keeps back every answer from when a transaction is begun; a write commits a statement, and then a text that holds a NUL, which the driver cannot send.
+/// Scenario: a pool whose limit is short reaches the database through a relay that keeps back every answer from when a transaction is begun; a write commits a statement, and then a text that holds a NUL, which the driver cannot send, bounded by three seconds of the test's own.
 ///
 /// Expected behavior:
-/// - the commit is `Never`, and `Waited`.
+/// - the commit ends within the test's bound, `Never`, and `Waited`.
 #[test]
 fn a_commit_past_the_limit_of_which_a_statement_was_not_sent_is_never_made() {
     let Some(mut tests) = database("halfsent") else {
@@ -285,11 +285,13 @@ fn a_commit_past_the_limit_of_which_a_statement_was_not_sent_is_never_made() {
     let answer = run(async {
         let writing = taken(&Pool::new(&place).unwrap()).await.write();
         let asked = [plain("SELECT 1"), plain("SELECT 'a\0b'")];
-        writing.commit(&asked).await.map(drop)
+        let bound = Duration::from_secs(3);
+        let answer = tokio::time::timeout(bound, writing.commit(&asked)).await;
+        answer.map(|answer| answer.map(drop))
     });
     drop(kept);
 
-    assert_eq!(answer, Err(NotCommitted::Never(Fault::Waited)));
+    assert_eq!(answer, Ok(Err(NotCommitted::Never(Fault::Waited))));
 }
 
 /// A `COMMIT` that is a call's only statement is not settled where the database has ended the session before it: whether it went out, the driver does not say.
