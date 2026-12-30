@@ -296,7 +296,7 @@ fn each_refusal_writes_its_details() {
 /// Expected behavior:
 /// - each opens with a capital and ends with a full stop, and holds no line feed and no full stop followed by a space;
 /// - the two messages differ, and so do the two fixes, and no fix is its message;
-/// - `store_refused`'s fix names each `why` in backticks, and `runner.kind`, which a store that the other runner has served asks to be set, with the settings that say where a store of either kind is and how its database is verified: `store.data`, `store.schema`, `store.url` and `store.ca`.
+/// - `store_refused`'s fix names each `why` in backticks, and `runner.kind`, which a store that the other runner has served asks to be set, with the settings that say where a store of either kind is, how its database is verified and by what password it lets the server in: `store.data`, `store.schema`, `store.url`, `store.ca` and `store.password_file`.
 #[test]
 fn each_reason_of_a_store_has_two_sentences_of_its_own() {
     let [refused, unreachable] = both().map(|refusal| refusal.reason());
@@ -326,6 +326,7 @@ fn each_reason_of_a_store_has_two_sentences_of_its_own() {
         "store.schema",
         "store.url",
         "store.ca",
+        "store.password_file",
     ] {
         assert!(named.contains(&setting.to_owned()), "{setting}: {named:?}");
     }
