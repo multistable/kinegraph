@@ -101,6 +101,9 @@ mod stops;
 #[path = "authoring/storing.rs"]
 mod storing;
 #[cfg(test)]
+#[path = "authoring/telling_the_runner.rs"]
+mod telling_the_runner;
+#[cfg(test)]
 mod walked;
 #[cfg(test)]
 #[path = "authoring/words.rs"]

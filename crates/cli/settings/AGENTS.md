@@ -1,4 +1,4 @@
-`crates/cli/settings/` is a server's settings, read once as it starts (settings §1–§4): the table of settings, the file walked strictly, the listed credentials, the store and the runner, each with its rules, and the rules over several settings; and what a start does not take, handed to the program as its refusal (command line §5). [The row's hub](../AGENTS.md) and the hubs above it hold for it too.
+`crates/cli/settings/` is a server's settings, read once as it starts (settings §1–§4): the table of settings, the file walked strictly, the listed credentials, the store and the runner, each with its rules, and the rules over several settings; what a worker's program is told so that it serves that runner (worker §5); and what a start does not take, handed to the program as its refusal (command line §5). [The row's hub](../AGENTS.md) and the hubs above it hold for it too.
 
 ## Rules
 

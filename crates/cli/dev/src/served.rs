@@ -6,6 +6,7 @@
 //! As it ends, it gives up the step that it is at: a program that it asked for its manifests is ended outright, and a call in flight is dropped. It then ends the workers' programs, as after a change, stops its server at once and waits for its end, and hands over what its queue still holds, for no longer than [`ENDING`], so that a writer that is held does not hold the exit. It stops its server so whatever ends it: the server listens on this machine alone, and nothing stands before it that must first see it not ready.
 
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::future::{Future, poll_fn};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -91,6 +92,8 @@ pub struct Developing<'d, S, T> {
     pub server: S,
     /// The address at which the server listens, as `ready` holds it.
     pub url: String,
+    /// What each worker's program is told beside its server and its space, each variable by its name: the runner that the server serves, as the program's settings say it.
+    pub variables: Vec<(&'static str, OsString)>,
     /// The file of the server's store, where it keeps one.
     pub store: Option<PathBuf>,
     /// Where its events and its log go.
@@ -229,6 +232,7 @@ pub async fn served<S: Server, T: Tell>(developing: Developing<'_, S, T>) -> End
         watched,
         server,
         url,
+        variables,
         store,
         tell,
         told,
@@ -256,7 +260,7 @@ pub async fn served<S: Server, T: Tell>(developing: Developing<'_, S, T>) -> End
         watched,
         woken: false,
         baseline: Record::default(),
-        programs: Programs::default(),
+        programs: Programs::telling(variables),
         started_lock: None,
         answered_other: false,
         begun: false,

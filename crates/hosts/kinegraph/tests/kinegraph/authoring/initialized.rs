@@ -18,6 +18,7 @@ use crate::logged::logged;
 use crate::ran::{ended_within, ran, ran_as_written};
 use crate::running::PATIENCE;
 use crate::shared::folder;
+use crate::telling_the_runner::ended_told_temporal;
 
 /// How long a case gives the project's worker's program to build and give its manifests.
 const BUILDING: Duration = Duration::from_secs(600);
@@ -390,9 +391,9 @@ fn without_its_part(project: &Path) -> String {
     )
 }
 
-/// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes; and its program, which takes the library without its part for Temporal, says how that part is added where it is told the Temporal runner (worker §5).
+/// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes; and its program, which takes the library without its part for Temporal, says how that part is added where it is told the Temporal runner (worker §5), and `dev`, which tells it that runner where its settings name it, says that and its end (project §5).
 ///
-/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those. Last, the project's command is run with `KINEGRAPH_RUNNER_KIND` as `temporal`.
+/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those. Then `dev` is run over the project once more, with a file that names the Temporal runner, reached where nothing listens, and a store in memory, and no variable of the runner's, until the program ends. Last, the project's command is run with `KINEGRAPH_RUNNER_KIND` as `temporal`.
 ///
 /// Expected behavior:
 /// - `init` answers `ok`;
@@ -401,7 +402,8 @@ fn without_its_part(project: &Path) -> String {
 /// - `test`, run by `init`'s first next action, names one next action, `init`'s second;
 /// - `runs start`'s next actions are `runs wait`, then `runs read`, of the run, on `dev`'s server in the space `dev`;
 /// - the run that `dev`'s `start` starts completes, greeting Ada, and `dev`, told to end, ends well, and no program that it started runs;
-/// - the program told `temporal` ends with status 1, and the last line of its standard error is the whole refusal, which names the file, and the library's line to write in it: that of the project's own version, with the feature.
+/// - the program told `temporal` ends with status 1, and the last line of its standard error is the whole refusal, which names the file, and the library's line to write in it: that of the project's own version, with the feature;
+/// - under `dev` it ends so too: the last `said` of the program holds that refusal, on `err`, and a `worker` its end, with status 1.
 #[test]
 fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     let case = folder("apirthiwpaas");
@@ -416,6 +418,15 @@ fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     assert_eq!((&line["ok"], exit), (&json!(true), Some(0)), "{line}");
     let (project, dev) = passes(&case, "order-refunds", &variables, &line);
     developed(&case, &dev, &variables);
+
+    let (told, ended) = ended_told_temporal(&case, "order-refunds", &variables);
+    assert_eq!(
+        [told, ended],
+        [
+            json!({"event": "said", "untrusted": true, "worker": 1, "stream": "err", "text": without_its_part(&project)}),
+            json!({"event": "worker", "untrusted": true, "worker": 1, "status": 1}),
+        ]
+    );
 
     variables.push(("KINEGRAPH_RUNNER_KIND".into(), "temporal".into()));
     let (refused, what) = program_ran(&project, &[], &variables);
