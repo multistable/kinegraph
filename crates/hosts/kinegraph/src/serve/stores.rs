@@ -75,7 +75,7 @@ pub(crate) fn store(settings: &Settings) -> Result<Kept, Unserved> {
     .map_err(Unserved::Refused)
 }
 
-/// Takes `store`, which SQLite keeps, as [`store`] says, for a server in `mode` whose runner is `runner`. It is held through a connection that is given its busy time alone, before it is opened with its settings or moved, and runs' tables are opened through a further connection to it.
+/// Takes `store`, which SQLite keeps, as [`store()`] says, for a server in `mode` whose runner is `runner`. It is held through a connection that is given its busy time alone, before it is opened with its settings or moved, and runs' tables are opened through a further connection to it.
 ///
 /// # Errors
 ///
@@ -98,7 +98,7 @@ fn by_sqlite(
     })
 }
 
-/// Takes the `postgres` store `store`, as [`store`] says, for a server in `mode` whose runner is `runner`. Both contexts' tables share the one pool of its connections.
+/// Takes the `postgres` store `store`, as [`store()`] says, for a server in `mode` whose runner is `runner`. Both contexts' tables share the one pool of its connections.
 ///
 /// # Errors
 ///
