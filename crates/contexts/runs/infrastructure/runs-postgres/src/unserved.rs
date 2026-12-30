@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the adapter answers where the database does not serve a call: each fault of the wrapper as one of the ports' two words, by the table of the crate's head; and what it answers of a value that a row does not hold as it was kept.
+//! What the adapter answers where the database does not serve a call: each fault of the wrapper as one of the ports' two words, by the table of the crate's head; and what it reads of a value that a row holds, or answers of one that the row does not hold as it was kept.
 
 use kept_runs::NotRead;
 use postgres::{Error, Fault};
+use runs::Instant;
 
 /// The class of the database's codes that refuse a statement for the names and the types that it states. The adapter's statements are fixed and are answered over the tables that its moves make, so a refusal of this class says that a table, a column or a key is not there as they made it. `42501`, a privilege, is of the class and is [`Fault::Refused`].
 const NOT_AS_MADE: &str = "42";
@@ -55,4 +56,9 @@ pub(crate) fn unserved(fault: &Fault) -> NotRead {
 /// Returns the value that a row holds, as the driver read it, or [`NotRead::Unreadable`] where the row holds none, or one of another type than its column's: the row came, so the fault is in what is kept.
 pub(crate) fn held<T>(value: Result<T, Error>) -> Result<T, NotRead> {
     value.map_err(|_| NotRead::Unreadable)
+}
+
+/// Returns the instant that `text` writes as the format writes one, or [`NotRead::Unreadable`] where it writes none.
+pub(crate) fn instant_of(text: &str) -> Result<Instant, NotRead> {
+    text.parse().map_err(|_| NotRead::Unreadable)
 }

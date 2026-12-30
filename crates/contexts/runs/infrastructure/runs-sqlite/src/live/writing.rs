@@ -6,24 +6,15 @@ use std::num::NonZeroU64;
 use access::Space;
 use kept_live_runs::instants::compared;
 use kept_live_runs::{
-    FirstLimit, HandOut, NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped, StepWrite,
-    Write,
+    FirstLimit, HandOut, Marks, NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped,
+    Progress, StepWrite, Write,
 };
-use kept_runs::{NotRead, counted, whole};
+use kept_runs::{NotRead, whole};
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
 use sqlite::{Connection, OptionalExtension, Transaction, params, write};
 
-use super::reading::{attempt_of, first_limit};
+use super::reading::attempt_of;
 use crate::store::{self, Written, failed};
-
-/// What the module keeps of an attempt beside its text: whether it was handed out, and whether it ended.
-#[derive(Clone, Copy)]
-struct Marks {
-    /// Whether it was handed out.
-    handed_out: bool,
-    /// Whether it ended.
-    ended: bool,
-}
 
 /// Makes `step` of the run of `space` that its record's write names, all of it or none of it, or answers why it is not kept; [`NotRead`] where what it reads cannot be read back as it was kept, or SQLite fails it otherwise, and a transaction that is not committed rolls back as it is dropped.
 ///
@@ -42,9 +33,9 @@ pub(super) fn stepped(
     if ended {
         return Ok(Err(NotStepped::Ended));
     }
-    let (taken, given) = progress(&writing, space, run)?;
+    let progress = progress(&writing, space, run)?;
     let next = step.taken();
-    if next.get() != taken.saturating_add(1) || next > given {
+    if !progress.takes(next) {
         return Ok(Err(NotStepped::NotNext));
     }
     let write = record.record();
@@ -77,7 +68,12 @@ pub(super) fn stepped(
         .execute(
             "INSERT INTO runs_progress (space, run, taken, given) VALUES (?1, ?2, ?3, ?4) \
              ON CONFLICT (space, run) DO UPDATE SET taken = excluded.taken",
-            params![space.as_str(), run.0, whole(next)?, whole(given)?],
+            params![
+                space.as_str(),
+                run.0,
+                whole(next)?,
+                whole(progress.given())?
+            ],
         )
         .map_err(|error| failed(&error))?;
     if write.ends {
@@ -180,9 +176,7 @@ pub(super) fn handed(
         return Ok(Err(NotHandedOut::Ended));
     }
     let key = hand_out.attempt();
-    let waits =
-        marks(&writing, space, run, key)?.is_some_and(|marks| !marks.handed_out && !marks.ended);
-    if !waits {
+    if !marks(&writing, space, run, key)?.is_some_and(Marks::waits) {
         return Ok(Err(NotHandedOut::NotWaiting));
     }
     let write = record.record();
@@ -253,7 +247,7 @@ pub(super) fn beaten(
     let Some(text) = text.filter(|_| !ended) else {
         return Ok(Err(NotBeaten::Ended));
     };
-    let first = first_limit(&limit, &limit_at)?;
+    let first = FirstLimit::written(&limit, &limit_at).ok_or(NotRead::Unreadable)?;
     if first.at <= at {
         return Ok(Err(NotBeaten::Ended));
     }
@@ -339,8 +333,7 @@ fn recorded(
     occurrence: &Occurrence,
     now: Instant,
 ) -> Result<NonZeroU64, NotRead> {
-    let (_, given) = progress(writing, space, run)?;
-    let number = given.saturating_add(1);
+    let number = progress(writing, space, run)?.next();
     let text = serde_json::to_string(occurrence).map_err(|_| NotRead::Unavailable)?;
     writing
         .execute(
@@ -359,12 +352,12 @@ fn recorded(
     Ok(number)
 }
 
-/// Returns the number of the last occurrence of `run` in `space` that was taken, 0 where none was, and of the last that was given a number, 1 where only the start's `started` was: one statement.
+/// Returns how far `run` in `space` came: as its start left it where the table holds no row of it. One statement.
 pub(super) fn progress(
     reading: &Transaction<'_>,
     space: &Space,
     run: &RunId,
-) -> Result<(u64, NonZeroU64), NotRead> {
+) -> Result<Progress, NotRead> {
     let row: Option<(i64, i64)> = reading
         .query_row(
             "SELECT taken, given FROM runs_progress WHERE space = ?1 AND run = ?2",
@@ -373,15 +366,9 @@ pub(super) fn progress(
         )
         .optional()
         .map_err(|error| failed(&error))?;
-    let Some((taken, given)) = row else {
-        return Ok((0, NonZeroU64::MIN));
-    };
-    let taken = u64::try_from(taken).map_err(|_| NotRead::Unreadable)?;
-    let given = counted(given)?;
-    if taken > given.get() {
-        return Err(NotRead::Unreadable);
-    }
-    Ok((taken, given))
+    row.map_or(Ok(Progress::AT_START), |(taken, given)| {
+        Progress::written(taken, given).ok_or(NotRead::Unreadable)
+    })
 }
 
 /// Returns the marks of the attempt `key` of `run` in `space`, or none where the run holds no such attempt: one statement.
