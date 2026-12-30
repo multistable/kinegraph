@@ -21,7 +21,7 @@ pub struct Database {
     pub name: String,
     /// Whether a connection is encrypted, and against what it is verified.
     pub encryption: Encryption,
-    /// The file that holds the user's password, read each time a connection is made; none where the database asks for no password.
+    /// The file that holds the user's password, read each time a connection is made; none where the database asks for no password. One that asks for a password all the same is sent an empty one, and refuses it.
     pub password_file: Option<PathBuf>,
     /// The schema in which the store's tables are.
     pub schema: Schema,

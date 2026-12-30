@@ -6,14 +6,14 @@ use kept_runs::KeptRuns;
 use runs::{AttemptKey, Instant};
 
 use super::held::{answers, built, same};
-use super::limits::{ended_by_a_write, limits_of};
+use super::limits::{ended_by_a_write, in_order, limits_of};
 use super::{Broken, Clause, settles, started, stepped};
 use crate::walking::{Kit, Walk, unknown_attempt};
 use crate::{KeptLiveRuns, Limit, Limits, NotBeaten};
 
-/// Holds beats to [`Clause::Beat`], over two runs of the suite's own document and two of the thin workflow.
+/// Holds beats to [`Clause::Beat`], over four runs of the suite's own document, two of them of one id in the two spaces, and two of the thin workflow.
 ///
-/// The first run of the suite's document is stepped, and a beat is asked of an attempt that no step asked for, of its `refund` in the other space, which keeps none, and of its `refund` while it waits. Both its attempts are then handed out to the worker: `refund`, of 60 seconds, passes its deadline first, and `again`, of 300, its 90 seconds; a beat is asked of `again` in the other space. `again` is beaten 60 seconds in and then 30 seconds in, so it is lost 150 seconds in, 90 seconds after the latest beat; then `refund` is beaten at its deadline, and `again` as it is lost. The second run's `again` is handed out to no worker, so it passes its deadline alone, 300 seconds in; it is beaten 10 seconds in, settled by the worker 20 seconds in, and beaten 30 seconds in; its `refund`, which waited, is then ended by the engine 300 seconds in and beaten a second later. One thin run's attempt is handed out and a write ends its run, and a beat is asked of it; the other thin run is ended by a write with its attempt waiting, and a beat is asked of that.
+/// The first run of the suite's document is stepped, and a beat is asked of an attempt that no step asked for, of its `refund` in the other space, which keeps none, and of its `refund` while it waits. Both its attempts are then handed out to the worker: `refund`, of 60 seconds, passes its deadline first, and `again`, of 300, its 90 seconds; a beat is asked of `again` in the other space. `again` is beaten 60 seconds in and then 30 seconds in, so it is lost 150 seconds in, 90 seconds after the latest beat; then `refund` is beaten at its deadline, and `again` as it is lost. The second run's `again` is handed out to no worker, so it passes its deadline alone, 300 seconds in; it is beaten 10 seconds in, settled by the worker 20 seconds in, and beaten 30 seconds in; its `refund`, which waited, is then ended by the engine 300 seconds in and beaten a second later. One thin run's attempt is handed out and a write ends its run, and a beat is asked of it; the other thin run is ended by a write with its attempt waiting, and a beat is asked of that. Of the two runs of one id, `again` is handed out to the worker in each, and beaten 60 seconds in, in the first space alone.
 pub(super) async fn beat<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -83,7 +83,8 @@ pub(super) async fn beat<A: KeptRuns + KeptLiveRuns>(
     let limits = limits_of(adapter, &[&held], at(150), clause).await?;
     same(&limits.passed, &passed, clause)?;
     unheld(adapter, space, kit, clause).await?;
-    ended_runs(adapter, space, kit, clause).await
+    ended_runs(adapter, space, kit, clause).await?;
+    in_two_spaces(adapter, (space, other), kit, clause).await
 }
 
 /// Holds a beat of an attempt handed out to no worker, which leaves its deadline, and one of it once the worker settled it, which is refused as ended; and one of an attempt that the engine ended before it was handed out, which is refused as unknown.
@@ -172,6 +173,37 @@ async fn ended_runs<A: KeptRuns + KeptLiveRuns>(
         beats(adapter, (space, &key, at(1)), Err(refused), clause).await?;
     }
     Ok(())
+}
+
+/// Holds a beat of an attempt that a worker holds, whose key an attempt of the other space shares, which a worker holds too: it moves the first's limit alone.
+async fn in_two_spaces<A: KeptRuns + KeptLiveRuns>(
+    adapter: &A,
+    (space, other): (&Space, &Space),
+    kit: &Kit,
+    clause: Clause,
+) -> Result<(), Broken> {
+    let at = |seconds| kit.at(15, seconds);
+    let mut here = built(Walk::start(&kit.both, space, "beat-spaces", at(0)), clause)?;
+    let mut there = built(Walk::start(&kit.both, other, "beat-spaces", at(0)), clause)?;
+    for walk in [&mut here, &mut there] {
+        started(adapter, walk, clause).await?;
+        stepped(adapter, walk, clause).await?;
+        let (hand_out, record) = built(walk.hand_out("again", Some(&kit.worker), at(0)), clause)?;
+        let handed = adapter.hand_out(&walk.space, &hand_out).await;
+        answers(handed, &Ok(()), clause)?;
+        walk.handed_out(record);
+    }
+    let again = built(here.attempt("again"), clause)?.key.clone();
+    beats(adapter, (space, &again, at(60)), Ok(()), clause).await?;
+    let passed = [
+        here.kept_limit("refund", Limit::Wait, at(60)),
+        there.kept_limit("refund", Limit::Wait, at(60)),
+        there.kept_limit("again", Limit::Lost, at(90)),
+        here.kept_limit("again", Limit::Lost, at(150)),
+    ];
+    let passed = in_order(built(passed.into_iter().collect(), clause)?);
+    let limits = limits_of(adapter, &[&here, &there], at(150), clause).await?;
+    same(&limits.passed, &passed, clause)
 }
 
 /// Asks a beat of the attempt `key` of `space` at `at`, and holds that it was answered as `expected` says.

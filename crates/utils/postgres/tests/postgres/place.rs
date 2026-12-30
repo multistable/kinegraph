@@ -20,12 +20,16 @@ use kinegraph_postgres::{
     Connection, Database, Encryption, Fault, Found, Moved, Pool, Row, Schema, Statement, forward,
     found,
 };
+use tokio::time::Instant;
 
 /// The variable that names the tests' Postgres.
 const VARIABLE: &str = "KINEGRAPH_TEST_POSTGRES_URL";
 
 /// How long one call of the tests may take, unless a test says otherwise: long enough for a machine under load, and a bound on a test that would wait for ever.
 pub(crate) const PATIENT: Duration = Duration::from_secs(30);
+
+/// The limit of the pools whose calls are given up.
+pub(crate) const HURRIED: Duration = Duration::from_millis(800);
 
 /// How many schemas this process has named, so that each test's is its own.
 static NAMED: AtomicU64 = AtomicU64::new(0);
@@ -144,6 +148,26 @@ pub(crate) fn run<F: Future>(future: F) -> F::Output {
         .build()
         .unwrap()
         .block_on(future)
+}
+
+/// Returns what `asking` gives, asked again where it was given up at its pool's limit, until [`PATIENT`] has passed.
+pub(crate) async fn asked_again<T>(asking: impl AsyncFn() -> Result<T, Fault>) -> T {
+    let until = Instant::now() + PATIENT;
+    loop {
+        match asking().await {
+            Ok(given) => return given,
+            Err(fault) => assert_eq!(fault, Fault::Waited),
+        }
+        assert!(
+            Instant::now() < until,
+            "given up at each ask of {PATIENT:?}"
+        );
+    }
+}
+
+/// Returns a connection of `pool`, taken again where the take was given up, as [`asked_again`] has it.
+pub(crate) async fn taken(pool: &Pool) -> Connection {
+    asked_again(|| pool.take()).await
 }
 
 /// Commits `texts`, each one statement with no parameter, in one transaction on a connection of `pool`.

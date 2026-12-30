@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for, and leaves out the runs that it is asked to; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; what is kept in one space is not in another; the limits' read gives the attempts whose first limit passed, as the port's own function works each out, in its order and in every space; and a beat moves an attempt's 90 seconds alone, of an attempt that a worker holds and that has not ended at the beat's instant.
+//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, each of an attempt or a timer of the run that it names alone, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for, and leaves out the runs that it is asked to; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; what is kept in one space is not in another, and a run ends alone; the limits' read gives the attempts whose first limit passed, as the port's own function works each out, in its order and in every space; and a beat moves an attempt's 90 seconds alone, of an attempt of its space that a worker holds and that has not ended at the beat's instant.
 //!
 //! It walks its runs as a runner does: each started through `KeptRuns`, from the record that the start writes, and each write made by the machine's own steps and records, from the documents and settlements of the runners' fixture and from one document of its own. Its instants are its own, a day apart from one clause to the next, and it reads no clock. Since the store holds every run that an earlier clause left, a clause reads, of what spans runs, the runs that it made alone.
 
@@ -41,7 +41,7 @@ pub enum Clause {
     Step,
     /// A run's occurrences are numbered in the order in which they were recorded, whatever their kinds, from 2 after the start's `started`, and each run apart.
     Numbers,
-    /// A timer fires once; the next timer's instant is given, and at that instant the timer is read among those whose instant came.
+    /// A timer fires once, and for its own run alone: a firing that names another run's timer is refused as not set, and leaves that timer set. The next timer's instant is given, and at that instant the timer is read among those whose instant came.
     FiredOnce,
     /// A step that does not take the next occurrence, or takes one that is not recorded, is refused, and keeps nothing.
     NotNext,
@@ -49,7 +49,7 @@ pub enum Clause {
     OtherRecord,
     /// An attempt is settled once: a second settlement of it is refused.
     SettledOnce,
-    /// A worker's settlement of an attempt that was never handed out is refused as unknown, also once the attempt has ended, and the engine's is recorded; a settlement of an attempt that no step asked for is refused as unknown.
+    /// A worker's settlement of an attempt that was never handed out is refused as unknown, also once the attempt has ended, and the engine's is recorded; a settlement of an attempt that no step of the run asked for is refused as unknown, also where a step of another run did, whose attempt it leaves as it was.
     NeverHandedOut,
     /// The ready read gives, of the kinds asked for, the attempts of live runs that are neither handed out nor ended and whose ready instant came, by their ready instants and then their keys, at most as many as asked for; and the next ready instant, among the attempts of live runs alone. An attempt that the engine ended with no hand-out is not ready.
     Ready,
@@ -57,13 +57,13 @@ pub enum Clause {
     HandOut,
     /// A run that ended keeps its record, its attempts' keys and their marks, and none of what it went on from is read: every later write of the port is refused as ended, whatever else would refuse it, the engine's settlement of an attempt that the run never had among them, and a later write of `KeptRuns` too; but a worker's settlement of an attempt that was never handed out, one that the run never had and one that the engine settled with no hand-out among them, is refused as unknown.
     Ended,
-    /// A run is kept in its space alone: one of the same id in another space is another run, whose attempts and timers of the same keys a write of the first leaves as they were; and the next ready instant of a space is of its own attempts alone.
+    /// A run is kept in its space alone: one of the same id in another space is another run, whose attempts and timers of the same keys a write of the first leaves as they were, and does not take for the first's: a timer that the first fired is not set for it again while the other's is set; and each is read as taken as far as its own steps went; and the next ready instant of a space is of its own attempts alone. A run that ends takes nothing from another, of its id in another space or of its own space, of what that one goes on from.
     Spaces,
     /// The ready read leaves out the runs that it is asked to: of two runs with a ready attempt each, a read that leaves the first out gives the second's attempt alone, and as the next ready instant the second's, not the first's.
     LeftOut,
     /// The limits' read gives, in every space, each attempt that has not ended, of a run that has not ended, whose first limit is at or before the instant asked for, one at that instant among them, by those instants, then their keys, then their spaces; and the first limit after it. An attempt that waits passes its wait, its `timeout_seconds` after its ready instant; one handed out to a worker the earlier of its 90 seconds and its deadline; and one handed out to no worker its deadline alone.
     Limits,
-    /// A beat of an attempt that a worker holds moves its 90 seconds, counted from the later of its hand-out's instant and its latest beat's, so that a beat at an instant before the latest's leaves them; a beat leaves a deadline as it is; a beat of an attempt that the space does not keep, also where another space keeps one of its key, or that was never handed out, whether it or its run has ended or not, is refused as unknown; and a beat of one that has ended at the beat's instant, settled, of a run that ended, or whose first limit is at or before that instant, is refused as ended. Each refused beat moves nothing.
+    /// A beat of an attempt that a worker holds moves its 90 seconds, and not those of an attempt of its key in another space, counted from the later of its hand-out's instant and its latest beat's, so that a beat at an instant before the latest's leaves them; a beat leaves a deadline as it is; a beat of an attempt that the space does not keep, also where another space keeps one of its key, or that was never handed out, whether it or its run has ended or not, is refused as unknown; and a beat of one that has ended at the beat's instant, settled, of a run that ended, or whose first limit is at or before that instant, is refused as ended. Each refused beat moves nothing.
     Beat,
 }
 
@@ -349,7 +349,7 @@ async fn numbers<A: KeptRuns + KeptLiveRuns>(
     holds(adapter, &second, clause).await
 }
 
-/// Holds a timer of two waits fired twice, a timer that was never set, and the timers left, to [`Clause::FiredOnce`].
+/// Holds a timer of two waits fired twice, a timer that was never set, the timers left, and a firing that names a second run's timer, to [`Clause::FiredOnce`].
 async fn fired_once<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -379,5 +379,20 @@ async fn fired_once<A: KeptRuns + KeptLiveRuns>(
         clause,
     )?;
     let left = timers_of(adapter, &[&walk], late.at, clause).await?;
-    same(&left.came, &vec![late], clause)
+    same(&left.came, &vec![late.clone()], clause)?;
+
+    let other = Walk::start(&kit.two_waits, space, "fired-other", kit.at(4, 0));
+    let mut other = built(other, clause)?;
+    started(adapter, &other, clause).await?;
+    stepped(adapter, &mut other, clause).await?;
+    let another_s = built(other.kept_timer(&other.timer("late")), clause)?;
+    let fired = adapter.record_fired(space, &walk.run, &another_s.key, kit.at(4, 60));
+    answers(fired.await, &Err(NotFired::NotSet), clause)?;
+    holds(adapter, &walk, clause).await?;
+    holds(adapter, &other, clause).await?;
+    let early = built(other.kept_timer(&other.timer("early")), clause)?;
+    let mut set = vec![early, late, another_s];
+    set.sort_by(|one, other| (one.at, &one.key.0).cmp(&(other.at, &other.key.0)));
+    let left = timers_of(adapter, &[&walk, &other], kit.at(4, 60), clause).await?;
+    same(&left.came, &set, clause)
 }
