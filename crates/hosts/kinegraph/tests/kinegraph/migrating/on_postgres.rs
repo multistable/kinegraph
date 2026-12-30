@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `migrate` over a `postgres` store: it makes and moves the store in the schema that `store.schema` names, by the four moves of that kind, or its line is the store's refusal (versions §3, command line §5); and `serve` and `dev` take no such store.
+//! `migrate` over a `postgres` store: it makes and moves the store in the schema that `store.schema` names, by the four moves of that kind, or its line is the store's refusal (versions §3, command line §5). What a server does of one is in `going_on/on_postgres.rs`.
 //!
 //! Each case, but that of a file of certificates, which reaches no database, works in a schema of its own in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and is not run where the variable is not set. That database offers no encryption, so a store is reached there with `sslmode=disable`. `in_use`, which no program can be made to meet there, since a mover waits for another's lock, is held in `kinegraph-store`'s own tests, with every other failure of a database.
 
@@ -9,16 +9,14 @@ use std::process::{Command, Output};
 
 use output::{MoveNotMade, ProgramRefusal, StoreRefused};
 use postgres::{Database, Found, Pool, Schema};
-use serde_json::json;
 use settings::Store;
 
 use super::{migrated as migrated_file, refused, result, streams};
-use crate::lines::parts;
 use crate::place::{database, moving, row, run, said_to, stands};
 use crate::shared::folder;
 
 /// Returns the address of the database of `place`, as `store.url` takes it, and the name of its schema.
-fn named(place: &Database) -> (String, String) {
+pub(crate) fn named(place: &Database) -> (String, String) {
     let Database {
         user,
         host,
@@ -52,7 +50,7 @@ fn migrated(place: &Database) -> Output {
 }
 
 /// The program's four moves of a `postgres` store in `schema`, in their order.
-fn moves(schema: &Schema) -> [String; 4] {
+pub(crate) fn moves(schema: &Schema) -> [String; 4] {
     [
         releases_postgres::make_tables(schema),
         runs_postgres::make_tables(schema),
@@ -340,47 +338,4 @@ fn another_program_s_table_of_the_version_s_name_is_no_store_and_is_left() {
             "1 one, 4 four",
         ]
     );
-}
-
-/// A server takes no store in Postgres: `serve` and `dev` refuse the setting of its kind, and reach nothing, where `migrate` takes it.
-///
-/// Scenario: `serve`, and `dev` of a folder of the test's, are run with the variables of a `postgres` store in the test's schema, which holds nothing.
-///
-/// Expected behavior:
-/// - each says nothing on standard error, prints one line and exits 6;
-/// - the line is the refusal `settings_refused`, of one setting, `store.kind` from its variable, with the change that gives `memory` or `sqlite`;
-/// - the schema holds nothing.
-#[test]
-fn a_server_takes_no_postgres_store() {
-    let Some(place) = database("served") else {
-        return;
-    };
-    let (url, schema) = named(&place);
-    let project = folder("no-postgres-store");
-
-    for words in [["serve"].as_slice(), &["dev", project.to_str().unwrap()]] {
-        let ran = program(words, &format!("{url}?sslmode=disable"), &schema)
-            .output()
-            .unwrap();
-        let (out, err, code) = streams(&ran);
-        assert_eq!((out.lines().count(), err.as_str(), code), (1, "", Some(6)));
-        let line = parts(&out);
-        assert_eq!(line["reason"], "settings_refused", "{out}");
-        assert_eq!(
-            line["details"],
-            json!({
-                "count": 1,
-                "settings": [{
-                    "setting": "store.kind",
-                    "layer": "variable",
-                    "change": "Set `KINEGRAPH_STORE_KIND` to `memory` or `sqlite`, or unset it.",
-                }],
-            }),
-            "{out}"
-        );
-    }
-    run(async {
-        let pool = Pool::new(&place).unwrap();
-        assert_eq!(stands(&pool, &place.schema).await, Ok(Found::Empty));
-    });
 }

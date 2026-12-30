@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where the server keeps its store, as `store.kind` and `store.data` say (settings §2), and what a start refuses of them (settings §4, rules 2, 3 and 8).
+//! Where the server keeps its store, as `store.kind` and `store.data` say (settings §2), and what a start refuses of them (settings §4, rules 2, 3 and 8). What `postgres` rests on is in `postgres` and `postgres_rules`, beside this file.
 
 use std::cell::Cell;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
-use kinegraph_settings::{Layer, NotRead, Settings, Store};
+use kinegraph_settings::{AnyStore, Layer, NotRead, Settings, Store};
 
 use crate::given::{CREDENTIAL, SQLITE, folder, named, read_in, refused, settings, written};
 use crate::layers::cell;
 
-/// Returns the store of the settings that `read` gives.
+/// Returns the store of the settings that `read` gives, which SQLite keeps.
 ///
 /// # Panics
 ///
-/// Where the settings are not read.
+/// Where the settings are not read, or the store is in Postgres.
 fn kept(read: Result<Settings, NotRead>) -> Store {
     match read {
-        Ok(settings) => settings.store().clone(),
+        Ok(settings) => match settings.store() {
+            AnyStore::Sqlite(store) => store.clone(),
+            AnyStore::Postgres(postgres) => panic!("the store is in Postgres: {postgres:?}"),
+        },
         Err(not_read) => panic!("the settings are not read: {not_read:?}"),
     }
 }
@@ -92,65 +95,18 @@ fn the_store_is_kept_where_its_kind_and_its_file_say() {
     );
 }
 
-/// `postgres`, which this server does not keep yet, is refused as a kind that `store.kind` does not take, and each of its six settings as a key that names no setting; the rule of production's store, which rests on `store.kind`, is not judged where `store.kind` is refused.
-///
-/// Scenario: a file in production that lists a credential writes `[store]` with `kind = "postgres"`, `url`, `ca`, `password_file`, `schema`, `pool` and `timeout`; then `KINEGRAPH_STORE_KIND` is given `postgres`.
-///
-/// Expected behavior:
-/// - the file is refused seven times, in this order: each of the six keys, from the file, to be removed; then `store.kind`, from the file, to be written as `memory` or `sqlite`; and no refusal of `mode`;
-/// - the variable is refused once, as `store.kind`, to be set to `memory` or `sqlite` or unset.
-#[test]
-fn postgres_is_refused_as_a_kind_and_its_settings_as_keys_this_server_does_not_read() {
-    let file = format!(
-        r#"mode = "production"
-
-[store]
-kind = "postgres"
-url = "postgresql://kinegraph@db.example.com:5432/kinegraph"
-ca = "/etc/kinegraph/db-ca.pem"
-password_file = "/run/secrets/kinegraph/db-password"
-schema = "kinegraph"
-pool = 8
-timeout = 10
-{CREDENTIAL}"#
-    );
-
-    let written = refused(settings(Some(&file), &[], &[]));
-    let variable = refused(settings(None, &[], &[("KINEGRAPH_STORE_KIND", "postgres")]));
-
-    let removed = ["url", "ca", "password_file", "schema", "pool", "timeout"].map(|key| {
-        let name = format!("store.{key}");
-        let change = format!("Remove `{name}`: this server reads no setting by that name.");
-        (name, Layer::File, change)
-    });
-    let kind = (
-        "store.kind".to_owned(),
-        Layer::File,
-        "Write `store.kind` in the file as `memory` or `sqlite`.".to_owned(),
-    );
-    assert_eq!(written, [removed.to_vec(), vec![kind]].concat());
-    assert_eq!(
-        variable,
-        [(
-            "store.kind".to_owned(),
-            Layer::Variable,
-            "Set `KINEGRAPH_STORE_KIND` to `memory` or `sqlite`, or unset it.".to_owned()
-        )]
-    );
-}
-
 /// A server in production says where its store is, and does not keep it in memory (settings §4.2): production's own `store.kind` is none, and a store in memory is lost when the server stops.
 ///
 /// Scenario: a start in production that lists a credential is given no store, by its option and then by its variable; then `store.data` alone, with no `store.kind`; then `memory` by the variable of `store.kind`, and then by the file; then a `sqlite` store by its variables; then a start in development is given `memory`.
 ///
 /// Expected behavior:
 /// - with no store, it is refused as `mode`, from the layer that gave it, with the change that gives `store.kind`; with `store.data` alone, so too, and once: the file is not refused beside it, since no kind is said;
-/// - with `memory`, it is refused as `store.kind`, from the layer that gave it, with the change that keeps the store in `sqlite`;
+/// - with `memory`, it is refused as `store.kind`, from the layer that gave it, with the change that keeps the store in `sqlite` or `postgres`;
 /// - the `sqlite` store is read, in its file under the tests' folder; and in development, a store in memory is read.
 #[test]
 fn a_server_in_production_says_where_its_store_is_and_keeps_it_out_of_memory() {
-    let unsaid = "Give `store.kind`, and for `sqlite` its `store.data`: in production a server keeps its store where its settings say, and no default says where.";
-    let lost = "Keep the store in `sqlite`, or run in `development`: a store in `memory` is lost when the server stops.";
+    let unsaid = "Give `store.kind`, and for `sqlite` its `store.data` or for `postgres` its `store.url`: in production a server keeps its store where its settings say, and no default says where.";
+    let lost = "Keep the store in `sqlite` or `postgres`, or run in `development`: a store in `memory` is lost when the server stops.";
     let production = [("--mode", "production")];
     let memory = [("KINEGRAPH_STORE_KIND", "memory")];
     let in_file = format!("[store]\nkind = \"memory\"\n{CREDENTIAL}");

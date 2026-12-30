@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A `postgres` store, as its settings name it (settings §2): reached, its version read, made where it is missing and moved forward by the moves that a host hands it (versions §3), or refused with the reason that the command line gives (command line §5).
 //!
-//! The store is the tables in one schema of the database. Where the database has no schema of the name, or the schema holds nothing, there is no store, and one is made: the schema where it is not there, and the tables in it. A schema that holds a table and no store's version is no store, and is refused and left as it is. The moves are one list, in their one order, as a `sqlite` store's are, and each is made as [`postgres::forward`] makes it, whole or not at all: two that move one store at once make each move once, the second waiting for the first, with no limit.
+//! The store is the tables in one schema of the database. Where the database has no schema of the name, or the schema holds nothing, there is no store, and one is made: the schema where it is not there, and the tables in it. A schema that holds a table and no store's version is no store, and is refused and left as it is. [`migrate_database`] makes and moves a store so, and [`served_database`] takes the one that a server serves, by the table of versions §3 that `served` keeps for a `sqlite` store. The moves are one list, in their one order, as a `sqlite` store's are, and each is made as [`postgres::forward`] makes it, whole or not at all: two that move one store at once make each move once, the second waiting for the first, with no limit.
+
+use std::sync::Arc;
 
 use output::{Migrated, MoveNotMade, StoreRefused, StoreUnreachable};
 use postgres::{
-    Database, Encryption, Fault, Found, Moved, Pool, Roots, Schema, forward, found, version_of,
+    Connection, Database, Encryption, Fault, Found, Moved, Pool, Roots, Schema, forward, found,
+    version_of,
 };
+use settings::Mode;
 
-use crate::StoreRefusal;
+use crate::{Judged, StoreRefusal, judged};
 
 /// What `store_unreachable` gives as `why` where the database gave no answer in time: the wrapper of the database says that the time passed, and no words.
 const WAITED: &str = "The database did not answer within the time that `store.timeout` gives.";
@@ -31,11 +35,7 @@ pub async fn migrate_database(
     store: &settings::Postgres,
     moves: impl FnOnce(&Schema) -> Vec<String>,
 ) -> Result<Migrated, StoreRefusal> {
-    let Some(schema) = Schema::named(&store.schema) else {
-        return Err(StoreRefusal::Refused(StoreRefused::SchemaNotMade {
-            schema: cli_runtime::cut(&store.schema),
-        }));
-    };
+    let schema = schema(store)?;
     let moves = moves(&schema);
     let moves: Vec<&str> = moves.iter().map(String::as_str).collect();
     let migrated = moved(&database(store, schema), &moves).await;
@@ -54,6 +54,96 @@ async fn moved(database: &Database, moves: &[&str]) -> Result<Migrated, Fault> {
         }
     };
     Ok(Migrated { left, found })
+}
+
+/// A `postgres` store that a server took as it started, by [`served_database`].
+pub struct TakenDatabase<'s> {
+    /// The pool of the connections to its database, which each context's adapter shares.
+    pub pool: Arc<Pool>,
+    /// The settings that name it.
+    store: &'s settings::Postgres,
+    /// The version of the build: the count of its moves.
+    server_version: u32,
+}
+
+impl TakenDatabase<'_> {
+    /// Returns the refusal of the store, of the build whose moves took it, for `fault`, which a host met on it through the pool: the refusal that [`database_refusal`] gives.
+    #[must_use]
+    pub fn refusal(&self, fault: Fault) -> StoreRefusal {
+        database_refusal(fault, self.store, self.server_version)
+    }
+}
+
+/// Reaches the `postgres` store that `store` names, as a server in `mode` takes it as it starts, and returns the pool of its database's connections (versions §3, its table).
+///
+/// - A store at the version of the build of the moves that `moves` gives for its schema, their count, or at the next, is served as it stands, in either mode, and nothing is moved.
+/// - A store that is older, or not there, is made and moved by a server in development as [`migrate_database`] makes and moves it, and refused by one in production, which makes and moves nothing.
+/// - A store newer than the next is refused, in either mode.
+///
+/// The store is first held, then read (command line §5, "Why a store is refused"). *Holding* it, `holding` is handed the connection and the schema of the store, and gives the connection back with why the store is refused there, as `other_runner` where the other runner has served it, or a fault of what Postgres met. It is handed none of a store newer than the next, since this build cannot read whether the other runner served such a store, so it finds nothing at holding, and reading refuses it as `version`; and none of a store that is not there, which no runner has served. *Reading* it, its version is judged by the table above, as it stood before it was held: one that another moves past the build's version between that and the first move is refused as its moves find it.
+///
+/// Each call to the database is bounded by the pool's own limit, `store.timeout`, and the moves by none, as [`migrate_database`] says; and it is awaited on such a runtime. The connections that it made end with that runtime, and the pool makes others on the next that takes from it.
+///
+/// # Errors
+///
+/// The refusal that `holding` gives; `version` where the store is at a version that the server does not serve, or where a server in production finds none, with the store's version where there is a store; and otherwise the refusal that [`database_refusal`] gives of what Postgres met, as holding it or as [`migrate_database`] answers it.
+pub async fn served_database<'s>(
+    store: &'s settings::Postgres,
+    moves: impl FnOnce(&Schema) -> Vec<String>,
+    mode: Mode,
+    holding: impl AsyncFnOnce(Connection, &Schema) -> Result<(Connection, Option<StoreRefused>), Fault>,
+) -> Result<TakenDatabase<'s>, StoreRefusal> {
+    let schema = schema(store)?;
+    let moves = moves(&schema);
+    let moves: Vec<&str> = moves.iter().map(String::as_str).collect();
+    let server_version = version_of(&moves);
+    let refused = |fault| database_refusal(fault, store, server_version);
+    let pool = Pool::new(&database(store, schema)).map_err(refused)?;
+    let schema = pool.schema();
+    let connection = pool.take().await.map_err(refused)?;
+    let (mut connection, stood) = found(connection, schema).await.map_err(refused)?;
+    let at = match stood {
+        Found::NoSchema | Found::Empty => None,
+        Found::Store { version } => Some(version),
+        Found::NotAStore => return Err(refused(Fault::NotAStore)),
+    };
+    if at.is_some_and(|at| at <= server_version.saturating_add(1)) {
+        let (held, why) = holding(connection, schema).await.map_err(refused)?;
+        if let Some(why) = why {
+            return Err(StoreRefusal::Refused(why));
+        }
+        connection = held;
+    }
+    match judged(mode, at, server_version) {
+        Judged::Served => {}
+        Judged::Moved => {
+            (forward(connection, schema, &moves).await).map_err(refused)?;
+        }
+        Judged::Unserved => {
+            return Err(StoreRefusal::Refused(StoreRefused::Version {
+                server_version,
+                store_version: at,
+            }));
+        }
+    }
+    Ok(TakenDatabase {
+        pool: Arc::new(pool),
+        store,
+        server_version,
+    })
+}
+
+/// Returns the schema that `store` names.
+///
+/// # Errors
+///
+/// `not_made`, with the schema, where Postgres makes none of that name, which settings that were read never hold.
+fn schema(store: &settings::Postgres) -> Result<Schema, StoreRefusal> {
+    Schema::named(&store.schema).ok_or_else(|| {
+        StoreRefusal::Refused(StoreRefused::SchemaNotMade {
+            schema: cli_runtime::cut(&store.schema),
+        })
+    })
 }
 
 /// Returns where the database of `store` is, with the store in `schema`, as the wrapper takes it.
