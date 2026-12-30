@@ -81,7 +81,7 @@ fn database(store: &settings::Postgres, schema: Schema) -> Database {
 ///
 /// - A database that is reached, and whose connection is not verified, is `not_verified`, with its host: it offers no encryption, its certificate or its name is not verified, or the TLS of the connection is refused for another cause.
 /// - A schema that holds tables and no store's version, or for that version what no move writes, is `not_a_store`, with the schema.
-/// - A database that refuses the connection, or the use of the schema and its tables, is `not_admitted`, with its code: a user or a password that it refuses, a database that it does not have, a privilege that the user lacks.
+/// - A database that refuses the connection, or the use of the schema and its tables, is `not_admitted`, with its code: a user or a password that it refuses, a database that it does not have or that takes no connections, a privilege that the user lacks.
 /// - A lock that is not to be had, or a deadlock that the database ended, is `in_use`, with its code.
 /// - A schema, or the table of the version in it, that the database refuses to make is `not_made`, with the schema.
 /// - A version past the count of the moves is `version`, with the version found.

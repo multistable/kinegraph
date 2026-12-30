@@ -184,11 +184,11 @@ fn a_postgres_store_is_moved_from_its_version_or_refused_and_left() {
 
 /// A database that is reached and gives no store there is the line of `store_refused`, with the cause that its row names, and exits 4; one that is not reached is the line of `store_unreachable`, and exits 7.
 ///
-/// Scenario: `migrate` is run on a store at the tests' database, which offers no encryption, whose address does not turn the encryption off; in a database `kinegraph_none`, which is not there; in the schema `pg_kinegraph`, of a name that Postgres keeps for its own; in the test's schema, which holds a table of another's; and at a port of this machine at which nothing listens.
+/// Scenario: `migrate` is run on a store at the tests' database, which offers no encryption, whose address does not turn the encryption off; in a database `kinegraph_none`, which is not there; in the database `template0`, which takes no connections on any server; in the schema `pg_kinegraph`, of a name that Postgres keeps for its own; in the test's schema, which holds a table of another's; and at a port of this machine at which nothing listens.
 ///
 /// Expected behavior:
 /// - nothing on standard error each time, and one line, the refusal, followed by the descriptions of `migrate` and of the program;
-/// - the first four are `not_verified` with the host, `not_admitted` with `3D000`, `not_made` with the schema and `not_a_store` with the schema, and exit 4;
+/// - all but the last are `not_verified` with the host, `not_admitted` with `3D000`, `not_admitted` with `55000`, `not_made` with the schema and `not_a_store` with the schema, and exit 4;
 /// - the last is `store_unreachable` with what the system says and no code, and exits 7.
 #[test]
 fn a_postgres_store_that_is_not_to_be_had_is_the_line_of_its_cause() {
@@ -202,7 +202,8 @@ fn a_postgres_store_that_is_not_to_be_had_is_the_line_of_its_cause() {
     });
     let (url, schema) = named(&place);
     let plain = format!("{url}?sslmode=disable");
-    let no_database = plain.replace(&format!("/{}?", place.name), "/kinegraph_none?");
+    let [no_database, closed] = ["kinegraph_none", "template0"]
+        .map(|name| plain.replace(&format!("/{}?", place.name), &format!("/{name}?")));
     let taken = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = taken.local_addr().unwrap().port();
     drop(taken);
@@ -223,6 +224,13 @@ fn a_postgres_store_that_is_not_to_be_had_is_the_line_of_its_cause() {
             &schema,
             StoreRefused::DatabaseNotAdmitted {
                 sqlstate: "3D000".to_owned(),
+            },
+        ),
+        (
+            &closed,
+            &schema,
+            StoreRefused::DatabaseNotAdmitted {
+                sqlstate: "55000".to_owned(),
             },
         ),
         (
