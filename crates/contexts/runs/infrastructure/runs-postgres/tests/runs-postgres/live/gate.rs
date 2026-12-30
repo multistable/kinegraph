@@ -131,6 +131,8 @@ enum GivenUp {
 /// Has the first step of the run `a` given up at an adapter's limit of three seconds, in the schema of `place`, as `how` says; asks that adapter for each call of the port that keeps the runs and of the one that reads starts back while the step is in flight, a start of `b` with a key among them, and for a start of `c` with none; and, once the step is over, returns the number of `a`'s record and the live runs, as the adapter reads them, with the live run as the start left it and as the step leaves it.
 ///
 /// It holds that the step and each call meanwhile are unavailable, and that nothing of the two starts is kept.
+///
+/// It rests on those three seconds, since a limit has to pass. The step sends the call that commits only once its first call was answered: a test's process that is not run for about three seconds before then has the step given up with nothing sent to commit. No write is in flight then, each call meanwhile is answered, and the test fails. Each call after the step has the three seconds too.
 async fn given_up(place: &Place, how: GivenUp) -> (NonZeroU64, Vec<LiveRun>, [LiveRun; 2]) {
     let mut hurried = (*place).clone();
     hurried.limit = Duration::from_secs(3);
@@ -280,17 +282,16 @@ fn an_adapter_made_while_a_live_write_is_in_flight_serves_no_call_until_it_is_ov
 
 /// A live write whose commit nobody gave up holds no other call up: a request that reads a run meanwhile is served, and so is another live write.
 ///
-/// Scenario: in a schema as `kept` leaves it, over a pool whose limit is four seconds, a step is made while a transaction of another's holds what its commit waits for; once it waits there, each read of the port and the record of the step's run are asked of the same adapter, and a hand-out of another run is made; then the other lets go.
+/// Scenario: in a schema as `kept` leaves it, a step is made while a transaction of another's holds what its commit waits for; once it waits there, each read of the port and the record of the step's run are asked of the same adapter, and a hand-out of another run is made; then the other lets go.
 ///
 /// Expected behavior:
 /// - each read is answered, the record as it was before the step, and the hand-out is made;
 /// - the step is made.
 #[test]
 fn a_live_write_whose_commit_nobody_gave_up_holds_no_other_call_up() {
-    let Some(mut place) = database("live_beside") else {
+    let Some(place) = database("live_beside") else {
         return;
     };
-    place.limit = Duration::from_secs(4);
     run(async {
         let (pool, tables) = store(&place).await;
         let asks = kept(&tables, &kit()).await;
