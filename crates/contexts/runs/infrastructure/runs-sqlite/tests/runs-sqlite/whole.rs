@@ -15,10 +15,10 @@ use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
 use runs::{MaxJobs, Occurrence};
 
-use crate::files::{at, connection, database};
+use crate::files::{connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::walked::{Walking, begin, kit};
+use crate::walked::{Walking, at, begin, kit};
 
 /// Returns every row of every table of the database at `path`, each written as SQLite gives each value, its columns in their order, and each table's rows in the order of those texts.
 pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {

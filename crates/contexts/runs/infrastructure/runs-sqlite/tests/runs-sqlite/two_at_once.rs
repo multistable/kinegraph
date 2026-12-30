@@ -10,11 +10,11 @@ use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
 use runs::TimerKey;
 
-use crate::files::{at, connection, database};
+use crate::files::{connection, database};
 use crate::made::shop;
 use crate::racing::raced;
 use crate::shared::PATIENT;
-use crate::walked::{Walking, begin, kit};
+use crate::walked::{Walking, at, begin, kit};
 
 /// Returns `answers` in the order of `first` and then any other: so that of two answers, whichever was made first, the one that is kept comes first.
 pub(crate) fn kept_first<T: PartialEq>((one, other): (T, T), first: &T) -> (T, T) {

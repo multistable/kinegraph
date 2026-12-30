@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The adapter's tests, over the database that `KINEGRAPH_TEST_POSTGRES_URL` names, each in a schema of its own: both ports' suites, the store's runner, a start's key, the one step of a start and of a write and that each is kept all or none, the one state of a read, a run's end, what it answers where the database does not serve it or what it holds cannot be read back, what it reads back that the suites do not hold, the texts that the database refuses, and its tables.
+//! The adapter's tests, over the database that `KINEGRAPH_TEST_POSTGRES_URL` names, each in a schema of its own: the three ports' suites, the store's runner, a start's key, the one step of a start and of a write and that each is kept all or none, the one state of a read, a run's end, what it answers where the database does not serve it or what it holds cannot be read back, what it reads back that the suites do not hold, the texts that the database refuses, and its tables; and, in `live`, the same of the local runner's own port.
 
 extern crate postgres as kinegraph_postgres;
 
@@ -14,6 +14,8 @@ mod answers;
 mod ended;
 #[cfg(test)]
 mod keys;
+#[cfg(test)]
+mod live;
 #[cfg(test)]
 #[path = "../../../../../../utils/postgres/tests/postgres/losing.rs"]
 mod losing;
@@ -53,3 +55,6 @@ mod unreadable;
 #[cfg(test)]
 #[path = "../../../../../../utils/postgres/tests/postgres/waiting.rs"]
 mod waiting;
+#[cfg(test)]
+#[path = "../../../runs-sqlite/tests/runs-sqlite/shared/walked.rs"]
+mod walked;

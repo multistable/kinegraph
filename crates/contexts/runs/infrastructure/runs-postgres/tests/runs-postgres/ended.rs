@@ -28,7 +28,7 @@ async fn made_live(place: &Place, pool: &Pool, run: &str) {
 }
 
 /// Returns what the tables hold of the run `run` of `shop` beyond its parts: a line for its record's number and mark, and one for each row of what it goes on from.
-async fn rows_of(place: &Place, pool: &Pool, run: &str) -> Vec<String> {
+pub(crate) async fn rows_of(place: &Place, pool: &Pool, run: &str) -> Vec<String> {
     let of = format!("WHERE space = 'shop' AND run = '{run}'");
     texts(
         place,

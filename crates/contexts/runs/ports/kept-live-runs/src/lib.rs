@@ -12,6 +12,7 @@
 pub mod instants;
 mod limits;
 mod next;
+mod standing;
 mod suite;
 pub mod walking;
 
@@ -26,6 +27,7 @@ use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, Ti
 pub use kept_runs::NotRead;
 pub use limits::{FirstLimit, Limit, deadline, limit_of};
 pub use next::{HandOut, StepWrite, Write};
+pub use standing::{Marks, Progress};
 pub use suite::{Broken, Clause, suite};
 
 /// What the local runner keeps of each live run in its store, beside what `KeptRuns` keeps of every run (local §1).

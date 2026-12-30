@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the module reads: the run that a key names, a record whole or after a number, what a start was kept with, and the starts of pending runs. Each is one read of the wrapper, whose statements go together, in one round trip, and which is ended before a row of it is judged; each row is read as the port's type, or answered as [`NotRead::Unreadable`] where it does not hold what was kept.
+//! What the module reads: the run that a key names, a record whole or after a number, what a start was kept with, the starts of pending runs, and, for the module of the live runs, which run is live, its first occurrence and each live run. Each is one [`read`], whose statements go together, in one round trip, and which is ended before a row of it is judged; each row is read as the port's type, or answered as [`NotRead::Unreadable`] where it does not hold what was kept.
 
 use std::num::NonZeroU64;
 
@@ -12,22 +12,10 @@ use runs::record::{PartKind, PartText};
 use runs::{Instant, Occurrence, RunId, StartKey, hashed};
 
 use super::Run;
-use crate::asked::{Asked, Value, parameters, statements};
+use crate::asked::{Asked, Value};
+use crate::calls::read;
 use crate::moves::Names;
-use crate::unserved::{held, unserved};
-
-/// Opens one read on a connection of `pool`, sends `asked` in it with its end, and returns the rows that each answers, in their order: one state of the rows throughout, as `Connection::read` holds it, in one round trip.
-async fn read<const COUNT: usize>(
-    pool: &Pool,
-    asked: [Asked<'_>; COUNT],
-) -> Result<[Vec<Row>; COUNT], NotRead> {
-    let parameters = parameters(&asked);
-    let statements = statements(&asked, &parameters);
-    let connection = (pool.take().await).map_err(|fault| unserved(&fault))?;
-    let (_, answers) =
-        (connection.read().commit(&statements).await).map_err(|fault| unserved(&fault))?;
-    answers.try_into().map_err(|_| NotRead::Unavailable)
-}
+use crate::unserved::{held, instant_of};
 
 /// Returns the run that `key` names among the starts of `workflow` kept in `space`, or none.
 pub(crate) async fn named(
@@ -134,39 +122,88 @@ pub(crate) async fn start_written(
     let Some(of) = Run::of(space, run) else {
         return Ok(None);
     };
-    let kept = of.asked(
+    let [kept, first] = read(pool, [running(names, of), beginning(names, of)]).await?;
+    let Some((revision, false)) = run_of(&kept)? else {
+        return Ok(None);
+    };
+    let Some((Occurrence::Started(started), at)) = first_occurrence(&first)? else {
+        return Err(NotRead::Unreadable);
+    };
+    Ok(Some(Written {
+        started,
+        at,
+        revision,
+    }))
+}
+
+/// Returns what asks which revision `run` runs and whether a write ended it, whose answer [`run_of`] reads.
+pub(crate) fn running<'r>(names: &Names, run: Run<'r>) -> Asked<'r> {
+    run.asked(
         format!(
             "SELECT digest, ended FROM {records} WHERE space = $1 AND run = $2",
             records = names.records,
         ),
         [],
-    );
-    let first = of.asked(
+    )
+}
+
+/// Returns the digest of the revision that a run runs, and whether a write ended it, or none where no such run is kept, from the answer of [`running`].
+pub(crate) fn run_of(rows: &[Row]) -> Result<Option<(Digest, bool)>, NotRead> {
+    (rows.first())
+        .map(|row| {
+            let digest: &str = held(row.try_get(0))?;
+            let digest = digest.parse().map_err(|_| NotRead::Unreadable)?;
+            Ok((digest, held(row.try_get(1))?))
+        })
+        .transpose()
+}
+
+/// Returns what asks for the first occurrence of `run`, whose answer [`first_occurrence`] reads.
+pub(crate) fn beginning<'r>(names: &Names, run: Run<'r>) -> Asked<'r> {
+    run.asked(
         format!(
             "SELECT started, at FROM {started} WHERE space = $1 AND run = $2",
             started = names.started,
         ),
         [],
-    );
-    let [kept, first] = read(pool, [kept, first]).await?;
-    let Some(kept) = kept.first() else {
-        return Ok(None);
-    };
-    let digest: &str = held(kept.try_get(0))?;
-    let revision: Digest = digest.parse().map_err(|_| NotRead::Unreadable)?;
-    if held(kept.try_get(1))? {
-        return Ok(None);
+    )
+}
+
+/// Returns a run's first occurrence, the `started` that its start was judged to, and the instant at which the start was taken, or none where no such run is kept or it ended, which took them away, from the answer of [`beginning`].
+pub(crate) fn first_occurrence(rows: &[Row]) -> Result<Option<(Occurrence, Instant)>, NotRead> {
+    (rows.first())
+        .map(|row| {
+            let started: &str = held(row.try_get(0))?;
+            let started =
+                nesting::read_json(started.as_bytes()).map_err(|_| NotRead::Unreadable)?;
+            Ok((started, instant_of(held(row.try_get(1))?)?))
+        })
+        .transpose()
+}
+
+/// Returns what asks for each run that has not ended, in every space, in the order of their spaces and then of their ids, each compared byte by byte, whose answer [`live_runs`] reads.
+pub(crate) fn living(names: &Names) -> Asked<'static> {
+    Asked {
+        text: format!(
+            "SELECT space, run, digest FROM {records} WHERE NOT ended ORDER BY space, run",
+            records = names.records,
+        ),
+        values: Vec::new(),
     }
-    let first = first.first().ok_or(NotRead::Unreadable)?;
-    let text: &str = held(first.try_get(0))?;
-    let Ok(Occurrence::Started(started)) = nesting::read_json(text.as_bytes()) else {
-        return Err(NotRead::Unreadable);
-    };
-    Ok(Some(Written {
-        started,
-        at: instant_of(held(first.try_get(1))?)?,
-        revision,
-    }))
+}
+
+/// Returns each run that has not ended, with the digest of the revision that it runs, a run whose record is `pending` among them (local §6), from the answer of [`living`].
+pub(crate) fn live_runs(rows: &[Row]) -> Result<Vec<(Space, RunId, Digest)>, NotRead> {
+    (rows.iter())
+        .map(|row| {
+            let (space, digest): (&str, &str) = (held(row.try_get(0))?, held(row.try_get(2))?);
+            Ok((
+                space.parse().map_err(|_| NotRead::Unreadable)?,
+                RunId(held(row.try_get(1))?),
+                digest.parse().map_err(|_| NotRead::Unreadable)?,
+            ))
+        })
+        .collect()
 }
 
 /// Returns each start, of every space, whose run's record is numbered 1, in the order of [`Pending::order`].
@@ -204,9 +241,4 @@ pub(crate) fn keeps_a_run(names: &Names) -> String {
         "SELECT EXISTS (SELECT FROM {records})",
         records = names.records
     )
-}
-
-/// Returns the instant that `text` writes, or [`NotRead::Unreadable`] where it writes none.
-fn instant_of(text: &str) -> Result<Instant, NotRead> {
-    text.parse().map_err(|_| NotRead::Unreadable)
 }

@@ -14,7 +14,7 @@ use crate::place::{Place, database, run};
 use crate::store::{planted, run_of, store, texts};
 
 /// Returns the adapter over the database of `place`, reached through a listener that loses its connection as `lost` says.
-async fn through(place: &Place, lost: Lost) -> Tables {
+pub(crate) async fn through(place: &Place, lost: Lost) -> Tables {
     let through = losing(place, lost).await;
     Tables::new(Arc::new(Pool::new(&through).unwrap()))
 }
@@ -126,7 +126,7 @@ fn a_write_whose_commit_is_not_answered_is_kept_whole_or_not_at_all() {
 }
 
 /// Makes `table` refuse every statement that writes it, in the schema of `place`, or lets it take them again.
-async fn refusing(place: &Place, pool: &Pool, table: &str, refuses: Refuses) {
+pub(crate) async fn refusing(place: &Place, pool: &Pool, table: &str, refuses: Refuses) {
     let text = match refuses {
         Refuses::Every => format!(
             "CREATE TRIGGER refused BEFORE INSERT OR UPDATE OR DELETE ON @{table} \
@@ -139,7 +139,7 @@ async fn refusing(place: &Place, pool: &Pool, table: &str, refuses: Refuses) {
 
 /// What a table refuses.
 #[derive(Clone, Copy)]
-enum Refuses {
+pub(crate) enum Refuses {
     /// Every statement that writes it.
     Every,
     /// None.
@@ -147,7 +147,7 @@ enum Refuses {
 }
 
 /// What another tool writes so that a table may be made to refuse every statement that writes it.
-const REFUSING: &str = "CREATE FUNCTION @refusing() RETURNS trigger LANGUAGE plpgsql \
+pub(crate) const REFUSING: &str = "CREATE FUNCTION @refusing() RETURNS trigger LANGUAGE plpgsql \
                         AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$";
 
 /// A start that the database refuses at any of its tables keeps nothing of it, its key neither.

@@ -9,7 +9,7 @@ use graphs::{KindAndVersion, KindName, KindVersion};
 use kept_live_runs::instants::{compared, instant_of};
 use kept_live_runs::{
     FirstLimit, KeptAttempt, KeptLimit, KeptTimer, Limits, LiveRun, Occurrences, ReadyAttempt,
-    ReadyAttempts, Recorded, Timers, limit_of,
+    ReadyAttempts, Recorded, Timers,
 };
 use kept_runs::{NotRead, counted};
 use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, TimerKey};
@@ -88,9 +88,8 @@ pub(super) fn occurrences(
                 .map_err(|_| NotRead::Unreadable)?,
         });
     }
-    let (taken, _) = progress(&reading, space, run)?;
     Ok(Occurrences {
-        taken: NonZeroU64::new(taken),
+        taken: progress(&reading, space, run)?.taken(),
         recorded,
     })
 }
@@ -167,7 +166,7 @@ pub(super) fn limits(connection: &mut Connection, until: Instant) -> Result<Limi
                 space: space.parse().map_err(|_| NotRead::Unreadable)?,
                 run: RunId(run),
                 key: AttemptKey(key),
-                first: first_limit(&limit, &at)?,
+                first: FirstLimit::written(&limit, &at).ok_or(NotRead::Unreadable)?,
             })
         })
         .collect::<Result<Vec<_>, NotRead>>()?;
@@ -185,14 +184,6 @@ pub(super) fn limits(connection: &mut Connection, until: Instant) -> Result<Limi
         .map(|at| instant_of(&at).ok_or(NotRead::Unreadable))
         .transpose()?;
     Ok(Limits { passed, next })
-}
-
-/// Returns the first limit that `limit` and `at` write, as the table writes them, or [`NotRead::Unreadable`] where they write none.
-pub(super) fn first_limit(limit: &str, at: &str) -> Result<FirstLimit, NotRead> {
-    Ok(FirstLimit {
-        limit: limit_of(limit).ok_or(NotRead::Unreadable)?,
-        at: instant_of(at).ok_or(NotRead::Unreadable)?,
-    })
 }
 
 /// Returns at most `at_most` attempts of live runs of `space` that are not among `leaving_out`, of a kind among `kinds`, neither handed out nor ended, whose ready instant came at or before `now`, by their ready instants and then their keys; and the earliest ready instant after `now` among such attempts of those kinds: one transaction of two statements over `runs_attempts_waiting`, each read row by row until it has what it needs.

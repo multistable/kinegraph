@@ -9,10 +9,10 @@ use kept_live_runs::walking::{Kit, Walk};
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
 
-use crate::files::{at, connection, database};
+use crate::files::{connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::walked::{Walking, begin, kit, settled};
+use crate::walked::{Walking, at, begin, kit, settled};
 
 /// What the tables hold of a run beyond its record: how many occurrences beside the start's `started`, timers and progress rows; each attempt's key, whether it holds a text, and its ended mark; and the run's own ended mark.
 type Rows = (i64, i64, i64, Vec<(String, bool, i64)>, i64);
@@ -86,8 +86,8 @@ fn a_run_that_a_step_ends_and_one_that_a_write_ends_leave_the_same_rows() {
     let path = database("ended-by-both");
     let tables = Tables::new(connection(&path, PATIENT));
     let kit = kit();
-    let mut a = settled(&tables, &kit, "a");
-    let b = settled(&tables, &kit, "b");
+    let mut a = at_once(settled(&tables, &kit, "a")).unwrap();
+    let b = at_once(settled(&tables, &kit, "b")).unwrap();
     let live = kept_live(&path, &tables, &kit);
 
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();

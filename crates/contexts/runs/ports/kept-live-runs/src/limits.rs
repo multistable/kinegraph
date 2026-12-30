@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with [`Limit::failure`]'s, as [`LimitFailure::made`] makes it. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own; it writes which limit it is by [`Limit::word`], `wait`, `lost` or `deadline`, and reads it back by [`limit_of`], which reads no other word.
+//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with [`Limit::failure`]'s, as [`LimitFailure::made`] makes it. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own; it writes which limit it is by [`Limit::word`], `wait`, `lost` or `deadline`, and reads it back by [`limit_of`], which reads no other word; [`FirstLimit::written`] reads back the two, the limit and its instant.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use runs::record::Worker;
 use runs::{Attempt, Instant, LOST_AFTER, LimitFailure};
+
+use crate::instants::instant_of;
 
 /// A limit of an attempt, past which the engine settles it as failed (worker §4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +68,15 @@ pub struct FirstLimit {
 }
 
 impl FirstLimit {
+    /// Returns the first limit that a store writes as `limit`, by [`Limit::word`], and `at`, by [`compared`](crate::instants::compared), or none where either writes none.
+    #[must_use]
+    pub fn written(limit: &str, at: &str) -> Option<Self> {
+        Some(Self {
+            limit: limit_of(limit)?,
+            at: instant_of(at)?,
+        })
+    }
+
     /// Returns the first limit of `attempt` while it waits: its wait, its timeout ([`Attempt::timeout`]) after its `not_before`, which its record writes as `ready_at` (worker §4, record §2.3).
     #[must_use]
     pub fn waiting(attempt: &Attempt) -> Self {

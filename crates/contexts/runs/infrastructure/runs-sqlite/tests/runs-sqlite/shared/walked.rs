@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runs that the tests keep, walked by the walk that the port of live runs gives beside its suite (`kept_live_runs::walking`), each in the space `shop`: a start, and each step and hand-out made and noted as kept.
+//! The runs that the tests of runs' adapters keep, walked by the walk that the port of live runs gives beside its suite (`kept_live_runs::walking`), each in the space `shop`: a start, and each step and hand-out made and noted as kept; and the instants at which the tests make their calls. It names no type of an adapter's: the tests of each adapter take this file by its path.
 
-use at_once::at_once;
+use std::time::Duration;
+
 use kept_live_runs::walking::{Kit, Walk, Walked};
 use kept_live_runs::{HandOut, KeptLiveRuns, StepWrite};
 use kept_runs::{KeptRuns, KeptStart};
-use kinegraph_runs_sqlite::Tables;
 use runs::record::{RecordWrite, Worker};
 use runs::{Instant, Occurrence};
 
-use crate::files::at;
 use crate::made::shop;
+
+/// Returns the instant `seconds` past noon on 24 December 2026, at which the tests of live runs make their calls.
+pub(crate) fn at(seconds: u64) -> Instant {
+    let noon: Instant = "2026-12-24T12:00:00Z".parse().unwrap();
+    noon.later_by(Duration::from_secs(seconds))
+}
 
 /// Returns what the port's walk runs.
 pub(crate) fn kit() -> Kit {
@@ -57,20 +62,20 @@ impl Walking for Walk<'_> {
 }
 
 /// Walks the run `run` of the thin workflow in `tables` to its one attempt handed out and its settlement recorded, not yet taken; returns the walk.
-pub(crate) fn settled<'a>(tables: &Tables, kit: &'a Kit, run: &str) -> Walk<'a> {
+pub(crate) async fn settled<'a>(
+    tables: &(impl KeptRuns + KeptLiveRuns),
+    kit: &'a Kit,
+    run: &str,
+) -> Walk<'a> {
     let (mut walk, start) = begin(&kit.thin, run, at(0));
-    at_once(tables.start(&shop(), &start)).unwrap().unwrap();
-    at_once(tables.step(&shop(), &walk.step()))
-        .unwrap()
-        .unwrap();
+    tables.start(&shop(), &start).await.unwrap();
+    tables.step(&shop(), &walk.step()).await.unwrap();
     let hand_out = walk.handing(&kit.worker, at(0));
-    at_once(tables.hand_out(&shop(), &hand_out))
-        .unwrap()
-        .unwrap();
+    tables.hand_out(&shop(), &hand_out).await.unwrap();
     let key = walk.attempt("refund").unwrap().key.clone();
     let settlement = kit.refunded.clone();
-    at_once(tables.record_settled(&shop(), &walk.run, &key, &settlement, at(1)))
-        .unwrap()
+    (tables.record_settled(&shop(), &walk.run, &key, &settlement, at(1)))
+        .await
         .unwrap();
     walk.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
     walk

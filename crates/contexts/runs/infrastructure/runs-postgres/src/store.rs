@@ -3,6 +3,8 @@
 //!
 //! [`run_ended`] is the one end of a run: its ended mark and the removal of its `started`, with what the module of the live runs clears (local §5). Every way a run ends in the crate passes through it, and it makes the one call from this module into the other: a run's end touches the tables of both.
 //!
+//! What the module of the live runs asks of these tables, in its own transactions, is a statement that this module gives beside what reads its answer: [`locking`] with [`standing`], [`next_written`], [`running`] with [`run_of`], [`beginning`] with [`first_occurrence`], and [`living`] with [`live_runs`].
+//!
 //! A `started` holds values that may nest as deep as a value may (bounds §1), with its own object above them, so it is read by `nesting::read_json`; a text that nests deeper, or holds more than one value, is unreadable.
 
 mod keeping;
@@ -15,8 +17,11 @@ use crate::asked::{Asked, Value, can_be_kept};
 use crate::live::cleared;
 use crate::moves::Names;
 
-pub(crate) use self::keeping::{start, write};
-pub(crate) use self::reading::{keeps_a_run, named, parts, pending_starts, start_written};
+pub(crate) use self::keeping::{locking, next_written, standing, start, write};
+pub(crate) use self::reading::{
+    beginning, first_occurrence, keeps_a_run, live_runs, living, named, parts, pending_starts,
+    run_of, running, start_written,
+};
 
 /// A run of a space, by which each of its rows is found: the first two values of a statement of them.
 #[derive(Clone, Copy, Debug)]

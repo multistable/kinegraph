@@ -16,12 +16,12 @@ use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
 use runs::{MaxJobs, Occurrence, RunId};
 
-use crate::files::{at, connection, database};
+use crate::files::{connection, database};
 use crate::made::shop;
 use crate::racing::{inside, raced};
 use crate::shared::{PATIENT, folder};
 use crate::two_at_once::kept_first;
-use crate::walked::{Walking, begin, kit, settled};
+use crate::walked::{Walking, at, begin, kit, settled};
 
 /// Returns `answer` as it is written, so that two calls of other answers can be raced and compared.
 fn said<T: Debug>(answer: T) -> String {
@@ -192,7 +192,7 @@ fn before(name: &str) -> Before {
     let path = database(&format!("{name}-kept"));
     let tables = Tables::new(connection(&path, PATIENT));
     let kit = kit();
-    let mut e = settled(&tables, &kit, "e");
+    let mut e = at_once(settled(&tables, &kit, "e")).unwrap();
     let [mut w, mut x, mut y] = [
         (&kit.two_waits, "w", 0),
         (&kit.thin, "x", 0),
