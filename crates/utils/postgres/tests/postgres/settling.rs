@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use kinegraph_postgres::{Fault, NotCommitted, Pool};
 
+use crate::limits::taken;
 use crate::losing::{Lost, losing};
 use crate::place::{database, plain, row, run, said_to};
 use crate::relay::{Way, relayed};
@@ -213,7 +214,7 @@ fn a_commit_past_the_limit_is_not_settled_and_may_be_made_after() {
 /// Commits a write of `number` into `table` and then `then`, one statement, in one call on a connection of `pool`, and returns how the commit was answered.
 async fn written(pool: &Pool, table: &str, number: i32, then: &str) -> Result<(), NotCommitted> {
     let insert = format!("INSERT INTO {table} VALUES ({number})");
-    let writing = pool.take().await.unwrap().write();
+    let writing = taken(pool).await.write();
     (writing.commit(&[plain(&insert), plain(then)]).await).map(drop)
 }
 
