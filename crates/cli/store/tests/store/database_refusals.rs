@@ -41,19 +41,29 @@ fn held(cases: impl IntoIterator<Item = (Fault, StoreRefusal)>) {
 
 /// A database that does not answer, or not for now, and what fails for a cause that no other row names, is `store_unreachable`, with the database's code where it gave one, and what was said; or, where the database does not answer in time or cannot serve for now, one sentence of the program's.
 ///
-/// Scenario: a store is refused for a connection that is lost, a file of the password and one of certificates that cannot be read, a limit that passed, a database that has as many connections as it takes, and a statement that failed with a code, and with none.
+/// Scenario: a store is refused for a connection that is lost, a session that the database ended with a code, a file of the password and one of certificates that cannot be read, a limit that passed, a database that has as many connections as it takes, and a statement that failed with a code, and with none.
 ///
 /// Expected behavior:
-/// - each is `store_unreachable`: the first three with what was said and no code;
-/// - the fourth with the sentence that names `store.timeout`, and no code; the fifth with the sentence that the database cannot serve for now, and its code;
+/// - each is `store_unreachable`: the first with what was said and no code, the second with what was said and its code, and the two files with what was said and no code;
+/// - the limit with the sentence that names `store.timeout`, and no code; the full database with the sentence that the database cannot serve for now, and its code;
 /// - the last two with what was said, and the code where there is one.
 #[test]
 fn what_postgres_does_not_answer_is_a_store_that_is_unreachable() {
     let said = || "said".to_owned();
     held([
         (
-            Fault::Unreachable { said: said() },
+            Fault::Unreachable {
+                sqlstate: None,
+                said: said(),
+            },
             unreachable("said", None),
+        ),
+        (
+            Fault::Unreachable {
+                sqlstate: Some("57P01".to_owned()),
+                said: said(),
+            },
+            unreachable("said", Some("57P01")),
         ),
         (
             Fault::PasswordUnread { said: said() },

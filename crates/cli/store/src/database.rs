@@ -86,7 +86,7 @@ fn database(store: &settings::Postgres, schema: Schema) -> Database {
 /// - A schema, or the table of the version in it, that the database refuses to make is `not_made`, with the schema.
 /// - A version past the count of the moves is `version`, with the version found.
 /// - A move that the database refused for what a statement of it says or for what the store holds is `not_moved`, with the version at which it was begun, and what the database said.
-/// - Any other failure is `store_unreachable`, with the database's code where it gave one: a database that does not answer, or not in time, or that cannot serve for now; a file of the password or of certificates that cannot be read, or that holds no certificate; and a statement that failed for another cause.
+/// - Any other failure is `store_unreachable`, with the database's code where it gave one: a database that does not answer, or not in time, that ends the session, or that cannot serve for now; a file of the password or of certificates that cannot be read, or that holds no certificate; and a statement that failed for another cause.
 #[must_use]
 pub fn database_refusal(
     fault: Fault,
@@ -96,9 +96,10 @@ pub fn database_refusal(
     let schema = || cli_runtime::cut(&store.schema);
     let unreachable = |why, sqlstate| StoreRefusal::Unreachable(StoreUnreachable { why, sqlstate });
     let refused = match fault {
-        Fault::Unreachable { said } | Fault::PasswordUnread { said } => {
-            return unreachable(said, None);
+        Fault::Unreachable { sqlstate, said } | Fault::Failed { sqlstate, said } => {
+            return unreachable(said, sqlstate);
         }
+        Fault::PasswordUnread { said } => return unreachable(said, None),
         Fault::RootsUnread { said } => {
             return unreachable(with_its_path_cut(said, &store.encryption), None);
         }
@@ -106,7 +107,6 @@ pub fn database_refusal(
         Fault::CannotServe { sqlstate } => {
             return unreachable(CANNOT_SERVE.to_owned(), Some(sqlstate));
         }
-        Fault::Failed { sqlstate, said } => return unreachable(said, sqlstate),
         Fault::Unverified(_) => StoreRefused::NotVerified {
             host: cli_runtime::cut(&store.host),
         },
