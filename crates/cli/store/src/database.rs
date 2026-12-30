@@ -130,3 +130,72 @@ pub fn database_refusal(
     };
     StoreRefusal::Refused(refused)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroUsize;
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use postgres::{Database, Encryption, Roots, Schema};
+
+    use super::database;
+
+    /// Each setting of a `postgres` store is the part of the database's place that it names (settings §2), and no part has a value of the crate's own.
+    ///
+    /// Scenario: a store with a value of its own for every setting, verified by a file of certificates, is given as the wrapper takes it; then verified by none; then not encrypted.
+    ///
+    /// Expected behavior:
+    /// - the first has the user, the host, the port, the name, the file of certificates, the file of the password, the schema, the connections and the limit of the settings;
+    /// - the second differs in this alone, that the machine's certificates verify the database; and the third, that it is not encrypted.
+    #[test]
+    fn each_setting_of_a_postgres_store_is_a_part_of_its_place() {
+        let store = settings::Postgres {
+            user: "flows".to_owned(),
+            host: "db.example".to_owned(),
+            port: 5433,
+            database: "kept".to_owned(),
+            encryption: settings::Encryption::Verified {
+                ca: Some(PathBuf::from("/ca.pem")),
+            },
+            password_file: Some(PathBuf::from("/password")),
+            schema: "runs".to_owned(),
+            pool: NonZeroUsize::MIN,
+            timeout: Duration::from_secs(7),
+        };
+        let place = Database {
+            user: "flows".to_owned(),
+            host: "db.example".to_owned(),
+            port: 5433,
+            name: "kept".to_owned(),
+            encryption: Encryption::Verified(Roots::File(PathBuf::from("/ca.pem"))),
+            password_file: Some(PathBuf::from("/password")),
+            schema: Schema::named("runs").unwrap(),
+            connections: NonZeroUsize::MIN,
+            limit: Duration::from_secs(7),
+        };
+        let with = |encryption| {
+            let store = settings::Postgres {
+                encryption,
+                ..store.clone()
+            };
+            database(&store, Schema::named(&store.schema).unwrap())
+        };
+
+        assert_eq!(with(store.encryption.clone()), place);
+        assert_eq!(
+            with(settings::Encryption::Verified { ca: None }),
+            Database {
+                encryption: Encryption::Verified(Roots::Machine),
+                ..place.clone()
+            }
+        );
+        assert_eq!(
+            with(settings::Encryption::Disabled),
+            Database {
+                encryption: Encryption::Disabled,
+                ..place
+            }
+        );
+    }
+}
