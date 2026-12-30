@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How long a call may take: the database answers a wait on a lock, and ends a transaction whose next call does not come, at limits of its own; a call that is not answered, a `ROLLBACK` among it, is given up at the pool's, and its connection is closed; the time of a take is counted in the first call alone; and a move has no limit.
 //!
-//! No case turns on how fast it is run. A call that must be answered has the patient limit, or is asked again where it was given up, for no longer than that limit ([`asked_again`]); and one that must be given up asks for what no pause of the test brings.
+//! A call that must be answered has the patient limit at least, or is asked again where it was given up, for no longer than that limit ([`asked_again`]), unless to ask it again would pass over what its case is there for; and one that must be given up asks for what comes well after its limit, or never.
 
 use std::num::NonZeroUsize;
 use std::sync::Mutex;
