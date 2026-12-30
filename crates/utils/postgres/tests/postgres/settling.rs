@@ -306,11 +306,11 @@ fn a_commit_past_the_limit_of_which_a_statement_was_not_sent_is_never_made() {
 
 /// A `COMMIT` that is a call's only statement is not settled where the database has ended the session before it: whether it went out, the driver does not say.
 ///
-/// Scenario: a write sends a statement; the process that serves it is ended by `pg_terminate_backend` from another connection, which waits for it to end and then for a twentieth of a second, in which the driver learns of it; and the write is committed with no other statement.
+/// Scenario: a write sends a statement; the process that serves it is ended by `pg_terminate_backend` from another connection, which waits for it to end and then for a twentieth of a second, in which the driver may read the end; and the write is committed with no other statement.
 ///
 /// Expected behavior:
 /// - the process ended;
-/// - the commit is `Unsettled`, and `Unreachable` with no code: what the database said between two calls goes to the connection's task, which the crate does not read, and the commit finds the connection closed.
+/// - the commit is `Unsettled`, and `Unreachable`: with no code where the driver read the end before the commit went out, since what the database said then goes to the connection's task, which the crate does not read, and the commit finds the connection closed; and with the database's code where it had not, since the end is then the commit's answer.
 #[test]
 fn a_commit_alone_on_a_connection_that_the_database_ended_is_not_settled() {
     let Some(tests) = database("commitalone") else {
@@ -332,7 +332,7 @@ fn a_commit_alone_on_a_connection_that_the_database_ended_is_not_settled() {
         matches!(
             answer,
             Err(NotCommitted::Unsettled(Fault::Unreachable {
-                sqlstate: None,
+                sqlstate: _,
                 said: _
             }))
         ),
