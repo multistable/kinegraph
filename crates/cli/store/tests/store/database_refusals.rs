@@ -212,7 +212,7 @@ fn a_long_host_and_a_long_schema_are_cut_where_the_refusal_holds_them() {
 
 /// The path of a store's file of certificates is cut within what was met at that file, as a text that the caller gave (command line §10), and the rest of what was met is whole.
 ///
-/// Scenario: a store that is to be verified by a file whose path is 200 characters long is refused for two texts of what was met there: one opens with the path, and the other ends with it in quotes.
+/// Scenario: a store that is to be verified by a file whose path is 200 characters long is refused for three texts of what was met there: that it holds no certificate and that it is not in PEM, which open with the path, and that it is not there, which ends with the path in quotes.
 ///
 /// Expected behavior:
 /// - each refusal is `store_unreachable` with that text, in which the first 128 characters of the path, followed by `…`, stand in the path's place.
@@ -229,6 +229,7 @@ fn a_long_path_of_certificates_is_cut_within_what_was_met_there() {
 
     let refusals = [
         format!("{path} holds no certificate"),
+        format!("{path} is not a file of certificates in PEM"),
         format!("it is not there at '{path}'"),
     ]
     .map(|said| database_refusal(Fault::RootsUnread { said }, &store, 2));
@@ -237,6 +238,7 @@ fn a_long_path_of_certificates_is_cut_within_what_was_met_there() {
         refusals,
         [
             unreachable(&format!("{cut} holds no certificate"), None),
+            unreachable(&format!("{cut} is not a file of certificates in PEM"), None),
             unreachable(&format!("it is not there at '{cut}'"), None),
         ]
     );

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `migrate` over a `postgres` store: it makes and moves the store in the schema that `store.schema` names, by the four moves of that kind, or its line is the store's refusal (versions §3, command line §5); and `serve` and `dev` take no such store.
 //!
-//! Each case works in a schema of its own in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and is not run where the variable is not set. That database offers no encryption, so a store is reached there with `sslmode=disable`. `in_use`, which no program can be made to meet there, since a mover waits for another's lock, is held in `kinegraph-store`'s own tests, with every other failure of a database.
+//! Each case, but that of a file of certificates, which reaches no database, works in a schema of its own in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and is not run where the variable is not set. That database offers no encryption, so a store is reached there with `sslmode=disable`. `in_use`, which no program can be made to meet there, since a mover waits for another's lock, is held in `kinegraph-store`'s own tests, with every other failure of a database.
 
+use std::fs;
 use std::net::TcpListener;
 use std::process::{Command, Output};
 
@@ -259,6 +260,39 @@ fn a_postgres_store_that_is_not_to_be_had_is_the_line_of_its_cause() {
     };
     let [ran, expected] = refused(&ran, &ProgramRefusal::StoreUnreachable(unreachable), 7);
     assert_eq!(ran, expected);
+}
+
+/// A file of certificates that is not in PEM is the line of `store_unreachable`, which says its path and nothing of what it holds, however much that is (command line §5, §10).
+///
+/// Scenario: `migrate` is run on a store whose `store.ca` names a file of one line of 2,000 bytes, a certificate whose line ends are written as the two characters `\` and `n`, at a port that is not asked, since the file is read before a database is reached.
+///
+/// Expected behavior:
+/// - nothing on standard error, and one line, the refusal `store_unreachable` with the sentence that the file is not one of certificates in PEM and no code, and exit 7;
+/// - the line is of no more than the 4,096 bytes that a refusal's may be, and holds no part of the certificate.
+#[test]
+fn a_file_of_certificates_that_is_not_in_pem_is_a_line_of_its_path_alone() {
+    let (begin, end) = ("-----BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----");
+    let body = "A".repeat(2_000 - begin.len() - end.len() - 4);
+    let held = format!("{begin}\\n{body}\\n{end}");
+    assert_eq!(held.len(), 2_000);
+    let ca = folder("not-in-pem").join("ca.pem");
+    fs::write(&ca, held).unwrap();
+    let url = "postgresql://kinegraph@127.0.0.1:1/kinegraph";
+
+    let ran = program(&["migrate"], url, "kinegraph")
+        .env("KINEGRAPH_STORE_CA", &ca)
+        .output()
+        .unwrap();
+
+    let path = cli_runtime::cut_path(&ca);
+    let unreachable = output::StoreUnreachable {
+        why: format!("{path} is not a file of certificates in PEM"),
+        sqlstate: None,
+    };
+    let (out, _, _) = streams(&ran);
+    let [ran, expected] = refused(&ran, &ProgramRefusal::StoreUnreachable(unreachable), 7);
+    assert_eq!(ran, expected);
+    assert!(out.len() <= 4_096 && !out.contains("AAAA"), "{out}");
 }
 
 /// A schema that holds another program's table of the name that a store's version has is no store: its line is `not_a_store`, and the table is left as it stood (command line §5).
