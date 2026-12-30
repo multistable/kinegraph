@@ -19,7 +19,7 @@ use tokio_postgres::{Client, Config, Error, NoTls};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 use crate::database::{Database, Encryption, Roots, Schema};
-use crate::fault::{Fault, fault};
+use crate::fault::{Fault, unconnected};
 use crate::transaction::Connection;
 
 /// What a session is asked as its connection is made, in the startup parameter `options`: that a transaction of it read only where nothing says that it writes, as the head of the crate says.
@@ -103,7 +103,7 @@ impl Pool {
     ///
     /// # Errors
     ///
-    /// [`Fault::Waited`] where no connection was had within the limit; [`Fault::PasswordUnread`] where one was to be made and the file of the password could not be read; otherwise what making it met, as [`fault`] sorts it ([`Fault::Unreachable`], [`Fault::Unverified`], [`Fault::CannotServe`], [`Fault::Refused`] and the rest).
+    /// [`Fault::Waited`] where no connection was had within the limit; [`Fault::PasswordUnread`] where one was to be made and the file of the password could not be read; otherwise what making it met. Where the database answered with a code, that is [`Fault::Refused`], but [`Fault::CannotServe`], [`Fault::Locked`] or [`Fault::Unreachable`] where the code says that it cannot serve for now, that a lock is not to be had, or that the connection or its session is lost; and where it gave none, [`Fault::Unverified`], [`Fault::Unreachable`] or [`Fault::Failed`], as [`fault()`](crate::fault()) sorts it.
     pub async fn take(&self) -> Result<Connection, Fault> {
         let began = Instant::now();
         UNREAD
@@ -116,7 +116,8 @@ impl Pool {
                         Ok(Connection::held(object, self.limit, began.elapsed()))
                     }
                     (Ok(Err(_)), Some(said)) => Err(Fault::PasswordUnread { said }),
-                    (Ok(Err(PoolError::Backend(error))), None) => Err(fault(&error)),
+                    // What a connection that is given back meets is never answered here: the pool drops it and makes another.
+                    (Ok(Err(PoolError::Backend(error))), None) => Err(unconnected(&error)),
                     (
                         Ok(Err(
                             error @ (PoolError::Closed
