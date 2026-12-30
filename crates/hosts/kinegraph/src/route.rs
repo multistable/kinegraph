@@ -131,7 +131,7 @@ impl Routes {
     async fn open(&self, open: Open) -> Response<Full<Bytes>> {
         match open {
             Open::Live => json(&Map::new()),
-            Open::Ready => ready(self.phases.now(), &*self.served.releases).await,
+            Open::Ready => ready(self.phases.now(), &self.served.kept).await,
             Open::Describe => {
                 let answer = Response::new(Full::new(self.described.clone()));
                 with(answer, CONTENT_TYPE, "application/json")
@@ -161,7 +161,7 @@ impl Answers for Routes {
                 answered: AnsweredOutside::Whoami,
                 principal,
                 body,
-            }) => answer_whoami(&principal, &body, &*self.served.releases).await,
+            }) => answer_whoami(&principal, &body, &self.served.kept).await,
             Judged::Admitted(Admitted::InSpace {
                 answered,
                 principal,

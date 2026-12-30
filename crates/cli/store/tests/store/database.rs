@@ -13,7 +13,7 @@ use settings::{Encryption, Postgres};
 use crate::place::{both, database, plain, row, run, said_to, stands};
 
 /// Returns the settings of the store in the schema of `place`, which is not encrypted, as the tests' database offers no encryption.
-fn store(place: &Database) -> Postgres {
+pub(crate) fn store(place: &Database) -> Postgres {
     Postgres {
         user: place.user.clone(),
         host: place.host.clone(),
@@ -28,7 +28,7 @@ fn store(place: &Database) -> Postgres {
 }
 
 /// The moves of these tests over `schema`: each makes one table, so that a move made twice is refused.
-fn moves(schema: &Schema) -> Vec<String> {
+pub(crate) fn moves(schema: &Schema) -> Vec<String> {
     ["one", "two"]
         .map(|table| format!("CREATE TABLE {} (id bigint)", schema.table(table)))
         .to_vec()

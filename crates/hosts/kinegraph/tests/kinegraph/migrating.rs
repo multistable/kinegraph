@@ -3,7 +3,7 @@
 //!
 //! The program's moves, its version and a store that is older are as the head of `starting.rs`, beside this file, says. `not_moved` with `table` is held in `kinegraph-store`'s own tests: a file at version 0 that holds a row that references no row reaches it through the program too, but planting that row takes SQLite's library, which these tests do not name. A `postgres` store is moved in `on_postgres`.
 
-mod on_postgres;
+pub(crate) mod on_postgres;
 
 use std::fs;
 use std::path::{Path, PathBuf};

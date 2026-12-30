@@ -59,6 +59,10 @@ A cell that says *none* means that the setting has no value until one is given. 
 
 **A `postgres` store rests on its database keeping what it has answered as committed,** which Postgres does as it is installed: `fsync` is `on`, and `synchronous_commit` is anything but `off`. The server sets neither, and does not look. Where `synchronous_commit` is `off`, a crash of the database can lose what the server answered last, such as a start that it answered as started, or a settlement that it accepted, whose work may then be done again; and each step is there whole or not at all. Where `fsync` is `off`, a crash of the machine that the database is on can damage the store itself.
 
+**After an outage of its database, a server whose runner is local is to be started again.** A start that the database kept as its answer was lost was answered `unavailable`, and its run waits for a server's next start (local runner §2).
+
+**A pooler in front of the database hands on what a connection asks.** Every connection of the server's reads only, unless a `BEGIN` says that it writes: it asks for that as it is made, by `-c default_transaction_read_only=on` in the startup parameter `options`. Where the pooler refuses the ask, no connection is made. Where it drops it, the server goes on without that guard, and a write whose `BEGIN` the database refused may be kept in part.
+
 **The database's encoding is UTF-8.** The server does not look at that either. A text that a database of another encoding does not take is refused as it is written: nothing of what was asked is kept, and the request is `unavailable` (API §4).
 
 ## 3. Whom a server believes
