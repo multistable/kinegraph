@@ -14,6 +14,8 @@ mod layers;
 #[cfg(test)]
 mod postgres;
 #[cfg(test)]
+mod postgres_rules;
+#[cfg(test)]
 mod rules;
 #[cfg(test)]
 mod runner;
