@@ -52,11 +52,11 @@
 //!
 //! No two calls can be ended as a deadlock on each other: a start takes the row of its key before that of its own run; each other write but a beat takes the row of its run before any other, each of that run; a beat takes one row and waits for no other; and nothing waits for the lock of the live writes. A start, or a write numbered greater than the record's of a run that has not ended, whose number or a part's `changed` is past 2⁶³ − 1, is unavailable, with nothing kept; an `after` past it holds no part.
 //!
-//! **What is answered where a call is not served.** Each [`Fault`] of the wrapper is one of the ports' two words, `Unreadable` where the database answered that what the store holds is not as it was kept, and `Unavailable` for any other cause:
+//! **What is answered where a call is not served.** Each [`Fault`] of the wrapper is one of the ports' two words, `Unreadable` where the database answered that what the store holds is not as it was kept, or that what a statement names is not there, and `Unavailable` for any other cause:
 //!
 //! | The fault | Its cause, for the adapter | The word |
 //! |---|---|---|
-//! | `Failed`, a code of class `42`, or `3F000` | a table, a column, a key or the schema is gone or is not as the moves made it: the adapter's statements are fixed | `Unreadable` |
+//! | `Failed`, a code of class `42`, or `3F000` | a table, a column, a key or the schema is gone or is not as the moves made it, or what the gate names of the database's own is not there: the adapter's statements are fixed | `Unreadable` |
 //! | `Failed`, `XX001` or `XX002` | a page of a table or of an index is damaged | `Unreadable` |
 //! | `Failed`, any other code | a statement cancelled, no room, a row of a write that a table refuses, a text that the database does not take | `Unavailable` |
 //! | `Failed`, no code | what the driver met on this side, such as a message that it cannot send | `Unavailable` |

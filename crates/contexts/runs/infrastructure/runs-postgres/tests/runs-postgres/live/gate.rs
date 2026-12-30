@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight; and an ask takes away the doubts that stood as it was sent, and none that was left since. A write whose commit nobody gave up holds nothing up.
+//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight; and an ask takes away the doubts that stood as it was sent, and none that was left since, and none where the database refuses it. A write whose commit nobody gave up holds nothing up.
 
 use std::future::{Future, poll_fn};
 use std::num::NonZeroU64;
@@ -292,6 +292,39 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
 
         assert!(first.is_ok());
         assert_eq!(meanwhile, [Answer::Unavailable; 6]);
+        assert_eq!(asks.reads(&through).await, [Answer::Answered; 6]);
+    });
+}
+
+/// A call whose ask the database refuses is not served, and the doubt stands after it.
+///
+/// Scenario: in a schema as `kept` leaves it, an adapter is made whose connections go through a relay that writes another name for the view that the ask reads; each read of the port is asked for, one after another; then the relay changes nothing, and each is asked for again.
+///
+/// Expected behavior:
+/// - each read is unreadable while its ask is refused, since what the ask names is not there;
+/// - each is answered once the ask is.
+#[test]
+fn a_call_whose_ask_is_refused_is_not_served() {
+    let Some(place) = database("live_unasked") else {
+        return;
+    };
+    let refused = Arc::new(AtomicBool::new(true));
+    let refusing = Arc::clone(&refused);
+    let through = relayed(&place, move |_, piece| {
+        let word = piece.windows(ASK.len()).position(|at| at == ASK.as_bytes());
+        if let Some(start) = word.filter(|_| refusing.load(Ordering::SeqCst)) {
+            piece[start + ASK.len() - 1] = b'_';
+        }
+    });
+    run(async {
+        let (_, tables) = store(&place).await;
+        let asks = kept(&tables, &kit()).await;
+        let through = Tables::new(Arc::new(Pool::new(&through).unwrap()));
+
+        let unasked = asks.reads(&through).await;
+        refused.store(false, Ordering::SeqCst);
+
+        assert_eq!(unasked, [Answer::Unreadable; 6]);
         assert_eq!(asks.reads(&through).await, [Answer::Answered; 6]);
     });
 }
