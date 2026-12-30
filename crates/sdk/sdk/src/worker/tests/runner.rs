@@ -131,7 +131,7 @@ fn no_kind_and_no_slot_are_refused_before_the_runner_is_read() {
 ///
 /// Expected behavior:
 /// - the start is refused as `invalid_variable`, with the variable and what it is to hold;
-/// - the message names what to write, the line and the file to write it in, and the build that follows.
+/// - the message names the whole line to write, at the library's version, the file to write it in, and the build that follows.
 #[cfg(not(feature = "temporal"))]
 #[test]
 fn a_worker_told_temporal_without_its_part_does_not_start_and_names_the_feature() {
@@ -139,11 +139,15 @@ fn a_worker_told_temporal_without_its_part_does_not_start_and_names_the_feature(
 
     let refused = refused_start(&worker, &told(&[(RUNNER, "temporal")]));
 
+    let version = env!("CARGO_PKG_VERSION");
+    let line = format!("kinegraph-sdk = {{ version = \"={version}\", features = [\"temporal\"] }}");
     assert_eq!(
-        (refused.reason, refused.to_string().as_str()),
+        (refused.reason, refused.to_string()),
         (
             Unstarted::InvalidVariable,
-            "KINEGRAPH_RUNNER_KIND is `temporal`, and this worker is built without its part for Temporal: write `features = [\"temporal\"]` on the line of `kinegraph-sdk` in `Cargo.toml`, and build it again"
+            format!(
+                "KINEGRAPH_RUNNER_KIND is `temporal`, and this worker is built without its part for Temporal: write the line of `kinegraph-sdk` in `Cargo.toml` as `{line}`, and build it again"
+            )
         )
     );
     let expected = "`local`, or `temporal` where the worker is built with the feature `temporal`";

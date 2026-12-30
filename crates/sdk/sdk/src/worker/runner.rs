@@ -30,12 +30,13 @@ pub(super) fn named(variables: &HashMap<OsString, OsString>) -> Result<ServerRun
     })
 }
 
-/// Returns the refusal of a worker that is told `temporal` and is built without the feature `temporal`.
+/// Returns the refusal of a worker that is told `temporal` and is built without the feature `temporal`. It says the whole line to write, at this library's version, since `kinegraph init` writes one that holds the version alone.
 #[cfg(not(feature = "temporal"))]
 pub(super) fn without_its_part() -> NotStarted {
     NotStarted::new(
         format!(
-            "{RUNNER_KIND_VARIABLE} is `temporal`, and this worker is built without its part for Temporal: write `features = [\"temporal\"]` on the line of `kinegraph-sdk` in `Cargo.toml`, and build it again"
+            "{RUNNER_KIND_VARIABLE} is `temporal`, and this worker is built without its part for Temporal: write the line of `kinegraph-sdk` in `Cargo.toml` as `kinegraph-sdk = {{ version = \"={}\", features = [\"temporal\"] }}`, and build it again",
+            env!("CARGO_PKG_VERSION")
         ),
         Unstarted::InvalidVariable,
         &[

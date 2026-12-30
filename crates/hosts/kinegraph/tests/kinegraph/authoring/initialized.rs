@@ -19,9 +19,6 @@ use crate::ran::{ended_within, ran, ran_as_written};
 use crate::running::PATIENCE;
 use crate::shared::folder;
 
-/// What a worker's program says where it is told the Temporal runner and takes the library without its part for Temporal.
-const WITHOUT_ITS_PART: &str = "KINEGRAPH_RUNNER_KIND is `temporal`, and this worker is built without its part for Temporal: write `features = [\"temporal\"]` on the line of `kinegraph-sdk` in `Cargo.toml`, and build it again";
-
 /// How long a case gives the project's worker's program to build and give its manifests.
 const BUILDING: Duration = Duration::from_secs(600);
 
@@ -381,6 +378,18 @@ fn files(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// Returns what the program of `project`, a project in Rust, says where it is told the Temporal runner and takes the library without its part for Temporal: the line of the library to write names the version that the project's own build file names.
+fn without_its_part(project: &Path) -> String {
+    let file = std::fs::read_to_string(project.join("Cargo.toml")).unwrap();
+    let version = (file.lines())
+        .find_map(|line| line.strip_prefix("kinegraph-sdk = "))
+        .unwrap();
+    let line = format!("kinegraph-sdk = {{ version = {version}, features = [\"temporal\"] }}");
+    format!(
+        "KINEGRAPH_RUNNER_KIND is `temporal`, and this worker is built without its part for Temporal: write the line of `kinegraph-sdk` in `Cargo.toml` as `{line}`, and build it again"
+    )
+}
+
 /// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes; and its program, which takes the library without its part for Temporal, says how that part is added where it is told the Temporal runner (worker §5).
 ///
 /// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those. Last, the project's command is run with `KINEGRAPH_RUNNER_KIND` as `temporal`.
@@ -392,7 +401,7 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 /// - `test`, run by `init`'s first next action, names one next action, `init`'s second;
 /// - `runs start`'s next actions are `runs wait`, then `runs read`, of the run, on `dev`'s server in the space `dev`;
 /// - the run that `dev`'s `start` starts completes, greeting Ada, and `dev`, told to end, ends well, and no program that it started runs;
-/// - the program told `temporal` ends with status 1, and the last line of its standard error is the whole refusal, which names the feature, the line and the file to write it in.
+/// - the program told `temporal` ends with status 1, and the last line of its standard error is the whole refusal, which names the file, and the library's line to write in it: that of the project's own version, with the feature.
 #[test]
 fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     let case = folder("apirthiwpaas");
@@ -414,7 +423,7 @@ fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     assert_eq!(refused.status.code(), Some(1), "{what}: {said}");
     assert_eq!(
         said.lines().last(),
-        Some(WITHOUT_ITS_PART),
+        Some(without_its_part(&project).as_str()),
         "{what}: {said}"
     );
 }
