@@ -28,7 +28,7 @@ pub enum NotStarted {
 
 /// Returns the reply of runs' `start` to `body` in `space`, which the principal named `started_by` asks (API §7.1): the run that its key names, `duplicate`, or the run that it starts, `started` (starts §2, §3).
 ///
-/// Judged in the order of starts §2: where `body` carries a key that names a run of its workflow in the space, as `kept` keeps it, that run; otherwise the workflow's live revision, as `deployments` keeps it, its graph from `graphs`, and the machine's judging by that graph. `clock` is read once where the start is judged, and not where it is answered before, and that instant is the start's, the one that its record's first write is made at, and the time of its run's id, a UUID of version 7 (starts §2). What passes is kept by `kept`, with the record's first write, and handed to `runner`: where `kept` finds that another start with the key was kept first, that one's run is answered `duplicate`; and the start is answered `started` whatever `runner` answers, since a kept start is carried out by the runner's own way back where it is not at once, which is logged.
+/// Judged in the order of starts §2: where `body` carries a key that names a run of its workflow in the space, as `kept` keeps it, that run; otherwise the workflow's live revision, as `deployments` keeps it, its graph from `graphs`, and the machine's judging by that graph. `clock` is read once where the start is judged, and not where it is answered before, and that instant is the start's, the one that its record's first write is made at, and the time of its run's id, a UUID of version 7 (starts §2). What passes is kept by `kept`, with the record's first write, and handed to `runner`: where `kept` finds that another start with the key was kept first, that one's run is answered `duplicate`; and the start is answered `started` whatever `runner` answers, since a kept start is carried out with no call asking again: where it is not at once, which is logged, by the Temporal runner's look at its runs (Temporal runner §8), and under the local runner by the server that starts next (local §6).
 ///
 /// # Errors
 ///
@@ -100,7 +100,7 @@ pub async fn start(
         Keep::Kept => {
             if runner.carry_out(space, &run).await.is_err() {
                 log::warn!(
-                    "the run {} of the space {} was kept and not carried out at once: the runner's own way back carries it out",
+                    "the run {} of the space {} was kept and not carried out at once: the Temporal runner carries it out at its next look, and the local runner when a server starts next",
                     run.0,
                     space.as_str()
                 );
@@ -129,7 +129,7 @@ const fn not_read(not_read: NotRead) -> NotStarted {
     }
 }
 
-/// Returns what `start` answers where what keeps the runs keeps nothing of the start, `not_kept`. A start is never answered [`NotKept::NoRun`] or [`NotKept::Ended`], and one that is would be the store's fault.
+/// Returns what `start` answers where what keeps the runs does not answer the start as kept, `not_kept`. At [`NotKept::Unavailable`] the start may be kept, and the answer does not say. A start is never answered [`NotKept::NoRun`] or [`NotKept::Ended`], and one that is would be the store's fault.
 const fn not_kept(not_kept: NotKept) -> NotStarted {
     match not_kept {
         NotKept::Unavailable => NotStarted::Unavailable,

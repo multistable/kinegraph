@@ -28,7 +28,7 @@ use crate::{Server, shop};
 const WAIT: u8 = 60;
 
 /// The most times that the driver moves the clock for one run before it says that the run did not end.
-const MOVES: usize = 500;
+pub(crate) const MOVES: usize = 500;
 
 /// The body of a worker's `take` of `shop.refund@1`, of as many as 10 jobs, held for `wait` seconds where it is given.
 pub(crate) fn take(wait: Option<u8>) -> Take {

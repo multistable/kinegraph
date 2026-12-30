@@ -53,11 +53,11 @@ pub struct Task<S, D, C> {
     pub(crate) again_at: Option<Instant>,
     /// Whether the list of live runs was read.
     listed: bool,
-    /// The instant at which the next timer is due, as far as the task knows; none where none is set.
+    /// The instant at which the next timer is due, as far as the task knows, or at which the timers are read again after a read of them or a firing that was not served: a step lowers it, one that was not served too, since it may have been kept; none where none is set.
     pub(crate) next_timer: Option<Instant>,
-    /// The instant at which the next attempt's limit comes, as far as the task knows: a hand-out and a step's opened attempt lower it, and nothing raises it but a read of the limits; none where none is kept.
+    /// The instant at which the next attempt's limit comes, as far as the task knows, or at which the limits are read again after a read of them or a failure's record that was not served: a hand-out and a step's opened attempt lower it, those that were not served too, since they may have been kept, and nothing raises it but a read of the limits; none where none is kept.
     pub(crate) next_limit: Option<Instant>,
-    /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded: a `take`, a `settle` and a `beat` are then unavailable.
+    /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded, at the read of the limits made last: a `take`, a `settle` and a `beat` each read them again first, and are unavailable where this holds after it too.
     pub(crate) limits_owed: bool,
     /// Whether the store could not read back what it holds of the limits since a read of them last answered, which is said once.
     pub(crate) limits_unreadable: bool,
@@ -222,7 +222,7 @@ where
 }
 
 impl<S, D, C: Clock> Task<S, D, C> {
-    /// Sets the instant at which what the store did not serve is tried again, at most [`TRIED_AGAIN`] from now.
+    /// Sets the instant at which what the store did not serve is tried again, at most [`TRIED_AGAIN`] from now. The next timer and the next limit stay as they are: a write that was not served and that moves either brings it down where it is made, as it does where it is kept.
     pub(crate) fn try_again_later(&mut self) {
         let at = self.clock.now().later_by(TRIED_AGAIN);
         self.again_at = earliest(self.again_at, Some(at));

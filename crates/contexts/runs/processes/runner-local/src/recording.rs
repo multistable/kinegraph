@@ -34,7 +34,7 @@ where
         let _ = reply.send(answer);
     }
 
-    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict, in the steps that [`LocalRunner::settle`](crate::LocalRunner::settle) says: the attempt is read, and not answered where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction.
+    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict, in the steps that [`LocalRunner::settle`](crate::LocalRunner::settle) says: it is unavailable where the limits stop it, as [`Task::limits_stop`] says; the attempt is read, and not answered where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction. Where the store does not serve that record, which it may have kept, the run is read again, as [`Task::befall`] says.
     async fn settled(
         &mut self,
         space: &Space,
@@ -42,7 +42,7 @@ where
         settlement: Settlement,
         now: Instant,
     ) -> Result<SettleReply, NotAnswered> {
-        if self.limits_owed {
+        if self.limits_stop(now).await {
             return Err(NotAnswered::Unavailable);
         }
         let kept = match self.store.attempt(space, &key).await {
@@ -88,8 +88,7 @@ where
         let graph = match graph {
             Ok(graph) => graph,
             Err(not_checked) => {
-                self.befall(&run, unchecked(revision, not_checked));
-                return Err(self.unanswered(&run));
+                return Err(self.unanswered(&run, unchecked(revision, not_checked)));
             }
         };
         self.runs.put(run.clone(), known);
@@ -115,16 +114,16 @@ where
             }
             Err(NotSettled::Unknown) => Ok(SettleReply::Unknown),
             Err(NotSettled::Ended) => Ok(SettleReply::Ended),
-            Err(NotSettled::Unavailable) => Err(NotAnswered::Unavailable),
+            Err(NotSettled::Unavailable) => Err(self.unanswered(&run, Befell::Unavailable)),
             Err(NotSettled::Unreadable) => {
-                self.befall(&run, Befell::Aside(Case::Unreadable));
-                Err(NotAnswered::Unreadable)
+                Err(self.unanswered(&run, Befell::Aside(Case::Unreadable)))
             }
         }
     }
 
-    /// Returns how a call of `run` is answered that stops where the store or the deployments did not serve it, or where it set the run aside: unreadable where the run is set aside, and else unavailable.
-    fn unanswered(&self, run: &RunOf) -> NotAnswered {
+    /// Answers what befell `run` at a call of it that stops where the store or the deployments did not serve it, or where it sets the run aside, as [`Task::befall`] says, and returns how the call is answered: unreadable where the run is set aside, and else unavailable.
+    fn unanswered(&mut self, run: &RunOf, befell: Befell) -> NotAnswered {
+        self.befall(run, befell);
         if self.aside.contains(run) {
             NotAnswered::Unreadable
         } else {
@@ -132,10 +131,10 @@ where
         }
     }
 
-    /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said at `error` at each such beat, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
+    /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already, or it is unavailable where the limits stop it, as [`Task::limits_stop`] says. A beat whose attempt the store cannot read back is said at `error` at each such beat, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
     pub(crate) async fn beat(&mut self, beating: Beating, now: Instant) {
         let Beating { space, body, reply } = beating;
-        let answer = if self.limits_owed {
+        let answer = if self.limits_stop(now).await {
             Err(NotAnswered::Unavailable)
         } else {
             let key = attempt_key(&body.key, body.attempt);
@@ -145,7 +144,7 @@ where
                 Err(NotBeaten::Ended) => Ok(BeatVerdict::Stop),
                 Err(NotBeaten::Unavailable) => {
                     log::warn!(
-                        "the store did not serve a beat of an attempt of the space {}: nothing of it is written",
+                        "the store did not serve a beat of an attempt of the space {}: it is not known whether the beat is written",
                         space.as_str()
                     );
                     Err(NotAnswered::Unavailable)
@@ -163,7 +162,7 @@ where
         let _ = reply.send(answer.map(|verdict| BeatReply { verdict }));
     }
 
-    /// Fires each timer whose instant came by `now`, in the order of their instants (local §2, §6), each recorded as its run's next occurrence at `now`, and learns the instant of the next. Where the store does not serve the read, or a timer's firing, the timers are read again at most [`TRIED_AGAIN`] later.
+    /// Fires each timer whose instant came by `now`, in the order of their instants (local §2, §6), each recorded as its run's next occurrence at `now`, and learns the instant of the next. Where the store does not serve the read, or a timer's firing, the timers are read again at most [`TRIED_AGAIN`] later; where it is a firing, which the store may have kept, the timer's run is read again too, as [`Task::befall`] says.
     pub(crate) async fn fire(&mut self, now: Instant) {
         let timers = match self.store.timers(now).await {
             Ok(timers) => timers,
@@ -194,6 +193,7 @@ where
                 Err(NotFired::Unavailable) => {
                     let again = Some(now.later_by(TRIED_AGAIN));
                     self.next_timer = earliest(self.next_timer, again);
+                    self.befall(&run, Befell::Unavailable);
                 }
                 Err(NotFired::Unreadable) => self.befall(&run, Befell::Aside(Case::Unreadable)),
             }

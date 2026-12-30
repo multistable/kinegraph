@@ -76,6 +76,8 @@ pub(crate) enum Plant {
     Beaten(NotBeaten),
     /// A record's parts with no part of a firing, so that the record does not hold, as waiting to be handed out, an attempt that the store keeps as ready.
     FiringsLeftOut,
+    /// An answer that is lost: the tables keep the write, a step, a hand-out, a settlement or a timer's firing, and the call is answered `Unavailable`.
+    AnswerLost,
 }
 
 /// Where the server is ended by force at a write.
