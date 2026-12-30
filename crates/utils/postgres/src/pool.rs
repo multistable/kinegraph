@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use deadpool_postgres::{Manager, ManagerConfig, PoolError, RecyclingMethod};
 use rustls::{ClientConfig, RootCertStore};
+use rustls_native_certs::ErrorKind;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, timeout};
 use tokio_postgres::config::SslMode;
@@ -49,7 +50,7 @@ impl Pool {
     ///
     /// # Errors
     ///
-    /// [`Fault::RootsUnread`] where the file of certificates cannot be read or holds none, and [`Fault::Failed`] where rustls refuses ring's protocols, which it never does.
+    /// [`Fault::RootsUnread`] where the file of certificates cannot be read, is not in PEM or holds no certificate, and [`Fault::Failed`] where rustls refuses ring's protocols, which it never does.
     pub fn new(database: &Database) -> Result<Self, Fault> {
         let mut config = Config::new();
         config
@@ -206,7 +207,12 @@ fn client(roots: &Roots) -> Result<ClientConfig, Fault> {
             let loaded = rustls_native_certs::load_certs_from_paths(Some(path), None);
             if let Some(error) = loaded.errors.first() {
                 return Err(Fault::RootsUnread {
-                    said: error.to_string(),
+                    // The package's own words of a file that is not in PEM hold the bytes that it met, which may be the whole file.
+                    said: if matches!(error.kind, ErrorKind::Pem(_)) {
+                        format!("{} is not a file of certificates in PEM", path.display())
+                    } else {
+                        error.to_string()
+                    },
                 });
             }
             loaded.certs

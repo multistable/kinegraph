@@ -85,9 +85,9 @@ pub enum Fault {
         /// What the system said.
         said: String,
     },
-    /// The file of certificates against which a database is verified cannot be read, or holds none, so no pool was made.
+    /// The file of certificates against which a database is verified cannot be read, is not in PEM or holds no certificate, so no pool was made.
     RootsUnread {
-        /// What was met.
+        /// What was met: of a file that cannot be read, the system's words, with the file's path, as the package that reads it says them; of one that is not in PEM, or that holds no certificate, a sentence of this crate's own, which names the file and says nothing of what it holds.
         said: String,
     },
     /// The pool's limit passed: a take had no connection by then, or a call no answer, and it was given up.

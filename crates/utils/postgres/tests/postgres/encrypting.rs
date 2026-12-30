@@ -5,7 +5,7 @@ use std::fs;
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
 use std::num::NonZeroUsize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 
 use kinegraph_postgres::{Database, Encryption, Fault, Pool, Roots, Schema, Unverified};
@@ -96,23 +96,76 @@ fn a_file_of_certificates_that_holds_none_makes_no_pool() {
     let _ = fs::remove_file(&missing);
 
     for file in [missing, empty] {
-        let made = Pool::new(&Database {
-            user: "kinegraph".to_owned(),
-            host: "127.0.0.1".to_owned(),
-            port: 5432,
-            name: "kinegraph".to_owned(),
-            encryption: Encryption::Verified(Roots::File(file.clone())),
-            password_file: None,
-            schema: Schema::named("kinegraph").unwrap(),
-            connections: NonZeroUsize::MIN,
-            limit: PATIENT,
-        });
+        let refused = refused(&file);
 
         assert!(
-            matches!(made, Err(Fault::RootsUnread { said: _ })),
-            "{}: {:?}",
-            file.display(),
-            made.err()
+            matches!(refused, Some(Fault::RootsUnread { said: _ })),
+            "{}: {refused:?}",
+            file.display()
         );
     }
+}
+
+/// A file of certificates that is not in PEM is said by its path, as one that holds no certificate is, and nothing of what it holds is said; one that cannot be read is said in the system's words.
+///
+/// Scenario: a pool is made verified against a file of one line of 2,000 bytes, a certificate whose line ends are written as `\` and `n`; against a certificate whose last line is missing; against a file that holds a line of text; and against a file that is not there.
+///
+/// Expected behavior:
+/// - each is `RootsUnread`;
+/// - the first two say that the file is not a file of certificates in PEM, and the third that it holds no certificate, each with the file's path and nothing else;
+/// - the last says that there is no such file, with its path.
+#[test]
+fn a_file_of_certificates_that_is_not_in_pem_is_said_by_its_path_alone() {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("postgres-roots");
+    fs::create_dir_all(&folder).unwrap();
+    let (begin, end) = ("-----BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----");
+    let body = "A".repeat(2_000 - begin.len() - end.len() - 4);
+    let texts = [
+        ("line.pem", format!("{begin}\\n{body}\\n{end}")),
+        ("cut.pem", format!("{begin}\nAAAA\n")),
+        ("words.pem", "no certificate\n".to_owned()),
+    ];
+    assert_eq!(texts[0].1.len(), 2_000);
+    let missing = folder.join("nowhere.pem");
+    let _ = fs::remove_file(&missing);
+
+    let mut said = Vec::new();
+    for (name, text) in &texts {
+        fs::write(folder.join(name), text).unwrap();
+        said.push(refused(&folder.join(name)));
+    }
+    let unread = refused(&missing);
+
+    let path = |name: &str| folder.join(name).display().to_string();
+    let expected = [
+        format!("{} is not a file of certificates in PEM", path("line.pem")),
+        format!("{} is not a file of certificates in PEM", path("cut.pem")),
+        format!("{} holds no certificate", path("words.pem")),
+    ];
+    assert_eq!(
+        said,
+        expected
+            .map(|said| Some(Fault::RootsUnread { said }))
+            .to_vec()
+    );
+    assert!(
+        matches!(&unread, Some(Fault::RootsUnread { said }) if said.contains("No such file or directory") && said.contains(&path("nowhere.pem"))),
+        "{unread:?}"
+    );
+}
+
+/// Returns why no pool is made that is verified against the certificates of `file`, or none where one is.
+fn refused(file: &Path) -> Option<Fault> {
+    Pool::new(&Database {
+        user: "kinegraph".to_owned(),
+        host: "127.0.0.1".to_owned(),
+        port: 5432,
+        name: "kinegraph".to_owned(),
+        encryption: Encryption::Verified(Roots::File(file.to_owned())),
+        password_file: None,
+        schema: Schema::named("kinegraph").unwrap(),
+        connections: NonZeroUsize::MIN,
+        limit: PATIENT,
+    })
+    .err()
 }
