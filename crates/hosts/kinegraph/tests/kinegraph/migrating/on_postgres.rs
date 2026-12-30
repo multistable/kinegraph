@@ -115,10 +115,10 @@ fn a_missing_postgres_store_is_made_with_a_sqlite_store_s_tables() {
 
 /// A store that is older is moved to its build's version, and says the version that it was found at; one whose next move meets what it makes is not moved, and stays at the version before; and one that is newer is refused, and left.
 ///
-/// Scenario: `migrate` is run on a store of the two first moves; on one of the three first moves in whose schema stands the table `releases_made`, which the fourth makes; and on one of the four moves and a fifth.
+/// Scenario: `migrate` is run on a store of the first move alone; on one of the three first moves in whose schema stands the table `releases_made`, which the fourth makes; and on one of the four moves and a fifth.
 ///
 /// Expected behavior:
-/// - the first's line has the result `{"left":4,"found":2}`, and it exits 0;
+/// - the first's line has the result `{"left":4,"found":1}`, and it exits 0;
 /// - the second is refused as `not_moved`, of a build at 4 and a store at 3, with what the database said, that the table already exists; it exits 4, and the store is at 3;
 /// - the third is refused as `version`, of a build at 4 and a store at 5; it exits 4, and the store is at 5.
 #[test]
@@ -130,7 +130,7 @@ fn a_postgres_store_is_moved_from_its_version_or_refused_and_left() {
     };
     run(async {
         let pool = Pool::new(&older).unwrap();
-        for (place, count) in [(&older, 2), (&meets, 3), (&newer, 5)] {
+        for (place, count) in [(&older, 1), (&meets, 3), (&newer, 5)] {
             let moves = moves(&place.schema);
             let texts: Vec<&str> = (moves.iter().map(String::as_str))
                 .chain(["SELECT 1"])
@@ -148,7 +148,7 @@ fn a_postgres_store_is_moved_from_its_version_or_refused_and_left() {
 
     assert_eq!(
         moved,
-        (result(r#"{"left":4,"found":2}"#), String::new(), Some(0))
+        (result(r#"{"left":4,"found":1}"#), String::new(), Some(0))
     );
     let [not_moved, expected] = refused(
         &not_moved,
