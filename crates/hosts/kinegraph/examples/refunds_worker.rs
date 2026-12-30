@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The worker's program of the project `refunds`, on the Rust library: it carries one kind, `refunds.refund@1`, which refunds an order.
 //!
-//! Started with `--manifests` as its last argument, it writes its lock file and ends. Otherwise it is a worker, told its server, its space and its credential by its variables, until `SIGINT` or `SIGTERM`. It ends with status 0 at its stop, and with status 1 and the reason on standard error otherwise.
+//! Started with `--manifests` as its last argument, it writes its lock file and ends. Otherwise it is a worker, told by its variables which runner it serves and what it needs for that one, until `SIGINT` or `SIGTERM`. It ends with status 0 at its stop, and with status 1 and the reason on standard error otherwise.
 //!
-//! The program's tests name it in a project file, by its path, as `tests/kinegraph/authoring/developing.rs` says.
+//! The program's tests name it in a project file, by its path, as `tests/kinegraph/authoring/developing.rs` says, and start it by itself on a server of each runner, as `tests/kinegraph/serving/by_one_worker.rs` does.
 
 extern crate sdk as kinegraph_sdk;
 
