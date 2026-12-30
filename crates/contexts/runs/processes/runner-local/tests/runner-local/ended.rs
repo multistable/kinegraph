@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! J1 and J2 of local §8, over SQLite in memory: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6). A server ended between the read of the limits and the write of a failure that the engine makes records that failure once: the next server reads the limit again, and an attempt settled once is not settled again. A worker's call of a task that has ended is unavailable, and so is one that it was asked before it ended and did not answer.
+//! J1 and J2 of local §8, each case written once and run over SQLite in memory here and, in `on_postgres`, over a store in Postgres: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6). A server ended between the read of the limits and the write of a failure that the engine makes records that failure once: the next server reads the limit again, and an attempt settled once is not settled again. A worker's call of a task that has ended is unavailable, and so is one that it was asked before it ended and did not answer.
+
+mod on_postgres;
 
 use std::num::NonZeroU64;
 use std::pin::pin;
@@ -10,16 +12,16 @@ use kinegraph_runner_local::NotAnswered;
 use runs::Settlement;
 use serde_json::json;
 
-use crate::driver::ran;
-use crate::driver::{go_on, handed, settle_of, take_of};
-use crate::limits::{after, beat, beat_of, made, timed};
+use crate::driver::{go_on, handed, ran_read, settle_of, take_of};
+use crate::kept::Over;
+use crate::limits::{after, beat, beat_of, made_read, make_live};
 use crate::plants::{Ending, Method};
-use crate::{Server, case, on_one_thread, shop};
+use crate::{Server, case, shop};
 
-/// Returns the methods of the writes that the store keeps of a run of `case` that no server's end stops, in their order.
-fn writes_of(case: &Case) -> Vec<Method> {
-    let server = Server::new();
-    on_one_thread(async {
+/// Returns the methods of the writes that the store that `over` gives keeps of a run of `case` that no server's end stops, in their order.
+fn writes_of(over: &Over<'_>, case: &Case) -> Vec<Method> {
+    let server = Server::over(over.store());
+    over.run(async {
         let (runner, _task) = server.going();
         let run = server.start(&runner, case).await;
         go_on(&server, &runner, case, &run, &mut Vec::new())
@@ -31,11 +33,11 @@ fn writes_of(case: &Case) -> Vec<Method> {
         .collect()
 }
 
-/// Returns what was seen of a run of `case` whose first server is ended by force at write `number`, where `ending` says, and which a second server over the same store drives to its end; with the number of each occurrence that a kept step took, in the order kept.
-fn ended_at(case: &Case, number: u32, ending: Ending) -> (Ran, Vec<NonZeroU64>) {
-    let first = Server::new();
+/// Returns what was seen of a run of `case` whose first server, over the store that `over` gives, is ended by force at write `number`, where `ending` says, and which a second server over the same store drives to its end; with the number of each occurrence that a kept step took, in the order kept.
+fn ended_at(over: &Over<'_>, case: &Case, number: u32, ending: Ending) -> (Ran, Vec<NonZeroU64>) {
+    let first = Server::over(over.store());
     first.store.end_at(number, ending);
-    on_one_thread(async {
+    over.run(async {
         let (runner, task) = first.going();
         let run = first.start(&runner, case).await;
         let mut in_hand = Vec::new();
@@ -53,7 +55,7 @@ fn ended_at(case: &Case, number: u32, ending: Ending) -> (Ran, Vec<NonZeroU64>) 
         go_on(&second, &runner, case, &run, &mut in_hand)
             .await
             .unwrap();
-        let ran = ran(&second, &run);
+        let ran = ran_read(&second, &run).await;
         let taken = (second.store.written().into_iter())
             .filter(|written| written.method == Method::Step && written.run == run)
             .filter_map(|written| written.taken)
@@ -71,15 +73,23 @@ fn ended_at(case: &Case, number: u32, ending: Ending) -> (Ran, Vec<NonZeroU64>) 
 /// - the steps that the store keeps take the run's occurrences 1, 2, 3 and on, each once and in that order.
 #[test]
 fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice() {
+    let _ = ended_at_each_write(&Over::Sqlite);
+}
+
+/// Holds J1 and J2 of each of the runners' suite's cases, whose servers' stores `over` gives, and returns how many runs it started.
+fn ended_at_each_write(over: &Over<'_>) -> i64 {
+    let mut started = 0;
     for case in cases() {
         let name = case.name;
-        let writes = writes_of(&case);
+        let writes = writes_of(over, &case);
+        started += 1;
         for (at, method) in (1..).zip(&writes) {
             for ending in [Ending::Before, Ending::After] {
                 if *method == Method::HandOut && ending == Ending::After {
                     continue;
                 }
-                let (ran, taken) = ended_at(&case, at, ending);
+                let (ran, taken) = ended_at(over, &case, at, ending);
+                started += 1;
                 let seen = observed(&ran);
                 let expected: &Observed = &case.expected;
                 let at_write = format!("{name}, write {at} ({method:?}), {ending:?}");
@@ -93,6 +103,7 @@ fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice() {
             }
         }
     }
+    started
 }
 
 /// A server ended at the write of a failure that the engine makes, before the store keeps it or after, records that failure once: the next server reads the limit again where it was not kept, and does not settle again an attempt that was.
@@ -104,24 +115,29 @@ fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice() {
 #[test]
 fn a_server_ended_at_the_write_of_a_failure_that_the_engine_makes_records_it_once() {
     for ending in [Ending::Before, Ending::After] {
-        let first = Server::new();
-        let at = first.now();
-        on_one_thread(async {
-            let (runner, task) = first.going();
-            let run = first.start(&runner, &case("thin_big")).await;
-            let _ = runner.idle().await.unwrap();
-            let writes = u32::try_from(first.store.written().len()).unwrap();
-            first.store.end_at(writes + 1, ending);
-            first.move_to(after(at, 60));
-            first.store.ended().await;
-            task.abort();
-            let second = first.again();
-            let (runner, _task) = second.going();
-            let _ = runner.idle().await.unwrap();
-            let failed = vec![("attempt.no_worker".to_owned(), after(at, 60))];
-            assert_eq!(made(&second, &run), failed, "{ending:?}");
-        });
+        ended_at_a_failure(&Over::Sqlite, ending);
     }
+}
+
+/// Holds that the failure at whose write a server is ended, where `ending` says, is recorded once, over the store that `over` gives.
+fn ended_at_a_failure(over: &Over<'_>, ending: Ending) {
+    let first = Server::over(over.store());
+    let at = first.now();
+    over.run(async {
+        let (runner, task) = first.going();
+        let run = first.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        let writes = u32::try_from(first.store.written().len()).unwrap();
+        first.store.end_at(writes + 1, ending);
+        first.move_to(after(at, 60));
+        first.store.ended().await;
+        task.abort();
+        let second = first.again();
+        let (runner, _task) = second.going();
+        let _ = runner.idle().await.unwrap();
+        let failed = vec![("attempt.no_worker".to_owned(), after(at, 60))];
+        assert_eq!(made_read(&second, &run).await, failed, "{ending:?}");
+    });
 }
 
 /// A server that starts settles as failed each attempt whose limit came while no server ran, each with the failure of the limit that it passed first, recorded with the clock of the server that starts (local §6).
@@ -132,9 +148,15 @@ fn a_server_ended_at_the_write_of_a_failure_that_the_engine_makes_records_it_onc
 /// - the first run's occurrences hold `attempt.lost`, the second's `attempt.timed_out`, and the third's `attempt.no_worker`, each recorded an hour on.
 #[test]
 fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran() {
-    let first = timed(120);
+    limits_that_came_while_none_ran(&Over::Sqlite);
+}
+
+/// Holds that a server that starts settles each attempt whose limit came while none ran, over the store that `over` gives.
+fn limits_that_came_while_none_ran(over: &Over<'_>) {
+    let first = Server::over(over.store());
+    make_live(&first, 120);
     let at = first.now();
-    let runs = on_one_thread(async {
+    let runs = over.run(async {
         let (runner, _task) = first.going();
         let lost = first.start(&runner, &case("thin_big")).await;
         let _ = handed(&runner).await;
@@ -151,11 +173,15 @@ fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran() {
     });
     first.move_to(after(at, 3_600));
     let second = first.again();
-    on_one_thread(async {
+    let failed = over.run(async {
         let (runner, _task) = second.going();
         let _ = runner.idle().await.unwrap();
+        let mut failed: Vec<Vec<(String, _)>> = Vec::new();
+        for run in &runs {
+            failed.push(made_read(&second, run).await);
+        }
+        failed
     });
-    let failed: Vec<Vec<(String, _)>> = (runs.iter()).map(|run| made(&second, run)).collect();
     let hour = after(at, 3_600);
     let expected: Vec<Vec<(String, _)>> =
         ["attempt.lost", "attempt.timed_out", "attempt.no_worker"]
@@ -174,8 +200,13 @@ fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran() {
 /// - the take, the beat and the settle asked after it ended are each answered unavailable.
 #[test]
 fn a_worker_s_calls_of_a_task_that_has_ended_are_unavailable() {
-    let server = Server::new();
-    on_one_thread(async {
+    calls_of_a_task_that_has_ended(&Over::Sqlite);
+}
+
+/// Holds that a worker's calls of a task that has ended are unavailable, over the store that `over` gives.
+fn calls_of_a_task_that_has_ended(over: &Over<'_>) {
+    let server = Server::over(over.store());
+    over.run(async {
         let (runner, task) = server.going();
         let _ = server.start(&runner, &case("thin_big")).await;
         let job = handed(&runner).await.remove(0);
