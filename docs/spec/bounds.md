@@ -44,7 +44,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how many turns an agent asks its model in, the most that the model may give back in one reply, the length of its window, and a tool's name for the model | [agent](agent.md) §1, §8 |
 | how many summaries of a firing's turns a record holds, and how long a record is kept | [record](record.md) §2.8, §5 |
-| the store's connections, and how long one is waited for | [settings](settings.md) §2 |
+| the store's connections, and how long one call to the database may take | [settings](settings.md) §2 |
 | the occurrences of one execution of a program of Temporal's, and how long it lasts | [Temporal runner](temporal.md) §7 |
 | the occurrences that a run goes on from between two snapshots, under the local runner | [local runner](local.md) §5 |
 | the line that the command line prints, and a text of the caller's in it | [command line](cli.md) §10 |

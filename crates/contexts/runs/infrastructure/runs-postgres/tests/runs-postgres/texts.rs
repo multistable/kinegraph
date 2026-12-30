@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The two facts of the database that bound the texts that a call can hand it: it takes no text that holds U+0000, and no row of an index past 2,704 bytes. What a call answers of each, and that nothing of it is kept; and that a value that holds U+0000 inside a `started` is kept, since JSON escapes it.
+//! The two facts of the database that bound the texts that it can keep: it takes no text that holds U+0000, and no row of an index past 2,704 bytes. What a call answers of each, and that nothing of it is kept; and that a value that holds U+0000 inside a `started` is kept, since JSON escapes it.
 
 use kept_runs::{Keep, KeptRuns, NotKept, NotRead};
 use kept_starts::KeptStarts;
@@ -7,38 +7,64 @@ use serde_json::json;
 
 use crate::made::{as_started, key, part, shop, start, write};
 use crate::place::{database, run};
-use crate::store::{dense, run_of, store};
+use crate::store::{dense, run_of, store, unreached};
 
-/// A call of a run whose id holds U+0000 is refused by the database, and is unavailable; it keeps nothing.
+/// A run whose id holds U+0000 is one that is not kept, and the database is not asked for it.
 ///
-/// Scenario: the record of a run whose id is `a`, U+0000 and `b` is asked for, and what its start was kept with; a write of it is made, and a start of it with a key; then the run that the key names is asked for.
+/// Scenario: an adapter over a database that is not there, which answers each call that asks the database anything that it is unavailable, is asked for the record of a run whose id is `a`, U+0000 and `b`, and for what its start was kept with; and a write of its record is made. The record of the run `a` is asked for too.
 ///
 /// Expected behavior:
-/// - each of the four answers that it is unavailable;
-/// - the key names no run, and no start is pending.
+/// - no record and no start is given, and the write answers that no such run is kept;
+/// - the record of `a` is unavailable.
 #[test]
-fn a_run_s_id_that_holds_u_0000_is_unavailable() {
+fn a_run_whose_id_holds_u_0000_is_not_kept_and_the_database_is_not_asked() {
     let Some(place) = database("nul") else {
         return;
     };
+    let tables = unreached(place);
     run(async {
-        let (_, tables) = store(&place).await;
         let (space, id) = (shop(), run_of("a\0b"));
-        let keyed = start("a\0b", Some("order-42"));
 
         assert_eq!(
             (
                 tables.parts(&space, &id, None).await,
                 tables.written(&space, &id).await,
                 tables.write(&space, &id, &write(2, vec![])).await,
-                tables.start(&space, &keyed).await,
+                tables.parts(&space, &run_of("a"), None).await,
             ),
             (
+                Ok(None),
+                Ok(None),
+                Err(NotKept::NoRun),
                 Err(NotRead::Unavailable),
-                Err(NotRead::Unavailable),
-                Err(NotKept::Unavailable),
-                Err(NotKept::Unavailable),
             )
+        );
+    });
+}
+
+/// A start of a run whose id holds U+0000 is unavailable, with a key and with none, and it keeps nothing.
+///
+/// Scenario: a start of a run whose id is `a`, U+0000 and `b` is kept with a key, and with none; then the run that the key names is asked for, and the starts of pending runs.
+///
+/// Expected behavior:
+/// - each start answers that it is unavailable;
+/// - the key names no run, and no start is pending.
+#[test]
+fn a_start_of_a_run_whose_id_holds_u_0000_is_unavailable_and_keeps_nothing() {
+    let Some(place) = database("nul_start") else {
+        return;
+    };
+    run(async {
+        let (_, tables) = store(&place).await;
+        let space = shop();
+        let keyed = start("a\0b", Some("order-42"));
+
+        assert_eq!(
+            [
+                tables.start(&space, &keyed).await,
+                tables.start(&space, &start("a\0b", None)).await,
+            ],
+            [Err(NotKept::Unavailable), Err(NotKept::Unavailable)]
         );
         assert_eq!(
             (

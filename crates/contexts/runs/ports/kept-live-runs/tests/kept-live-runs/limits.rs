@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt's first limit, worked out in the one place that works it out: as it waits, as it is handed out to a worker or to none, and at a beat; and the word that a store writes for each limit.
+//! An attempt's first limit, worked out in the one place that works it out: as it waits, as it is handed out to a worker or to none, and at a beat; the word that a store writes for each limit; and a first limit read back.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use access::Space;
+use kinegraph_kept_live_runs::instants::compared;
 use kinegraph_kept_live_runs::walking::{Kit, Walk};
 use kinegraph_kept_live_runs::{FirstLimit, Limit, deadline, limit_of};
 use runs::record::Worker;
@@ -257,4 +258,24 @@ fn each_limit_s_word_reads_back_as_that_limit() {
     assert_eq!(limits.map(Limit::word), ["wait", "lost", "deadline"]);
     assert_eq!(limits.map(|limit| limit_of(limit.word())), limits.map(Some));
     assert_eq!([limit_of("Lost"), limit_of("")], [None, None]);
+}
+
+/// A first limit reads back from its word and its instant as a store writes them, and from no other two texts.
+///
+/// Scenario: the 90 seconds, ten seconds in, written by its word and its instant as a statement compares it, are read back; then with `Lost` in the word's place, and with the instant as the format writes it, with no fraction.
+///
+/// Expected behavior:
+/// - the first reads back as that limit at that instant;
+/// - the two others read as none.
+#[test]
+fn a_first_limit_reads_back_from_its_word_and_its_instant() {
+    let at = compared(later(10));
+    assert_eq!(
+        [
+            FirstLimit::written("lost", &at),
+            FirstLimit::written("Lost", &at),
+            FirstLimit::written("lost", &later(10).to_string()),
+        ],
+        [Some(first(Limit::Lost, later(10))), None, None]
+    );
 }

@@ -88,7 +88,7 @@ impl PartText {
 pub struct RecordWrite {
     /// The record's number after the write.
     pub number: NonZeroU64,
-    /// Each part that changed after the last write that the runner knows was made, and no other.
+    /// Each part that changed after the last write that the runner knows was made, each once, and no other.
     pub parts: Vec<PartText>,
     /// Whether the record shows the run ended. After such a write, no runner writes the record again (R4).
     pub ends: bool,
