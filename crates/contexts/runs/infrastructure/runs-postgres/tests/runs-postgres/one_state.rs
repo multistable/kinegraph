@@ -14,7 +14,12 @@ use crate::store::{placed, run_of, store};
 use crate::waiting::{committed, standing, waited_on};
 
 /// Returns what `asked` answers where another holds `table` whole, in the schema of `place`, until `asked` waits for it, and then commits `writes`.
-async fn met<A>(place: &Place, table: &str, writes: &[&str], asked: impl Future<Output = A>) -> A {
+pub(crate) async fn met<A>(
+    place: &Place,
+    table: &str,
+    writes: &[&str],
+    asked: impl Future<Output = A>,
+) -> A {
     let apart = Pool::new(place).unwrap();
     let holder = standing(&apart, &[&placed(place, &format!("LOCK TABLE @{table}"))]).await;
     let writes: Vec<String> = writes.iter().map(|text| placed(place, text)).collect();

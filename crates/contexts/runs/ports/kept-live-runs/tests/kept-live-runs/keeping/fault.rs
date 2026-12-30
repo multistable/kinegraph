@@ -34,6 +34,8 @@ pub(crate) enum Fault {
     AnySettlement,
     /// It keeps a timer that fired.
     TimerKept,
+    /// It gives the timers before the instant asked for, and not one at it.
+    TimersBeforeOnly,
     /// It orders the ready attempts by their keys alone.
     ByKey,
     /// It answers no next ready instant.

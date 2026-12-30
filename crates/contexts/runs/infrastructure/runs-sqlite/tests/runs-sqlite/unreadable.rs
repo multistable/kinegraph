@@ -24,62 +24,6 @@ pub(crate) fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answ
     }
 }
 
-impl From<kept_live_runs::NotStepped> for Answer {
-    fn from(refusal: kept_live_runs::NotStepped) -> Self {
-        match refusal {
-            kept_live_runs::NotStepped::Unavailable => Self::Unavailable,
-            kept_live_runs::NotStepped::Unreadable => Self::Unreadable,
-            kept_live_runs::NotStepped::Ended
-            | kept_live_runs::NotStepped::NotNext
-            | kept_live_runs::NotStepped::OtherRecord => Self::Answered,
-        }
-    }
-}
-
-impl From<kept_live_runs::NotHandedOut> for Answer {
-    fn from(refusal: kept_live_runs::NotHandedOut) -> Self {
-        match refusal {
-            kept_live_runs::NotHandedOut::Unavailable => Self::Unavailable,
-            kept_live_runs::NotHandedOut::Unreadable => Self::Unreadable,
-            kept_live_runs::NotHandedOut::Ended
-            | kept_live_runs::NotHandedOut::NotWaiting
-            | kept_live_runs::NotHandedOut::OtherRecord => Self::Answered,
-        }
-    }
-}
-
-impl From<kept_live_runs::NotSettled> for Answer {
-    fn from(refusal: kept_live_runs::NotSettled) -> Self {
-        match refusal {
-            kept_live_runs::NotSettled::Unavailable => Self::Unavailable,
-            kept_live_runs::NotSettled::Unreadable => Self::Unreadable,
-            kept_live_runs::NotSettled::Unknown | kept_live_runs::NotSettled::Ended => {
-                Self::Answered
-            }
-        }
-    }
-}
-
-impl From<kept_live_runs::NotBeaten> for Answer {
-    fn from(refusal: kept_live_runs::NotBeaten) -> Self {
-        match refusal {
-            kept_live_runs::NotBeaten::Unavailable => Self::Unavailable,
-            kept_live_runs::NotBeaten::Unreadable => Self::Unreadable,
-            kept_live_runs::NotBeaten::Unknown | kept_live_runs::NotBeaten::Ended => Self::Answered,
-        }
-    }
-}
-
-impl From<kept_live_runs::NotFired> for Answer {
-    fn from(refusal: kept_live_runs::NotFired) -> Self {
-        match refusal {
-            kept_live_runs::NotFired::Unavailable => Self::Unavailable,
-            kept_live_runs::NotFired::Unreadable => Self::Unreadable,
-            kept_live_runs::NotFired::Ended | kept_live_runs::NotFired::NotSet => Self::Answered,
-        }
-    }
-}
-
 /// Returns the run `a`.
 fn a() -> RunId {
     RunId("a".to_owned())

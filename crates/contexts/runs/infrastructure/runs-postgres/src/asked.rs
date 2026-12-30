@@ -47,6 +47,11 @@ pub(crate) struct Asked<'v> {
     pub(crate) values: Vec<Value<'v>>,
 }
 
+/// Returns whether a row can hold `text`: Postgres keeps no text that holds U+0000, and refuses a statement that is given one. So what is looked for by such a text is not kept, and the database is not asked for it.
+pub(crate) fn can_be_kept(text: &str) -> bool {
+    !text.contains('\0')
+}
+
 /// Returns the values of each of `asked`, in their order, each with its type.
 pub(crate) fn parameters<'a>(asked: &'a [Asked<'_>]) -> Vec<Vec<Parameter<'a>>> {
     (asked.iter())

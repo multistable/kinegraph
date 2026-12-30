@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A start finds the run that its key names and keeps as one step, and a write of a record judges and writes as one step: of two made at once, through two connections of one pool, the second judges by what the first left; and one that keeps nothing leaves its connection clean.
 
+use std::future::Future;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -133,7 +134,32 @@ fn a_start_whose_key_another_wrote_and_rolled_back_is_kept() {
     });
 }
 
-/// Keeps the run `a` in the schema of `place`, and makes `first` and `second` of its record at once: a transaction of another's holds the run's row until `first` waits for it, and then `second` behind it; returns what each answers, and the record that they leave.
+/// Asks `first` and `second` at once, the second behind the first: a transaction of another's holds what `locked` locks, in the schema of `place`, until `first` waits for it, and then `second` behind it; returns what each answers.
+pub(crate) async fn in_turn<A, B>(
+    place: &Place,
+    locked: &str,
+    first: impl Future<Output = A>,
+    second: impl Future<Output = B>,
+) -> (A, B) {
+    let apart = Pool::new(place).unwrap();
+    let holder = standing(&apart, &[&placed(place, locked)]).await;
+    let (one, (other, let_go)) = both(
+        Box::pin(first),
+        Box::pin(async {
+            let holder = waited_on(holder, 1).await;
+            both(
+                Box::pin(second),
+                Box::pin(async { committed(waited_on(holder, 2).await, &[]).await }),
+            )
+            .await
+        }),
+    )
+    .await;
+    assert_eq!(let_go, Ok(()));
+    (one, other)
+}
+
+/// Keeps the run `a` in the schema of `place`, and makes `first` and `second` of its record at once, the second behind the first at the run's row, as [`in_turn`] has them; returns what each answers, and the record that they leave.
 async fn written_at_once(
     place: &Place,
     first: &RecordWrite,
@@ -143,27 +169,15 @@ async fn written_at_once(
     let (space, a) = (shop(), run_of("a"));
     let kept = tables.start(&space, &start("a", None)).await;
     assert_eq!(kept, Ok(Keep::Kept));
-    let apart = Pool::new(place).unwrap();
-    let locked = placed(
+
+    let (one, other) = in_turn(
         place,
         "SELECT FROM @runs_records WHERE run = 'a' FOR UPDATE",
-    );
-    let holder = standing(&apart, &[&locked]).await;
-
-    let (one, (other, let_go)) = both(
-        Box::pin(tables.write(&space, &a, first)),
-        Box::pin(async {
-            let holder = waited_on(holder, 1).await;
-            both(
-                Box::pin(tables.write(&space, &a, second)),
-                Box::pin(async { committed(waited_on(holder, 2).await, &[]).await }),
-            )
-            .await
-        }),
+        tables.write(&space, &a, first),
+        tables.write(&space, &a, second),
     )
     .await;
 
-    assert_eq!(let_go, Ok(()));
     let record = tables.parts(&space, &a, None).await;
     (one, other, record.unwrap().unwrap())
 }

@@ -21,8 +21,8 @@ pub(crate) enum Lost {
     AfterTheCommit,
 }
 
-/// Returns `database` as it is reached through a listener that takes one connection and loses it as `lost` says.
-pub(crate) async fn losing(database: &Database, lost: Lost) -> Database {
+/// Returns `database` as it is reached through a listener that takes one connection and loses it as `lost` says, at the commit that is the `nth` of that connection, 1 the first.
+pub(crate) async fn losing(database: &Database, lost: Lost, nth: usize) -> Database {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let there = (database.host.clone(), database.port);
@@ -30,8 +30,8 @@ pub(crate) async fn losing(database: &Database, lost: Lost) -> Database {
         let (client, _) = listener.accept().await.unwrap();
         let server = TcpStream::connect(there).await.unwrap();
         let (asked, answered) = match lost {
-            Lost::BeforeTheCommit => (Some(COMMIT), None),
-            Lost::AfterTheCommit => (None, Some(COMMIT)),
+            Lost::BeforeTheCommit => (Some(nth), None),
+            Lost::AfterTheCommit => (None, Some(nth)),
         };
         first_of(
             passed(&client, &server, asked),
@@ -46,8 +46,8 @@ pub(crate) async fn losing(database: &Database, lost: Lost) -> Database {
     }
 }
 
-/// Passes what `from` sends on to `to`, until `from` ends or what it sent holds `end`, of which the last piece is not passed on.
-async fn passed(from: &TcpStream, to: &TcpStream, end: Option<&[u8]>) {
+/// Passes what `from` sends on to `to`, until `from` ends or what it sent holds the commit that is the `nth`, of which the last piece is not passed on.
+async fn passed(from: &TcpStream, to: &TcpStream, nth: Option<usize>) {
     let (mut sent, mut piece) = (Vec::new(), vec![0; 65536]);
     loop {
         from.readable().await.unwrap();
@@ -58,7 +58,10 @@ async fn passed(from: &TcpStream, to: &TcpStream, end: Option<&[u8]>) {
             Err(_) => return,
         };
         sent.extend_from_slice(&piece[..count]);
-        if end.is_some_and(|end| sent.windows(end.len()).any(|bytes| bytes == end)) {
+        let commits = (sent.windows(COMMIT.len()))
+            .filter(|bytes| *bytes == COMMIT)
+            .count();
+        if nth.is_some_and(|nth| commits >= nth) {
             return;
         }
         let mut rest = &piece[..count];

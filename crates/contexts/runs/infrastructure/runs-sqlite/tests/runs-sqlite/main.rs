@@ -43,6 +43,7 @@ mod unreadable;
 #[cfg(test)]
 mod unreadable_live;
 #[cfg(test)]
+#[path = "shared/walked.rs"]
 mod walked;
 #[cfg(test)]
 mod whole;
