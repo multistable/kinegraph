@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a project that `init` wrote gives through `dev`, as its author starts it: `dev` started by `test`'s next action as it is written, the words of `init`'s second, and a run of the project's workflow started by the `start` of `dev`'s `ready`, then waited for and read by the next actions of `runs start`, each as it is written, which the first session and each case of law W1 hold.
+//! What a project that `init` wrote gives through `dev`, as its author starts it: `dev` started by `test`'s next action as it is written, the words of `init`'s second, and a run of the project's workflow started by the `start` of `dev`'s `ready`, then waited for and read by the next actions of `runs start`, each as it is written, which the first session and each case of law W1 hold; and `dev` over that project on Temporal, started by the author's own words, which the first session's second case holds (law W8).
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -11,8 +11,8 @@ use crate::developing::{Developing, END, alive_id};
 use crate::ran::{ended_within, ran_as_written};
 use crate::running::PATIENCE;
 
-/// Runs `dev` from `at` by `written`, `test`'s next action as it is written, with `variables`, the program's own folder first on their `PATH`, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses; runs its `ready`'s `start` as it is written, within [`PATIENCE`]; waits for that run by `runs start`'s first next action, `runs wait`, and reads its record by its second, `runs read`, each as it is written and within the leaf's own time; then tells `dev` to end. Holds that `runs start`'s next actions are `runs wait`, then `runs read`, of the run, each asking `dev`'s server about the space `dev`; that the run completes, greeting Ada, as the event file that `init` wrote names her, that `dev` writes after `ready` nothing but `said` events of the project's one worker, worker 1, such as the lines that cargo writes as it starts a program in Rust, and `heartbeat`, which a `dev` that has written nothing for 15 seconds writes at any moment, and then `end`, that it ends well, and that no program that it started runs, by their process ids; a `dev` that a failure leaves is ended as [`Developing`] ends it.
-pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsString)]) {
+/// Runs `dev` from `at` by `written`, `test`'s next action as it is written or the author's own words, with `variables`, the program's own folder first on their `PATH`, and `KINEGRAPH_LISTEN` a port of `127.0.0.1` that the system chooses; runs its `ready`'s `start` as it is written, within [`PATIENCE`]; waits for that run by `runs start`'s first next action, `runs wait`, and reads its record by its second, `runs read`, each as it is written and within the leaf's own time; then tells `dev` to end. Holds that `runs start`'s next actions are `runs wait`, then `runs read`, of the run, each asking `dev`'s server about the space `dev`; that the run completes, greeting Ada, as the event file that `init` wrote names her, that `dev` writes after `ready` nothing but `said` events of the project's one worker, worker 1, such as the lines that cargo writes as it starts a program in Rust, and `heartbeat`, which a `dev` that has written nothing for 15 seconds writes at any moment, and then `end`, that it ends well, and that no program that it started runs, by their process ids; a `dev` that a failure leaves is ended as [`Developing`] ends it. Returns the line of `runs read`.
+pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsString)]) -> Value {
     let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
     let mut path = program.as_os_str().to_owned();
     for (name, value) in variables {
@@ -84,6 +84,7 @@ pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsStri
     assert_ne!(programs, Vec::<String>::new());
     let running: Vec<&String> = (programs.iter()).filter(|id| alive_id(id)).collect();
     assert_eq!(running, Vec::<&String>::new(), "of {programs:?}");
+    read
 }
 
 /// Returns the lines of `runs start`'s two next actions in `begun`, its line, each run from `at` as it is written, once it holds that they are `runs wait`, then `runs read`, of the run that it started, each asking the server of `dev`'s `ready`, `ready`, about the space `dev`.

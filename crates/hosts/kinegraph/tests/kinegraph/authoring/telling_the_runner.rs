@@ -148,8 +148,16 @@ pub(crate) fn ended_told_temporal(
     let variables: Vec<(&str, &str)> = (variables.iter())
         .map(|(name, value)| (name.to_str().unwrap(), value.to_str().unwrap()))
         .collect();
-    let words = [&options[..], &DEVELOPMENT].concat();
-    let developing = Developing::start_with(session, &words, &variables);
+    program_ended(session, &[&options[..], &DEVELOPMENT].concat(), &variables)
+}
+
+/// Returns how the one worker's program of a project ends where `dev`, started in `session` with `words` and with `variables` alone, starts it to work: the last line that it wrote, and the event of its end.
+pub(crate) fn program_ended(
+    session: &Path,
+    words: &[&str],
+    variables: &[(&str, &str)],
+) -> (Value, Value) {
+    let developing = Developing::start_with(session, words, variables);
     let mut events = developing.until("worker");
     let ended = events.pop().unwrap();
     let said = (events.into_iter()).rfind(|event| event["event"] == "said");

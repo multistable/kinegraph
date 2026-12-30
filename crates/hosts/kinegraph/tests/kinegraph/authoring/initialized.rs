@@ -238,7 +238,7 @@ fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
 }
 
 /// Runs `check` of the project `name` in `case`, `test` by `init`'s first next action in its line `initialized`, as it is written, and `kinds lock --check`, after it holds that its worker's program gives the lock file that `init` wrote, each with `variables` alone; and returns the project's folder, and `test`'s one next action as it is written, which it holds to be `init`'s second.
-fn passes(
+pub(crate) fn passes(
     case: &Path,
     name: &str,
     variables: &[(OsString, OsString)],
@@ -361,7 +361,7 @@ fn a_project_in_python_that_init_writes_passes_as_it_stands() {
 }
 
 /// Returns the paths of the files under `folder`, each from it, but those under a folder `__pycache__`.
-fn files(folder: &Path) -> Vec<PathBuf> {
+pub(crate) fn files(folder: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut left = vec![folder.to_path_buf()];
     while let Some(next) = left.pop() {
@@ -379,21 +379,53 @@ fn files(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// Returns what the program of `project`, a project in Rust, says where it is told the Temporal runner and takes the library without its part for Temporal: the line of the library to write names the version that the project's own build file names.
-fn without_its_part(project: &Path) -> String {
+/// Returns the line of `kinegraph-sdk` in the build file of `project`, a project in Rust that `init` wrote, and the line to write in its place, which takes the library with its part for Temporal, at the version that the first names.
+fn library_s_lines(project: &Path) -> [String; 2] {
     let file = std::fs::read_to_string(project.join("Cargo.toml")).unwrap();
-    let version = (file.lines())
-        .find_map(|line| line.strip_prefix("kinegraph-sdk = "))
+    let written = (file.lines())
+        .find(|line| line.starts_with("kinegraph-sdk = "))
         .unwrap();
-    let line = format!("kinegraph-sdk = {{ version = {version}, features = [\"temporal\"] }}");
+    let version = written.strip_prefix("kinegraph-sdk = ").unwrap();
+    let with_its_part =
+        format!("kinegraph-sdk = {{ version = {version}, features = [\"temporal\"] }}");
+    [written.to_owned(), with_its_part]
+}
+
+/// Returns what the program of a project in Rust says where it is told the Temporal runner and takes the library without its part for Temporal: `line` is the line of the library to write.
+fn without_its_part(line: &str) -> String {
     format!(
         "KINEGRAPH_RUNNER_KIND is `temporal`, and this worker is built without its part for Temporal: write the line of `kinegraph-sdk` in `Cargo.toml` as `{line}`, and build it again"
     )
 }
 
-/// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes; and its program, which takes the library without its part for Temporal, says how that part is added where it is told the Temporal runner (worker §5), and `dev`, which tells it that runner where its settings name it, says that and its end (project §5).
+/// Writes `line` in the build file of `project` in place of `written`, and returns the features of `kinegraph-sdk` that cargo then takes the project with, as `cargo tree` gives them, with `variables` alone: cargo resolves the project and builds nothing.
+fn features_with(
+    project: &Path,
+    [written, line]: &[String; 2],
+    variables: &[(OsString, OsString)],
+) -> Vec<String> {
+    let build = project.join("Cargo.toml");
+    let file = std::fs::read_to_string(&build).unwrap();
+    std::fs::write(&build, file.replace(written, line)).unwrap();
+    let resolved = Command::new("cargo")
+        .args(["tree", "--depth", "1", "--prefix", "none", "--format"])
+        .arg("{p}|{f}")
+        .current_dir(project)
+        .env_clear()
+        .envs(variables.iter().cloned())
+        .output()
+        .unwrap();
+    let packages = succeeded("cargo tree", &resolved, "");
+    let (_library, features) = (packages.lines())
+        .find(|package| package.starts_with("kinegraph-sdk "))
+        .and_then(|package| package.split_once('|'))
+        .unwrap();
+    features.split(',').map(str::to_owned).collect()
+}
+
+/// A project in Rust that `init` writes passes as it stands, where cargo takes the program's own build of the library: its program gives the lock file that `init` wrote, `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes; and its program, which takes the library without its part for Temporal, says how that part is added where it is told the Temporal runner (worker §5), and `dev`, which tells it that runner where its settings name it, says that and its end (project §5); and cargo takes the line that it says to write, with that part on.
 ///
-/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those. Then `dev` is run over the project once more, with a file that names the Temporal runner, reached where nothing listens, and a store in memory, and no variable of the runner's, until the program ends. Last, the project's command is run with `KINEGRAPH_RUNNER_KIND` as `temporal`.
+/// Scenario: `init order-refunds --rust` is run in a folder of the case's own, beneath this checkout's own Cargo workspace, which holds the cargo configuration that patches the library in from this checkout and keeps cargo offline; then the project's command with `--manifests`, then `check` of the project, `test` by `init`'s first next action, `kinds lock --check` of the project, `dev` by `test`'s next action, a run by the `start` of `dev`'s `ready`, `runs wait` by `runs start`'s first next action and `runs read` by its second, each of the five lines that the program gave run as it is written, with no word changed, each building into this checkout's `target/init`, a folder that the case alone builds into and that outlives the case's own folder, which each run makes anew, so that a run builds again only what changed. The case needs the toolchain that this checkout names, and reaches no network: cargo, offline, resolves the project's libraries among the packages that this machine holds and takes the newest that fit, as an author's build does, since the project holds no lock file of cargo's; so where the machine holds newer packages than this checkout's lock file names, the library is built against those. Then `dev` is run over the project once more, with a file that names the Temporal runner, reached where nothing listens, and a store in memory, and no variable of the runner's, until the program ends. Then the project's command is run with `KINEGRAPH_RUNNER_KIND` as `temporal`. Last, the line of the library in `Cargo.toml` is written as that refusal says it, and `cargo tree` resolves the project, which builds nothing.
 ///
 /// Expected behavior:
 /// - `init` answers `ok`;
@@ -403,7 +435,8 @@ fn without_its_part(project: &Path) -> String {
 /// - `runs start`'s next actions are `runs wait`, then `runs read`, of the run, on `dev`'s server in the space `dev`;
 /// - the run that `dev`'s `start` starts completes, greeting Ada, and `dev`, told to end, ends well, and no program that it started runs;
 /// - the program told `temporal` ends with status 1, and the last line of its standard error is the whole refusal, which names the file, and the library's line to write in it: that of the project's own version, with the feature;
-/// - under `dev` it ends so too: the last `said` of the program holds that refusal, on `err`, and a `worker` its end, with status 1.
+/// - under `dev` it ends so too: the last `said` of the program holds that refusal, on `err`, and a `worker` its end, with status 1;
+/// - with that line written, cargo resolves the project, and `kinegraph-sdk` has the feature `temporal` alone.
 #[test]
 fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     let case = folder("apirthiwpaas");
@@ -419,11 +452,13 @@ fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     let (project, dev) = passes(&case, "order-refunds", &variables, &line);
     developed(&case, &dev, &variables);
 
+    let lines = library_s_lines(&project);
+    let refusal = without_its_part(&lines[1]);
     let (told, ended) = ended_told_temporal(&case, "order-refunds", &variables);
     assert_eq!(
         [told, ended],
         [
-            json!({"event": "said", "untrusted": true, "worker": 1, "stream": "err", "text": without_its_part(&project)}),
+            json!({"event": "said", "untrusted": true, "worker": 1, "stream": "err", "text": refusal}),
             json!({"event": "worker", "untrusted": true, "worker": 1, "status": 1}),
         ]
     );
@@ -434,9 +469,11 @@ fn a_project_in_rust_that_init_writes_passes_as_it_stands() {
     assert_eq!(refused.status.code(), Some(1), "{what}: {said}");
     assert_eq!(
         said.lines().last(),
-        Some(without_its_part(&project).as_str()),
+        Some(refusal.as_str()),
         "{what}: {said}"
     );
+
+    assert_eq!(features_with(&project, &lines, &variables), ["temporal"]);
 }
 
 /// Returns `init`'s second next action in `line`, `kinegraph dev` of the folder, as it is written.
