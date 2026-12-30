@@ -219,7 +219,7 @@ async fn standing(
             Ending::Open,
         )
         .await?;
-    let [row] = answers.first().map(Vec::as_slice).unwrap_or_default() else {
+    let [row] = answers.first().map_or_default(Vec::as_slice) else {
         return Ok(Found::NotAStore);
     };
     let version: Option<i64> = row.try_get(0).map_err(unread)?;
