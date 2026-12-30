@@ -9,7 +9,11 @@
 //!
 //! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
 //!
-//! What fails is one of the command line's two reasons of a store, `store_refused` with its `why`, or `store_unreachable`, a [`StoreRefusal`], which a host makes the program's refusal of that reason; [`refusal`] says which, for each way in which SQLite fails.
+//! [`migrate_database`] is what `kinegraph migrate` does of a `postgres` store, which `serve` and `dev` do not take: the same, over the tables of one schema of a database, with that kind's own moves, as the head of the module `database` says.
+//!
+//! What fails is one of the command line's two reasons of a store, `store_refused` with its `why`, or `store_unreachable`, a [`StoreRefusal`], which a host makes the program's refusal of that reason; [`refusal`] says which, for each way in which SQLite fails, and [`database_refusal`] for each in which Postgres does.
+
+mod database;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -20,6 +24,8 @@ use sqlite::{
     Connection, Fault, SharedMemory, forward, make, open, open_unsettled, version, version_in,
     version_of,
 };
+
+pub use database::{database_refusal, migrate_database};
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
 pub const BUSY: Duration = Duration::from_secs(10);

@@ -198,7 +198,7 @@
         },
         "found": {
           "type": "integer",
-          "description": "The version that the store was found at: none where no file was there and no move had been made of it, since the store was made here.",
+          "description": "The version that the store was found at: none where no store was there and no move had been made of it, since the store was made here.",
           "minimum": 0,
           "maximum": 4294967295
         }

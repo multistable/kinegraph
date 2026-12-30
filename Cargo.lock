@@ -2303,8 +2303,10 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-output",
+ "kinegraph-postgres",
  "kinegraph-settings",
  "kinegraph-sqlite",
+ "tokio",
 ]
 
 [[package]]
