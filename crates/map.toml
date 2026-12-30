@@ -56,7 +56,8 @@ cli = ["cli", "formats", "utils"]
 # What a server reads as it starts. It holds no leaf, and it reads the credentials
 # that the settings list as access's `principals` defines them.
 "cli/settings" = ["access"]
-# The leaf `check`, which takes each document that it is given to the check, beside its lock file.
+# The leaves `check` and `kinds lock`, `list` and `show`: they take a document to the check
+# beside its lock file, and read and write that file's manifests.
 "cli/graphs" = ["graphs"]
 # The leaf `test`, which rehearses each scenario that it is given against its document.
 "cli/rehearsals" = ["rehearsals"]

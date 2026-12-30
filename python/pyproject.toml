@@ -371,7 +371,7 @@ layers = [
     "model",
 ]
 
-# The packages are read from their source, since nothing builds them yet.
+# The tests read the packages from their source.
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["kinegraph/tests"]

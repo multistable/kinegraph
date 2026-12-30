@@ -153,9 +153,9 @@ url = "https://github.com/betterleaks/betterleaks/releases/download/v1.10.0/bett
 sha256 = "9d9ad503cd5d80d18a939352266c3fcca52f10da9b83cd5cfe646989b13940fe"
 program = "betterleaks"
 
-# Of 8 December 2026. Temporal's command-line tool, whose development server the Temporal
-# runner's tests start: in memory, on a free port of `127.0.0.1`, each server a child of its
-# test and stopped with it.
+# Of 8 December 2026. Temporal's command-line tool, whose development server the tests of the
+# Temporal runner, of the worker's library for it and of the program start: in memory, on a
+# free port of `127.0.0.1`, each server a child of its test and stopped with it.
 [[tool]]
 name = "temporal"
 version = "1.10.2"
