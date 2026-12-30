@@ -333,7 +333,12 @@ pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
             store_version: at,
             cause: MoveNotMade::Dangling { table },
         },
-        Fault::Failed { said } => return StoreRefusal::Unreachable(StoreUnreachable { why: said }),
+        Fault::Failed { said } => {
+            return StoreRefusal::Unreachable(StoreUnreachable {
+                why: said,
+                sqlstate: None,
+            });
+        }
     };
     StoreRefusal::Refused(refused)
 }

@@ -1015,7 +1015,7 @@
                   },
                   {
                     "type": "object",
-                    "description": "Reaching it: the server does not verify a `postgres` database's certificate or its name (settings §2).",
+                    "description": "Reaching it: a `postgres` database is reached, and the connection to it is not verified (settings §2): the database offers no encryption, the server does not verify its certificate or its name, or the handshake fails for another cause.",
                     "properties": {
                       "why": {
                         "type": "string",
@@ -1033,7 +1033,7 @@
                   },
                   {
                     "type": "object",
-                    "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version (versions §3) a number below 0, which no move writes.",
+                    "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version (versions §3) a number below 0, which no move writes; or the schema that `store.schema` names is there, and holds a table or another relation and no store's version, or for that version what no move writes.",
                     "properties": {
                       "why": {
                         "type": "string",
@@ -1042,11 +1042,26 @@
                       "path": {
                         "type": "string",
                         "description": "The file, as the system resolves it."
+                      },
+                      "schema": {
+                        "type": "string",
+                        "description": "The schema, as the settings name it."
                       }
                     },
                     "required": [
-                      "why",
-                      "path"
+                      "why"
+                    ],
+                    "anyOf": [
+                      {
+                        "required": [
+                          "path"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "schema"
+                        ]
+                      }
                     ]
                   },
                   {
@@ -2723,7 +2738,11 @@
       "properties": {
         "why": {
           "type": "string",
-          "description": "What the system says, in its words."
+          "description": "What the system says, in its words; or, where a `postgres` database, or the wait for it, gives a cause and no words, the program's one sentence of that cause, the same each time."
+        },
+        "sqlstate": {
+          "type": "string",
+          "description": "The code that a `postgres` database gave, where it gave one."
         }
       },
       "required": [

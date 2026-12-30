@@ -12,20 +12,7 @@ use crate::tables::{quoted, table};
 /// The page that states the reasons, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 
-/// The cases of `why` that the page states and that this build does not write: each is added by what first writes it.
-const NOT_WRITTEN: [&str; 1] = ["not_verified"];
-
-/// The keys that only a `postgres` store writes, which this build does not.
-const POSTGRES_ONLY: [&str; 2] = ["sqlstate", "schema"];
-
-/// Returns the keys that this build writes, of those that a cell of keys quotes.
-fn written_keys(keys: Vec<String>) -> Vec<String> {
-    keys.into_iter()
-        .filter(|key| !POSTGRES_ONLY.contains(&key.as_str()))
-        .collect()
-}
-
-/// Returns a case of each `why` that this build writes, each with every key that it can write: `not_moved` twice, once with each of its two keys of which one is written.
+/// Returns a case of each `why`, each with every key that it can write: one for each kind of store where the kinds write different keys, and `not_moved` twice, once with each of its two keys of which one is written.
 fn every_why() -> Vec<StoreRefused> {
     std::iter::successors(after_why(None), |refused| after_why(Some(refused))).collect()
 }
@@ -33,20 +20,36 @@ fn every_why() -> Vec<StoreRefused> {
 /// Returns the case of `why` that the test lists after `refused`, or the first where it is none: a match that names every case, so that a case added to the type does not build until it has an arm here. The walk lists a case only where another case's arm leads to it, so whoever adds a case leads the walk to it.
 fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
     let path = "/srv/kinegraph/store.db".to_owned();
+    let schema = "kinegraph".to_owned();
     match refused {
         None => Some(StoreRefused::Memory),
-        Some(StoreRefused::Memory) => Some(StoreRefused::NotAStore { path }),
-        Some(StoreRefused::NotAStore { path: _ }) => Some(StoreRefused::NotAdmitted {
-            path,
-            setting: Some("journal_mode"),
+        Some(StoreRefused::Memory) => Some(StoreRefused::NotVerified {
+            host: "db.example".to_owned(),
         }),
+        Some(StoreRefused::NotVerified { host: _ }) => Some(StoreRefused::NotAStore { path }),
+        Some(StoreRefused::NotAStore { path: _ }) => Some(StoreRefused::SchemaNotAStore { schema }),
+        Some(StoreRefused::SchemaNotAStore { schema: _ }) => {
+            Some(StoreRefused::DatabaseNotAdmitted {
+                sqlstate: "28P01".to_owned(),
+            })
+        }
+        Some(StoreRefused::DatabaseNotAdmitted { sqlstate: _ }) => {
+            Some(StoreRefused::NotAdmitted {
+                path,
+                setting: Some("journal_mode"),
+            })
+        }
         Some(StoreRefused::NotAdmitted {
             path: _,
             setting: _,
         }) => Some(StoreRefused::InUse),
-        Some(StoreRefused::InUse) => Some(StoreRefused::OtherRunner),
+        Some(StoreRefused::InUse) => Some(StoreRefused::DatabaseInUse {
+            sqlstate: "55P03".to_owned(),
+        }),
+        Some(StoreRefused::DatabaseInUse { sqlstate: _ }) => Some(StoreRefused::OtherRunner),
         Some(StoreRefused::OtherRunner) => Some(StoreRefused::NotMade { path }),
-        Some(StoreRefused::NotMade { path: _ }) => Some(StoreRefused::Version {
+        Some(StoreRefused::NotMade { path: _ }) => Some(StoreRefused::SchemaNotMade { schema }),
+        Some(StoreRefused::SchemaNotMade { schema: _ }) => Some(StoreRefused::Version {
             server_version: 2,
             store_version: Some(4),
         }),
@@ -79,12 +82,13 @@ fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
     }
 }
 
-/// Returns a refusal of each of the two reasons. That every reason has a case of the program's refusal is held by `each_program_refusal_writes_its_reasons_keys_alone`.
+/// Returns a refusal of each of the two reasons, each with every key that it can write. That every reason has a case of the program's refusal is held by `each_program_refusal_writes_its_reasons_keys_alone`.
 fn both() -> [ProgramRefusal; 2] {
     [
         ProgramRefusal::StoreRefused(StoreRefused::InUse),
         ProgramRefusal::StoreUnreachable(StoreUnreachable {
-            why: "disk I/O error".to_owned(),
+            why: "canceling statement due to user request".to_owned(),
+            sqlstate: Some("57014".to_owned()),
         }),
     ]
 }
@@ -95,7 +99,7 @@ fn why(refused: &StoreRefused) -> String {
     written["why"].as_str().unwrap().to_owned()
 }
 
-/// Returns the rows of the program's own reasons that `page` gives for a store, each as its name, its code and the keys of its details that this build writes, in the order of their names; or none where a row has another form.
+/// Returns the rows of the program's own reasons that `page` gives for a store, each as its name, its code and the keys of its details, in the order of their names; or none where a row has another form.
 fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
     let rows = table(page, "| Reason | Code | Answers | Given where |")?;
     let mut tabled = rows
@@ -109,7 +113,7 @@ fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
             Some((
                 quoted(name).first()?.clone(),
                 quoted(code).first()?.clone(),
-                written_keys(cell_keys(details)),
+                cell_keys(details),
             ))
         })
         .collect::<Option<Vec<_>>>()?;
@@ -117,12 +121,11 @@ fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
     Some(tabled)
 }
 
-/// Returns the rows of the page's table of `why` that this build writes, each as its name and the keys beside it that this build writes, in the order of their names; or none where a row has another form.
+/// Returns the rows of the page's table of `why`, each as its name and the keys beside it, in the order of their names; or none where a row has another form.
 fn tabled_whys(page: &str) -> Option<Vec<(String, Vec<String>)>> {
     let mut tabled: Vec<(String, Vec<String>)> = whys(page)?
         .into_iter()
-        .filter(|row| !NOT_WRITTEN.contains(&row.word.as_str()))
-        .map(|row| (row.word, written_keys(row.keys)))
+        .map(|row| (row.word, row.keys))
         .collect();
     tabled.sort();
     Some(tabled)
@@ -171,25 +174,25 @@ fn typed_whys() -> Vec<(String, Vec<String>)> {
     typed
 }
 
-/// The two reasons of a store are the command line's rows of them, each with its code and the keys of its details that this build writes.
+/// The two reasons of a store are the command line's rows of them, each with its code and the keys of its details.
 ///
 /// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5 is read for its rows of a store, and compared with the two cases of the type.
 ///
 /// Expected behavior:
 /// - `store_refused` is `refused`, with `why`;
-/// - `store_unreachable` is `transient`, with `why`, `sqlstate` being a `postgres` database's alone.
+/// - `store_unreachable` is `transient`, with `why` and `sqlstate`.
 #[test]
 fn the_reasons_of_a_store_are_the_command_lines_rows() {
     assert_eq!(Some(typed_reasons()), tabled_reasons(CLI));
 }
 
-/// Each `why` that this build writes is a row of the page's table, with the keys beside it that this build writes, and each row is one that it writes, but for the page's one that is named as not written.
+/// Each `why` that the type writes is a row of the page's table, with the keys beside it, and each row is one that it writes.
 ///
-/// Scenario: the table of `why` of `docs/spec/cli.md` §5 is read, the row of `not_verified` left out, and compared with a case of each `why` that the type holds, every key of it written, each name read from what it writes.
+/// Scenario: the table of `why` of `docs/spec/cli.md` §5 is read, and compared with a case of each `why` that the type holds, one for each kind of store where the kinds write different keys, every key of it written, each name read from what it writes.
 ///
 /// Expected behavior:
 /// - the two hold the same names;
-/// - each writes the keys that its row gives, but for those that only a `postgres` store gives.
+/// - the cases of each name write together the keys that its row gives, in its order.
 #[test]
 fn each_why_is_a_row_of_the_command_lines_table() {
     assert_eq!(Some(typed_whys()), tabled_whys(CLI));
@@ -235,9 +238,9 @@ fn a_planted_table_of_a_store_differs() {
     }
 }
 
-/// The details of each refusal are written as the line's `error` holds them, a store's version left out where there is no store, a setting where none is why, and of a move not made only the key that says why.
+/// The details of each refusal are written as the line's `error` holds them, a store's version left out where there is no store, a setting where none is why, a database's code where none was given, and of a move not made only the key that says why.
 ///
-/// Scenario: the details of each `why`, of `not_admitted` with no setting, of `version` with no store's version, and of `store_unreachable` are written as JSON.
+/// Scenario: the details of each `why`, of a file's `not_admitted` with no setting, of `version` with no store's version, and of `store_unreachable` with no code and with one are written as JSON.
 ///
 /// Expected behavior:
 /// - each writes exactly the object below.
@@ -256,40 +259,44 @@ fn each_refusal_writes_its_details() {
         ])
         .map(|refused| serde_json::to_value(refused).unwrap())
         .collect();
-    written.push(
-        serde_json::to_value(StoreUnreachable {
-            why: "disk I/O error".to_owned(),
-        })
-        .unwrap(),
-    );
+    for sqlstate in [None, Some("57P03".to_owned())] {
+        let why = "disk I/O error".to_owned();
+        written.push(serde_json::to_value(StoreUnreachable { why, sqlstate }).unwrap());
+    }
 
     assert_eq!(
         written,
         [
             json!({"why": "memory"}),
+            json!({"why": "not_verified", "host": "db.example"}),
             json!({"why": "not_a_store", "path": "/srv/kinegraph/store.db"}),
+            json!({"why": "not_a_store", "schema": "kinegraph"}),
+            json!({"why": "not_admitted", "sqlstate": "28P01"}),
             json!({"why": "not_admitted", "path": "/srv/kinegraph/store.db", "setting": "journal_mode"}),
             json!({"why": "in_use"}),
+            json!({"why": "in_use", "sqlstate": "55P03"}),
             json!({"why": "other_runner"}),
             json!({"why": "not_made", "path": "/srv/kinegraph/store.db"}),
+            json!({"why": "not_made", "schema": "kinegraph"}),
             json!({"why": "version", "server_version": 2, "store_version": 4}),
             json!({"why": "not_moved", "server_version": 1, "store_version": 0, "said": "table releases_deployments already exists"}),
             json!({"why": "not_moved", "server_version": 2, "store_version": 1, "table": "releases_live"}),
             json!({"why": "not_admitted", "path": "/srv/kinegraph/store.db"}),
             json!({"why": "version", "server_version": 2}),
             json!({"why": "disk I/O error"}),
+            json!({"why": "disk I/O error", "sqlstate": "57P03"}),
         ]
     );
 }
 
-/// Each reason of a store has a message and a fix of its own, each one sentence, and its fix names every `why` that this build writes.
+/// Each reason of a store has a message and a fix of its own, each one sentence, and its fix names every `why`, and the settings of either kind of store that a `why` asks to be mended.
 ///
 /// Scenario: the message and the fix of both reasons are read.
 ///
 /// Expected behavior:
 /// - each opens with a capital and ends with a full stop, and holds no line feed and no full stop followed by a space;
 /// - the two messages differ, and so do the two fixes, and no fix is its message;
-/// - `store_refused`'s fix names each `why` in backticks, and `runner.kind`, which a store that the other runner has served asks to be set.
+/// - `store_refused`'s fix names each `why` in backticks, and `runner.kind`, which a store that the other runner has served asks to be set, with the settings that say where a store of either kind is and how its database is verified: `store.data`, `store.schema`, `store.url` and `store.ca`.
 #[test]
 fn each_reason_of_a_store_has_two_sentences_of_its_own() {
     let [refused, unreachable] = both().map(|refusal| refusal.reason());
@@ -313,5 +320,13 @@ fn each_reason_of_a_store_has_two_sentences_of_its_own() {
         let why = why(&refused);
         assert!(named.contains(&why), "{why}");
     }
-    assert!(named.contains(&"runner.kind".to_owned()), "{named:?}");
+    for setting in [
+        "runner.kind",
+        "store.data",
+        "store.schema",
+        "store.url",
+        "store.ca",
+    ] {
+        assert!(named.contains(&setting.to_owned()), "{setting}: {named:?}");
+    }
 }

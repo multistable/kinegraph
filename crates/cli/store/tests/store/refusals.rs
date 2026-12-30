@@ -98,7 +98,10 @@ fn each_fault_is_the_command_line_s_refusal_of_it() {
         ),
         (
             Fault::Failed { said: said() },
-            StoreRefusal::Unreachable(StoreUnreachable { why: said() }),
+            StoreRefusal::Unreachable(StoreUnreachable {
+                why: said(),
+                sqlstate: None,
+            }),
         ),
     ];
 
@@ -143,6 +146,7 @@ fn a_long_path_is_cut_where_the_refusal_holds_it() {
 fn a_stores_refusal_is_the_programs_refusal_of_its_reason() {
     let unreachable = || StoreUnreachable {
         why: "disk I/O error".to_owned(),
+        sqlstate: None,
     };
     let not_moved = || StoreRefused::NotMoved {
         server_version: 1,
