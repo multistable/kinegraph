@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use graphs::KindAndVersion;
-use runs::{NAMESPACE_OF_KINDS, Settle};
+use graphs::{KindAndVersion, NAMESPACE_OF_KINDS};
+use runs::Settle;
 use schemars::JsonSchema;
 use sdk_temporal::Work as _;
 use serde::{Deserialize, Serialize};

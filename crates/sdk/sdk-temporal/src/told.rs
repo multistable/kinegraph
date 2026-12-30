@@ -16,11 +16,12 @@ use std::path::{Path, PathBuf};
 
 use access::Space;
 use exchange::SPACE_VARIABLE;
+use graphs::{NAMESPACE_OF_KINDS, is_namespace};
 use reach::{BOOLEAN, HOST_AND_PORT, PATH, TEXT, is_host_and_port};
 use runs::{
-    DEFAULT_TEMPORAL_NAMESPACE, NAMESPACE_OF_KINDS, QUEUE_NAME, SPACE_IN_A_QUEUE,
-    TEMPORAL_ADDRESS_VARIABLE, TEMPORAL_API_KEY_FILE_VARIABLE, TEMPORAL_CA_VARIABLE,
-    TEMPORAL_NAMESPACE_VARIABLE, TEMPORAL_TLS_VARIABLE, is_queue,
+    DEFAULT_TEMPORAL_NAMESPACE, QUEUE_NAME, SPACE_IN_A_QUEUE, TEMPORAL_ADDRESS_VARIABLE,
+    TEMPORAL_API_KEY_FILE_VARIABLE, TEMPORAL_CA_VARIABLE, TEMPORAL_NAMESPACE_VARIABLE,
+    TEMPORAL_TLS_VARIABLE, is_queue,
 };
 
 use files::{API_KEY_FILE, CA, Files, Spoken};
@@ -255,7 +256,7 @@ fn judged(named: &Named) -> Result<(), NotTold> {
         return refused("temporal_namespace", TEXT);
     }
     for (namespace, queue) in &named.queues {
-        if !graphs::is_namespace(namespace) {
+        if !is_namespace(namespace) {
             return refused("queues", NAMESPACE_OF_KINDS);
         }
         if !is_queue(queue) {

@@ -6,10 +6,10 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use graphs::{NAMESPACE_OF_KINDS, is_namespace};
 use reach::{HOST_AND_PORT, Probed, is_host_and_port, probed};
 use runs::{
-    DEFAULT_TEMPORAL_NAMESPACE, NAMESPACE_OF_KINDS, QUEUE_NAME, ServerRunner, ServerTemporal,
-    TemporalTls, is_queue,
+    DEFAULT_TEMPORAL_NAMESPACE, QUEUE_NAME, ServerRunner, ServerTemporal, TemporalTls, is_queue,
 };
 
 use crate::file::as_written;
@@ -319,7 +319,7 @@ fn queued(
     let mut named = BTreeMap::new();
     for (key, value) in queues {
         let written = cli_runtime::cut(&as_written("", key));
-        if !graphs::is_namespace(key) {
+        if !is_namespace(key) {
             let change = format!(
                 "Write each key of `runner.temporal.queues` as {NAMESPACE_OF_KINDS}. `{written}` is none."
             );
