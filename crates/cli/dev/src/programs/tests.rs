@@ -168,18 +168,23 @@ fn a_program_that_ends_by_itself_is_heard_after_its_lines() {
 
 /// Each time that `dev` starts a program to work, the program is told the variables that `dev` is given for it, each over the value that `dev` has of it, and never in place of its server or its space.
 ///
-/// Scenario: `dev` is given `KINEGRAPH_TOLD` as a text that holds a space, `PATH`, which the tests' own process has, as `/told`, and `KINEGRAPH_SPACE` as `another`; a worker's program writes the three, one on each line, and ends; once it has ended, `dev` starts it again.
+/// Scenario: `dev` is given `KINEGRAPH_TOLD` as a text that holds a space, `PATH`, which the tests' own process has, as `/told`, `KINEGRAPH_SERVER` as another address than the one at which its server listens, and `KINEGRAPH_SPACE` as `another`; a worker's program writes the four, one on each line, and ends; once it has ended, `dev` starts it again.
 ///
 /// Expected behavior:
-/// - at each of the two starts, it writes the text whole, then `/told`, then `dev`.
+/// - at each of the two starts, it writes the text whole, then `/told`, then the address at which `dev`'s server listens, then `dev`.
 #[test]
 fn a_program_is_told_what_dev_is_given_over_what_dev_has() {
-    let script = "echo \"$KINEGRAPH_TOLD\"\necho \"$PATH\"\necho \"$KINEGRAPH_SPACE\"\n";
+    let script = r#"echo "$KINEGRAPH_TOLD"
+echo "$PATH"
+echo "$KINEGRAPH_SERVER"
+echo "$KINEGRAPH_SPACE"
+"#;
     assert!(std::env::var_os("PATH").is_some_and(|path| path != "/told"));
     let project = project("told", &[script]);
     let variables = vec![
         ("KINEGRAPH_TOLD", "a text".into()),
         ("PATH", "/told".into()),
+        ("KINEGRAPH_SERVER", "http://127.0.0.1:2".into()),
         ("KINEGRAPH_SPACE", "another".into()),
     ];
 
@@ -191,13 +196,13 @@ fn a_program_is_told_what_dev_is_given_over_what_dev_has() {
         (first, until_none(&mut programs).await)
     });
 
-    let said = ["a text", "/told", "dev"].map(|text| Heard::Said {
+    let said = ["a text", "/told", "http://127.0.0.1:1", "dev"].map(|text| Heard::Said {
         worker: NonZeroU32::MIN,
         stream: SaidStream::Out,
         line: line(text),
     });
-    assert_eq!(first[..3], said);
-    assert_eq!(again[..3], said);
+    assert_eq!(first[..4], said);
+    assert_eq!(again[..4], said);
 }
 
 /// `dev` asks a program's group to end, and ends the group outright where the program has not ended within its grace: a program that the worker's command started ends with it, and an end that `dev` asked for is not heard.
