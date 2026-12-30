@@ -122,12 +122,12 @@ fn a_kind_s_result_and_its_failure_are_the_same_on_either_runner() {
     }
 }
 
-/// A worker told `temporal` serves the Temporal runner with the kinds and the slots of its code: it asks on the queue of each namespace of its kinds, and holds as many attempts as it has slots on each (worker §5).
+/// A worker told `temporal` serves the Temporal runner with the kinds and the slots of its code: it asks on the queue of each namespace of its kinds, and holds as many attempts as it has slots on each, and no more (worker §5).
 ///
-/// Scenario: a server of the Temporal runner; a workflow of `desk.wait@1` and one of `shop.wait@1` are deployed, and two runs of each started; one worker of two slots carries both kinds, whose work never ends, and is stopped once two works of each have begun.
+/// Scenario: a server of the Temporal runner; a workflow of `desk.wait@1` and one of `shop.wait@1` are deployed, and three runs of each started; one worker of two slots carries both kinds, whose work never ends, and is stopped once two works of each have begun; what has begun is counted once more after the stop.
 ///
 /// Expected behavior:
-/// - two works of each kind begin, with none ended, so the worker holds two attempts of each queue at once;
+/// - two works of each kind begin and no third, with none ended, so the worker holds two attempts of each queue at once;
 /// - the worker ends with no error at its stop.
 #[test]
 fn a_worker_told_temporal_serves_the_temporal_runner() {
@@ -143,19 +143,17 @@ fn a_worker_told_temporal_serves_the_temporal_runner() {
     ];
     served.deployed(&documents, &worker);
     for workflow in ["at-the-desk", "in-the-shop"] {
-        served.started(workflow);
-        served.started(workflow);
+        for _run in 0..3 {
+            served.started(workflow);
+        }
     }
+    let counted = || begun.each_ref().map(|begun| begun.load(Ordering::Relaxed));
 
     let working = served.worked(worker);
-    let mut held = Vec::new();
-    within(PATIENCE, || {
-        held = (begun.iter())
-            .map(|begun| begun.load(Ordering::Relaxed))
-            .collect();
-        held == [2, 2]
-    });
+    within(PATIENCE, || counted() == [2, 2]);
     let ended = working.stopped();
+    // A job that reaches the worker as it stops is given no work, so a third work began while the two before it were held.
+    let held = counted();
 
     assert_eq!(held, [2, 2]);
     assert!(ended.is_ok(), "{ended:?}");
