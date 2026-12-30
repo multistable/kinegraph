@@ -146,6 +146,8 @@ enum Tls {
 }
 
 /// What makes each connection for the pool: it reads the password from its file, gives it to a copy of the driver's configuration, connects, and runs the connection's task on the runtime that takes it.
+///
+/// Where no file is named, the password is empty: Postgres holds no empty password and refuses one, so a database that asks for a password refuses it by its own code, as it refuses a wrong one, and one that asks for none is sent none. With no password at all, the driver would give up on this side as it is asked, and name its configuration in place of the password.
 struct Opener {
     /// How it speaks to the database.
     tls: Tls,
@@ -170,7 +172,9 @@ impl deadpool_postgres::Connect for Opener {
                     let _ = UNREAD.try_with(|unread| unread.replace(Some(error.to_string())));
                     config = Config::new();
                 }
-                None => {}
+                None => {
+                    config.password("");
+                }
             }
             match tls {
                 Tls::Verified(tls) => {

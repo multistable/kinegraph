@@ -13,7 +13,7 @@ use kinegraph_kept_live_runs::{
 };
 use runs::{AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 
-use super::{Call, Fault, Keeping, Kept, Occurred, Place};
+use super::{Call, Fault, Keeping, Kept, Occurred, Place, Run};
 
 impl KeptLiveRuns for Keeping {
     fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
@@ -21,13 +21,19 @@ impl KeptLiveRuns for Keeping {
             return ready(Err(not));
         }
         let kept = self.kept.lock().unwrap();
+        let taken = |id: &RunId, run: &Run| {
+            let first = (kept.runs.iter()).find(|((_, of), _)| of == id);
+            first
+                .filter(|_| self.has(Fault::TakenAnySpace))
+                .map_or(run.taken, |(_, first)| first.taken)
+        };
         let mut live: Vec<LiveRun> = (kept.runs.iter())
             .filter(|(_, run)| !run.ended)
             .map(|((space, id), run)| LiveRun {
                 space: space.clone(),
                 run: id.clone(),
                 revision: run.revision.clone(),
-                taken: NonZeroU64::new(run.taken),
+                taken: NonZeroU64::new(taken(id, run)),
             })
             .collect();
         if self.has(Fault::LiveIdsDown) {
@@ -95,6 +101,11 @@ impl KeptLiveRuns for Keeping {
             None => Err(NotStepped::NotNext),
             Some(row) => self.stepped(place, row, step),
         };
+        if answer.is_ok() && step.record().record().ends {
+            self.end_the_rest(Fault::StepEndsItsSpace, runs, |of, id| {
+                of == space && id != run
+            });
+        }
         ready(answer)
     }
 
@@ -111,6 +122,9 @@ impl KeptLiveRuns for Keeping {
         }
         let mut kept = self.kept.lock().unwrap();
         let Kept { runs, counters, .. } = &mut *kept;
+        let another_s = (runs.iter())
+            .filter(|((of, _), _)| of == space && self.has(Fault::SettledOfAnyRun))
+            .find_map(|(_, run)| run.attempts.get(key).cloned());
         let found = if self.has(Fault::SettledAnySpace) {
             (runs.iter_mut())
                 .find(|((_, id), _)| id == run)
@@ -120,7 +134,12 @@ impl KeptLiveRuns for Keeping {
         };
         let answer = match found {
             None => Err(NotSettled::Unknown),
-            Some(run) => self.settled(counters, (space, run), (key, settled), now),
+            Some(run) => {
+                if let Some(row) = another_s {
+                    run.attempts.entry(key.clone()).or_insert(row);
+                }
+                self.settled(counters, (space, run), (key, settled), now)
+            }
         };
         ready(answer)
     }
@@ -137,6 +156,12 @@ impl KeptLiveRuns for Keeping {
         }
         let mut kept = self.kept.lock().unwrap();
         let Kept { runs, counters, .. } = &mut *kept;
+        let another_s = (runs.iter())
+            .filter(|((of, id), _)| {
+                of == space && self.has(Fault::FiredOfAnyRun)
+                    || id == run && self.has(Fault::FiredAnySpace)
+            })
+            .find_map(|(_, run)| run.timers.get(key).copied());
         let Some(kept_run) = runs.get_mut(&(space.clone(), run.clone())) else {
             return ready(Err(NotFired::NotSet));
         };
@@ -146,7 +171,7 @@ impl KeptLiveRuns for Keeping {
         let set = if self.has(Fault::TimerKept) {
             kept_run.timers.get(key).copied()
         } else {
-            kept_run.timers.remove(key)
+            kept_run.timers.remove(key).or(another_s)
         };
         if set.is_none() {
             return ready(Err(NotFired::NotSet));
@@ -311,6 +336,11 @@ impl KeptLiveRuns for Keeping {
         }
         let mut kept = self.kept.lock().unwrap();
         let any_space = self.has(Fault::BeatAnySpace);
+        if self.has(Fault::BeatInEverySpace) {
+            for (_, run) in (kept.runs.iter_mut()).filter(|((of, _), _)| of != space) {
+                let _moved = self.beaten(Some(run), key, at);
+            }
+        }
         let run = (kept.runs.iter_mut())
             .find(|((of, _), run)| (of == space || any_space) && run.attempts.contains_key(key))
             .map(|(_, run)| run);

@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use kinegraph_settings::{Given, NotRead, Settings, Store, read_in_project};
+use kinegraph_settings::{AnyStore, Given, NotRead, Settings, Store, read_in_project};
 
 use crate::given::{folder, read_in};
 
@@ -29,14 +29,17 @@ fn in_project(variables: &[(&str, &str)]) -> Result<Settings, NotRead> {
     read_in_project(&given, &project())
 }
 
-/// Returns the store of the settings that `read` gives.
+/// Returns the store of the settings that `read` gives, which SQLite keeps.
 ///
 /// # Panics
 ///
-/// Where the settings are not read.
+/// Where the settings are not read, or the store is in Postgres.
 fn kept(read: Result<Settings, NotRead>) -> Store {
     match read {
-        Ok(settings) => settings.store().clone(),
+        Ok(settings) => match settings.store() {
+            AnyStore::Sqlite(store) => store.clone(),
+            AnyStore::Postgres(postgres) => panic!("the store is in Postgres: {postgres:?}"),
+        },
         Err(not_read) => panic!("the settings are not read: {not_read:?}"),
     }
 }

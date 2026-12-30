@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight; and an ask takes away the doubts that stood as it was sent, and none that was left since, and none where the database refuses it. While no doubt stands, a live write holds no call up at the gate.
+//! While it is not known whether a live write was kept, no call of the ports is served: neither after a write that its caller dropped or that was given up at the pool's limit, as it commits or amid its statements, nor by an adapter that is made while a write of another's is in flight; and an ask takes away the doubts that stood as it was sent, and none that was left since, and none where the database refuses it. A write of the port that keeps the runs leaves no doubt; and while none stands, a live write holds no call up at the gate.
 
 use std::future::{Future, poll_fn};
 use std::num::NonZeroU64;
@@ -19,7 +19,7 @@ use super::asking::ASK;
 use super::{WRITES, Write, kept};
 use crate::answer::Answer;
 use crate::answers::answers;
-use crate::made::{key, numbered, orders, shop, start};
+use crate::made::{key, numbered, orders, shop, start, write};
 use crate::place::{Place, both, database, run, said_to};
 use crate::relay::{Way, relayed};
 use crate::store::{placed, planted, run_of, store};
@@ -385,6 +385,40 @@ fn an_adapter_made_while_a_live_write_is_in_flight_serves_no_call_until_it_is_ov
         assert_eq!(asks.reads(&second).await, [Answer::Answered; 6]);
         let hand_out = asks.made(&second, Write::HandOut).await;
         assert_eq!(hand_out, Answer::Answered);
+    });
+}
+
+/// A start and a write of the port that keeps the runs, each dropped by its caller while the database commits it, leave no doubt: a call after them is served, though a live write is in flight.
+///
+/// Scenario: in a schema as `kept` leaves it, one transaction of another's holds the lock of the live writes, as one that is in flight does, and a second holds what a commit that wrote a run's row waits for; the adapter that wrote the schema, in which no doubt stands, is asked for a start and then for a write of the record of `d`, each dropped as it waits there; then each read of the port is asked for, and the two let go.
+///
+/// Expected behavior:
+/// - each read is answered.
+#[test]
+fn a_start_and_a_write_dropped_at_their_commits_leave_no_doubt() {
+    let Some(place) = database("live_undoubted") else {
+        return;
+    };
+    run(async {
+        let (pool, tables) = store(&place).await;
+        let asks = kept(&tables, &kit()).await;
+        commits_wait(&place, &pool, &["runs_records"], "").await;
+        let apart = Pool::new(&place).unwrap();
+        let class = i32::from_be_bytes(*b"kglw");
+        let schema = place.schema.name();
+        let own = format!("SELECT pg_advisory_xact_lock_shared({class}, hashtext('{schema}'))");
+        let live = standing(&apart, &[&own]).await;
+        let holder = standing(&apart, &[&placed(&place, HELD)]).await;
+        let (space, z, d) = (shop(), start("z", None), run_of("d"));
+        let second = write(2, vec![]);
+
+        let holder = dropped(tables.start(&space, &z), waited_on(holder, 1)).await;
+        let holder = dropped(tables.write(&space, &d, &second), waited_on(holder, 2)).await;
+        let reads = asks.reads(&tables).await;
+        committed(holder, &[]).await.unwrap();
+        live.rollback().await.unwrap();
+
+        assert_eq!(reads, [Answer::Answered; 6]);
     });
 }
 

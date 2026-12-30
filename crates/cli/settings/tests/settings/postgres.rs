@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The settings of a `postgres` store as `migrate` reads them: what each takes, and what is read of one (settings §2). What is refused of one that rests on more than its value is in `postgres_rules`, beside this file. No database is reached.
+//! The settings of a `postgres` store: what each takes, and what is read of one (settings §2). What is refused of one that rests on more than its value is in `postgres_rules`, beside this file. No database is reached.
 
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
-use kinegraph_settings::{AnyStore, Encryption, Layer, NotRead, Postgres};
+use kinegraph_settings::{AnyStore, Encryption, Layer, NotRead, Postgres, Settings};
 
-use crate::given::{CREDENTIAL, folder, refused, store_in, written};
+use crate::given::{CREDENTIAL, folder, refused, settings, written};
 use crate::layers::cell;
 
 /// The database of these tests' stores, which nothing reaches, as `store.url` names it.
@@ -21,20 +21,22 @@ pub(crate) const POSTGRES: [(&str, &str); 2] = [
 /// What `store.url` takes, as a refusal says it.
 const TAKES: &str = "`postgresql://<user>@<host>:<port>/<database>`, with a user and a database of 1 to 63 bytes each, and with no password, no `%` and no query but `sslmode=disable`";
 
-/// Returns the store that `migrate` moves, given the file that `text` holds, where it holds one, and `variables`, in the tests' folder.
-pub(crate) fn read(text: Option<&str>, variables: &[(&str, &str)]) -> Result<AnyStore, NotRead> {
-    store_in(&|| Some(folder()), text, &[], variables)
+/// Returns the settings of a start that is given the file that `text` holds, where it holds one, and `variables`, in the tests' folder.
+pub(crate) fn read(text: Option<&str>, variables: &[(&str, &str)]) -> Result<Settings, NotRead> {
+    settings(text, &[], variables)
 }
 
-/// Returns the `postgres` store that `read` gives.
+/// Returns the `postgres` store of the settings that `read` gives.
 ///
 /// # Panics
 ///
 /// Where the settings are not read, or the store is of another kind.
-pub(crate) fn postgres(read: Result<AnyStore, NotRead>) -> Postgres {
+pub(crate) fn postgres(read: Result<Settings, NotRead>) -> Postgres {
     match read {
-        Ok(AnyStore::Postgres(postgres)) => postgres,
-        Ok(AnyStore::Served(store)) => panic!("the store is not in Postgres: {store:?}"),
+        Ok(settings) => match settings.store() {
+            AnyStore::Postgres(postgres) => postgres.clone(),
+            AnyStore::Sqlite(store) => panic!("the store is not in Postgres: {store:?}"),
+        },
         Err(not_read) => panic!("the settings are not read: {not_read:?}"),
     }
 }
@@ -62,7 +64,7 @@ pub(crate) fn by_variable(name: &str, variable: &str, takes: &str) -> (String, L
 
 /// A `postgres` store that is given its database alone has the page's default for each other setting, no password, and its database verified against the system's certificates; a query of `sslmode=disable` turns the verification off.
 ///
-/// Scenario: `migrate` is given `postgres` and a `store.url` by their variables; then the same address with `?sslmode=disable`.
+/// Scenario: a start is given `postgres` and a `store.url` by their variables; then the same address with `?sslmode=disable`.
 ///
 /// Expected behavior:
 /// - the defaults of the page's table are `kinegraph`, `8` and `10`;

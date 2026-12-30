@@ -178,7 +178,7 @@ const ON_TEMPORAL: [&str; 3] = ["refunds", "--config", "temporal.toml"];
 const ANOTHER_STORE: &str = "[store]\ndata = \"refunds/.kinegraph/temporal.db\"\n";
 
 /// What the fix of the refusal says of a store that the other runner has served.
-const FOR_THE_OTHER_RUNNER: &str = "for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file;";
+const FOR_THE_OTHER_RUNNER: &str = "for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file, or `store.schema` another name;";
 
 /// The last line of a program in Python that is told the Temporal runner and whose environment holds the library without its part for Temporal.
 const WITHOUT_ITS_PART: &str = "kinegraph.server.NotStarted: KINEGRAPH_RUNNER_KIND is `temporal`, and Temporal's library is not installed: write `kinegraph[temporal]` in place of `kinegraph` in the file that names the project's dependencies, such as `pyproject.toml`, and install them again";

@@ -126,7 +126,7 @@ fn what_postgres_refuses_is_the_command_line_s_refusal_of_it() {
         not_verified(Unverified::NoEncryption),
         not_verified(Unverified::Certificate { said: said() }),
         not_verified(Unverified::Name),
-        not_verified(Unverified::Handshake { said: said() }),
+        not_verified(Unverified::Tls { said: said() }),
         (
             Fault::Refused {
                 sqlstate: sqlstate("28P01"),

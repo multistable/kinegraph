@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the task does where the store keeps a write and its answer is lost, so that the write is answered `Unavailable` (local §2, §3, §4): the task reads the run again at most a minute later, wakes for each timer and each limit that the write set, as for one that was answered, and goes on from what was kept, with no server started again. Each such test plants `AnswerLost` at one write: a settlement, a limit's failure, a timer's firing, a step that sets a timer, one that opens an attempt, and a hand-out; and one plants a step that is not kept, which has the limits read no sooner. Two more plant a step that is not kept and a read of the limits that is not served, at the end of the wait of the attempt that the step would have opened: the worker's calls are served as soon as the store serves again.
+//! What the task does where the store keeps a write and its answer is lost, so that the write is answered `Unavailable` (local §2, §3, §4): the task reads the run again at most a minute later, wakes for each timer and each limit that the write set, as for one that was answered, and goes on from what was kept, with no server started again. Each such test plants `AnswerLost` at one write: a settlement, a limit's failure, a timer's firing, a step that sets a timer, one that opens an attempt, and a hand-out; and one plants a step that is not kept, which has the limits read no sooner. One holds what is said of a first step that comes late, where its answer is given and where it is lost. Two more plant a step that is not kept and a read of the limits that is not served, at the end of the wait of the attempt that the step would have opened: the worker's calls are served as soon as the store serves again.
 
 use kept_live_runs::{NotBeaten, NotStepped};
 use kept_runs::NotRead;
 use kinegraph_runner::{Unavailable, observed};
 use kinegraph_runner_local::NotAnswered;
+use log::Level;
 use runs::{BeatVerdict, RunId, SettleReply};
 
 use crate::driver::{MOVES, asked, handed, is_live, ran, settled, take};
 use crate::limits::{after, beat, made, make_live, timed, warned};
 use crate::plants::{Method, Plant};
-use crate::said::listen;
+use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, shop};
 
 /// A call of a worker.
@@ -189,6 +190,47 @@ fn a_timer_set_by_a_step_kept_and_not_answered_fires() {
         assert!(!is_live(&server.record(&run)), "{name}: the run stands");
         assert_eq!(observed(&ran(&server, &run)), case.expected, "{name}");
     }
+}
+
+/// A first step that is kept more than a minute after its run's start is said to be late, once, where the store answers that it kept it; where that answer is lost, that is not said, then or after, but that the store did not serve a call for the run (local §6).
+///
+/// Scenario: apart, each the one run of its server: a run of the thin workflow with an order of 100 cents or less is started, and the store neither keeps nor serves its first step; the clock is moved 90 seconds on, where the step is made again and the store keeps it, which the store answers on the first server, and which is answered `Unavailable` on the second; then the clock is moved 90 seconds on again.
+///
+/// Expected behavior:
+/// - on each server the tables keep the run's first step once; the first reads what it needs for a step of the run twice, and the second once more, 180 seconds on;
+/// - of the run the first says two lines, each at `warn` and with its space: that the store did not serve a call for it, and that it took its first step 90 seconds after its start;
+/// - the second says the first of these twice, and nothing else of the run.
+#[test]
+fn a_late_first_step_is_said_where_the_store_answers_that_it_kept_it_and_there_alone() {
+    listen();
+    let [answered, lost] = [None, Some(Plant::AnswerLost)].map(|second| {
+        let server = Server::new();
+        let at = server.now();
+        let first = Plant::Stepped(NotStepped::Unavailable);
+        server.store.plant(Method::Step, 1, first);
+        if let Some(plant) = second {
+            server.store.plant(Method::Step, 2, plant);
+        }
+        let run = on_one_thread(async {
+            let (runner, _task) = server.going();
+            let run = server.start(&runner, &case("thin_small")).await;
+            for seconds in [0, 90, 180] {
+                server.move_to(after(at, seconds));
+                let _ = runner.idle().await.unwrap();
+            }
+            run
+        });
+        let steps = kept(&server, &run, Method::Step);
+        let said: Vec<(Level, String)> = (said_with(&run.0).into_iter())
+            .map(|(level, line)| (level, line.replace(&run.0, "<run>")))
+            .collect();
+        (steps, server.store.calls(Method::Occurrences), said)
+    });
+    let unserved = "the store, or what keeps the deployments, did not serve a call for the run <run> of the space shop: the run is read again";
+    let late = "the run <run> of the space shop took its first step 90 seconds after its start";
+    let [unserved, late] = [unserved, late].map(|line| (Level::Warn, line.to_owned()));
+    assert_eq!(answered, (1, 2, vec![unserved.clone(), late]));
+    assert_eq!(lost, (1, 3, vec![unserved.clone(), unserved]));
 }
 
 /// An attempt that was opened by a step that was kept and not answered, and that no worker takes in its wait, fails at the end of its wait, and is handed to no worker then.

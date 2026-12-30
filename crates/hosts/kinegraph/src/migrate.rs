@@ -4,17 +4,28 @@
 use std::io;
 
 use output::{Migrated, ProgramRefusal};
+use postgres::Schema;
 use settings::AnyStore;
 
 /// Every move of a `sqlite` store, in their one order, each the text of its statements: a store's version is how many of them it holds, so the version of the store that this build is at is their count, 4. Each context's tables stand in its adapter, which gives the moves that make them: releases' tables, then runs', then the table of the store's runner, whose move writes `local` into a store that keeps a run; `migrate` makes that table, and reads no runner and writes none of its own; then releases' tables that keep each deployment whole, under which a deployment kept before them has no record of who made it.
 ///
-/// A `postgres` store has the same four in the same order, each with the statements of that kind's own adapter, so that one version says the same tables of either kind; [`migrated`] gives them for the store's schema.
+/// A `postgres` store has the same four in the same order, each with the statements of that kind's own adapter, so that one version says the same tables of either kind: [`moves`] gives them for the store's schema.
 pub(crate) const MOVES: &[&str] = &[
     releases_sqlite::MAKE_TABLES,
     runs_sqlite::MAKE_TABLES,
     runs_sqlite::MAKE_RUNNER_TABLE,
     releases_sqlite::KEEP_DEPLOYMENTS,
 ];
+
+/// Returns every move of a `postgres` store whose tables are in `schema`, in their one order, as [`MOVES`] says.
+pub(crate) fn moves(schema: &Schema) -> Vec<String> {
+    vec![
+        releases_postgres::make_tables(schema),
+        runs_postgres::make_tables(schema),
+        runs_postgres::make_runner_table(schema),
+        releases_postgres::keep_deployments(schema),
+    ]
+}
 
 /// Why a store is not moved.
 pub(crate) enum NotMigrated {
@@ -34,32 +45,25 @@ pub(crate) enum NotMigrated {
 pub(crate) fn migrated(store: &AnyStore) -> Result<Migrated, NotMigrated> {
     let refused = |refusal| NotMigrated::Refused(ProgramRefusal::from(refusal));
     match store {
-        AnyStore::Served(store) => {
+        AnyStore::Sqlite(store) => {
             let opened = store::migrate(store, MOVES, store::BUSY).map_err(refused)?;
             Ok(Migrated {
                 left: opened.left,
                 found: opened.found,
             })
         }
-        AnyStore::Postgres(database) => run(store::migrate_database(database, |schema| {
-            vec![
-                releases_postgres::make_tables(schema),
-                runs_postgres::make_tables(schema),
-                runs_postgres::make_runner_table(schema),
-                releases_postgres::keep_deployments(schema),
-            ]
-        }))
-        .map_err(NotMigrated::Unrun)?
-        .map_err(refused),
+        AnyStore::Postgres(store) => run(store::migrate_database(store, moves))
+            .map_err(NotMigrated::Unrun)?
+            .map_err(refused),
     }
 }
 
-/// Returns what `work` gives, run on a runtime of one thread with its sockets and its clock, which is made here, and let go with whatever `work` has open before this returns.
+/// Returns what `work` gives, run on a runtime of one thread with its sockets and its clock, which is made here, and let go with whatever `work` has open before this returns: what `migrate` does of a `postgres` store, and what a server does of one before it listens.
 ///
 /// # Errors
 ///
 /// What the system answered where it gives no runtime.
-fn run<T>(work: impl Future<Output = T>) -> io::Result<T> {
+pub(crate) fn run<T>(work: impl Future<Output = T>) -> io::Result<T> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
