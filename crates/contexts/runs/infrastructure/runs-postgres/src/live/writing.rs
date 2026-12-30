@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the module writes: a step, a settlement's recording, a timer's firing, a hand-out and a beat, each one transaction of two calls, the first of which locks and reads what the write is judged by and the second makes it and commits; and the clearing of a run as it ends, which the store's end of a run sends inside its own transaction.
 //!
-//! Each takes the lock of the live writes before any statement of its own ([`Writing::live`]). The first statement of each but a beat locks the run's row, which every write of a run that is kept takes first, so what the statements after it read of the run's own rows stays as they read it until the write ends. A beat locks its attempt's row alone, and reads no table of the store's: an attempt with no text is one of a run that ended.
+//! Each takes the lock of the live writes in its first call ([`Writing::live`]). The first of its own statements, for each but a beat, locks the run's row, which every write of a run that is kept takes first, so what the statements after it read of the run's own rows stays as they read it until the write ends. A beat locks its attempt's row alone, and reads no table of the store's: an attempt with no text is one of a run that ended.
 
 use std::num::NonZeroU64;
 

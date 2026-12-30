@@ -49,7 +49,7 @@ impl<'g> Writing<'g> {
         Ok((Self { transaction, live }, answers))
     }
 
-    /// Begins a live write as [`Writing::begun`] does, with the lock of the live writes before `asked` in the same call (`crate::gate`), and has its commit leave a doubt in `gate` unless it is settled.
+    /// Begins a live write as [`Writing::begun`] does, with the lock of the live writes (`crate::gate`) in the same call, and has its commit leave a doubt in `gate` unless it is settled. The lock is taken in the call before the one that commits, so that it is held before a commit is sent. Its place among the statements of its call carries nothing: a write that is given up, or dropped, in that call has sent no commit, and keeps nothing.
     pub(crate) async fn live<const COUNT: usize>(
         gate: &'g Gate,
         asked: [Asked<'_>; COUNT],
