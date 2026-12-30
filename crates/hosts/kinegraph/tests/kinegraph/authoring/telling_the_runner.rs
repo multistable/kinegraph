@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runner that `kinegraph dev` tells the workers' programs that it starts (project §5): the one that it serves, as its settings say it, whichever layer named it, so that a project's workers serve the runner that its server serves (law W7).
+//! The runner that `kinegraph dev` tells the workers' programs that it starts to work (project §5): the one that it serves, as its settings say it, whichever layer named it, so that a project's workers serve the runner that its server serves (law W7).
 //!
 //! A project here is [`project`]'s, or one that `init` wrote, and `dev` is started from the folder above the project's, which holds the file that its `--config` names.
 
@@ -40,7 +40,7 @@ fn told(refunds: &Path, options: &[&str], variables: &[(&str, &str)]) -> BTreeSe
         .collect()
 }
 
-/// `dev` tells each worker's program the runner that it serves, as its settings say it: under the local runner that runner's word alone, and under the Temporal runner how Temporal is reached too, whichever of a file, a variable and a default says it, with each file by the path that `dev` opens, in place of what `dev`'s own variable holds. The variable of the server's queue is none of these, and reaches the program as `dev` has it.
+/// `dev` tells each worker's program that it starts to work the runner that it serves, as its settings say it: under the local runner that runner's word alone, and under the Temporal runner how Temporal is reached too, whichever of a file, a variable and a default says it, with each file by the path that `dev` opens, in place of what `dev`'s own variable holds. The variable of the server's queue is none of these, and reaches the program as `dev` has it.
 ///
 /// Scenario: a project's second worker's program writes its variables and ends. `dev` is run over it with no setting of the runner; then, over another such project, with a file that names the Temporal runner, its address, where nothing listens, its Temporal namespace, TLS and the file of the API key by a relative path, and with the variables of the file of certificates, by a relative path, and of the server's queue.
 ///

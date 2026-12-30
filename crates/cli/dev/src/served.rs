@@ -92,7 +92,7 @@ pub struct Developing<'d, S, T> {
     pub server: S,
     /// The address at which the server listens, as `ready` holds it.
     pub url: String,
-    /// What each worker's program is told beside its server and its space, each variable by its name: the runner that the server serves, as the program's settings say it.
+    /// What each worker's program that `dev` starts to work is told beside its server and its space, each variable by its name: the runner that the server serves, as the program's settings say it.
     pub variables: Vec<(&'static str, OsString)>,
     /// The file of the server's store, where it keeps one.
     pub store: Option<PathBuf>,
