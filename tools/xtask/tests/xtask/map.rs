@@ -233,7 +233,7 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "crates/odd/one: the crate stands at no place of the map, which is `crates/<row>/<crate>`, or `crates/contexts/<context>/<layer>/<crate>`",
         "crates/utils/up/Cargo.toml: it imports `top`, and the row `hosts` is above `utils`",
         "crates/mechanisms/each/Cargo.toml: it imports `words`, and `mechanisms` imports `utils` alone",
-        "crates/sdk/kind/Cargo.toml: it imports `each`, and `sdk` imports `formats`, `utils` alone",
+        "crates/sdk/kind/Cargo.toml: it imports `each`, and `sdk` imports `sdk`, `formats`, `utils` alone",
         "crates/contexts/runs/api/serve/Cargo.toml: it imports `store`, and only `hosts` imports `infrastructure`",
         "crates/contexts/runs/domain/core/Cargo.toml: it imports `serve`, and the layer `api` is above `domain`",
         "crates/contexts/graphs/domain/text/Cargo.toml: it imports `core`, and the context `runs` is not below `graphs`",

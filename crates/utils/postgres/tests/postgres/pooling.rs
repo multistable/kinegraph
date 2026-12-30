@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The pool: a take past its count, or one whose connection is not answered, waits its time and is refused; a connection that the database ended, or that a call found lost, is not handed out again; and no statement is sent a second time.
+//! The pool: a take past its count, or one whose connection is not answered, waits for the pool's limit and is refused; a connection that the database ended, or that a call found lost, is not handed out again; and no statement is sent a second time.
 
 use std::io::Read as _;
 use std::net::TcpListener;
@@ -7,28 +7,28 @@ use std::num::NonZeroUsize;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use kinegraph_postgres::{Fault, Pool, Statement, Type};
+use kinegraph_postgres::{Fault, NotCommitted, Pool, Statement, Type};
 
 use crate::place::{database, plain, process, row, run, said_to};
 
-/// How long the takes of `a_take_past_the_pool_s_count_waits_its_time_and_is_refused` wait.
+/// The limit of the pools of the tests whose takes are refused.
 const WAIT: Duration = Duration::from_secs(2);
 
-/// A take past the pool's count waits its time for a connection, and is then refused; the connection, once given back, is taken again.
+/// A take past the pool's count waits for a connection for the pool's limit, and is then refused; the connection, once given back, is taken again.
 ///
-/// Scenario: a pool of one connection, whose takes wait two seconds, takes it and holds it; a second take is made, bounded by ten seconds of the test's own; the first is given back, and a third take is made.
+/// Scenario: a pool of one connection, whose limit is two seconds, takes it and holds it; a second take is made, bounded by ten seconds of the test's own; the first is given back, and a third take is made.
 ///
 /// Expected behavior:
 /// - the second take ends within the test's bound, `Waited`;
 /// - it waited at least two seconds;
 /// - the third is the connection that the first held, served by the same process of the database.
 #[test]
-fn a_take_past_the_pool_s_count_waits_its_time_and_is_refused() {
+fn a_take_past_the_pool_s_count_waits_for_the_limit_and_is_refused() {
     let Some(mut tests) = database("waiting") else {
         return;
     };
     tests.connections = NonZeroUsize::MIN;
-    tests.wait = WAIT;
+    tests.limit = WAIT;
 
     let (refused, waited, same) = run(async {
         let pool = Pool::new(&tests).unwrap();
@@ -79,7 +79,8 @@ fn a_connection_that_the_database_ended_is_not_handed_out_again_and_nothing_is_s
             .write()
             .commit(&[plain(&format!("INSERT INTO {table} VALUES (1)"))])
             .await
-            .map(drop);
+            .map(drop)
+            .map_err(NotCommitted::into_fault);
         let (_, after) = process(pool.take().await.unwrap()).await;
         let renewed = after != before;
         let rows: i64 = row(&pool, &format!("SELECT count(*) FROM {table}"))
@@ -148,7 +149,8 @@ fn a_connection_on_which_a_call_failed_as_lost_is_not_handed_out_again() {
                 "DO $$ BEGIN RAISE EXCEPTION 'ended' USING ERRCODE = '57P01'; END $$",
             )])
             .await
-            .map(drop);
+            .map(drop)
+            .map_err(NotCommitted::into_fault);
         let (_, after) = process(pool.take().await.unwrap()).await;
         (failed, after != before)
     });
@@ -162,15 +164,15 @@ fn a_connection_on_which_a_call_failed_as_lost_is_not_handed_out_again() {
     assert!(renewed);
 }
 
-/// A take is bounded by the pool's wait while it makes a connection, as while it waits for a free one: a database that takes the connection and answers nothing does not hold the take past the wait.
+/// A take is bounded by the pool's limit while it makes a connection, as while it waits for a free one: a database that takes the connection and answers nothing does not hold the take past the limit.
 ///
-/// Scenario: a listener of the test's own takes each connection and answers nothing; a pool of one connection to it, whose takes wait two seconds, takes one, bounded by ten seconds of the test's own.
+/// Scenario: a listener of the test's own takes each connection and answers nothing; a pool of one connection to it, whose limit is two seconds, takes one, bounded by ten seconds of the test's own.
 ///
 /// Expected behavior:
 /// - the take ends within the test's bound, `Waited`;
 /// - the listener took the connection, and the pool closed it.
 #[test]
-fn a_take_that_makes_a_connection_that_is_not_answered_waits_its_time_and_is_refused() {
+fn a_take_that_makes_a_connection_that_is_not_answered_waits_for_the_limit_and_is_refused() {
     let Some(mut tests) = database("silent") else {
         return;
     };
@@ -178,7 +180,7 @@ fn a_take_that_makes_a_connection_that_is_not_answered_waits_its_time_and_is_ref
     tests.host = "127.0.0.1".to_owned();
     tests.port = listener.local_addr().unwrap().port();
     tests.connections = NonZeroUsize::MIN;
-    tests.wait = WAIT;
+    tests.limit = WAIT;
     let silent = thread::spawn(move || {
         let (mut taken, _) = listener.accept()?;
         taken.read_to_end(&mut Vec::new())

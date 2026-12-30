@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The pool of a database's connections: made with no connection and no runtime, each connection made as it is first taken, on the runtime that takes it, its password read from its file at that moment, and verified where it is encrypted; and a take that waits a bounded time for one.
+//! The pool of a database's connections: made with no connection and no runtime, each connection made as it is first taken, on the runtime that takes it, its password read from its file at that moment, and verified where it is encrypted; and a take that waits for one within the limit of a call.
 
 use std::cell::RefCell;
 use std::fs;
@@ -13,6 +13,7 @@ use std::time::Duration;
 use deadpool_postgres::{Manager, ManagerConfig, PoolError, RecyclingMethod};
 use rustls::{ClientConfig, RootCertStore};
 use tokio::task::JoinHandle;
+use tokio::time::{Instant, timeout};
 use tokio_postgres::config::SslMode;
 use tokio_postgres::{Client, Config, Error, NoTls};
 use tokio_postgres_rustls::MakeRustlsConnect;
@@ -32,8 +33,8 @@ tokio::task_local! {
 pub struct Pool {
     /// The pool's package's pool.
     connections: deadpool_postgres::Pool,
-    /// How long a take waits.
-    wait: Duration,
+    /// How long one call may take.
+    limit: Duration,
     /// The store's schema.
     schema: Schema,
 }
@@ -83,7 +84,7 @@ impl Pool {
             })?;
         Ok(Self {
             connections: pool,
-            wait: database.wait,
+            limit: database.limit,
             schema: database.schema.clone(),
         })
     }
@@ -94,19 +95,22 @@ impl Pool {
         &self.schema
     }
 
-    /// Takes a connection: a free one, or one made where the pool holds fewer than its count, waiting for one to be given back where it holds them all. The whole take is bounded by the pool's wait. A connection that its driver has found closed is never handed out: another is made in its place.
+    /// Takes a connection: a free one, or one made where the pool holds fewer than its count, waiting for one to be given back where it holds them all. The whole take is bounded by the pool's limit, and what it took is counted in the first call that the connection is asked. A connection that its driver has found closed is never handed out: another is made in its place.
     ///
     /// # Errors
     ///
-    /// [`Fault::Waited`] where no connection was had within the wait; [`Fault::PasswordUnread`] where one was to be made and the file of the password could not be read; otherwise what making it met, as [`fault`] sorts it ([`Fault::Unreachable`], [`Fault::Unverified`], [`Fault::CannotServe`], [`Fault::Refused`] and the rest).
+    /// [`Fault::Waited`] where no connection was had within the limit; [`Fault::PasswordUnread`] where one was to be made and the file of the password could not be read; otherwise what making it met, as [`fault`] sorts it ([`Fault::Unreachable`], [`Fault::Unverified`], [`Fault::CannotServe`], [`Fault::Refused`] and the rest).
     pub async fn take(&self) -> Result<Connection, Fault> {
+        let began = Instant::now();
         UNREAD
             .scope(RefCell::new(None), async {
-                let taken = tokio::time::timeout(self.wait, self.connections.get()).await;
+                let taken = timeout(self.limit, self.connections.get()).await;
                 let unread = UNREAD.with(RefCell::take);
                 match (taken, unread) {
                     (Err(_) | Ok(Err(PoolError::Timeout(_))), _) => Err(Fault::Waited),
-                    (Ok(Ok(object)), _) => Ok(Connection::held(object)),
+                    (Ok(Ok(object)), _) => {
+                        Ok(Connection::held(object, self.limit, began.elapsed()))
+                    }
                     (Ok(Err(_)), Some(said)) => Err(Fault::PasswordUnread { said }),
                     (Ok(Err(PoolError::Backend(error))), None) => Err(fault(&error)),
                     (

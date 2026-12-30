@@ -1,23 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A transaction's call sends its statements together and reads their answers together, `BEGIN` and `COMMIT` among them: one round trip; a read sees one state throughout and writes nothing, and a write sees what is committed between its statements.
 
-use std::io::{Read as _, Write as _};
-use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
 
-use kinegraph_postgres::{Connection, Database, Fault, Pool, Statement, ToSql, Transaction, Type};
+use kinegraph_postgres::{
+    Connection, Fault, NotCommitted, Pool, Statement, ToSql, Transaction, Type,
+};
 
 use crate::place::{database, first, plain, row, run, said_to};
-
-/// Which way a piece of bytes went through the relay.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Way {
-    /// From the client to the database.
-    Asked,
-    /// From the database to the client.
-    Answered,
-}
+use crate::relay::{Way, relayed};
 
 /// A read transaction writes nothing: the database refuses a write in it.
 ///
@@ -42,6 +33,7 @@ fn a_read_transaction_writes_nothing() {
             .commit(&[plain(&format!("INSERT INTO {table} VALUES (1)"))])
             .await
             .map(drop)
+            .map_err(NotCommitted::into_fault)
     });
 
     assert!(
@@ -117,12 +109,12 @@ async fn around_a_change(
     (first(&before).get(0), first(&after).get(0))
 }
 
-/// A call whose statement the driver cannot send sends nothing after it, `COMMIT` among them, so nothing of the call is committed, and is `Failed` with no code.
+/// A call whose statement the driver cannot send sends nothing after it, `COMMIT` among them, so nothing of the call is ever committed, and it is answered so, as `Failed` with no code.
 ///
 /// Scenario: a table is made; a write commits a row and then a statement whose parameter, a whole number, is given as a text; another commits a row and then a text that holds a NUL; and the table's rows are counted.
 ///
 /// Expected behavior:
-/// - each is `Failed`, with no code;
+/// - each is `Never`, and `Failed` with no code;
 /// - the table holds no row.
 #[test]
 fn a_call_whose_statement_cannot_be_sent_sends_nothing_after_it() {
@@ -169,10 +161,10 @@ fn a_call_whose_statement_cannot_be_sent_sends_nothing_after_it() {
         assert!(
             matches!(
                 unsent,
-                Err(Fault::Failed {
+                Err(NotCommitted::Never(Fault::Failed {
                     sqlstate: None,
                     said: _
-                })
+                }))
             ),
             "{unsent:?}"
         );
@@ -180,42 +172,30 @@ fn a_call_whose_statement_cannot_be_sent_sends_nothing_after_it() {
     assert_eq!(rows, 0);
 }
 
-/// A call's statements, with `BEGIN` before them and `COMMIT` after them, go to the database together, and their answers come back together: the client asks once, and then only reads.
+/// A call's statements, with `BEGIN` and the database's limits before them and `COMMIT` after them, go to the database together, and their answers come back together: a write takes one round trip for each of its calls.
 ///
-/// Scenario: a relay of the test's own stands between a pool and the tests' database and notes which way each piece of bytes goes; a connection is taken and answers one call; then a write commits three statements in one call.
+/// Scenario: a relay stands between a pool and the tests' database and notes which way each piece of bytes goes; a connection is taken and answers one call; then a write commits three statements in one call; and another sends one statement, and commits one in a second call.
 ///
 /// Expected behavior:
 /// - in the call of three statements, everything that the client sends goes before anything that the database answers: one run of asking, then one run of answers;
-/// - the call answers three statements.
+/// - the call answers three statements;
+/// - the write of two calls is two such turns.
 #[test]
 fn a_call_s_statements_are_sent_together_and_answered_together() {
     let Some(tests) = database("together") else {
         return;
     };
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
     let ways = Arc::new(Mutex::new(Vec::new()));
-    let upstream = format!("{}:{}", tests.host, tests.port);
     let noted = Arc::clone(&ways);
-    let relay = thread::spawn(move || {
-        let (client, _) = listener.accept().unwrap();
-        let database = TcpStream::connect(upstream).unwrap();
-        let asking = carry(
-            client.try_clone().unwrap(),
-            database.try_clone().unwrap(),
-            Way::Asked,
-            Arc::clone(&noted),
-        );
-        carry(database, client, Way::Answered, noted);
-        asking.join().unwrap();
+    let relayed = relayed(&tests, move |way, _| {
+        let mut ways = noted.lock().unwrap_or_else(PoisonError::into_inner);
+        if ways.last() != Some(&way) {
+            ways.push(way);
+        }
     });
-    let relayed = Database {
-        host: "127.0.0.1".to_owned(),
-        port,
-        ..tests.clone()
-    };
+    let turned = || std::mem::take(&mut *ways.lock().unwrap_or_else(PoisonError::into_inner));
 
-    let (turns, answered) = run(async {
+    let (one_call, answered, two_calls) = run(async {
         let pool = Pool::new(&relayed).unwrap();
         let (connection, _) = pool
             .take()
@@ -225,46 +205,22 @@ fn a_call_s_statements_are_sent_together_and_answered_together() {
             .commit(&[plain("SELECT 1")])
             .await
             .unwrap();
-        let before = ways.lock().unwrap_or_else(PoisonError::into_inner).len();
-        let answered = connection
+        turned();
+        let (connection, answers) = connection
             .write()
             .commit(&[plain("SELECT 1"), plain("SELECT 2"), plain("SELECT 3")])
             .await
-            .unwrap()
-            .1
-            .len();
-        let after = ways.lock().unwrap_or_else(PoisonError::into_inner)[before..].to_vec();
-        let mut turns = after.clone();
-        turns.dedup();
-        (turns, answered)
+            .unwrap();
+        let one_call = turned();
+        let (writing, _) = connection.write().send(&[plain("SELECT 1")]).await.unwrap();
+        writing.commit(&[plain("SELECT 2")]).await.unwrap();
+        (one_call, answers.len(), turned())
     });
-    drop(relay);
 
-    assert_eq!(turns, [Way::Asked, Way::Answered]);
+    assert_eq!(one_call, [Way::Asked, Way::Answered]);
     assert_eq!(answered, 3);
-}
-
-/// Carries what `from` sends to `to`, noting each piece as `way` in `ways`, until `from` closes, and then closes `to`'s writing; on a thread of its own, which it returns.
-fn carry(
-    mut from: TcpStream,
-    mut to: TcpStream,
-    way: Way,
-    ways: Arc<Mutex<Vec<Way>>>,
-) -> thread::JoinHandle<()> {
-    thread::spawn(move || {
-        let mut buffer = vec![0; 65_536];
-        loop {
-            let read = from.read(&mut buffer).unwrap_or(0);
-            if read == 0 {
-                let _ = to.shutdown(Shutdown::Write);
-                return;
-            }
-            ways.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(way);
-            if to.write_all(&buffer[..read]).is_err() {
-                return;
-            }
-        }
-    })
+    assert_eq!(
+        two_calls,
+        [Way::Asked, Way::Answered, Way::Asked, Way::Answered]
+    );
 }

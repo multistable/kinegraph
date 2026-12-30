@@ -4,7 +4,7 @@
 use std::net::TcpListener;
 use std::num::NonZeroUsize;
 
-use kinegraph_postgres::{Fault, Pool, fault};
+use kinegraph_postgres::{Fault, NotCommitted, Pool, fault};
 
 use crate::place::{database, moving, plain, run, said_to};
 
@@ -50,7 +50,7 @@ fn a_lock_that_is_not_to_be_had_is_locked() {
             .await
             .map(drop);
         lock.rollback().await.unwrap();
-        refused
+        refused.map_err(NotCommitted::into_fault)
     });
 
     assert_eq!(
@@ -135,7 +135,7 @@ fn each_code_is_sorted_into_its_case() {
                 .commit(&[plain(&raising(sqlstate))])
                 .await
                 .map(drop);
-            sorted.push(raised);
+            sorted.push(raised.map_err(NotCommitted::into_fault));
         }
         sorted
     });
@@ -287,6 +287,7 @@ fn a_text_that_cannot_be_encoded_is_failed_with_no_code() {
             .commit(&[plain("SELECT 'a\0b'")])
             .await
             .map(drop)
+            .map_err(NotCommitted::into_fault)
     });
 
     assert!(

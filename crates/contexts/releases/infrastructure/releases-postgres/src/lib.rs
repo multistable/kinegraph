@@ -44,7 +44,7 @@
 //! | `Unreachable` | no answer, or a connection lost | `Unavailable` |
 //! | `CannotServe` | a server starting, stopping or full | `Unavailable` |
 //! | `Unverified`, `Refused`, `PasswordUnread` | a connection that cannot be made, or a privilege that is lacked | `Unavailable` |
-//! | `Waited` | the pool's wait passed | `Unavailable` |
+//! | `Waited` | the limit of a call passed, a take's or a transaction's | `Unavailable` |
 //! | `Locked` | the database ended a deadlock: a call holds each table that it has named until it ends, and waits where another changes a whole table, as a move does, so the two can wait on each other. Nothing is wrong with what is kept, and the call asked again is served once the change is made | `Unavailable` |
 //! | `RootsUnread`, `Unmade`, `NotAStore`, `Newer`, `Unmoved` | none: a pool's making and the moves alone give them, and the adapter makes neither | `Unavailable` |
 //!

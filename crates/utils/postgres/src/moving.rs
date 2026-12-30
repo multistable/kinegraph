@@ -7,8 +7,8 @@ use tokio_postgres::Row;
 use tokio_postgres::types::{ToSql, Type};
 
 use crate::database::Schema;
-use crate::fault::{Fault, unmade, unmoved};
-use crate::transaction::{Connection, Ending, Part, Refusal, Statement, Transaction};
+use crate::fault::{Fault, NotCommitted, unmade, unmoved};
+use crate::transaction::{Connection, Ending, Part, Refusal, Statement, Transaction, Why};
 
 /// The table of a store's version, in its schema.
 const VERSION: &str = "store_version";
@@ -56,13 +56,13 @@ pub async fn found(connection: Connection, schema: &Schema) -> Result<(Connectio
     let mut transaction = connection.read();
     let standing = standing(&mut transaction, schema, &[]).await;
     let stands = standing.map_err(|refusal| refusal.fault())?;
-    let (connection, _) = transaction.commit(&[]).await?;
+    let (connection, _) = (transaction.commit(&[]).await).map_err(NotCommitted::into_fault)?;
     Ok((connection, stands))
 }
 
 /// Applies to the store in `schema` of the database that `connection` reaches each of `moves` past its version, in order, and returns the connection, clean, with the version that it found and the version that it left: the count of `moves`. Where the database has no schema of that name, it makes the schema; where the schema holds nothing, it makes the table of the version in it, at 0.
 ///
-/// `moves` is every move, in their one order, each the text of its statements, which name each table with its schema ([`Schema::table`]): the version is how many of them the store holds. Each move is applied with the version's step to the next in one transaction that first takes a lock of its own, transaction-scoped and named by the schema, and reads what stands and the version inside it; Postgres makes and changes tables inside a transaction. So a move is made whole or not at all, two that move one store at once apply each move once, the second waiting for the first's lock and then reading the version that the first left, which rests on a write's isolation, `READ COMMITTED`, and one that is stopped leaves a version from which the next goes on. A store at the count of `moves` is left as it is. A move's text begins and ends no transaction, since `forward` does both: one that does is not made whole, which a reader holds.
+/// `moves` is every move, in their one order, each the text of its statements, which name each table with its schema ([`Schema::table`]): the version is how many of them the store holds. Each move is applied with the version's step to the next in one transaction that first takes a lock of its own, transaction-scoped and named by the schema, and reads what stands and the version inside it; Postgres makes and changes tables inside a transaction. So a move is made whole or not at all, two that move one store at once apply each move once, the second waiting for the first's lock and then reading the version that the first left, which rests on a write's isolation, `READ COMMITTED`, and one that is stopped leaves a version from which the next goes on. A store at the count of `moves` is left as it is. No call of it has a limit of time, of the pool's or of the database's, since a move takes as long as what the store holds asks, and waits for another's as long as that one takes. A move's text begins and ends no transaction, since `forward` does both: one that does is not made whole, which a reader holds.
 ///
 /// The version is kept in the one row of the table `store_version` of the schema, `version` a `bigint` from 0 to 2^32 − 1, beside `one`, its key, which is always true, so the table holds one row at most; [`version_of`] counts the moves, and nothing but `forward` writes it.
 ///
@@ -86,7 +86,7 @@ pub async fn forward(
     let mut first = None;
     let mut connection = connection;
     loop {
-        let mut transaction = connection.write();
+        let mut transaction = connection.moving();
         let standing = standing(&mut transaction, schema, &[locking]).await;
         let stands = standing.map_err(|refusal| refusal.fault())?;
         let (now, making) = match stands {
@@ -233,7 +233,7 @@ fn flags(row: &Row) -> Result<(bool, bool, bool), tokio_postgres::Error> {
 const fn unread(error: tokio_postgres::Error) -> Refusal {
     Refusal {
         part: None,
-        error: Some(error),
-        unsent: false,
+        why: Why::Failed(error),
+        unsettled: false,
     }
 }

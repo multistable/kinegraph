@@ -63,7 +63,7 @@
 //! | `Unreachable` | no answer, or a connection lost | `Unavailable` |
 //! | `CannotServe` | a server starting, stopping or full | `Unavailable` |
 //! | `Unverified`, `Refused`, `PasswordUnread` | a connection that cannot be made, or a privilege that is lacked | `Unavailable` |
-//! | `Waited` | the pool's wait passed | `Unavailable` |
+//! | `Waited` | the limit of a call passed, a take's or a transaction's | `Unavailable` |
 //! | `Locked` | the database ended a deadlock: a call holds each table that it has named until it ends, and waits where another changes a whole table, as a move does, so the two can wait on each other. Nothing is wrong with what is kept, and the call asked again is served once the change is made | `Unavailable` |
 //! | `RootsUnread`, `Unmade`, `NotAStore`, `Newer`, `Unmoved` | none: a pool's making and the moves alone give them, and the adapter makes neither | `Unavailable` |
 //!
@@ -137,7 +137,7 @@ impl Tables {
     ///
     /// # Errors
     ///
-    /// The [`Fault`] that the wrapper gives of what the database met, as a store's opening is refused for it: among them [`Fault::Waited`] where no connection was had in the pool's time, and [`Fault::Failed`] where the table is not there. Where the connection is lost as the row is committed, the runner may be written all the same, and the same call again finds it.
+    /// The [`Fault`] that the wrapper gives of what the database met, as a store's opening is refused for it: among them [`Fault::Waited`] where no connection was had, or a call had no answer, within the pool's limit, and [`Fault::Failed`] where the table is not there. Where no answer says what became of the row's commit, the runner may be written all the same, and the same call again finds it.
     pub async fn runner_written(&self, runner: ServerRunner) -> Result<Whose, Fault> {
         runner::runner_written(&self.pool, &self.names, runner).await
     }

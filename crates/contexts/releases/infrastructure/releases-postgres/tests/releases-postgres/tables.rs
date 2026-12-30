@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! releases' tables: each is named for releases, each refuses what its types, checks and keys do not admit, each is keyed by the columns that name its row, each name that is ordered or keyed is compared byte by byte, and the two moves leave a store at version 2.
 
-use postgres::{Found, Pool, Row, Schema};
+use postgres::{Fault, Found, NotCommitted, Pool, Row, Schema};
 
 use crate::place::{database, plain, run, said_to, stands};
 use crate::store::store;
@@ -228,7 +228,7 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
 async fn refused(pool: &Pool, text: &str) -> Option<String> {
     let connection = pool.take().await.unwrap();
     match connection.write().commit(&[plain(text)]).await {
-        Err(postgres::Fault::Failed { sqlstate, said: _ }) => sqlstate,
+        Err(NotCommitted::Never(Fault::Failed { sqlstate, said: _ })) => sqlstate,
         _ => None,
     }
 }

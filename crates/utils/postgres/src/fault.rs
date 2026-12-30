@@ -88,7 +88,7 @@ pub enum Fault {
         /// What was met.
         said: String,
     },
-    /// A take waited the pool's time for a connection, making it among the rest, and was refused.
+    /// The pool's limit passed: a take had no connection by then, or a call no answer, and it was given up.
     Waited,
     /// The schema, or the table of the store's version in it, could not be made.
     Unmade {
@@ -122,6 +122,25 @@ pub enum Fault {
         /// What the database said, in its words, where it gave a code; with no code, what was said: the system's words where the driver met the system's failure, and otherwise the driver's own, which say what kind of failure it met and never a value.
         said: String,
     },
+}
+
+/// Why a commit is not answered as made, so that a caller tells what is never kept from what may be: one of two cases, matched whole, each with what failed. A commit that is answered as made is made, and is neither.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotCommitted {
+    /// Nothing of the transaction is committed, and nothing of it ever will be: the database refused a statement or the commit itself, and rolled the transaction back; or the driver failed a statement on this side, before it was sent, and nothing after it was sent, `COMMIT` among them.
+    Never(Fault),
+    /// `COMMIT` was sent, and no answer says what became of it: the limit passed, the connection was lost, the database ended the session, or its answer is not one that the driver reads. The transaction is committed, or may be committed after this answer, or never will be. So is a `COMMIT` that is a call's only statement answered where the connection was lost before it went out, since the driver does not tell the two apart.
+    Unsettled(Fault),
+}
+
+impl NotCommitted {
+    /// Returns what failed, for a caller to which the two cases are one, as they are to a read, which has nothing to commit.
+    #[must_use]
+    pub fn into_fault(self) -> Fault {
+        match self {
+            Self::Never(fault) | Self::Unsettled(fault) => fault,
+        }
+    }
 }
 
 /// Why a connection to a database that was reached is not verified.
