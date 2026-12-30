@@ -243,7 +243,7 @@ fn a_live_write_given_up_amid_its_statements_and_kept_is_seen_by_every_call_that
 /// Scenario: in a schema as `kept` leaves it, an adapter is made whose connections go through a relay that holds the first ask's answer back; its first call, for the live runs, sends that ask. While the answer is held, a step is made by the same adapter, and dropped as its commit waits for what a transaction of another's holds; then the answer is let go, and the first call ends. Each read of the port is asked for; the other lets go, and once the step is over, each read is asked for again.
 ///
 /// Expected behavior:
-/// - the first call is answered, since no write was in flight as it asked;
+/// - the first call sends an ask, and is answered, since no write was in flight as it asked;
 /// - each read after it is unavailable while the step is in flight, and answered once it is over.
 #[test]
 fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
@@ -252,7 +252,9 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
     };
     let (told, held) = oneshot::channel();
     let (let_go, going) = mpsc::channel::<()>();
-    let (asked, holding) = (AtomicBool::new(false), Mutex::new(Some((told, going))));
+    let asked = AtomicBool::new(false);
+    let holding = Arc::new(Mutex::new(Some((told, going))));
+    let not_held = Arc::clone(&holding);
     let through = relayed(&place, move |way, piece| {
         if way == Way::Asked {
             let asks = piece
@@ -276,7 +278,11 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
         let through = Tables::new(Arc::new(Pool::new(&through).unwrap()));
 
         let (first, holder) = both(
-            Box::pin(through.live()),
+            Box::pin(async {
+                let first = through.live().await;
+                drop(not_held.lock().unwrap().take());
+                first
+            }),
             Box::pin(async {
                 held.await.unwrap();
                 let step = asks.made(&through, Write::Step);
