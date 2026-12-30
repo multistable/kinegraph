@@ -127,7 +127,7 @@ pub enum Fault {
 /// Why a commit is not answered as made, so that a caller tells what is never kept from what may be: one of two cases, matched whole, each with what failed. A commit that is answered as made is made, and is neither.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotCommitted {
-    /// Nothing of the transaction is committed, and nothing of it ever will be: the database refused a statement or the commit itself, and rolled the transaction back; or the driver failed a statement on this side, before it was sent, and nothing after it was sent, `COMMIT` among them.
+    /// Nothing of the transaction is committed, and nothing of it ever will be: the database refused a statement or the commit itself, and rolled the transaction back; or the driver failed a statement on this side, before it was sent, and nothing after it was sent, `COMMIT` among them. It is said of calls whose statements are as [`Statement`](crate::Statement) asks.
     Never(Fault),
     /// `COMMIT` was sent, and no answer says what became of it: the limit passed, the connection was lost, the database ended the session, or its answer is not one that the driver reads. The transaction is committed, or may be committed after this answer, or never will be. So is a `COMMIT` that is a call's only statement answered where the connection was lost before it went out, since the driver does not tell the two apart.
     Unsettled(Fault),

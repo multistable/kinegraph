@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A relay that stands between a pool and the tests' database: it carries the bytes of one connection each way, and hands each piece to the test before it passes it on, which notes it or changes it.
+//! A relay that stands between a pool and the tests' database: it carries the bytes of each connection both ways, and hands each piece to the test before it passes it on, which notes it or changes it.
 
 use std::io::{Read as _, Write as _};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -17,7 +17,7 @@ pub(crate) enum Way {
     Answered,
 }
 
-/// Returns `database` as it is reached through a relay that takes one connection, and hands `piece` each piece of bytes, with the way that it goes, before it passes it on.
+/// Returns `database` as it is reached through a relay that takes each connection made to it, and hands `piece` each piece of bytes, with the way that it goes, before it passes it on.
 pub(crate) fn relayed(
     database: &Database,
     piece: impl Fn(Way, &mut [u8]) + Send + Sync + 'static,
@@ -27,12 +27,14 @@ pub(crate) fn relayed(
     let there = format!("{}:{}", database.host, database.port);
     let piece = Arc::new(piece);
     thread::spawn(move || {
-        let (client, _) = listener.accept().unwrap();
-        let server = TcpStream::connect(there).unwrap();
-        let (asking, asked) = (client.try_clone().unwrap(), server.try_clone().unwrap());
-        let noted = Arc::clone(&piece);
-        thread::spawn(move || carry(asking, asked, |bytes| noted(Way::Asked, bytes)));
-        carry(server, client, |bytes| piece(Way::Answered, bytes));
+        for client in listener.incoming() {
+            let client = client.unwrap();
+            let server = TcpStream::connect(&there).unwrap();
+            let (asking, asked) = (client.try_clone().unwrap(), server.try_clone().unwrap());
+            let (noted, told) = (Arc::clone(&piece), Arc::clone(&piece));
+            thread::spawn(move || carry(asking, asked, |bytes| noted(Way::Asked, bytes)));
+            thread::spawn(move || carry(server, client, |bytes| told(Way::Answered, bytes)));
+        }
     });
     Database {
         host: "127.0.0.1".to_owned(),

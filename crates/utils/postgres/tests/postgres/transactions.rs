@@ -10,12 +10,12 @@ use kinegraph_postgres::{
 use crate::place::{database, first, plain, row, run, said_to};
 use crate::relay::{Way, relayed};
 
-/// A read transaction writes nothing: the database refuses a write in it.
+/// A read transaction writes nothing, whatever the session's own default is: the database refuses a write in it.
 ///
-/// Scenario: a table is made, and a read transaction commits a row into it.
+/// Scenario: a table is made, and a read transaction commits a row into it; then a write has the session's transactions write where nothing says that they read only, and on the same connection a read commits a row again.
 ///
 /// Expected behavior:
-/// - it is `Failed`, with the code `25006` of a write in a transaction that reads only.
+/// - each is `Failed`, with the code `25006` of a write in a transaction that reads only.
 #[test]
 fn a_read_transaction_writes_nothing() {
     let Some(tests) = database("reading") else {
@@ -23,23 +23,25 @@ fn a_read_transaction_writes_nothing() {
     };
     let table = tests.schema.table("kept");
 
+    let insert = format!("INSERT INTO {table} VALUES (1)");
     let written = run(async {
         let pool = Pool::new(&tests).unwrap();
         said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
-        pool.take()
-            .await
-            .unwrap()
-            .read()
-            .commit(&[plain(&format!("INSERT INTO {table} VALUES (1)"))])
-            .await
-            .map(drop)
-            .map_err(NotCommitted::into_fault)
+        let reading = pool.take().await.unwrap().read();
+        let first = reading.commit(&[plain(&insert)]).await.map(drop);
+        let writes = [plain("SET SESSION default_transaction_read_only = off")];
+        let writing = pool.take().await.unwrap().write();
+        let (connection, _) = writing.commit(&writes).await.unwrap();
+        let second = connection.read().commit(&[plain(&insert)]).await;
+        [first, second.map(drop)]
     });
 
-    assert!(
-        matches!(&written, Err(Fault::Failed { sqlstate: Some(sqlstate), said: _ }) if sqlstate == "25006"),
-        "{written:?}"
-    );
+    for written in written.map(|written| written.map_err(NotCommitted::into_fault)) {
+        assert!(
+            matches!(&written, Err(Fault::Failed { sqlstate: Some(sqlstate), said: _ }) if sqlstate == "25006"),
+            "{written:?}"
+        );
+    }
 }
 
 /// A read sees the rows of the database in one state throughout, while another connection changes one and commits.

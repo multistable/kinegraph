@@ -13,13 +13,13 @@ use tokio_postgres::{Client, Error, Row};
 
 use crate::fault::{Fault, NotCommitted, fault, lost, words};
 
-/// What a write transaction begins with: Postgres's default isolation, stated, so that no setting of the database's changes it.
+/// What a write transaction begins with: Postgres's default isolation, stated, so that no setting of the database's changes it; and that it writes, without which a session of the pool's reads only.
 const WRITE: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ WRITE";
 
 /// What a read transaction begins with: the isolation under which every statement sees the rows as they stood when the first began, stated too, and no write.
 const READ: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
-/// The tenths of the pool's limit that the database is given for one statement, and for its wait for a transaction's next call: nine, so that what the database answers at its own limit has the last tenth to come in, on the connection that asked.
+/// The tenths of the pool's limit that the database is given for one statement, and for its wait for a transaction's next call: nine, so that what the database answers at its own limit has the last tenth to come in, on the connection that asked, where the statement began within the call's first tenth.
 const DATABASE_TENTHS: u32 = 9;
 
 /// Returns `begin` with the database's own limits after it, set for the transaction alone, in [`DATABASE_TENTHS`] of `limit`: how long one statement may take, its wait for a lock among it, after which the statement is refused (`57014`); and how long the database waits for the transaction's next call, after which it ends the session, and the transaction with it. Each is in whole milliseconds.
@@ -133,6 +133,8 @@ impl Drop for Connection {
 
 /// One statement: its text, which names each table with its schema ([`Schema::table`](crate::Schema::table)), and its parameters, each with its type, so that the driver sends it with no statement prepared.
 ///
+/// A statement of a call begins and ends no transaction and sets no savepoint, and its rows hold only types that the driver knows without asking the database, Postgres's own among them: a call is of one transaction, which the first refusal aborts, and [`NotCommitted::Never`] is said of such calls.
+///
 /// A column or a parameter whose type is not one of Postgres's own, an enumeration or a domain that a store makes, has the driver prepare a statement of its own and ask the database for that type, at round trips more, once on each connection, which keeps the type; a store keeps to Postgres's own types to send nothing prepared.
 #[derive(Clone, Copy, Debug)]
 pub struct Statement<'a> {
@@ -144,7 +146,7 @@ pub struct Statement<'a> {
 
 /// A transaction on a connection, which it holds until it ends. Each call sends its statements together, `BEGIN` before them on the first and `COMMIT` after them on [`Transaction::commit`], and reads their answers together: one round trip for each call.
 ///
-/// A call that fails ends the transaction, and the connection with it: a statement that the database refuses aborts the transaction, which ends before the call answers, so the connection goes back to the pool clean (a [`Transaction::send`] sends `ROLLBACK` after the refusal, and a [`Transaction::commit`]'s own `COMMIT`, sent with its statements, ends the aborted transaction, which the database rolls back); one that the driver fails on this side, before it is sent, is sent with nothing after it, and its connection, as one that is lost, is taken out of the pool, so the database rolls back what the call began. A call that is not answered within the pool's limit is given up as [`Fault::Waited`], and its connection is taken out of the pool and closed. A transaction that is dropped before it ends, its connection with it, is never handed to another caller open.
+/// A call that fails ends the transaction, and the connection with it: a statement that the database refuses aborts the transaction, which ends before the call answers, so the connection goes back to the pool clean (a [`Transaction::send`] sends `ROLLBACK` after the refusal, and so does a read of what stands, a move's under its lock or [`found`](crate::found)'s; the `COMMIT` that a [`Transaction::commit`] and a move's own statements are sent with ends the aborted transaction, which the database rolls back); one that the driver fails on this side, before it is sent, is sent with nothing after it, and its connection, as one that is lost, is taken out of the pool, so the database rolls back what the call began. A call that is not answered within the pool's limit is given up as [`Fault::Waited`], and its connection is taken out of the pool and closed; the database may go on with it, as the head of the crate says. A transaction that is dropped before it ends, its connection with it, is never handed to another caller open.
 pub struct Transaction {
     /// The connection.
     connection: Connection,
