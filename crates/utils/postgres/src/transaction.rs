@@ -13,7 +13,7 @@ use tokio_postgres::{Client, Error, Row};
 
 use crate::fault::{Fault, NotCommitted, fault, lost, words};
 
-/// What a write transaction begins with: Postgres's default isolation, stated, so that no setting of the database's changes it.
+/// What a write transaction begins with: Postgres's default isolation, stated, so that no setting of the database's changes it; and that it writes, without which a session of the pool's reads only.
 const WRITE: &str = "BEGIN ISOLATION LEVEL READ COMMITTED, READ WRITE";
 
 /// What a read transaction begins with: the isolation under which every statement sees the rows as they stood when the first began, stated too, and no write.

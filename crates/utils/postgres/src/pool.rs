@@ -22,6 +22,9 @@ use crate::database::{Database, Encryption, Roots, Schema};
 use crate::fault::{Fault, fault};
 use crate::transaction::Connection;
 
+/// What a session is asked as its connection is made, in the startup parameter `options`: that a transaction of it read only where nothing says that it writes, as the head of the crate says.
+const READS_ONLY: &str = "-c default_transaction_read_only=on";
+
 tokio::task_local! {
     /// Why the file of the password could not be read, where a connection that a take made could not be: the pool's package hands back the driver's error alone, so the opener says why here, for the take whose task it runs on.
     static UNREAD: RefCell<Option<String>>;
@@ -53,7 +56,8 @@ impl Pool {
             .user(&database.user)
             .host(&database.host)
             .port(database.port)
-            .dbname(&database.name);
+            .dbname(&database.name)
+            .options(READS_ONLY);
         let tls = match &database.encryption {
             Encryption::Verified(roots) => {
                 config.ssl_mode(SslMode::Require);

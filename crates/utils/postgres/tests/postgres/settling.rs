@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a commit answers: made; never made, where the database refused a statement or the commit itself, or a statement was not sent; and not settled, where `COMMIT` was sent and no answer says what became of it.
+//! What a commit answers: made; never made, where the database refused a statement, the commit itself or the `BEGIN` before them, or a statement was not sent; and not settled, where `COMMIT` was sent and no answer says what became of it.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -66,6 +66,49 @@ fn a_commit_is_made_or_refused_and_never_made() {
         "{answers:?}"
     );
     assert_eq!(kept, [1]);
+}
+
+/// Nothing is kept of a call whose `BEGIN` the database refuses, though the statements after it went with it and run all the same: each that writes is refused too.
+///
+/// Scenario: a pool reaches the database through a relay that changes the word `BEGIN`, so that the database refuses it; a write commits two numbers into a table in one call, and another sends a third. The numbers of the table are then read, past the relay.
+///
+/// Expected behavior:
+/// - the commit is `Never`, with the code `42601` of the `BEGIN` that is not one, and the other call is refused with it too;
+/// - the table holds nothing.
+#[test]
+fn nothing_is_kept_of_a_call_whose_begin_is_refused() {
+    let Some(tests) = database("nobegin") else {
+        return;
+    };
+    let table = tests.schema.table("kept");
+    let place = relayed(&tests, |_, piece| {
+        if let Some(at) = piece.windows(6).position(|bytes| bytes == b"BEGIN ") {
+            piece[at] = b'P';
+        }
+    });
+    let inserts = [1, 2, 3].map(|number| format!("INSERT INTO {table} VALUES ({number})"));
+    let [one, two, three] = inserts.each_ref().map(|text| plain(text));
+
+    let (committed, sent, kept) = run(async {
+        let (pool, through) = (Pool::new(&tests).unwrap(), Pool::new(&place).unwrap());
+        said_to(&pool, &[&format!("CREATE TABLE {table} (k integer)")]).await;
+        let writing = through.take().await.unwrap().write();
+        let committed = writing.commit(&[one, two]).await.map(drop);
+        let writing = through.take().await.unwrap().write();
+        let sent = writing.send(&[three]).await.map(drop);
+        (committed, sent, numbers(&pool, &table).await)
+    });
+
+    for refused in [committed, sent.map_err(NotCommitted::Never)] {
+        assert!(
+            matches!(
+                &refused,
+                Err(NotCommitted::Never(Fault::Failed { sqlstate: Some(sqlstate), said: _ })) if sqlstate == "42601"
+            ),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(kept, []);
 }
 
 /// A commit in whose call the database ends the session is not settled: the database's last word says that the session ended, and not what became of the transaction.
