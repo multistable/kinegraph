@@ -34,7 +34,7 @@
 //! | [`Tables::runner_written`] | 1: the runner's row where none is, the row, and the commit |
 //! | [`runner_read`] | 2: which of its two tables are there, then what they hold |
 //!
-//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction for as long as that one holds them: no bound is set on a statement.
+//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction no longer than the wrapper's limit of a call, and is then answered `Unavailable`.
 //!
 //! *A read* is one read of the wrapper ([`Connection::read`]), so it reads one state of the rows throughout, and one of the ports' is sent whole with its end and is ended before a row of it is judged. What that does not hold, of a table or a column that another changes whole meanwhile, the wrapper's doc says, and the moves keep to what it asks of them. [`runner_read`] looks for its tables in `pg_class`, as its one state holds it, since a function that looks a name up finds a table made after that state was taken, whose rows the read would not see.
 //!

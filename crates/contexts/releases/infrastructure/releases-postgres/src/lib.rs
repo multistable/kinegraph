@@ -27,7 +27,7 @@
 //! | `live`, `revisions`, `workflows`, `live_of`, `deployment`, `spaces` | 1 |
 //! | `keep` | 2: the compare and the number, then the rest with its commit, or the rollback of one that is not kept |
 //!
-//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction for as long as that one holds them: no bound is set on a statement.
+//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction no longer than the wrapper's limit of a call, and is then answered `Unavailable`.
 //!
 //! *A read* is one read of the wrapper ([`Connection::read`](postgres::Connection::read)), sent whole with its end, so it reads one state of the rows throughout, and it is ended before a row of it is judged. What that does not hold, of a table or a column that another changes whole meanwhile, the wrapper's doc says, and the moves keep to what it asks of them.
 //!
