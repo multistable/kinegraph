@@ -78,8 +78,9 @@ _ENDS_WITHIN = 5.0
 
 A Temporal that answers ends a stopped worker's polls well within this. One that is away may never,
 since its library then asks again with no limit. A program that `kinegraph dev` stops is given ten
-seconds, and the worker ends by itself in less. Its twin in Rust is `ENDS_WITHIN` of
-`crates/sdk/sdk-temporal/src/library.rs`.
+seconds, and the worker ends by itself in less, but not where work goes on past its cancels: this
+worker waits for it, however long it takes, where the Rust worker drops it. The limit's twin in Rust
+is `ENDS_WITHIN` of `crates/sdk/sdk-temporal/src/library.rs`.
 """
 
 
