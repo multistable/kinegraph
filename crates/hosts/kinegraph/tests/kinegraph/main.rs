@@ -70,7 +70,7 @@ mod ordered;
 #[path = "../../../../utils/postgres/tests/postgres/place.rs"]
 #[expect(
     dead_code,
-    reason = "the file is shared; the program's tests drive no two movers at once, and read no process of the database's"
+    reason = "the file is shared; the program's tests drive no two movers at once, read no process of the database's, and ask no call again"
 )]
 mod place;
 #[cfg(test)]
