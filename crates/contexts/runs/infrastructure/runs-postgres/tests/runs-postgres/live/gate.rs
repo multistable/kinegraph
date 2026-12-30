@@ -4,7 +4,7 @@
 use std::future::{Future, poll_fn};
 use std::num::NonZeroU64;
 use std::pin::pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::task::Poll;
 use std::time::Duration;
@@ -241,12 +241,13 @@ fn a_live_write_given_up_amid_its_statements_is_seen_by_every_call_that_is_serve
     });
 }
 
-/// A doubt that a live write leaves while an ask is out stands after that ask's answer, which was given before the write.
+/// A doubt that a live write leaves while an ask is out stands after that ask's answer, which was given before the write; and a call that comes while another's ask is out sends its own.
 ///
-/// Scenario: in a schema as `kept` leaves it, an adapter is made whose connections go through a relay that holds the first ask's answer back; its first call, for the live runs, sends that ask. While the answer is held, a step is made by the same adapter, and dropped as its commit waits for what a transaction of another's holds; then the answer is let go, and the first call ends. Each read of the port is asked for; the other lets go, and once the step is over, each read is asked for again.
+/// Scenario: in a schema as `kept` leaves it, an adapter is made whose connections go through a relay that counts the asks and holds the first one's answer back; its first call, for the live runs, sends that ask. While the answer is held, a step is made by the same adapter, and dropped as its commit waits for what a transaction of another's holds; the asks are counted there; then the answer is let go, and the first call ends. Each read of the port is asked for; the other lets go, and once the step is over, each read is asked for again.
 ///
 /// Expected behavior:
-/// - the first call sends an ask, and is answered, since no write was in flight as it asked;
+/// - two asks were sent by the time that the step is dropped, the first call's and the step's own;
+/// - the first call is answered, since no write was in flight as it asked;
 /// - each read after it is unavailable while the step is in flight, and answered once it is over.
 #[test]
 fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
@@ -255,7 +256,8 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
     };
     let (told, held) = oneshot::channel();
     let (let_go, going) = mpsc::channel::<()>();
-    let asked = AtomicBool::new(false);
+    let sent = Arc::new(AtomicUsize::new(0));
+    let asked = Arc::clone(&sent);
     let holding = Arc::new(Mutex::new(Some((told, going))));
     let not_held = Arc::clone(&holding);
     let through = relayed(&place, move |way, piece| {
@@ -263,8 +265,8 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
             let asks = piece
                 .windows(ASK.len())
                 .any(|bytes| bytes == ASK.as_bytes());
-            asked.fetch_or(asks, Ordering::SeqCst);
-        } else if asked.load(Ordering::SeqCst) {
+            asked.fetch_add(usize::from(asks), Ordering::SeqCst);
+        } else if asked.load(Ordering::SeqCst) > 0 {
             let held = holding.lock().unwrap().take();
             if let Some((told, going)) = held {
                 told.send(()).unwrap();
@@ -280,7 +282,7 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
         let holder = standing(&apart, &[&placed(&place, HELD)]).await;
         let through = Tables::new(Arc::new(Pool::new(&through).unwrap()));
 
-        let (first, holder) = both(
+        let (first, (asks_sent, holder)) = both(
             Box::pin(async {
                 let first = through.live().await;
                 drop(not_held.lock().unwrap().take());
@@ -290,8 +292,9 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
                 held.await.unwrap();
                 let step = asks.made(&through, Write::Step);
                 let holder = dropped(step, waited_on(holder, 1)).await;
+                let asks_sent = sent.load(Ordering::SeqCst);
                 let_go.send(()).unwrap();
-                holder
+                (asks_sent, holder)
             }),
         )
         .await;
@@ -299,6 +302,7 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
         committed(holder, &[]).await.unwrap();
         all_over(&place, &pool).await;
 
+        assert_eq!(asks_sent, 2);
         assert!(first.is_ok());
         assert_eq!(meanwhile, [Answer::Unavailable; 6]);
         assert_eq!(asks.reads(&through).await, [Answer::Answered; 6]);
