@@ -102,7 +102,7 @@ where
 
 /// The kinds that a program carries, each made by [`effect`](crate::effect), and how it is run.
 ///
-/// A program makes one of its kinds and carries each, as `Worker::default().carry(refund).carry(fee)`, names its server and its space where its code names them, or, in a build with the feature `temporal`, what its code names of Temporal, and the attempts that it holds at once, one where it names none. One program serves either runner, the one that `KINEGRAPH_RUNNER_KIND` names.
+/// A program makes one of its kinds and carries each, as `Worker::default().carry(refund).carry(fee)`, names its server and its space where its code names them, or, in a build with the feature `temporal`, what its code names of Temporal, and the attempts that it holds at once, one where it names none. One program serves the runner that `KINEGRAPH_RUNNER_KIND` names: the local one, or, in a build with that feature, the Temporal one.
 pub struct Worker {
     /// The kinds, in the order in which they were carried.
     carried: Vec<Arc<dyn Carried>>,
@@ -219,7 +219,7 @@ impl Worker {
     ///
     /// Started with `--manifests` as its last argument, it writes one line to standard output, the lock file of its kinds' manifests, as [`Worker::lock_file`] gives it, and returns. It reads nothing that a worker is told, takes no job and asks no server.
     ///
-    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. The program awaits it on the task of its `main`, since the future is not `Send`; and where it serves the Temporal runner the runtime ends with it, as `kinegraph-sdk-temporal`'s `serve` says. tokio's handlers of the two signals stay for as long as the process does. A panic of a kind's code settles its attempt as `attempt.crashed`; where its message is written is in the head of `src/effect.rs`.
+    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. The program awaits it on the task of its `main`, since the future is not `Send`; and where it serves the Temporal runner, let the runtime end with it, as [`Worker::serve`] says. tokio's handlers of the two signals stay for as long as the process does. A panic of a kind's code settles its attempt as `attempt.crashed`; where its message is written is in the head of `src/effect.rs`.
     ///
     /// # Errors
     ///
@@ -251,7 +251,7 @@ impl Worker {
     ///
     /// For the local runner the variables tell it as [`Server::told`] says, and of the process's environment it reads only the two variables of certificates, where `variables` holds neither and the server is reached by `https://`, as that says. Each attempt runs on a task of its own, so the runtime is the program's. It ends of itself where a `take` is refused in a way that asking again does not mend.
     ///
-    /// For the Temporal runner, which a build with the feature `temporal` serves, the variables of Temporal's rows tell it, and what the code names by `Worker::temporal` wins over them. What it does until its stop, and what it asks of the runtime then, which ends with the serving, `kinegraph-sdk-temporal`'s `serve` says. It ends of itself where Temporal's library makes no worker or ends one with an error.
+    /// For the Temporal runner, which a build with the feature `temporal` serves, the variables of Temporal's rows tell it, and what the code names by `Worker::temporal` wins over them. What it does until its stop, and at it, `kinegraph-sdk-temporal`'s `serve` says. Let the runtime end with the serving: where Temporal's library does not end its worker at the stop, as where Temporal is away, each poll that it left open may still take one job, which is given no work. It ends of itself where Temporal's library makes no worker or ends one with an error.
     ///
     /// # Errors
     ///
