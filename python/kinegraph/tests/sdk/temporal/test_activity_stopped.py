@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The tests of an activity whose worker is stopped, however the stop reaches it (temporal §5).
 
-Each runs the activity in Temporal's test environment, through `tests/aids/temporal.py`, and none
-starts a server. That the work in hand is waited for is in `test_activity.py`.
+One is of an activity cancelled as often whose worker is not stopped. Each runs the activity in
+Temporal's test environment, through `tests/aids/temporal.py`, and none starts a server. That the
+work in hand is waited for is in `test_activity.py`.
 """
 
 import asyncio
@@ -56,13 +57,13 @@ class Lingers:
         return {}
 
 
-def stopped(
+def cancelled(
     made: Attempt, kind: Lingers, details: ActivityCancellationDetails, *, told: bool, again: bool
 ) -> object:
-    """Returns what the activity ends with where its worker stops while its work is in hand.
+    """Returns what the activity ends with where it is cancelled while its work is in hand.
 
-    Temporal's library cancels it with the details given, and its worker's event says the stop where
-    `told` holds. Where `again` holds, it is cancelled once more while its work goes on.
+    Temporal's library cancels it with the details given, and its worker's event says the worker's
+    stop where `told` holds. Where `again` holds, it is cancelled once more while its work goes on.
     """
     [done] = carrying([kind], None)
 
@@ -107,7 +108,7 @@ def test_a_stop_gives_nothing_back_though_the_activity_is_cancelled_again(
     """
     made = activity(monkeypatch, "shop.wait@1")
 
-    ended = stopped(made, Lingers(cancels=2), details, told=True, again=True)
+    ended = cancelled(made, Lingers(cancels=2), details, told=True, again=True)
 
     assert isinstance(ended, CompletedAsyncError)
     assert made.completed == 1
@@ -132,10 +133,32 @@ def test_a_stop_that_the_cancel_alone_tells_gives_nothing_back(
     made = activity(monkeypatch, "shop.wait@1")
     details = ActivityCancellationDetails(worker_shutdown=True)
 
-    ended = stopped(made, Lingers(cancels=1), details, told=False, again=False)
+    ended = cancelled(made, Lingers(cancels=1), details, told=False, again=False)
 
     assert isinstance(ended, CompletedAsyncError)
     assert made.completed == 1
     assert [(each.levelno, each.getMessage()) for each in caplog.records] == [
         (logging.WARNING, STOPPED)
     ]
+
+
+def test_a_second_cancel_with_no_stop_is_raised_as_it_came(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An activity cancelled again whose worker is not stopped ends as cancelled.
+
+    Scenario: Temporal cancels an activity as asked for, and its work goes on past that cancel; the
+    activity is then cancelled once more, and nothing says that its worker is stopped.
+
+    Expected behavior:
+    - the cancel is raised as it came, for Temporal's library to answer;
+    - the activity does not say that it gives nothing back, and the worker says nothing.
+    """
+    made = activity(monkeypatch, "shop.wait@1")
+    details = ActivityCancellationDetails(cancel_requested=True)
+
+    ended = cancelled(made, Lingers(cancels=2), details, told=False, again=True)
+
+    assert isinstance(ended, asyncio.CancelledError)
+    assert made.completed == 0
+    assert caplog.records == []
