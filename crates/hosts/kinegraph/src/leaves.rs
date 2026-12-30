@@ -22,7 +22,7 @@ const DESCRIBING: NonZeroU32 = match NonZeroU32::new(10) {
     None => NonZeroU32::MIN,
 };
 
-/// How long `migrate` may take, in whole seconds: it waits for another's hold on the store for up to [`store::BUSY`], then makes its moves.
+/// How long `migrate` may take, in whole seconds, as its description says: it waits for another's hold on a `sqlite` store for up to [`store::BUSY`], and on a `postgres` one for as long as another's moves of it take, then makes its moves. Nothing of the program ends it past that time.
 const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
     Some(seconds) => seconds,
     None => NonZeroU32::MIN,
