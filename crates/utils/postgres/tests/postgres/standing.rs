@@ -51,11 +51,12 @@ fn each_case_of_what_stands_is_told_apart() {
 
 /// A table of the version's name is a store's only where it is an ordinary table whose column `one` is a `boolean` and whose column `version` is a `bigint`, with one row, which holds a version: any other is no store, whether it is read or moved, and is left as it stood.
 ///
-/// Scenario: for each shape, the test's schema is made again with `store_version` alone, which differs from a store's in one thing: it has no column `version`; that column is a text, or an `integer`; it has no column `one`; that column is an `integer`; its row holds a null, or −1; it has no row, or two; or it is a view. One more is another program's, with a text beside its `version` and two rows. The schema's columns and the rows are read; what stands is read; the schema is moved forward by one move; and its columns and rows are read again.
+/// Scenario: the test's schema is given a table `store_version` with a store's two columns and one row, at 3, and none of the guards of a store's, and what stands is read. Then, for each shape, the schema is made again with `store_version` alone, which differs from that table in one thing: it has no column `version`; that column is a text, or an `integer`; it has no column `one`; that column is an `integer`; its row holds a null, or −1; it has no row, or two; or it is a view. One more is another program's, with a text beside its `version` and two rows. The schema's columns and the rows are read; what stands is read; the schema is moved forward by one move; and its columns and rows are read again.
 ///
 /// Expected behavior:
-/// - each is `NotAStore`, as what stands and as the move's answer;
-/// - the schema's columns and the rows are, after both, as they were before.
+/// - the table with a store's two columns and one row is a store, at 3;
+/// - each shape is `NotAStore`, as what stands and as the move's answer;
+/// - the schema's columns and the rows of each are, after both, as they were before.
 #[test]
 fn a_table_of_the_version_s_name_that_holds_no_version_is_no_store_and_is_left() {
     let Some(tests) = database("anothers") else {
@@ -65,6 +66,7 @@ fn a_table_of_the_version_s_name_that_holds_no_version_is_no_store_and_is_left()
     let quoted = schema.quoted();
     let version = schema.table("store_version");
     let made = format!("CREATE TABLE {} (a integer)", schema.table("made"));
+    let store = format!("CREATE TABLE {version} AS SELECT true AS one, 3::bigint AS version");
     let shapes = [
         ("TABLE", "SELECT true AS one, 3::bigint AS id"),
         ("TABLE", "SELECT true AS one, '3'::text AS version"),
@@ -88,8 +90,10 @@ fn a_table_of_the_version_s_name_that_holds_no_version_is_no_store_and_is_left()
         ),
     ];
 
-    let answers = run(async {
+    let (store, answers) = run(async {
         let pool = Pool::new(&tests).unwrap();
+        said_to(&pool, &[&store]).await;
+        let store = stands(&pool, schema).await;
         let mut answers = Vec::new();
         for (kind, query) in shapes {
             said_to(
@@ -107,9 +111,10 @@ fn a_table_of_the_version_s_name_that_holds_no_version_is_no_store_and_is_left()
             let after = held(&pool, schema).await;
             answers.push((kind, query, stands, moved, before, after));
         }
-        answers
+        (store, answers)
     });
 
+    assert_eq!(store, Ok(Found::Store { version: 3 }));
     for (kind, query, stands, moved, before, after) in answers {
         assert_eq!(stands, Ok(Found::NotAStore), "{kind} {query}");
         assert_eq!(moved, Err(Fault::NotAStore), "{kind} {query}");
