@@ -91,12 +91,13 @@ deployments.workspace = true
 jsonschema = { version = "0.65.0", default-features = false }
 kept-deployments.workspace = true
 kept-runs.workspace = true
-# The proof over HTTP works its run with a worker of the Rust library, `sdk`, and the
+# The proofs over HTTP and on Temporal work their runs with a worker of the Rust
+# library, `sdk`, whose part for Temporal its feature `temporal` brings, and the
 # example `refunds_worker` is the worker's program of the first session; each kind
 # states what it takes and gives by types that derive their schemas and their reading
 # (`schemars` and `serde`, as the library takes them).
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
-sdk.workspace = true
+sdk = { workspace = true, features = ["temporal"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 # tokio's `test-util` lets a test stop the clock, so that the heartbeat's period
 # passes at once.

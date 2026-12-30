@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How the serving connects to Temporal by itself: one try after another, each reading the files of the CA and of the API key where they are named, the waits between them growing on the server's clock. What each try reads, how long it may take, the waits and the words of one that failed are `reach`'s ([`reach::temporal`]).
+//! How the serving connects to Temporal by itself: one try after another, each reading the files of the CA and of the API key where they are named, the waits between them growing on the server's clock, and the limit of each try on tokio's, as the library's own is. What each try reads, how long it may take, the waits and the words of one that failed are `reach`'s ([`reach::temporal`]).
 
 use reach::temporal::{FIRST_TRY_AGAIN, Met, TRY_LIMIT, keyed, read, tried_again_after};
 use runner::Clock;
 use temporalio_client::errors::{ClientConnectError, ClientNewError};
 use temporalio_client::{Client, ClientOptions, Connection, ConnectionOptions, TlsOptions, Url};
+use tokio::time::error::Elapsed;
+use tokio::time::timeout;
 
 use runs::ServerTemporal;
 
@@ -47,8 +49,10 @@ async fn tried(temporal: &ServerTemporal, target: &Url) -> Result<Client, Met> {
         options.tls_options = Some(TlsOptions::builder().maybe_server_root_ca_cert(ca).build());
         options.api_key = key;
     }
-    let connection = Connection::connect(options)
+    // The try's own limit: what the library bounds by itself is less, as `TRY_LIMIT` says.
+    let connection = timeout(TRY_LIMIT, Connection::connect(options))
         .await
+        .map_err(|_: Elapsed| Met::NotReached)?
         .map_err(|_: ClientConnectError| Met::NotReached)?;
     let options = ClientOptions::new(temporal.namespace.clone()).build();
     // The library fails so only by a plugin of its feature `experimental`, which this build leaves off; its type of the error is no empty one that a match could leave out.
@@ -64,12 +68,14 @@ mod tests {
     use std::time::Duration;
 
     use futures_util::future::{Either, select};
+    use reach::temporal::Met;
     use runner::Clock;
-    use runs::{Instant, ServerTemporal};
+    use runs::{Instant, ServerTemporal, TemporalTls};
     use temporalio_client::Url;
+    use tokio::net::TcpListener;
     use tokio::sync::Notify;
 
-    use super::connected;
+    use super::{connected, tried};
 
     /// The longest that the test of the tries runs.
     const LIMIT: Duration = Duration::from_secs(30);
@@ -148,5 +154,56 @@ mod tests {
         let asked = clock.asked.into_inner().unwrap();
         let expected = [1, 2, 4, 8, 16].map(|seconds| now.later_by(Duration::from_secs(seconds)));
         assert_eq!(asked, expected);
+    }
+
+    /// Returns what a try met, over TLS where `tls` is some, at an address of this machine that takes its connection and answers nothing, or none where it had not ended within a minute; and the whole seconds that it took on tokio's clock, which stands still once the try's first bytes are there.
+    fn unanswered(tls: Option<TemporalTls>) -> (Option<Met>, u64) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let listens = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let silent = async {
+                let (taken, _) = listens.accept().await.unwrap();
+                taken.readable().await.unwrap();
+                tokio::time::pause();
+                pending::<()>().await;
+                drop(taken);
+            };
+            let scheme = if tls.is_some() { "https" } else { "http" };
+            let temporal = ServerTemporal {
+                address: listens.local_addr().unwrap().to_string(),
+                namespace: "default".to_owned(),
+                tls,
+                queue: "kinegraph".to_owned(),
+                queues: BTreeMap::new(),
+            };
+            let target = Url::parse(&format!("{scheme}://{}", temporal.address)).unwrap();
+            let from = tokio::time::Instant::now();
+            let trying = tokio::time::timeout(Duration::from_mins(1), tried(&temporal, &target));
+            let Either::Right((met, _)) = select(pin!(silent), pin!(trying)).await else {
+                panic!("the address never answers");
+            };
+            (met.ok().and_then(Result::err), from.elapsed().as_secs())
+        })
+    }
+
+    /// A try that nothing answers is given up at the limit of a try, over TLS and over none (Temporal runner §1).
+    ///
+    /// Scenario: an address of this machine takes a connection and answers nothing, and a try of the serving's is made to it, over TLS with no CA and no key named, and another over no TLS; once the try's first bytes are there, so that its socket is connected, tokio's clock stands still, and moves to the next wait's end wherever nothing else is to be done.
+    ///
+    /// Expected behavior:
+    /// - each try meets that Temporal is not reached, 10 seconds after its start, and not sooner or later.
+    ///
+    /// It breaks where Temporal's library alone bounds the connecting: the try over TLS then has not ended within a minute, and the one over no TLS ends only at the longer limit of the library's first call.
+    #[test]
+    fn a_try_that_is_not_answered_is_given_up_at_the_limit() {
+        let no_file = TemporalTls {
+            ca: None,
+            api_key_file: None,
+        };
+        let ended = [Some(no_file), None].map(unanswered);
+        assert_eq!(ended, [(Some(Met::NotReached), 10); 2]);
     }
 }

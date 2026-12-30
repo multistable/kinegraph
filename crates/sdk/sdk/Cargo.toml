@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-sdk"
-description = "What a kind's work is written with in Rust: `effect`, which works a kind's manifest out of its handler's types, what a handler states and is given, and the worker that carries the kinds, gives their lock file, and takes and settles their jobs at the server that it is told."
+description = "What a kind's work is written with in Rust: `effect`, which works a kind's manifest out of its handler's types, what a handler states and is given, and the worker that carries the kinds, gives their lock file, and takes and settles their jobs at the server that it is told, or, with the feature `temporal`, on Temporal's queues."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,22 +12,31 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# `temporal` is the library's part for Temporal, with which a worker serves the Temporal runner too.
+# It brings Temporal's library, so it is off unless a worker's author asks for it.
+[features]
+temporal = ["dep:sdk-temporal"]
+
 # access gives the longest credential that a server reads, past which the library refuses one that
 # it is told. graphs gives the manifest and the lock file, which the library writes, and runs the
 # job that an attempt is for and the body that settles it. schemars writes the schemas of what a
 # handler takes and gives, and serde and serde_json write and read its values; serde_path_to_error
 # says where a configuration is refused. output names a context and reads a server's reply.
 # exchange carries a call to the server, and tokio bounds it in time and runs the worker's tasks
-# and its pace. log says the worker's lines.
-# tokio's `signal` gives `run` its stop at `SIGINT` and `SIGTERM`.
+# and its pace. log says the worker's lines. reach reads a relative path from the folder that the
+# program runs in.
+# tokio's `signal` gives `run` its stop at `SIGINT` and `SIGTERM`. sdk-temporal serves the Temporal
+# runner, and comes with the feature `temporal` alone.
 [dependencies]
 access.workspace = true
 exchange.workspace = true
 graphs.workspace = true
 log.workspace = true
 output.workspace = true
+reach.workspace = true
 runs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+sdk-temporal = { workspace = true, optional = true }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
 serde_path_to_error.workspace = true

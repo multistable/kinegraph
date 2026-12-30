@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A server that the built program runs serves a workflow from its deployment to its end, over HTTP alone: deployed, started, worked by a worker of the Rust library and read, each read held where it waits; `/readyz` is judged by the server's phase first; and a `take` held open does not keep a stopped server.
 //!
-//! A server of the Temporal runner is `on_temporal.rs`'s.
+//! A server of the Temporal runner is `on_temporal.rs`'s, and what one worker does on a server of each runner is `by_one_worker.rs`'s.
 //!
 //! Each server is in development, in a folder of the test's own, where it makes its store. The worker carries the kind of the library's tests, `shop.refund@1`, included by its path, and runs on a runtime of its own, on a thread of its own.
 
+mod by_one_worker;
 pub(crate) mod on_temporal;
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -41,16 +43,18 @@ fn read(address: SocketAddr, body: &Value) -> (u16, Value) {
     (answer.status, answer.json())
 }
 
-/// Returns a thread on which a worker of the Rust library that carries `shop.refund@1` serves `shop` of the server at `address`, on a runtime of its own, until `halt` holds, and gives what its `serve` gave.
-fn working(address: SocketAddr, halt: Arc<AtomicBool>) -> JoinHandle<Result<(), NotRun>> {
-    let url = format!("http://{address}");
+/// Returns a thread on which `worker`, of the Rust library, serves as `variables` tell it, on a runtime of its own, until `halt` holds, and gives what its `serve` gave.
+fn working(
+    worker: Worker,
+    variables: HashMap<OsString, OsString>,
+    halt: Arc<AtomicBool>,
+) -> JoinHandle<Result<(), NotRun>> {
     std::thread::spawn(move || {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
-        let worker = Worker::default().carry(refund()).server(&url).space("shop");
-        runtime.block_on(worker.serve(&HashMap::new(), stop(halt)))
+        runtime.block_on(worker.serve(&variables, stop(halt)))
     })
 }
 
@@ -124,7 +128,10 @@ fn a_workflow_is_deployed_started_worked_and_read_over_http() {
     let later = read(address, &json!({"run": run})).1;
     let held = std::thread::spawn(move || answered(waiting));
     let halt = Arc::new(AtomicBool::new(false));
-    let worked = working(address, Arc::clone(&halt));
+    let carrying = (Worker::default().carry(refund()))
+        .server(&format!("http://{address}"))
+        .space("shop");
+    let worked = working(carrying, HashMap::new(), Arc::clone(&halt));
     let held = held.join().unwrap();
     let (completed, record) = completed(address, &run);
     halt.store(true, Ordering::Relaxed);

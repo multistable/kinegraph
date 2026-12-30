@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker's program does with its arguments and its signals, as `Worker::run` gives them, against the test server: the twins of the Python package's tests of a program in a process of its own, in `test_worker.py` and `test_worker_stopped.py`.
+//! What a worker's program does with its arguments and its signals, as `Worker::run` gives them, against the test server: the twins of the Python package's tests of a program in a process of its own, in `test_worker.py`, `test_worker_runner.py` and `test_worker_stopped.py`.
 //!
 //! The program is the crate's example, `examples/worker.rs`, which `cargo test` builds with this test's binary, and which runs in a process of its own, so that a signal that the worker does not handle ends that process and fails its test, and not the tests' own. How a worker takes jobs, beats and settles, which its pace shortens, is in the library's own tests beside its loop, `src/worker/tests/`.
 
@@ -109,6 +109,30 @@ fn the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_told() {
         "{:?}",
         closed.err
     );
+}
+
+/// A program asked for its manifests does not read which runner it is to serve.
+///
+/// Scenario: the example program is run with `--manifests` and `KINEGRAPH_RUNNER_KIND` as the name of no runner, and once more as `temporal`, with no address of Temporal's.
+///
+/// Expected behavior:
+/// - each time it ends with status 0, and writes the lock file of its one kind on one line.
+#[test]
+fn the_manifests_are_written_before_the_runner_is_read() {
+    for runner in ["remote", "temporal"] {
+        let running = program(&["--manifests"], &[("KINEGRAPH_RUNNER_KIND", runner)])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        let gave = ended(running, PATIENCE);
+
+        assert_eq!(gave.status.code(), Some(0), "{runner}: {:?}", gave.err);
+        assert_eq!(gave.out.lines().count(), 1, "{runner}");
+        let lock: Value = serde_json::from_str(&gave.out).unwrap();
+        assert_eq!(lock["kinds"][0]["kind"], json!("shop.remind"), "{runner}");
+    }
 }
 
 /// Runs the example program as a worker of the test server, and sends it the signal named once it has made its `asked`th call and, where a line is given, said that line on standard error, or else a tenth of a second after the call, or at its next call if that comes first; then waits for it to end.
