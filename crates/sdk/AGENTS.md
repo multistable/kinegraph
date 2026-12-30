@@ -19,9 +19,9 @@
 
 ## Map
 
-- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds, gives their lock file and serves them, and the server that a worker is told and calls, through `kinegraph-exchange`. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
+- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds, gives their lock file and serves them for the runner that it is told, and the server that a worker is told and calls, through `kinegraph-exchange`. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
 - [`crates/sdk/sdk/src/worker/`](sdk/src/worker/AGENTS.md): the worker, with `src/worker.rs` above it, whose rules and words its hub says.
-- [`crates/sdk/sdk-temporal`](sdk-temporal/AGENTS.md): `kinegraph-sdk-temporal`, what a worker needs to serve the Temporal runner: what it is told of Temporal, how it reaches it, and the jobs that it takes from Temporal's queues, does and gives back.
+- [`crates/sdk/sdk-temporal`](sdk-temporal/AGENTS.md): `kinegraph-sdk-temporal`, what a worker needs to serve the Temporal runner: what it is told of Temporal, how it reaches it, and the jobs that it takes from Temporal's queues, does and gives back. `kinegraph-sdk` takes it with its feature `temporal`, off unless a worker's author asks for it, since it names Temporal's library.
 
 ## Language
 
@@ -40,4 +40,4 @@ Owns:
 - **handler**: the `async` function that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code". A `Worker` carries each kind. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package's, an `async def`.
 - **not an effect**: said of a kind whose manifest cannot be worked out; `NotAnEffect` says why, opening with the kind and naming what is refused and its mend.
 - **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; `NotInForm` refuses it, and nothing of it is filled.
-- **not started**: said of a worker that what it is told would refuse a leaf, or whose code gives it no kind or names a number of slots that a `take` cannot ask for, or whose folder of secrets cannot be named; `NotStarted` says why, by the command line's reason. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package's.
+- **not started**: said of a worker that what it is told would refuse a leaf or a server of the Temporal runner, or that is told no runner that it serves, or whose code gives it no kind or names a number of slots that a `take` cannot ask for, or whose folder of secrets cannot be named; `NotStarted` says why, by the command line's reason. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package's.

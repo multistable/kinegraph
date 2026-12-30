@@ -15,20 +15,12 @@ use serde_json::{Value, json};
 use super::desk::Desk;
 use super::given::{Folder, ran, told};
 use super::replies::accepted;
-use super::{Slip, by_call, calls, ending, job, jobs, order, plain, served, take};
+use super::{Slip, by_call, calls, ending, job, jobs, not_started, order, plain, served, take};
 use crate::worker::{NotRun, Pace, manifests_asked, secrets_folder};
-use crate::{Failed, Job, NotStarted, Unstarted, Worker, effect};
+use crate::{Failed, Job, Unstarted, Worker, effect};
 
 /// The longest that worker §4 lets a worker go between two beats for an attempt.
 const BEAT_AT_MOST: std::time::Duration = std::time::Duration::from_secs(30);
-
-/// Returns the refusal of a start.
-fn not_started(ended: Result<(), NotRun>) -> NotStarted {
-    match ended {
-        Err(NotRun::NotStarted(refused)) => refused,
-        other => panic!("the worker ended otherwise than not started: {other:?}"),
-    }
-}
 
 /// A worker carries a kind at least, and holds from 1 to 100 attempts at once, as `take` asks.
 ///

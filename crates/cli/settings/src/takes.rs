@@ -4,7 +4,7 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
-use runs::ServerRunner;
+use runs::{RUNNER_WORD, ServerRunner};
 
 use crate::Mode;
 
@@ -76,7 +76,7 @@ impl Takes for bool {
 }
 
 impl Takes for ServerRunner {
-    const TAKES: &'static str = "`local` or `temporal`";
+    const TAKES: &'static str = RUNNER_WORD;
 
     fn text(text: &str) -> Option<Self> {
         Self::named(text)
