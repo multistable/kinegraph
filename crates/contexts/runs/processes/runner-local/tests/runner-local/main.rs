@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The local runner's tests, each on a runtime of one thread on which the runner's task is spawned: over runs' tables in SQLite, in memory, through a wrapper that counts their calls, plants an answer at a call, ends the server by force at a write and notes each write kept (`kept.rs`), each method named, and each plant refused at a method that does not give it (`plants.rs`); over releases' adapter in memory of the deployments, in which each of the runners' cases is live, and the texts that its tests keep, each included by its path; with starting's map of checked graphs, its waiters and its `start`, as the host hands them; with the runner port's clock that the test moves, which stands still until a test moves it; and with the lines that the runner says, by starting's `said.rs`, included by its path. A run is started by starting's `start`, and its jobs are handed out and settled through the runner, as a worker takes and settles them (`driver.rs`).
+//! The local runner's tests, each on a runtime of one thread on which the runner's task is spawned: over runs' tables in SQLite, in memory, and, for the cases of `ended/on_postgres.rs`, in a schema of their own in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, through a wrapper that counts their calls, plants an answer at a call, ends the server by force at a write and notes each write kept (`kept.rs`), each method named, and each plant refused at a method that does not give it (`plants.rs`); over releases' adapter in memory of the deployments, in which each of the runners' cases is live, and the texts that its tests keep, each included by its path; with starting's map of checked graphs, its waiters and its `start`, as the host hands them; with the runner port's clock that the test moves, which stands still until a test moves it; and with the lines that the runner says, by starting's `said.rs`, included by its path. A run is started by starting's `start`, and its jobs are handed out and settled through the runner, as a worker takes and settles them (`driver.rs`).
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
 extern crate graphs as kinegraph_graphs;
 extern crate kept_deployments as kinegraph_kept_deployments;
+extern crate postgres as kinegraph_postgres;
 extern crate releases as kinegraph_releases;
 extern crate runner as kinegraph_runner;
 extern crate runs as kinegraph_runs;
@@ -43,6 +44,13 @@ mod moved;
 #[cfg(test)]
 mod order;
 #[cfg(test)]
+#[path = "../../../../../../utils/postgres/tests/postgres/place.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; these tests ask a schema for the count of its runs alone"
+)]
+mod place;
+#[cfg(test)]
 mod plants;
 #[cfg(test)]
 mod refused;
@@ -72,7 +80,7 @@ use kept_runs::KeptRuns;
 #[cfg(test)]
 use kinegraph_deployments::Kept;
 #[cfg(test)]
-use kinegraph_runner::{Case, Clock, cases};
+use kinegraph_runner::{Case, Clock, Unavailable, cases};
 #[cfg(test)]
 use kinegraph_runner_local::{LocalRunner, Task};
 #[cfg(test)]
@@ -194,11 +202,32 @@ impl Server {
         reply.run
     }
 
-    /// Returns the record of `run` in `shop` as the tables hold it, read past the wrapper.
+    /// Returns the record of `run` in `shop` as the tables hold it, read past the wrapper, of a server whose store answers at once.
     pub(crate) fn record(&self, run: &RunId) -> Record {
-        let parts = at_once(self.store.tables().parts(&shop(), run, None));
-        let parts = parts.unwrap().unwrap().unwrap();
+        at_once(self.record_read(run)).unwrap()
+    }
+
+    /// Returns the record of `run` in `shop` as the tables hold it, read past the wrapper.
+    pub(crate) async fn record_read(&self, run: &RunId) -> Record {
+        let parts = self.store.tables().parts(&shop(), run, None).await;
+        let parts = parts.unwrap().unwrap();
         Record::from_parts(parts.number, &parts.parts).unwrap()
+    }
+
+    /// Returns the record of `run` as [`Server::record_read`] does, read while the task of `runner` is inside no call of the store, so that every write that the record shows is one that the wrapper has noted. Where the store answers at once, a test never finds the task inside a call. Where a call waits, the read waits until the task is idle: it says so with its queue empty and each instant that came dealt with, and then waits for a call of a runner or a move of the clock, and the test makes neither before the read is answered. A server that is ended by force is never idle, so the read does not end: the test that ends it awaits [`Store::ended`](kept::Store::ended) beside it, and drops the read.
+    ///
+    /// # Errors
+    ///
+    /// [`Unavailable`] where the task has ended.
+    pub(crate) async fn record_at_rest(
+        &self,
+        runner: &LocalRunner,
+        run: &RunId,
+    ) -> Result<Record, Unavailable> {
+        if !self.store.answers_at_once() {
+            let _ = runner.idle().await?;
+        }
+        Ok(self.record_read(run).await)
     }
 
     /// Returns where the server's clock stands.
