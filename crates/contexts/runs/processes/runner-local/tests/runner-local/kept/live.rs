@@ -30,7 +30,8 @@ impl KeptLiveRuns for Store {
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
-                | Plant::FiringsLeftOut),
+                | Plant::FiringsLeftOut
+                | Plant::AnswerLost),
             ) => misplanted(Method::Live, &plant),
             None => self.read(self.tables.live()),
         };
@@ -59,7 +60,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::Beaten(_)
-                | Plant::FiringsLeftOut),
+                | Plant::FiringsLeftOut
+                | Plant::AnswerLost),
             ) => misplanted(Method::Occurrences, &plant),
             None => read,
         };
@@ -84,19 +86,22 @@ impl KeptLiveRuns for Store {
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::Step, &plant),
-            None => self.write(
-                || at_once(self.tables.step(space, step)).unwrap(),
-                |answer| {
-                    answer.is_ok().then(|| Written {
-                        method: Method::Step,
-                        run: step.record().run().clone(),
-                        taken: Some(step.taken()),
-                        commands: Written::commands(step),
-                        ends: step.record().record().ends,
-                        polled: 0,
-                    })
-                },
-            ),
+            planted @ (Some(Plant::AnswerLost) | None) => {
+                let answer = self.write(
+                    || at_once(self.tables.step(space, step)).unwrap(),
+                    |answer| {
+                        answer.is_ok().then(|| Written {
+                            method: Method::Step,
+                            run: step.record().run().clone(),
+                            taken: Some(step.taken()),
+                            commands: Written::commands(step),
+                            ends: step.record().record().ends,
+                            polled: 0,
+                        })
+                    },
+                );
+                told(planted.as_ref(), answer, NotStepped::Unavailable)
+            }
         };
         answer_or_never(answer)
     }
@@ -122,14 +127,17 @@ impl KeptLiveRuns for Store {
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::RecordSettled, &plant),
-            None => self.write(
-                || at_once(self.tables.record_settled(space, run, key, settled, now)).unwrap(),
-                |answer| {
-                    answer
-                        .is_ok()
-                        .then(|| Written::not_a_step(Method::RecordSettled, run))
-                },
-            ),
+            planted @ (Some(Plant::AnswerLost) | None) => {
+                let answer = self.write(
+                    || at_once(self.tables.record_settled(space, run, key, settled, now)).unwrap(),
+                    |answer| {
+                        answer
+                            .is_ok()
+                            .then(|| Written::not_a_step(Method::RecordSettled, run))
+                    },
+                );
+                told(planted.as_ref(), answer, NotSettled::Unavailable)
+            }
         };
         answer_or_never(answer)
     }
@@ -154,14 +162,17 @@ impl KeptLiveRuns for Store {
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::RecordFired, &plant),
-            None => self.write(
-                || at_once(self.tables.record_fired(space, run, key, now)).unwrap(),
-                |answer| {
-                    answer
-                        .is_ok()
-                        .then(|| Written::not_a_step(Method::RecordFired, run))
-                },
-            ),
+            planted @ (Some(Plant::AnswerLost) | None) => {
+                let answer = self.write(
+                    || at_once(self.tables.record_fired(space, run, key, now)).unwrap(),
+                    |answer| {
+                        answer
+                            .is_ok()
+                            .then(|| Written::not_a_step(Method::RecordFired, run))
+                    },
+                );
+                told(planted.as_ref(), answer, NotFired::Unavailable)
+            }
         };
         answer_or_never(answer)
     }
@@ -178,7 +189,8 @@ impl KeptLiveRuns for Store {
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
-                | Plant::FiringsLeftOut),
+                | Plant::FiringsLeftOut
+                | Plant::AnswerLost),
             ) => misplanted(Method::Timers, &plant),
             None => self.read(self.tables.timers(until)),
         };
@@ -204,7 +216,8 @@ impl KeptLiveRuns for Store {
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
-                | Plant::FiringsLeftOut),
+                | Plant::FiringsLeftOut
+                | Plant::AnswerLost),
             ) => misplanted(Method::ReadyAttempts, &plant),
             None => {
                 let read = self
@@ -232,7 +245,8 @@ impl KeptLiveRuns for Store {
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
-                | Plant::FiringsLeftOut),
+                | Plant::FiringsLeftOut
+                | Plant::AnswerLost),
             ) => misplanted(Method::Attempt, &plant),
             None => self.read(self.tables.attempt(space, key)),
         };
@@ -257,14 +271,17 @@ impl KeptLiveRuns for Store {
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
             ) => misplanted(Method::HandOut, &plant),
-            None => self.write(
-                || at_once(self.tables.hand_out(space, hand_out)).unwrap(),
-                |answer| {
-                    answer
-                        .is_ok()
-                        .then(|| Written::not_a_step(Method::HandOut, hand_out.record().run()))
-                },
-            ),
+            planted @ (Some(Plant::AnswerLost) | None) => {
+                let answer = self.write(
+                    || at_once(self.tables.hand_out(space, hand_out)).unwrap(),
+                    |answer| {
+                        answer
+                            .is_ok()
+                            .then(|| Written::not_a_step(Method::HandOut, hand_out.record().run()))
+                    },
+                );
+                told(planted.as_ref(), answer, NotHandedOut::Unavailable)
+            }
         };
         answer_or_never(answer)
     }
@@ -286,7 +303,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::FiringsLeftOut),
+                | Plant::FiringsLeftOut
+                | Plant::AnswerLost),
             ) => misplanted(Method::Beat, &plant),
             None => self.write(
                 || at_once(self.tables.beat(space, key, at)).unwrap(),
@@ -308,10 +326,29 @@ impl KeptLiveRuns for Store {
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
-                | Plant::FiringsLeftOut),
+                | Plant::FiringsLeftOut
+                | Plant::AnswerLost),
             ) => misplanted(Method::Limits, &plant),
             None => self.read(self.tables.limits(until)),
         };
         answer_or_never(answer)
     }
+}
+
+/// Returns what a write that the tables answered with `answer` is answered: that, where nothing is planted at its call, and `unavailable` where `planted` is, the tables having kept the write; none where the server was ended. Panics where the tables refused a write whose answer is to be lost, since nothing of it is kept.
+fn told<T, E>(
+    planted: Option<&Plant>,
+    answer: Option<Result<T, E>>,
+    unavailable: E,
+) -> Option<Result<T, E>> {
+    if planted.is_none() {
+        return answer;
+    }
+    answer.map(|answer| {
+        assert!(
+            answer.is_ok(),
+            "the tables refused a write whose answer is lost"
+        );
+        Err(unavailable)
+    })
 }

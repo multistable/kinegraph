@@ -25,14 +25,14 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, or the limits are owed, it is answered that the runner is unavailable.
+    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, or the limits stop the call, as [`Task::limits_stop`] says, it is answered that the runner is unavailable.
     ///
     /// The store is asked for the ready attempts of the runs of the space that are not set aside. Where a hand-out sets a run aside and fewer jobs are handed out than were asked for, while the store gave as many attempts as it was asked for, the store is asked again for the rest, leaving that run out too. Each such ask follows one that set at least one more run aside, and the runs of a space are finite, so the asking ends.
     pub(crate) async fn take(&mut self, taking: Taking, until: Option<Instant>, now: Instant) {
         if taking.reply.is_closed() {
             return;
         }
-        if self.limits_owed {
+        if self.limits_stop(now).await {
             let _ = taking.reply.send(Err(Unavailable));
             return;
         }
@@ -94,11 +94,11 @@ where
             .collect()
     }
 
-    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply. Where the run's record does not hold the attempt as waiting to be handed out, the run is set aside (local §7). Once it is handed out, the next limit is no later than its first.
+    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply. Where the run's record does not hold the attempt as waiting to be handed out, the run is set aside (local §7). Once it is handed out, and where the store did not serve the hand-out and may have kept it, the next limit is no later than its first.
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the hand-out, or the read of the run's record that it makes, which is then left out of the reply too.
+    /// [`Unavailable`] where the store did not serve the hand-out, or the read of the run's record that it makes, which is then left out of the reply too. The attempt of a hand-out that was not served and was kept is handed to no worker, and is lost at its limit; the run is read again, as [`Task::befall`] says.
     async fn hand_out(
         &mut self,
         space: &Space,
@@ -128,19 +128,17 @@ where
             self.runs.put(run, known);
             return Ok(None);
         };
+        let limit = earliest(self.next_limit, Some(hand_out.first_limit().at));
         match self.store.hand_out(space, &hand_out).await {
-            Ok(()) => {}
+            Ok(()) => self.next_limit = limit,
             Err(NotHandedOut::Ended) => {
                 self.befall(&run, Befell::Gone);
                 return Ok(None);
             }
             Err(NotHandedOut::NotWaiting | NotHandedOut::OtherRecord) => return Ok(None),
             Err(NotHandedOut::Unavailable) => {
-                log::warn!(
-                    "the store did not serve the hand-out of an attempt of the run {} of the space {}: it is left out of the reply",
-                    run.1.0,
-                    space.as_str()
-                );
+                self.next_limit = limit;
+                self.befall(&run, Befell::Unavailable);
                 return Err(Unavailable);
             }
             Err(NotHandedOut::Unreadable) => {
@@ -149,7 +147,6 @@ where
             }
         }
         self.waiters.written(space, &run.1, after.number);
-        self.next_limit = earliest(self.next_limit, Some(hand_out.first_limit().at));
         let job = job(space, &run.1, &ready.attempt, now, trace);
         let steps = known.steps;
         self.runs.put(

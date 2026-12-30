@@ -80,7 +80,8 @@ impl KeptRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::AnswerLost),
             ) => misplanted(Method::Parts, &plant),
             None => read,
         };
