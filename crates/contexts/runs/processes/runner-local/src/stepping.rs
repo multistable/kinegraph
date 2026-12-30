@@ -51,7 +51,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and each held `take` of its space is tried again where it opened an attempt. Where it is kept, and where the store does not serve it and may have kept it, the task wakes for the limits and the timers that it sets, as [`Task::wakes_for`] says. Where the step that was kept is the run's first, and [`late`], the server says so at `warn`.
+    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and each held `take` of its space is tried again where it opened an attempt. Where it is kept, and where the store does not serve it and may have kept it, the task wakes for the limits and the timers that it sets, as [`Task::wakes_for`] says. Where the step is the run's first and [`late`], the server says so at `warn` where the store answers that it kept it; where the store kept it and that answer is lost, that is not said, then or once the run is read again, whose state is then past its first step.
     pub(crate) async fn step(&mut self, run: RunOf) {
         if self.aside.contains(&run) {
             return;

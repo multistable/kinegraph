@@ -104,7 +104,7 @@ A server that starts on a store that holds live runs goes on from the store alon
 - **Every other attempt is where the instants put it.** The time while no server ran counts: an attempt whose latest beat is 90 seconds old is lost, one whose deadline has passed has timed out, and one that has waited for a worker for its `timeout_seconds` has failed for want of one (worker §4). A worker whose work went on meanwhile learns of it at its next `beat`, which is answered `stop`. The machine makes another attempt where its rule for retries allows one (machine §5.3, §5.11).
 - **A request that the server held is gone** with the server that held it, and so is a stream: a `take`, a `read` that waited, and a `follow` (API §6). Its sender asks again.
 
-**A first step that comes late is said.** Where a run's first step is kept more than a minute after its start, the server says so in one line of its log, at `warn`, with the run, its space and the seconds between the two.
+**A first step that comes late is said.** Where the store answers that a run's first step is kept, more than a minute after the run's start, the server says so in one line of its log, at `warn`, with the run, its space and the seconds between the two. Where that answer is lost, the line is not said, then or after: the log says that the store did not serve a call for the run.
 
 ## 7. An ending that the runner writes
 
