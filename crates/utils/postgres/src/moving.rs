@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What stands where a store would be, a store's version, kept in the table `store_version` of its schema, and the moves that take it forward: each move whole, with the version's step, in one transaction that takes a lock of its own first.
 //!
-//! What no move can change, since every build reads it before it moves anything, and the movers of two builds wait on each other through it: the name of the version's table, `store_version`; its column `version`, a `bigint` read from its one row; how what stands is read; and the key of the movers' lock, `0x6b67_7374` beside `hashtext` of the schema's name. `hashtext` is the server's own function, and all that is asked of it is that it gives the movers of one store on one server the same key.
+//! What no move can change, since every build reads it before it moves anything, and the movers of two builds wait on each other through it: the name of the version's table, `store_version`; its column `version`, a `bigint` read from its one row, without which a table of that name is another's, and no store's; how what stands is read; and the key of the movers' lock, `0x6b67_7374` beside `hashtext` of the schema's name. `hashtext` is the server's own function, and all that is asked of it is that it gives the movers of one store on one server the same key.
 
 use tokio_postgres::Row;
 use tokio_postgres::types::{ToSql, Type};
@@ -28,7 +28,7 @@ pub enum Found {
         /// The version: the count of moves applied to the store.
         version: u32,
     },
-    /// The schema holds tables and no version, and is no store.
+    /// The schema holds tables and no version, and is no store: it has no table `store_version` whose column `version` is a `bigint`, or that table has no row, or one whose version is null or no count of moves.
     NotAStore,
 }
 
@@ -161,7 +161,7 @@ fn made(schema: &Schema, making: Making) -> Vec<String> {
         .collect()
 }
 
-/// Returns what stands in `schema`, read in `transaction` after `before`, which are sent first in the same call: in the first call, whether the schema is there, holds any relation, and holds the table of the version; and where it holds that table, in a second call, the version.
+/// Returns what stands in `schema`, read in `transaction` after `before`, which are sent first in the same call: in the first call, whether the schema is there, holds any relation, and holds the table of the version, which a table of its name is only where its column `version` is a `bigint`; and where it holds that table, in a second call, the version, which a null is not.
 async fn standing(
     transaction: &mut Transaction,
     schema: &Schema,
@@ -174,7 +174,10 @@ async fn standing(
         text: "SELECT n.oid IS NOT NULL, \
                EXISTS (SELECT FROM pg_catalog.pg_class AS c WHERE c.relnamespace = n.oid), \
                EXISTS (SELECT FROM pg_catalog.pg_class AS c \
-                       WHERE c.relnamespace = n.oid AND c.relname = $2 AND c.relkind = 'r') \
+                       JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid \
+                       WHERE c.relnamespace = n.oid AND c.relname = $2 AND c.relkind = 'r' \
+                       AND a.attname = 'version' \
+                       AND a.atttypid = 'pg_catalog.int8'::pg_catalog.regtype) \
                FROM (SELECT $1::text AS name) AS asked \
                LEFT JOIN pg_catalog.pg_namespace AS n ON n.nspname = asked.name",
         parameters: &asked,
@@ -216,9 +219,10 @@ async fn standing(
     let version = rows
         .first()
         .and_then(|rows| rows.first())
-        .map(|row| row.try_get::<_, i64>(0))
+        .map(|row| row.try_get::<_, Option<i64>>(0))
         .transpose()
-        .map_err(unread)?;
+        .map_err(unread)?
+        .flatten();
     Ok(version
         .and_then(|version| u32::try_from(version).ok())
         .map_or(Found::NotAStore, |version| Found::Store { version }))

@@ -54,7 +54,7 @@ const NOT_A_REFUSED_MOVE: [&str; 3] = ["25006", "25P03", "42501"];
 /// What failed, in Postgres's terms.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The database cannot be reached, or the connection to it was lost: no answer, a refused or broken connection, or a session that the database ended. An answer to a connection that is made is so by its code alone: of class `08` but `08004`, `57P01` or `57P02`.
+    /// The database cannot be reached, or the connection to it was lost: no answer, a refused or broken connection, or a session that the database ended. What the database answers as a connection is made is so by its code alone, one of class `08` but `08004`, `57P01` or `57P02`.
     Unreachable {
         /// The database's code, where it gave one, as it ended the session in answer to a call, or as the connection was made. None where the system or the driver said what failed, as of a session that ended between two calls, which the driver finds closed and says no more of.
         sqlstate: Option<String>,
@@ -164,7 +164,7 @@ pub enum Unverified {
     },
 }
 
-/// Returns the fault that `error` is, where the driver failed on a connection that is made, outside a move: as a statement of a transaction is sent, or a value is read from a row. One that is not made, [`Pool::take`](crate::Pool::take) sorts.
+/// Returns the fault that `error` is, where the driver failed outside a move and on a connection that serves: as a statement of a transaction is sent, or a value is read from a row. What fails as a connection is made, [`Pool::take`](crate::Pool::take) answers as its doc says.
 ///
 /// [`Fault::Unverified`] where the handshake was refused; [`Fault::CannotServe`], [`Fault::Locked`] and [`Fault::Refused`] by the database's code, as their cases say, whatever its severity; [`Fault::Unreachable`] where the connection is closed or the system failed it, with no code, or the database ended the session (`FATAL` or `PANIC`, class `08`, `57P01`, `57P02`), with its code; and [`Fault::Failed`] for any other, among them what the driver meets on this side, with no code: a message that it cannot encode, a parameter that its type does not take, a value read from a row as another type.
 #[must_use]
@@ -208,7 +208,7 @@ pub fn fault(error: &Error) -> Fault {
     }
 }
 
-/// Returns the fault that `error` is, where it failed a connection as it was made, before its session served: [`Fault::Refused`] where the database answered with a code, whatever its severity, since nothing but the connection is asked of it there; but what [`fault`] answers where the code says that the database cannot serve for now, that a lock is not to be had, or that the connection or its session is lost ([`says_lost`]), and where there is no code.
+/// Returns the fault that `error` is, where it was met as a connection is made, before its session serves: [`Fault::Refused`] where the database answered with a code, whatever its severity, since nothing but the connection is asked of it there; but what [`fault`] answers where the code says that the database cannot serve for now, that a lock is not to be had, or that the connection or its session is lost ([`says_lost`]), and where there is no code.
 pub(crate) fn unconnected(error: &Error) -> Fault {
     let sorted = fault(error);
     if let Fault::Unreachable {

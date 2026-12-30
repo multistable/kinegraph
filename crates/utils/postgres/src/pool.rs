@@ -116,7 +116,7 @@ impl Pool {
                         Ok(Connection::held(object, self.limit, began.elapsed()))
                     }
                     (Ok(Err(_)), Some(said)) => Err(Fault::PasswordUnread { said }),
-                    // What a connection that is given back meets is never answered here: the pool drops it and makes another.
+                    // It is met as a connection is made, and nowhere else: a free one that is found closed is dropped, and another is made.
                     (Ok(Err(PoolError::Backend(error))), None) => Err(unconnected(&error)),
                     (
                         Ok(Err(

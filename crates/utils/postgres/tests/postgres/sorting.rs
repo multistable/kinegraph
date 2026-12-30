@@ -295,7 +295,7 @@ fn a_database_that_takes_no_connections_is_refused_with_its_code() {
     );
 }
 
-/// An answer with a code to a connection that is made is sorted by its code alone, whatever its severity: it is `Refused`, but where the code says that the database cannot serve for now, that a lock is not to be had, or that the connection or its session is lost.
+/// An answer with a code, as a connection is made, is sorted by its code alone, whatever its severity: it is `Refused`, but where the code says that the database cannot serve for now, that a lock is not to be had, or that the connection or its session is lost.
 ///
 /// Scenario: a connection is taken to the tests' server, naming a database that is not there; then, for each code, and for each of the severities `FATAL` and `ERROR`, one is taken through a relay that puts both in the place of those that the server answered.
 ///
@@ -305,7 +305,7 @@ fn a_database_that_takes_no_connections_is_refused_with_its_code() {
 /// - `08004`, `28000`, `42501`, `42704`, `3F000`, `53100`, `57P05` and `XX000` are `Refused`, with the code;
 /// - each that says words says those of the server, and each code is sorted alike under both severities.
 #[test]
-fn an_answer_to_a_connection_that_is_made_is_sorted_by_its_code_alone() {
+fn an_answer_as_a_connection_is_made_is_sorted_by_its_code_alone() {
     let Some(tests) = database("answered") else {
         return;
     };
