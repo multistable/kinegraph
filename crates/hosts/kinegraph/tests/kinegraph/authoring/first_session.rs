@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `test`'s next action as it is written, a run started by the `start` of its `ready`, and that run waited for and its record read by the next actions of `runs start`, after which `dev` is told to end. Beside the session, `kinds lock` writes the lock file of a project that holds none, and `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
+//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `test`'s next action as it is written, a run started by the `start` of its `ready`, and that run waited for and its record read by the next actions of `runs start`, after which `dev` is told to end. A second case takes the folder that such a session left to Temporal, by the author's two edits and no other (law W8). Beside the session, `kinds lock` writes the lock file of a project that holds none, and `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::dev_process::{DevProcess, NAMESPACE};
 use crate::developed::developed;
-use crate::developing::{Workers, project};
+use crate::developing::{Developing, Workers, project};
+use crate::initialized::{files, passes};
 use crate::libraries::{Wheel, wheel, with_uv};
 use crate::ran::ran;
 use crate::running::{DEVELOPMENT, Running};
+use crate::serving::on_temporal::temporal_settings;
 use crate::shared::folder;
+use crate::telling_the_runner::{attempts, program_ended};
 
 /// One step of the session: the words that it gives, and what its line holds.
 struct Step {
@@ -162,6 +169,126 @@ fn an_author_s_first_session() {
     );
     let dev = tested[0]["command"].as_str().unwrap();
     developed(&session, dev, &variables);
+}
+
+/// The words of `dev` over the session's folder, from the folder above it, with the settings file that names the Temporal runner, which [`temporal_settings`] writes there.
+const ON_TEMPORAL: [&str; 3] = ["refunds", "--config", "temporal.toml"];
+
+/// What the author writes in that settings file for a store of another file, as the refusal's fix says.
+const ANOTHER_STORE: &str = "[store]\ndata = \"refunds/.kinegraph/temporal.db\"\n";
+
+/// What the fix of the refusal says of a store that the other runner has served.
+const FOR_THE_OTHER_RUNNER: &str = "for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file;";
+
+/// The last line of a program in Python that is told the Temporal runner and whose environment holds the library without its part for Temporal.
+const WITHOUT_ITS_PART: &str = "kinegraph.server.NotStarted: KINEGRAPH_RUNNER_KIND is `temporal`, and Temporal's library is not installed: write `kinegraph[temporal]` in place of `kinegraph` in the file that names the project's dependencies, such as `pyproject.toml`, and install them again";
+
+/// Returns what each file under the project's folder `refunds` holds, by its path from there, but those that a run of the project on Temporal may write: uv's lock and its environment, the file of [`ANOTHER_STORE`], and Python's `__pycache__`, which [`files`] leaves out.
+fn held(refunds: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    (files(refunds).into_iter())
+        .filter(|path| {
+            let text = path.to_string_lossy();
+            text != "uv.lock" && !path.starts_with(".venv") && text != ".kinegraph/temporal.db"
+        })
+        .map(|path| {
+            let bytes = std::fs::read(refunds.join(&path)).unwrap();
+            (path, bytes)
+        })
+        .collect()
+}
+
+/// Holds that `dev`, run from `session` by [`ON_TEMPORAL`] with `variables` alone, is refused for the store that the local runner has served, with the fix that says what its author does.
+fn refused_for_its_store(session: &Path, variables: &[(&str, &str)]) {
+    let words = [&ON_TEMPORAL[..], &DEVELOPMENT].concat();
+    let (lines, errors, exit) = Developing::start_with(session, &words, variables).ended();
+
+    assert_eq!((lines.len(), errors, exit), (1, Vec::new(), Some(4)));
+    let line: Value = serde_json::from_str(&lines[0]).unwrap();
+    let error = &line["error"];
+    assert_eq!(
+        (
+            &line["command"],
+            &error["reason"],
+            &error["code"],
+            &error["details"]
+        ),
+        (
+            &json!("kinegraph dev"),
+            &json!("store_refused"),
+            &json!("refused"),
+            &json!({"why": "other_runner"})
+        ),
+        "{line}"
+    );
+    let fix = line["fix"].as_str().unwrap();
+    assert!(fix.contains(FOR_THE_OTHER_RUNNER), "{fix}");
+}
+
+/// The folder of a first session runs on Temporal once its author has given the store another file and named the library's part for Temporal, as the refusal of `dev` and the last line of the project's program say it, and has changed nothing else of the project (law W8).
+///
+/// Scenario: the library's wheel is built with the release's commands; `init refunds` is run in a folder of the case's own, then what a case of law W1 runs over the project, and `dev` and a run of it as the first session runs them, with uv told the wheel's folder and a cache of the case's own, so that uv's environment and `dev`'s store under the local runner stand in the project's folder. Then, over Temporal's development server, `dev` is started with a settings file that names the Temporal runner, its address and its Temporal namespace, and no variable of the runner's; again, once that file gives `store.data` another file under the project's folder; and, once `pyproject.toml` requires `kinegraph[temporal]` in place of `kinegraph` and what a case of law W1 runs has been run again, once more, with a run of the project as before. uv installs what the edit adds as the first of those programs starts, before any `dev` waits for it. Last, `dev` is started with no setting, and asked for the run of the first session. The case needs what the case of law W1 for Python needs, and Temporal's library from where uv takes the library's own dependencies.
+///
+/// Expected behavior:
+/// - the first `dev` on Temporal is refused, before it writes an event, as `store_refused` with `other_runner`, `refused`, and exits 4; the fix says to give `store.data` another file, or to set `runner.kind` back;
+/// - under the second, the program ends with status 1, and its last line, on `err`, names the word to write and the file to write it in;
+/// - before the edit of `pyproject.toml` and after it, the program gives the lock file that `init` wrote, `check` refuses nothing, `test` passes and `kinds lock --check` passes;
+/// - under the third, the run that `dev`'s `start` starts completes, greeting Ada, with one attempt at `greet`, ended with no failure; `dev`, told to end, ends well, and no program that it started runs;
+/// - of the files that the first session left in the project's folder, and of any beside them, `pyproject.toml` alone has changed, and holds that edit: all but uv's lock and environment, the store's new file, and Python's `__pycache__`;
+/// - `dev` with no setting starts on the store that the first session left, and reads that session's run from it.
+#[test]
+fn the_folder_of_a_first_session_runs_on_temporal_with_its_library_s_part_named() {
+    let Wheel { folder: wheels, .. } = wheel();
+    let session = folder("tfoafsrotwilpn");
+    let mut variables = with_uv();
+    variables.push(("UV_FIND_LINKS".into(), wheels.into()));
+    variables.push(("UV_CACHE_DIR".into(), session.join("uv-cache").into()));
+    let told: Vec<(&str, &str)> = (variables.iter())
+        .map(|(name, value)| (name.to_str().unwrap(), value.to_str().unwrap()))
+        .collect();
+    let (initialized, _exit) = ran(&["init", "refunds"], &session, &variables);
+    let (refunds, dev) = passes(&session, "refunds", &variables, &initialized);
+    let first = developed(&session, &dev, &variables);
+    let mut wanted = held(&refunds);
+
+    let temporal = DevProcess::listening();
+    temporal_settings(&session, "", &temporal.address(), NAMESPACE);
+    refused_for_its_store(&session, &told);
+
+    temporal_settings(&session, ANOTHER_STORE, &temporal.address(), NAMESPACE);
+    let words = [&ON_TEMPORAL[..], &DEVELOPMENT].concat();
+    let (said, ended) = program_ended(&session, &words, &told);
+    assert_eq!(
+        [said, ended],
+        [
+            json!({"event": "said", "untrusted": true, "worker": 1, "stream": "err", "text": WITHOUT_ITS_PART}),
+            json!({"event": "worker", "untrusted": true, "worker": 1, "status": 1}),
+        ]
+    );
+
+    let build = refunds.join("pyproject.toml");
+    let text = std::fs::read_to_string(&build).unwrap();
+    let (before, after) = text.split_once("\"kinegraph==").unwrap();
+    let edited = format!("{before}\"kinegraph[temporal]=={after}");
+    std::fs::write(&build, &edited).unwrap();
+    wanted.insert("pyproject.toml".into(), edited.into_bytes());
+    passes(&session, "refunds", &variables, &initialized);
+    let written = format!("kinegraph dev {}", ON_TEMPORAL.join(" "));
+    let read = developed(&session, &written, &variables);
+
+    let attempts = attempts(&read["result"], "greet");
+    assert_eq!(attempts, [(&json!(1), true, &Value::Null)], "{read}");
+    let left = held(&refunds);
+    let changed: BTreeSet<&PathBuf> = (wanted.keys().chain(left.keys()))
+        .filter(|path| wanted.get(*path) != left.get(*path))
+        .collect();
+    assert_eq!(changed, BTreeSet::new());
+
+    let (_developing, ready) = Developing::ready_with(&refunds, &told);
+    let run = first["result"]["run"]["run"].as_str().unwrap();
+    let url = ready["url"].as_str().unwrap();
+    let asked = ["runs", "read", run, "--server", url, "--space", "dev"];
+    let (kept, exit) = ran(&asked, &session, &[]);
+    assert_eq!((&kept["result"], exit), (&first["result"], Some(0)));
 }
 
 /// `kinds lock`, through the program, writes the lock file of a project that holds none, and the lock file that it wrote then passes its check.
