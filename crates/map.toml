@@ -31,8 +31,8 @@ strangers = [["intake", "rehearsals"]]
 
 # A row that imports these rows alone. A pack is built as anyone's pack is. A
 # crate of `sdk` imports its own row, the published language and the plumbing:
-# no context and no mechanism. Its own row, since the part that names Temporal's
-# library is a crate of its own, which the library takes only where its author
+# no context and no mechanism. Its own row, so that the library may take the
+# part that names Temporal's library, a crate of its own, only where an author
 # asks for it. A crate of `cli` imports its own row, `formats` and `utils`: a
 # leaf that asks a server reaches it through the row's client, so it can do
 # nothing that another client could not. Python and TypeScript take no such
