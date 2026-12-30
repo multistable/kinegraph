@@ -298,7 +298,7 @@ fn a_rollback_that_is_not_answered_is_given_up_with_its_call() {
             }
         })
         .await;
-        let (_, after) = served(&pool).await;
+        let (_, after) = process(taken(&pool).await).await;
         (refused, after == before)
     });
     drop(kept);
