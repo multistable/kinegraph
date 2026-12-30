@@ -198,11 +198,6 @@ test = "under_first_match_the_first_case_that_holds_makes_its_port_active"
 
 [[closed]]
 kind = "operator"
-ids = ["8331a37bbd"]
-test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
-
-[[closed]]
-kind = "operator"
 ids = ["7f308a430e"]
 test = "a_subject_that_reads_no_value_is_missing"
 
@@ -210,6 +205,11 @@ test = "a_subject_that_reads_no_value_is_missing"
 kind = "operator"
 ids = ["3ab2581140"]
 test = "the_tests_of_a_text_hold_of_a_text_alone"
+
+[[closed]]
+kind = "operator"
+ids = ["8331a37bbd"]
+test = "where_no_case_holds_the_default_port_is_active_or_none_is"
 
 [[closed]]
 kind = "option"
