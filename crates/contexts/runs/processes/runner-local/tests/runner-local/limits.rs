@@ -44,10 +44,15 @@ pub(crate) fn after(at: Instant, seconds: u64) -> Instant {
     at.later_by(Duration::from_secs(seconds))
 }
 
-/// Returns each failure that the engine made of an attempt of `run` on `server`, as the tables hold the run's occurrences: its error type and the instant at which it was recorded, in the order recorded.
+/// Returns what [`made_read`] does, of a server whose store answers at once.
 pub(crate) fn made(server: &Server, run: &RunId) -> Vec<(String, Instant)> {
-    let occurrences = at_once(server.store.tables().occurrences(&shop(), run));
-    (occurrences.unwrap().unwrap().recorded.into_iter())
+    at_once(made_read(server, run)).unwrap()
+}
+
+/// Returns each failure that the engine made of an attempt of `run` on `server`, as the tables hold the run's occurrences: its error type and the instant at which it was recorded, in the order recorded.
+pub(crate) async fn made_read(server: &Server, run: &RunId) -> Vec<(String, Instant)> {
+    let occurrences = server.store.tables().occurrences(&shop(), run).await;
+    (occurrences.unwrap().recorded.into_iter())
         .filter_map(|recorded| {
             let Occurrence::AttemptSettled {
                 key: _,

@@ -14,7 +14,7 @@ use runs::RunId;
 use runs::record::Status;
 
 use crate::driver::{handed, settle_each, take_of};
-use crate::kept::Store;
+use crate::kept::{Over, Store};
 use crate::plants::Method;
 use crate::{Server, case, on_one_thread, shop};
 
@@ -31,14 +31,19 @@ fn number(number: u64) -> NonZeroU64 {
 /// - the steps that the tables keep take, in their order, one run's `started`, the other's, the one run's second occurrence, the other's, the one run's third and the other's: a run's next step waits behind the other run's.
 #[test]
 fn two_runs_whose_occurrences_come_at_once_go_on_in_turn() {
-    let server = Server::new();
+    two_runs_go_on_in_turn(&Over::Sqlite);
+}
+
+/// Holds the runner to going on with two runs in turn, on a server whose store `over` gives.
+pub(crate) fn two_runs_go_on_in_turn(over: &Over<'_>) {
+    let server = Server::over(over.store());
     let steps = || -> Vec<(RunId, NonZeroU64)> {
         (server.store.written().into_iter())
             .filter(|written| written.method == Method::Step)
             .map(|written| (written.run, written.taken.unwrap()))
             .collect()
     };
-    let (one, other) = on_one_thread(async {
+    let (one, other) = over.run(async {
         let (runner, _task) = server.going();
         let two_waits = case("two_waits");
         let first = server.start(&runner, &two_waits).await;
