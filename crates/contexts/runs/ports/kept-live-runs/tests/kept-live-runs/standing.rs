@@ -12,10 +12,11 @@ fn number(number: u64) -> NonZeroU64 {
 
 /// A run's progress takes the occurrence after the last that was taken, where it is recorded, and no other; and the next one recorded is numbered after the last that was given a number.
 ///
-/// Scenario: a run as its start left it, and one that a store writes as having taken 2 and been given 3 and as having taken 3 and been given 3, are each asked for what was taken and given, for the next number, and for which of the occurrences 1 to 5 a step may take.
+/// Scenario: a run as its start left it, and one that a store writes as having taken 1, then 2, then 3, and been given 3, are each asked for what was taken and given, for the next number, and for which of the occurrences 1 to 5 a step may take.
 ///
 /// Expected behavior:
 /// - as its start left it, none is taken, 1 is given, the next is 2, and a step may take 1 alone;
+/// - of 1 taken and 3 given, the next is 4, and a step may take 2 alone;
 /// - of 2 taken and 3 given, the next is 4, and a step may take 3 alone;
 /// - of 3 taken and 3 given, the next is 4, and a step may take none.
 #[test]
@@ -33,11 +34,13 @@ fn a_step_takes_the_occurrence_after_the_last_taken_where_it_is_recorded() {
     assert_eq!(
         [
             said(Progress::AT_START),
+            said(Progress::written(1, 3).unwrap()),
             said(Progress::written(2, 3).unwrap()),
             said(Progress::written(3, 3).unwrap()),
         ],
         [
             (None, 1, 2, vec![1]),
+            (Some(1), 3, 4, vec![2]),
             (Some(2), 3, 4, vec![3]),
             (Some(3), 3, 4, vec![])
         ]

@@ -179,7 +179,15 @@ impl KeptLiveRuns for Keeping {
             set.sort_by(|one, other| (one.at, &one.key.0).cmp(&(other.at, &other.key.0)));
         }
         let next = (set.iter()).map(|timer| timer.at).find(|at| *at > until);
-        let came = set.into_iter().filter(|timer| timer.at <= until).collect();
+        let came = (set.into_iter())
+            .filter(|timer| {
+                if self.has(Fault::TimersBeforeOnly) {
+                    timer.at < until
+                } else {
+                    timer.at <= until
+                }
+            })
+            .collect();
         ready(Ok(Timers { came, next }))
     }
 

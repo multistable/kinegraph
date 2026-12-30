@@ -41,7 +41,7 @@ pub enum Clause {
     Step,
     /// A run's occurrences are numbered in the order in which they were recorded, whatever their kinds, from 2 after the start's `started`, and each run apart.
     Numbers,
-    /// A timer fires once, and the next timer's instant is given.
+    /// A timer fires once; the next timer's instant is given, and at that instant the timer is read among those whose instant came.
     FiredOnce,
     /// A step that does not take the next occurrence, or takes one that is not recorded, is refused, and keeps nothing.
     NotNext,
@@ -378,6 +378,6 @@ async fn fired_once<A: KeptRuns + KeptLiveRuns>(
         },
         clause,
     )?;
-    let left = timers_of(adapter, &[&walk], kit.at(4, 120), clause).await?;
+    let left = timers_of(adapter, &[&walk], late.at, clause).await?;
     same(&left.came, &vec![late], clause)
 }
