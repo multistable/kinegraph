@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use deadpool_postgres::{Manager, ManagerConfig, PoolError, RecyclingMethod};
 use rustls::{ClientConfig, RootCertStore};
+use rustls_native_certs::ErrorKind;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, timeout};
 use tokio_postgres::config::SslMode;
@@ -19,7 +20,7 @@ use tokio_postgres::{Client, Config, Error, NoTls};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 use crate::database::{Database, Encryption, Roots, Schema};
-use crate::fault::{Fault, fault};
+use crate::fault::{Fault, unconnected};
 use crate::transaction::Connection;
 
 /// What a session is asked as its connection is made, in the startup parameter `options`: that a transaction of it read only where nothing says that it writes, as the head of the crate says.
@@ -49,7 +50,7 @@ impl Pool {
     ///
     /// # Errors
     ///
-    /// [`Fault::RootsUnread`] where the file of certificates cannot be read or holds none, and [`Fault::Failed`] where rustls refuses ring's protocols, which it never does.
+    /// [`Fault::RootsUnread`] where the file of certificates cannot be read, is not in PEM or holds no certificate, and [`Fault::Failed`] where rustls refuses ring's protocols, which it never does.
     pub fn new(database: &Database) -> Result<Self, Fault> {
         let mut config = Config::new();
         config
@@ -103,7 +104,7 @@ impl Pool {
     ///
     /// # Errors
     ///
-    /// [`Fault::Waited`] where no connection was had within the limit; [`Fault::PasswordUnread`] where one was to be made and the file of the password could not be read; otherwise what making it met, as [`fault`] sorts it ([`Fault::Unreachable`], [`Fault::Unverified`], [`Fault::CannotServe`], [`Fault::Refused`] and the rest).
+    /// [`Fault::Waited`] where no connection was had within the limit; [`Fault::PasswordUnread`] where one was to be made and the file of the password could not be read; otherwise what making it met. Where the database answered with a code, that is [`Fault::Refused`], but [`Fault::CannotServe`], [`Fault::Locked`] or [`Fault::Unreachable`] where the code says that it cannot serve for now, that a lock is not to be had, or that the connection or its session is lost; and where it gave none, [`Fault::Unverified`], [`Fault::Unreachable`] or [`Fault::Failed`], as [`fault()`](crate::fault()) sorts it.
     pub async fn take(&self) -> Result<Connection, Fault> {
         let began = Instant::now();
         UNREAD
@@ -116,7 +117,8 @@ impl Pool {
                         Ok(Connection::held(object, self.limit, began.elapsed()))
                     }
                     (Ok(Err(_)), Some(said)) => Err(Fault::PasswordUnread { said }),
-                    (Ok(Err(PoolError::Backend(error))), None) => Err(fault(&error)),
+                    // It is met as a connection is made, and nowhere else: a free one that is found closed is dropped, and another is made.
+                    (Ok(Err(PoolError::Backend(error))), None) => Err(unconnected(&error)),
                     (
                         Ok(Err(
                             error @ (PoolError::Closed
@@ -205,7 +207,12 @@ fn client(roots: &Roots) -> Result<ClientConfig, Fault> {
             let loaded = rustls_native_certs::load_certs_from_paths(Some(path), None);
             if let Some(error) = loaded.errors.first() {
                 return Err(Fault::RootsUnread {
-                    said: error.to_string(),
+                    // The package's own words of a file that is not in PEM hold the bytes that it met, which may be the whole file.
+                    said: if matches!(error.kind, ErrorKind::Pem(_)) {
+                        format!("{} is not a file of certificates in PEM", path.display())
+                    } else {
+                        error.to_string()
+                    },
                 });
             }
             loaded.certs

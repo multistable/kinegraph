@@ -183,7 +183,7 @@ fn a_move_whose_text_cannot_be_sent_is_made_not_at_all() {
 /// Scenario: a schema is moved by a first move that makes a table `gate`; for each place in a second move of three statements, before each and after the last, a statement that locks `gate` is put there; another connection locks `gate` and holds it, and the two moves are given, while that connection waits for the mover to wait on its lock and ends the mover's process; then the second move with no lock is given.
 ///
 /// Expected behavior:
-/// - each stopped mover is `Unreachable`;
+/// - each stopped mover is `Unreachable`, with `57P01`, the code that the database gives as it ends a session;
 /// - after each, the store is at 1, and the schema holds `gate` and the table of the version alone;
 /// - the second move with no lock then finds 1 and leaves 2.
 #[test]
@@ -231,7 +231,10 @@ fn a_mover_stopped_at_each_of_its_statements_leaves_a_version_from_which_the_nex
 
     for (moved, stands, held) in stopped {
         assert!(
-            matches!(moved, Err(Fault::Unreachable { said: _ })),
+            matches!(
+                &moved,
+                Err(Fault::Unreachable { sqlstate: Some(sqlstate), said: _ }) if sqlstate == "57P01"
+            ),
             "{moved:?}"
         );
         assert_eq!(stands, Ok(Found::Store { version: 1 }));

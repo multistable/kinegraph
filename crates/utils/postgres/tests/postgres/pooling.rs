@@ -91,7 +91,13 @@ fn a_connection_that_the_database_ended_is_not_handed_out_again_and_nothing_is_s
 
     assert!(ended);
     assert!(
-        matches!(written, Err(Fault::Unreachable { said: _ })),
+        matches!(
+            written,
+            Err(Fault::Unreachable {
+                sqlstate: _,
+                said: _
+            })
+        ),
         "{written:?}"
     );
     assert!(renewed);
@@ -131,7 +137,7 @@ fn a_connection_that_the_database_ended_while_it_was_free_is_not_handed_out() {
 /// Scenario: a pool of one connection takes it, reads its process, and commits a statement that raises an error with the code `57P01`, which the database gives as it ends a session; the connection is dropped, another is taken, and its process read.
 ///
 /// Expected behavior:
-/// - the call is `Unreachable`, with what the statement raised;
+/// - the call is `Unreachable`, with the code and the words that the statement raised;
 /// - the connection taken next is served by another process.
 #[test]
 fn a_connection_on_which_a_call_failed_as_lost_is_not_handed_out_again() {
@@ -158,6 +164,7 @@ fn a_connection_on_which_a_call_failed_as_lost_is_not_handed_out_again() {
     assert_eq!(
         failed,
         Err(Fault::Unreachable {
+            sqlstate: Some("57P01".to_owned()),
             said: "ended".to_owned()
         })
     );

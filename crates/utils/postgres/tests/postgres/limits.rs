@@ -201,7 +201,13 @@ fn a_transaction_whose_next_call_does_not_come_is_ended_by_the_database() {
     });
 
     assert!(
-        matches!(late, Err(Fault::Unreachable { said: _ })),
+        matches!(
+            late,
+            Err(Fault::Unreachable {
+                sqlstate: _,
+                said: _
+            })
+        ),
         "{late:?}"
     );
     assert_eq!(rows, 0);
