@@ -30,8 +30,10 @@ Laws:
   (worker §4, temporal §5);
 - the heartbeat of an attempt is sent at the pace at which a worker over HTTP beats;
 - a stopped worker that has not reached Temporal ends at once, and `run()` returns;
-- a stopped worker that has reached it takes nothing more, cancels the work of its attempts, waits
-  for each to end, and gives nothing back for any, as a worker that dies gives nothing back;
+- a stopped worker that has reached it cancels the work of its attempts, waits for Temporal's
+  workers to end for five seconds at most, and gives nothing back for any attempt, as a worker
+  that dies gives nothing back; the work of a job that Temporal hands out as the stop comes is
+  begun, and cancelled at once;
 - a cancel of Temporal's own, asked for or of an attempt that Temporal has already ended, ends
   the work and settles nothing, and is answered as Temporal's library answers it, which changes
   nothing of the attempt (temporal §5);
@@ -55,6 +57,7 @@ except ModuleNotFoundError as missing:
     raise
 
 import asyncio
+import logging
 import os
 import signal
 from collections.abc import Sequence
@@ -66,6 +69,18 @@ from kinegraph.sdk.temporal.connect import reached
 from kinegraph.sdk.temporal.told import Named, Told
 
 __all__ = ["Worker"]
+
+# What the worker says where Temporal's library does not end a stopped worker of its own.
+_LOG = logging.getLogger(__name__)
+
+_ENDS_WITHIN = 5.0
+"""How long a stopped worker waits for Temporal's workers to end, in seconds: one limit for all.
+
+A Temporal that answers ends a stopped worker's polls well within this. One that is away may never,
+since its library then asks again with no limit. A program that `kinegraph dev` stops is given ten
+seconds, and the worker ends by itself in less. Its twin in Rust is `ENDS_WITHIN` of
+`crates/sdk/sdk-temporal/src/library.rs`.
+"""
 
 
 class Worker:
@@ -97,6 +112,14 @@ class Worker:
 
         Where Temporal cannot be reached, it says so in its log and tries again, until it is
         reached or a signal stops the worker, and then it returns.
+
+        Stopped once Temporal is reached, it cancels the work in hand, and waits for Temporal's
+        workers to end for five seconds at most. Where one has not ended by then, as where
+        Temporal is away, it says so in its log, cancels once more the work that goes on, and
+        returns once that has ended. After it has returned, the polls that Temporal's library left
+        open go on, until Temporal answers them or the program ends: each may then take one job
+        more, which is given no work, and whose attempt ends as one that nobody settles ends
+        (worker §4). So let the program end with the serving.
 
         Raises:
             SystemExit: Where two handlers are of one kind and version, before anything else,
@@ -132,8 +155,10 @@ async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None
     """Reaches Temporal, and serves each queue until a signal stops it or a worker of one ends.
 
     A signal that comes before Temporal is reached ends it with no worker of Temporal's made. One
-    that comes after shuts each of Temporal's workers down, which cancels the work of its attempts
-    at once, and waits for each to end.
+    that comes after, or the end of one queue's worker, shuts each of Temporal's workers down,
+    which cancels the work of its attempts at once, and waits for all to end, for five seconds at
+    most. The error of one that has ended by then is raised as it came. What has not ended is
+    cancelled as the event loop is closed.
     """
     activities = carrying(carried, secrets())
     workers: list[temporalio.worker.Worker] = []
@@ -156,7 +181,27 @@ async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None
         for stop in (signal.SIGINT, signal.SIGTERM):
             loop.remove_signal_handler(stop)
         stopping.cancel()
-        await asyncio.gather(*(worker.shutdown() for worker in workers))
-    for ended in await asyncio.gather(*running, return_exceptions=True):
-        if isinstance(ended, BaseException):
-            raise ended
+        await _shut_down(workers, running)
+    for worker in running:
+        if worker.done():
+            worker.result()
+
+
+async def _shut_down(
+    workers: Sequence[temporalio.worker.Worker], running: Sequence[asyncio.Task[None]]
+) -> None:
+    """Shuts each of Temporal's workers down, and waits for all to end, or for five seconds.
+
+    `running` holds each worker's own `run`. Where one has not ended in that time, it is said and
+    left as it is. With no worker there is nothing to wait for.
+    """
+    if not workers:
+        return
+    shutting = [asyncio.create_task(worker.shutdown()) for worker in workers]
+    _, left = await asyncio.wait({*shutting, *running}, timeout=_ENDS_WITHIN)
+    if left:
+        _LOG.warning(
+            "Temporal's worker did not end within %d s of the worker's stop: it is waited for no "
+            "longer",
+            _ENDS_WITHIN,
+        )
