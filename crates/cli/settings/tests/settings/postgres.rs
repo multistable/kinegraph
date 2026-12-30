@@ -158,7 +158,7 @@ fn each_setting_of_a_postgres_store_is_read_from_its_last_layer() {
 
 /// `store.url` is an address of the page's form and no other, and its refusal repeats nothing of it, so that no password that it was given is said (settings §2).
 ///
-/// Scenario: `store.url` is given, by its variable, each of five addresses of that form: a host's name, an IPv4 address, an IPv6 address in brackets, names of a user and of a database with characters that part no URL, and the query `sslmode=disable`; then each of the addresses below that are not: another scheme, a password, an empty one, no user, no host, no port, a port of 0, of 65536 and with a leading zero, no database, an empty one, a `%` in the user and in the database, a second path, a fragment, white space, another `sslmode`, a second query, an empty query, and a host that is no name.
+/// Scenario: `store.url` is given, by its variable, each of five addresses of that form: a host's name, an IPv4 address, an IPv6 address in brackets, names of a user and of a database with characters that part no URL, and the query `sslmode=disable`; then each of the addresses below that are not: another scheme, a password, an empty one, no user, no host, no port, a port of 0, of 65536 and with a leading zero, no database, an empty one, a `%` in the user, in the host's name, in an IPv6 address and in the database, a second path, a fragment, white space, another `sslmode`, a second query, an empty query, and a host that is no name.
 ///
 /// Expected behavior:
 /// - each of the first is the database that it names: its user, its host with no brackets, its port and its name;
@@ -194,6 +194,8 @@ fn a_postgres_store_s_address_is_of_the_page_s_form() {
         "postgresql://k@db:5432",
         "postgresql://k@db:5432/",
         "postgresql://k%40x@db:5432/f",
+        "postgresql://k@d%62:5432/f",
+        "postgresql://k@[fe80::1%en0]:5432/f",
         "postgresql://k@db:5432/f%20s",
         "postgresql://k@db:5432/f/g",
         "postgresql://k@db:5432/f#g",
