@@ -128,7 +128,7 @@ enum GivenUp {
     Kept,
     /// As it commits, and it is refused.
     Refused,
-    /// At the statement that sets its timer; those after it are made, and it is kept.
+    /// At the statement that sets its timer. The database makes that one and those after it, and keeps the step, or it ends the step where it finds its caller gone as it answers.
     Midway,
 }
 
@@ -219,22 +219,25 @@ fn a_live_write_given_up_at_the_limit_and_refused_is_seen_by_no_call_that_is_ser
     });
 }
 
-/// After a live write that was given up at the pool's limit amid its statements, which the database goes on with, no call is served until it is kept, and every one after sees it.
+/// After a live write that was given up at the pool's limit amid its statements, no call is served until it is over, and every one after sees it, or none does.
 ///
-/// Scenario: a step is given up as [`given_up`] has it, while the statement that sets its timer waits; let go, that statement and those after it are made, the commit among them.
+/// Scenario: a step is given up as [`given_up`] has it, while the statement that sets its timer waits; let go, the database makes that statement and those after it, the commit among them, or it ends the step where it finds its caller gone as it answers.
 ///
 /// Expected behavior:
 /// - the step and each call while it is in flight are unavailable, and nothing of a start asked for then is kept, as [`given_up`] holds;
-/// - the record and the live run are as the step leaves them.
+/// - the record and the live run are both as the step leaves them, or both as the start left them.
 #[test]
-fn a_live_write_given_up_amid_its_statements_and_kept_is_seen_by_every_call_that_is_served() {
+fn a_live_write_given_up_amid_its_statements_is_seen_by_every_call_that_is_served_or_by_none() {
     let Some(place) = database("live_midway") else {
         return;
     };
     run(async {
-        let (number, live, [_, stepped]) = given_up(&place, GivenUp::Midway).await;
+        let (number, live, [started, stepped]) = given_up(&place, GivenUp::Midway).await;
 
-        assert_eq!((number, live), (numbered(2), vec![stepped]));
+        let stays = (number, live);
+        let kept = (numbered(2), vec![stepped]);
+        let ended = (numbered(1), vec![started]);
+        assert!(stays == kept || stays == ended, "{stays:?}");
     });
 }
 
