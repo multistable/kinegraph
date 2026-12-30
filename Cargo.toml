@@ -150,6 +150,7 @@ runs-clock = { package = "kinegraph-runs-clock", path = "crates/contexts/runs/in
 # runs' tables in SQLite, in which the server and the local runner's tests keep runs.
 runs-sqlite = { package = "kinegraph-runs-sqlite", path = "crates/contexts/runs/infrastructure/runs-sqlite" }
 sdk = { package = "kinegraph-sdk", path = "crates/sdk/sdk" }
+sdk-temporal = { package = "kinegraph-sdk-temporal", path = "crates/sdk/sdk-temporal" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
 starting = { package = "kinegraph-starting", path = "crates/contexts/runs/application/starting" }

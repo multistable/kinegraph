@@ -291,7 +291,7 @@ fn a_queues_key_that_is_no_namespace_or_a_queue_name_with_a_brace_is_refused() {
 
     let key = |written: &str| {
         let change = format!(
-            "Write each key of `runner.temporal.queues` as a namespace of kinds, a lower-case letter and then lower-case letters, digits and `_`: `{written}` is none."
+            "Write each key of `runner.temporal.queues` as a namespace of kinds: a lower-case letter, then lower-case letters, digits and `_`. `{written}` is none."
         );
         ("runner.temporal.queues".to_owned(), Layer::File, change)
     };

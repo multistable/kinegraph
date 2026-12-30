@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The worker that carries a program's kinds, one for each kind and version, the lock file of their manifests, which the program gives where it is asked for its manifests (manifest §5), and the jobs that it takes, does and settles (worker §1 to §5).
 //!
-//! A program carries its kinds in one [`Worker`], and awaits [`Worker::run`] on a runtime that its `main` owns. Started with `--manifests` as its last argument, the program writes the lock file of its kinds' manifests, before it reads anything that a worker is told. Otherwise it is a worker until `SIGINT` or `SIGTERM`: it is told its server, its space and its credential where it starts, asks the server for jobs of its kinds, and for each job it is handed does one attempt, beats for it while the work runs, and settles it. [`Worker::serve`] is that worker, until a stop that its caller gives.
+//! A program carries its kinds in one [`Worker`], and awaits [`Worker::run`] on a runtime that its `main` owns. Started with `--manifests` as its last argument, the program writes the lock file of its kinds' manifests, before it reads anything that a worker is told. Otherwise it is a worker until `SIGINT` or `SIGTERM`, for the runner that `KINEGRAPH_RUNNER_KIND` names, or the local one where it is not set (worker §5). For the local runner it is told its server, its space and its credential where it starts, asks the server for jobs of its kinds, and for each job it is handed does one attempt, beats for it while the work runs, and settles it. For the Temporal runner it takes its jobs from Temporal's queues, by the library's part for Temporal, which a build with the feature `temporal` has (`src/worker/on_temporal.rs`). [`Worker::serve`] is that worker, until a stop that its caller gives.
 //!
-//! Laws:
+//! Laws, of whichever runner it serves:
+//! - that it carries a kind, that no two are of one kind and version, and how many attempts it holds at once are judged first, then the word of its runner, and then what it is told for that runner; of what it is told for the other, by a variable or by its code, it reads nothing (worker §5);
+//! - what it returns is a future that need not be `Send`, in a build with the part for Temporal and in one without, since Temporal's library gives none that is: a program awaits it on the task of its `main`, and `tokio::spawn` does not take it.
+//!
+//! Laws, of a worker that serves the local runner; those of one that serves the Temporal runner are in the head of `kinegraph-sdk-temporal`:
 //! - a job is asked for only where a slot is free, and a slot counts until its attempt is over: its settlement answered, or its work dropped where it settles nothing;
 //! - the work of an attempt whose beat is answered `stop`, `unknown` or a verdict that this build does not know, or whose deadline passes, is dropped, and the attempt settles nothing (worker §3, §4); a settlement answered with a verdict that this build does not know does nothing more for the attempt, as `accepted` does (worker §3);
 //! - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked again, after the refusal's wait or else a wait that doubles from 1 second to 30;
@@ -19,7 +23,9 @@
 //! The worker and the Python package's are twins, whose tests bear the same names, and they differ in these ways, each for its reason:
 //! - the twin `a_worker_finds_its_secrets_under_the_folder_that_its_variable_names` does not move the folder that the program runs in between attempts, which a test in the tests' own process cannot do, where Python's moves it at each call; `the_folder_of_secrets_is_named_from_the_folder_that_the_program_runs_in` holds the join against the folder that the program started in;
 //! - Python's `test_the_manifests_are_written_as_one_lock_file_sorted_as_text` and `test_two_kinds_of_one_kind_and_version_write_no_lock_file` run the program and read what it writes, where their twins, `a_lock_file_lists_its_kinds_by_kind_and_then_by_version` and `a_worker_of_no_lock_file_gives_none_and_says_why` of `tests/sdk/lock_files.rs`, ask [`Worker::lock_file`], which Python has not, and the second refuses a kind of no manifest too, which Python's `effect` refuses as it makes the kind;
-//! - Python's worker serves the runner that `KINEGRAPH_RUNNER_KIND` names, where this one serves the local runner alone and does not read the variable, since the library has no worker for the Temporal runner, so the tests of `python/kinegraph/tests/sdk/worker/test_worker_runner.py` have no twin;
+//! - Python's worker finds Temporal's library as it runs, where a Rust program is built with it or without it, so that here a worker is without its part for Temporal where its build is; the heads of `src/worker/tests/runner.rs` and `src/worker/tests/on_temporal.rs` name the tests that differ for it;
+//! - Python's worker for the Temporal runner whose code names an address, a queue or another of Temporal's rows is a class of its own, `kinegraph.sdk.temporal.Worker`, where [`Worker`] here names them, by its method `temporal`;
+//! - where Temporal's library makes no worker, or ends one with an error, `run()` gives [`NotRun::Ended`], where Python raises the library's own error;
 //! - a worker of no kind is refused with the details `{"argument": "carry", "expected": "one kind at least"}`, where Python's name its argument, `handlers`, since each names the argument that its own code takes;
 //! - `take`'s bounds are its types' here, `runs::MaxJobs` and `runs::WaitSeconds`, which `a_count_of_jobs_is_read_from_1_to_100_and_no_other` and `a_wait_is_read_from_0_to_60_seconds_and_no_more` of the runs crate's tests hold to `Take`'s schema, where Python reads both from its model through `kinegraph.formats.model.bounds`, as `kinegraph.sdk.serving` is imported, so Python's `test_a_field_with_no_whole_least_and_most_is_refused_where_its_bounds_are_read` of `python/kinegraph/tests/formats/test_model.py` has no twin;
 //! - what `a_worker_beats_within_its_page_and_waits_as_its_module_says` reads differs from what its Python twin reads, as the head of `server.rs` says with the waits that it is about;
@@ -33,6 +39,9 @@
 //! - tokio's handlers of the two signals stay for as long as the process does, so a signal after `run()` returns no longer ends the program by itself, where Python gives the signals back.
 
 mod attempting;
+#[cfg(feature = "temporal")]
+mod on_temporal;
+mod runner;
 mod serving;
 #[cfg(test)]
 mod tests;
@@ -47,13 +56,16 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use graphs::{KindAndVersion, LockFile, Manifest, One};
-use runs::MaxJobs;
+use reach::resolved;
+use runs::{MaxJobs, ServerRunner};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::secret::NotInForm;
 use crate::{Effect, NotAnEffect, NotStarted, Refused, Server, Unstarted, Withheld};
+#[cfg(feature = "temporal")]
+pub use on_temporal::Temporal;
 use serving::Pace;
 
 /// The work of one attempt, as a carried kind does it: the body that settles it, withheld, or the job refused as not in form.
@@ -61,6 +73,9 @@ type Attempted<'a> = Pin<Box<dyn Future<Output = Result<Withheld, NotInForm>> + 
 
 /// Each kind's manifest beside the kind.
 type Manifested = Vec<(graphs::Effect, Arc<dyn Carried>)>;
+
+/// Each kind by its kind and version, as a job names it.
+type Kinds = Vec<(KindAndVersion, Arc<dyn Carried>)>;
 
 /// A kind as a worker carries it, whatever its handler takes and gives.
 trait Carried: Send + Sync {
@@ -87,7 +102,7 @@ where
 
 /// The kinds that a program carries, each made by [`effect`](crate::effect), and how it is run.
 ///
-/// A program makes one of its kinds and carries each, as `Worker::default().carry(refund).carry(fee)`, names its server and its space where its code names them, and the attempts that it holds at once, one where it names none.
+/// A program makes one of its kinds and carries each, as `Worker::default().carry(refund).carry(fee)`, names its server and its space where its code names them, or, in a build with the feature `temporal`, what its code names of Temporal, and the attempts that it holds at once, one where it names none. One program serves the runner that `KINEGRAPH_RUNNER_KIND` names: the local one, or, in a build with that feature, the Temporal one.
 pub struct Worker {
     /// The kinds, in the order in which they were carried.
     carried: Vec<Arc<dyn Carried>>,
@@ -99,10 +114,13 @@ pub struct Worker {
     max_jobs: u8,
     /// How often the worker beats, and how long it waits before it asks a refused call again.
     pace: Pace,
+    /// What the code names of Temporal.
+    #[cfg(feature = "temporal")]
+    temporal: Temporal,
 }
 
 impl Default for Worker {
-    /// Returns a worker of no kind, which holds one attempt at a time and is told its server and its space by its variables.
+    /// Returns a worker of no kind, which holds one attempt at a time and is told by its variables alone.
     fn default() -> Self {
         Self {
             carried: Vec::new(),
@@ -110,6 +128,8 @@ impl Default for Worker {
             space: None,
             max_jobs: MaxJobs::FEWEST.jobs(),
             pace: Pace::default(),
+            #[cfg(feature = "temporal")]
+            temporal: Temporal::default(),
         }
     }
 }
@@ -135,7 +155,7 @@ impl Worker {
         }
     }
 
-    /// Returns the worker with the space whose jobs it takes, which wins over `KINEGRAPH_SPACE`.
+    /// Returns the worker with the space whose jobs it takes, which wins over `KINEGRAPH_SPACE`. A worker that serves the Temporal runner has a space only where the name of a queue writes `{space}`.
     #[must_use]
     pub fn space(self, space: &str) -> Self {
         Self {
@@ -144,10 +164,17 @@ impl Worker {
         }
     }
 
-    /// Returns the worker with how many attempts it holds at once, which is from 1 to 100, as `take` asks for its `max_jobs`.
+    /// Returns the worker with how many attempts it holds at once, which is from 1 to 100, as `take` asks for its `max_jobs`. A worker that serves the Temporal runner holds as many on each of its queues.
     #[must_use]
     pub fn max_jobs(self, max_jobs: u8) -> Self {
         Self { max_jobs, ..self }
+    }
+
+    /// Returns the worker with what its code names of Temporal, which it reads where it serves the Temporal runner alone.
+    #[cfg(feature = "temporal")]
+    #[must_use]
+    pub fn temporal(self, temporal: Temporal) -> Self {
+        Self { temporal, ..self }
     }
 
     /// Returns the lock file of the kinds that the worker carries: one manifest for each kind and version, sorted by kind and then by version, each compared as text, written as one line of JSON (manifest §5).
@@ -192,12 +219,17 @@ impl Worker {
     ///
     /// Started with `--manifests` as its last argument, it writes one line to standard output, the lock file of its kinds' manifests, as [`Worker::lock_file`] gives it, and returns. It reads nothing that a worker is told, takes no job and asks no server.
     ///
-    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. tokio's handlers of the two signals stay for as long as the process does. A panic of a kind's code settles its attempt as `attempt.crashed`; where its message is written is in the head of `src/effect.rs`.
+    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. The program awaits it on the task of its `main`, since the future is not `Send`; and where it serves the Temporal runner, let the runtime end with it, as [`Worker::serve`] says. tokio's handlers of the two signals stay for as long as the process does. A panic of a kind's code settles its attempt as `attempt.crashed`; where its message is written is in the head of `src/effect.rs`.
     ///
     /// # Errors
     ///
     /// [`NotRun::NotCarried`] where a kind is not an effect or two are of one kind and version, [`NotRun::NotWritten`] where the line is not written, [`NotRun::NotStoppable`] where the process gives no handler for either signal, and what [`Worker::serve`] gives.
-    pub async fn run(&self) -> Result<(), NotRun> {
+    pub fn run(&self) -> Pin<Box<dyn Future<Output = Result<(), NotRun>> + '_>> {
+        Box::pin(self.ran())
+    }
+
+    /// Runs the program as its arguments ask, as [`Worker::run`] says.
+    async fn ran(&self) -> Result<(), NotRun> {
         if manifests_asked(std::env::args_os()) {
             let line = self.lock_file().map_err(NotRun::NotCarried)?;
             #[expect(
@@ -210,24 +242,37 @@ impl Worker {
                 .map_err(NotRun::NotWritten);
         }
         let stop = signalled().map_err(NotRun::NotStoppable)?;
-        Box::pin(self.serve(&std::env::vars_os().collect(), stop)).await
+        self.serve(&std::env::vars_os().collect(), stop).await
     }
 
-    /// Is a worker until `stop` resolves, or until a `take` is refused in a way that asking again does not mend (worker §1 to §5).
+    /// Is a worker for the runner that `KINEGRAPH_RUNNER_KIND` names, the local one where it is not set, until `stop` resolves, or until what it serves ends it (worker §1 to §5).
     ///
-    /// `variables` are the program's environment, as `std::env::vars_os` gives it, which the worker is told by as [`Server::told`] says, and which name the folder of secrets in `KINEGRAPH_SECRETS`: none where it is unset or empty, and a relative path from the folder that the program runs in when the worker starts. Of the process it reads no argument and no signal, and of its environment only the two variables of certificates, where `variables` holds neither and the server is reached by `https://`, as [`Server::told`] says; and the folder that the program runs in, once, as it starts, for a `KINEGRAPH_SECRETS` that is relative. Each attempt runs on a task of its own, so the runtime is the program's.
+    /// `variables` are the program's environment, as `std::env::vars_os` gives it. They name the runner, `local` or `temporal`, and the folder of secrets in `KINEGRAPH_SECRETS`: none where it is unset or empty, and a relative path from the folder that the program runs in when the worker starts. Of the process the worker reads no argument and no signal, and the folder that the program runs in, once, as it starts, for a path that is relative. The future is not `Send`, so it is awaited on the caller's task.
+    ///
+    /// For the local runner the variables tell it as [`Server::told`] says, and of the process's environment it reads only the two variables of certificates, where `variables` holds neither and the server is reached by `https://`, as that says. Each attempt runs on a task of its own, so the runtime is the program's. It ends of itself where a `take` is refused in a way that asking again does not mend.
+    ///
+    /// For the Temporal runner, which a build with the feature `temporal` serves, the variables of Temporal's rows tell it, and what the code names by `Worker::temporal` wins over them. What it does until its stop, and at it, `kinegraph-sdk-temporal`'s `serve` says. Let the runtime end with the serving: where Temporal's library does not end its worker at the stop, as where Temporal is away, each poll that it left open may still take one job, which is given no work. It ends of itself where Temporal's library makes no worker or ends one with an error.
     ///
     /// # Errors
     ///
-    /// [`NotRun::NotCarried`] where a kind is not an effect or two are of one kind and version; [`NotRun::NotStarted`] where it carries no kind, or `max_jobs` is not from 1 to 100, each as `invalid_argument`, where what the worker is told would refuse a leaf of the command line, and where `KINEGRAPH_SECRETS` is relative and the folder that the program runs in cannot be read, as `invalid_variable`; [`NotRun::NotServed`] where the server refused a `take` in a way that asking again does not mend, or handed out a job not in form, which is refused as a reply that is not read.
-    pub async fn serve<S>(
+    /// [`NotRun::NotCarried`] where a kind is not an effect or two are of one kind and version; [`NotRun::NotStarted`] where it carries no kind, or `max_jobs` is not from 1 to 100, each as `invalid_argument`, where `KINEGRAPH_RUNNER_KIND` holds anything but one of the two words, or holds `temporal` in a build without the feature, as `invalid_variable`, where what the worker is told for its runner would refuse a leaf of the command line or a server of the Temporal runner, and where `KINEGRAPH_SECRETS` is relative and the folder that the program runs in cannot be read, as `invalid_variable`; [`NotRun::NotServed`] where the server refused a `take` in a way that asking again does not mend, or handed out a job not in form, which is refused as a reply that is not read; [`NotRun::Ended`] where Temporal's library made no worker, or ended one with an error.
+    pub fn serve<'a, S>(
+        &'a self,
+        variables: &'a HashMap<OsString, OsString>,
+        stop: S,
+    ) -> Pin<Box<dyn Future<Output = Result<(), NotRun>> + 'a>>
+    where
+        S: Future<Output = ()> + 'a,
+    {
+        Box::pin(self.served(variables, stop))
+    }
+
+    /// Is a worker for the runner that it is told, as [`Worker::serve`] says: what no runner changes is judged first, then the runner's word, and then what the worker is told for that runner.
+    async fn served(
         &self,
         variables: &HashMap<OsString, OsString>,
-        stop: S,
-    ) -> Result<(), NotRun>
-    where
-        S: Future<Output = ()>,
-    {
+        stop: impl Future<Output = ()>,
+    ) -> Result<(), NotRun> {
         let stated = self.stated().map_err(NotRun::NotCarried)?;
         if stated.is_empty() {
             return Err(NotRun::NotStarted(NotStarted::new(
@@ -245,15 +290,34 @@ impl Worker {
                 &[("argument", "max_jobs"), ("expected", &expected)],
             )));
         };
+        let kinds = (stated.into_iter())
+            .map(|(stated, carried)| (KindAndVersion::of(&stated.kind, &stated.version), carried))
+            .collect();
+        match runner::named(variables).map_err(NotRun::NotStarted)? {
+            ServerRunner::Local => (self.served_over_http(kinds, max_jobs, variables, stop)).await,
+            #[cfg(feature = "temporal")]
+            ServerRunner::Temporal => {
+                on_temporal::served(self, kinds, max_jobs, variables, stop).await
+            }
+            #[cfg(not(feature = "temporal"))]
+            ServerRunner::Temporal => Err(NotRun::NotStarted(runner::without_its_part())),
+        }
+    }
+
+    /// Serves the local runner with `kinds` until `stop` ends, by the three calls to the server that it is told.
+    async fn served_over_http(
+        &self,
+        kinds: Kinds,
+        max_jobs: MaxJobs,
+        variables: &HashMap<OsString, OsString>,
+        stop: impl Future<Output = ()>,
+    ) -> Result<(), NotRun> {
         let told = Server::told(self.server.as_deref(), self.space.as_deref(), variables)
             .map_err(NotRun::NotStarted)?;
         let started_in = std::env::current_dir();
         let secrets =
             secrets_folder(variables, started_in.as_deref()).map_err(NotRun::NotStarted)?;
-        let carried = (stated.into_iter())
-            .map(|(stated, carried)| (KindAndVersion::of(&stated.kind, &stated.version), carried))
-            .collect();
-        let serving = serving::Serving::new(told, carried, max_jobs, secrets, self.pace);
+        let serving = serving::Serving::new(told, kinds, max_jobs, secrets, self.pace);
         serving.served(stop).await.map_err(NotRun::NotServed)
     }
 }
@@ -278,23 +342,21 @@ fn secrets_folder(
     else {
         return Ok(None);
     };
-    let named = Path::new(named);
-    if named.is_absolute() {
-        return Ok(Some(named.to_path_buf()));
-    }
-    match started_in {
-        Ok(folder) => Ok(Some(folder.join(named))),
-        Err(error) => Err(NotStarted::new(
+    let folder = || started_in.ok().map(Path::to_path_buf);
+    let found = resolved(Path::new(named), &folder).ok_or_else(|| {
+        let why = started_in.err().map_or_default(ToString::to_string);
+        NotStarted::new(
             format!(
-                "KINEGRAPH_SECRETS names a relative path, and the folder that the program runs in cannot be read ({error}): name an absolute path"
+                "KINEGRAPH_SECRETS names a relative path, and the folder that the program runs in cannot be read ({why}): name an absolute path"
             ),
             Unstarted::InvalidVariable,
             &[
                 ("variable", "KINEGRAPH_SECRETS"),
                 ("expected", "an absolute path"),
             ],
-        )),
-    }
+        )
+    })?;
+    Ok(Some(found))
 }
 
 /// Returns what resolves at the first `SIGINT` or `SIGTERM`, or why the process gives no handler for one.
@@ -347,10 +409,12 @@ impl std::error::Error for NotCarried {}
 pub enum NotRun {
     /// It gives no lock file, and is no worker: a kind that it carries is not an effect, or it carries two of one kind and version.
     NotCarried(NotCarried),
-    /// It did not start, as what it is told would refuse a leaf of the command line, by the command line's reason.
+    /// It did not start, as what it is told would refuse a leaf of the command line or a server of the Temporal runner, or names no runner that it serves, by the command line's reason.
     NotStarted(NotStarted),
     /// The server refused a `take` in a way that asking again does not mend, as a leaf says the refusal (command line §5); a job not in form, or a `take` reply that holds a job that this build cannot read, is a reply not read. What a `beat` or a `settle` meets ends its attempt alone.
     NotServed(Refused),
+    /// Temporal's library made no worker, or ended one with an error, with its words. Only a worker that serves the Temporal runner gives it. The library's words can quote what Temporal answered, so the worker writes them in no line, and the program chooses where they go.
+    Ended(String),
     /// The lock file's line was not written to standard output, with io's words. Only [`Worker::run`] gives it, asked for its manifests; [`Worker::serve`] never does.
     NotWritten(io::Error),
     /// The process gave no handler for `SIGINT` or `SIGTERM`, so that nothing could tell the worker to stop, and it was not started, with io's words. Only [`Worker::run`] gives it, before it serves; [`Worker::serve`] never does.
@@ -365,6 +429,7 @@ impl fmt::Display for NotRun {
             Self::NotServed(refused) => {
                 write!(formatter, "{} {}", refused.message(), refused.fix())
             }
+            Self::Ended(ended) => formatter.write_str(ended),
             Self::NotWritten(error) => write!(
                 formatter,
                 "the lock file of the worker's kinds was not written to standard output: {error}"
@@ -382,7 +447,7 @@ impl std::error::Error for NotRun {
         match self {
             Self::NotCarried(refused) => Some(refused),
             Self::NotStarted(refused) => Some(refused),
-            Self::NotServed(_) => None,
+            Self::NotServed(_) | Self::Ended(_) => None,
             Self::NotWritten(error) | Self::NotStoppable(error) => Some(error),
         }
     }
