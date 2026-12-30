@@ -15,7 +15,7 @@ use crate::answer::Answer;
 use crate::answers::{answered, answers};
 use crate::made::{as_started, key, numbered, orders, part, shop, start, write};
 use crate::place::{both, database, plain, run, said_to};
-use crate::store::{passed_over, planted, run_of, store, texts};
+use crate::store::{passed_over, planted, run_of, store, texts, unreached};
 use crate::waiting::{standing, waited_on};
 
 /// Each call that has no connection within the pool's wait answers that it is unavailable.
@@ -49,16 +49,11 @@ fn each_call_that_waits_past_the_pool_s_time_is_unavailable() {
 /// - each answers that it is unavailable.
 #[test]
 fn each_call_with_no_database_to_reach_is_unavailable() {
-    let Some(mut place) = database("unreached") else {
+    let Some(place) = database("unreached") else {
         return;
     };
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    place.host = "127.0.0.1".to_owned();
-    place.port = listener.local_addr().unwrap().port();
-    drop(listener);
+    let tables = unreached(place);
     run(async {
-        let tables = Tables::new(Arc::new(Pool::new(&place).unwrap()));
-
         assert_eq!(answers(&tables).await, [Answer::Unavailable; 6]);
     });
 }

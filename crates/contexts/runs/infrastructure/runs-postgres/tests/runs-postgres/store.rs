@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the tests share beside `place`, which gives each test a schema of its own, and `made`, which gives what they keep: the adapter over that schema with runs' tables made in it, by both of its moves; what another tool writes there; the rows that a statement answers; and the runs that the tests ask for.
 
+use std::net::TcpListener;
 use std::sync::Arc;
 
 use kinegraph_runs_postgres::{Tables, make_runner_table, make_tables};
@@ -8,6 +9,15 @@ use postgres::{Pool, Row, Schema};
 use runs::{RunId, hashed};
 
 use crate::place::{Place, moving, plain, said_to};
+
+/// Returns the adapter over a database that is not there: that of `place` at a port that no program listens on, so that a call which asks the database anything answers that it is unavailable.
+pub(crate) fn unreached(mut place: Place) -> Tables {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    place.host = "127.0.0.1".to_owned();
+    place.port = listener.local_addr().unwrap().port();
+    drop(listener);
+    Tables::new(Arc::new(Pool::new(&place).unwrap()))
+}
 
 /// Returns runs' two moves for a store in `schema`, in their order.
 pub(crate) fn moves(schema: &Schema) -> [String; 2] {

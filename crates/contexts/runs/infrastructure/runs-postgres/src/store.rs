@@ -11,7 +11,7 @@ mod reading;
 use access::Space;
 use runs::RunId;
 
-use crate::asked::{Asked, Value};
+use crate::asked::{Asked, Value, can_be_kept};
 use crate::live::cleared;
 use crate::moves::Names;
 
@@ -28,12 +28,12 @@ pub(crate) struct Run<'r> {
 }
 
 impl<'r> Run<'r> {
-    /// Returns the run `run` of `space`.
-    pub(crate) fn of(space: &'r Space, run: &'r RunId) -> Self {
-        Self {
+    /// Returns the run `run` of `space`, or none where its id is one that no row can hold ([`can_be_kept`]): such a run is not kept, so a call that names one answers so with no statement asked, and a start of one is not kept.
+    pub(crate) fn of(space: &'r Space, run: &'r RunId) -> Option<Self> {
+        can_be_kept(&run.0).then(|| Self {
             space: space.as_str(),
             run: &run.0,
-        }
+        })
     }
 
     /// Returns `text` as a statement whose values are the space, the run and then `columns`.

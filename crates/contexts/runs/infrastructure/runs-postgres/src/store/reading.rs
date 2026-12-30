@@ -78,7 +78,9 @@ pub(crate) async fn parts(
     run: &RunId,
     after: Option<NonZeroU64>,
 ) -> Result<Option<KeptParts>, NotRead> {
-    let of = Run::of(space, run);
+    let Some(of) = Run::of(space, run) else {
+        return Ok(None);
+    };
     let after = after.map_or(0, NonZeroU64::get);
     let numbered = of.asked(
         format!(
@@ -129,7 +131,9 @@ pub(crate) async fn start_written(
     space: &Space,
     run: &RunId,
 ) -> Result<Option<Written>, NotRead> {
-    let of = Run::of(space, run);
+    let Some(of) = Run::of(space, run) else {
+        return Ok(None);
+    };
     let kept = of.asked(
         format!(
             "SELECT digest, ended FROM {records} WHERE space = $1 AND run = $2",

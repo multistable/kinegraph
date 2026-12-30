@@ -83,13 +83,13 @@ async fn by_key(
     Ok((writing, before))
 }
 
-/// Returns what keeps `start` in `space` beside its key: its run, its `started` with its instant, and its record's first write, with the run's end where that write ends it; or [`NotRead::Unavailable`] where a number of it is past 2⁶³ − 1, or its `started` cannot be written as text.
+/// Returns what keeps `start` in `space` beside its key: its run, its `started` with its instant, and its record's first write, with the run's end where that write ends it; or [`NotRead::Unavailable`] where its run's id is one that no row can hold, a number of it is past 2⁶³ − 1, or its `started` cannot be written as text.
 fn started<'s>(
     names: &Names,
     space: &'s Space,
     start: &'s KeptStart,
 ) -> Result<Vec<Asked<'s>>, NotRead> {
-    let run = Run::of(space, &start.started.run);
+    let run = Run::of(space, &start.started.run).ok_or(NotRead::Unavailable)?;
     let text = serde_json::to_string(&Occurrence::Started(start.started.clone()))
         .map_err(|_| NotRead::Unavailable)?;
     let kept = run.asked(
@@ -127,7 +127,9 @@ pub(crate) async fn write(
     run: &RunId,
     write: &RecordWrite,
 ) -> Result<(), NotKept> {
-    let run = Run::of(space, run);
+    let Some(run) = Run::of(space, run) else {
+        return Err(NotKept::NoRun);
+    };
     let asked = [run.asked(
         format!(
             "SELECT number, ended FROM {records} WHERE space = $1 AND run = $2 FOR UPDATE",
