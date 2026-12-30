@@ -12,6 +12,8 @@ Laws:
   off or judged but that a request's header may hold it;
 - a connection that Temporal's library cannot make, which it raises as `RuntimeError`, is a try
   that has not reached Temporal;
+- a try ends at its limit, whole: one whose connecting has not ended after `TRY_LIMIT` is given up,
+  its connecting is cancelled, and it is a try that has not reached Temporal;
 - a try that has not reached Temporal is tried again, after a wait of one second that doubles after
   each try up to a minute;
 - any other error of the library's, as of an address of which it can write no URL, is raised as it
@@ -44,7 +46,11 @@ MOST_APART = 60.0
 """The longest wait between two tries, in seconds."""
 
 TRY_LIMIT = timedelta(seconds=10)
-"""The longest that one try takes to open its connection."""
+"""The longest that one try takes to connect, whole.
+
+A try against an address that answers nothing ends so. Temporal's library is given it too, for the
+opening of its socket, which is all that the library bounds by it.
+"""
 
 
 class Unreached(Enum):
@@ -98,8 +104,11 @@ def tried_again_after(wait: float) -> float:
 async def _tried(told: Told) -> temporalio.client.Client | Unreached:
     """Tries once, with what the files that are told hold as it starts.
 
-    Temporal's library raises `RuntimeError` for a connection that it cannot make. Its text may
-    hold the address, so it is not said.
+    The connecting ends where Temporal's library connects, where it raises, and at `TRY_LIMIT` at
+    the latest, which cancels it: the try has then not reached Temporal. A stop cancels it too, and
+    that cancel is raised as it comes, also once the limit has passed. The library raises
+    `RuntimeError` for a connection that it cannot make. Its text may hold the address, so it is
+    not said.
     """
     tls: bool | TLSConfig = told.tls
     if told.ca is not None:
@@ -114,15 +123,16 @@ async def _tried(told: Told) -> temporalio.client.Client | Unreached:
         if isinstance(key, Unreached):
             return key
     try:
-        return await temporalio.client.Client.connect(
-            told.address,
-            namespace=told.temporal_namespace,
-            api_key=key,
-            tls=tls,
-            connect_timeout=TRY_LIMIT,
-            data_converter=RAW,
-        )
-    except RuntimeError:
+        async with asyncio.timeout(TRY_LIMIT.total_seconds()):
+            return await temporalio.client.Client.connect(
+                told.address,
+                namespace=told.temporal_namespace,
+                api_key=key,
+                tls=tls,
+                connect_timeout=TRY_LIMIT,
+                data_converter=RAW,
+            )
+    except (RuntimeError, TimeoutError):
         return Unreached.NOT_CONNECTED
 
 

@@ -10,12 +10,16 @@ when its worker is made (`named`).
 
 Where a worker serves, Temporal's client (`connects`) and Temporal's worker of each queue (`Stood`)
 are stood in for, and `ran` runs the worker until a signal stops it.
+
+What waits by the event loop's time runs on a loop (`Clocked`) whose clock moves to the end of each
+wait at once (`Clock`), so that a test reads the seconds of a wait, whole, and waits none of them.
 """
 
 import asyncio
 import dataclasses
 import json
 import os
+import selectors
 import signal
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -199,3 +203,36 @@ def connects(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
 
     monkeypatch.setattr(temporalio.client.Client, "connect", connect)
     return connected
+
+
+class Clock(selectors.DefaultSelector):
+    """What an event loop waits with, which moves the loop's time on in place of waiting.
+
+    Where the loop waits for a timer, its time moves to that timer's at once. Where it has none, it
+    waits for what is sent to it, as any loop does.
+    """
+
+    def __init__(self) -> None:
+        """Starts the loop's time at none."""
+        super().__init__()
+        self.now = 0.0
+
+    def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
+        """Returns what is ready, and moves the time on where nothing is before the next timer."""
+        ready = super().select(None if timeout is None else 0)
+        if timeout is not None and not ready:
+            self.now += timeout
+        return ready
+
+
+class Clocked(asyncio.SelectorEventLoop):
+    """An event loop whose time is that of a `Clock`."""
+
+    def __init__(self, clock: Clock) -> None:
+        """Makes the loop, which waits with the clock."""
+        super().__init__(clock)
+        self._told = clock
+
+    def time(self) -> float:
+        """Returns the clock's time."""
+        return self._told.now

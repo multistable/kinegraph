@@ -2,21 +2,21 @@
 """How long a stopped worker for the Temporal runner waits for Temporal's, and what it raises.
 
 Temporal's client and its worker of each queue are stood in for, and no server is started. The
-worker runs on an event loop whose clock moves to the end of each wait at once (`Clock`), so that a
-test reads the seconds that the worker waited, whole, and waits none of them.
+worker runs on an event loop whose clock moves to the end of each wait at once (`Clock` of
+`tests/aids/temporal.py`), so that a test reads the seconds that the worker waited, whole, and waits
+none of them.
 """
 
 import asyncio
 import gc
 import logging
-import selectors
 import signal
 import sys
 
 import pytest
 import temporalio.worker
 from shop import EXAMPLES, ORDER, plain
-from temporal import connects, ran
+from temporal import Clock, Clocked, connects, ran
 
 from kinegraph import effect
 from kinegraph.sdk.temporal import Worker
@@ -27,39 +27,6 @@ AN_HOUR = 3600.0
 
 # What the worker says where a worker of Temporal's has not ended.
 LEFT = "Temporal's worker did not end within 5 s of the worker's stop: it is waited for no longer"
-
-
-class Clock(selectors.DefaultSelector):
-    """What an event loop waits with, which moves the loop's time on in place of waiting.
-
-    Where the loop waits for a timer, its time moves to that timer's at once. Where it has none, it
-    waits for what is sent to it, as any loop does.
-    """
-
-    def __init__(self) -> None:
-        """Starts the loop's time at none."""
-        super().__init__()
-        self.now = 0.0
-
-    def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
-        """Returns what is ready, and moves the time on where nothing is before the next timer."""
-        ready = super().select(None if timeout is None else 0)
-        if timeout is not None and not ready:
-            self.now += timeout
-        return ready
-
-
-class Clocked(asyncio.SelectorEventLoop):
-    """An event loop whose time is that of a `Clock`."""
-
-    def __init__(self, clock: Clock) -> None:
-        """Makes the loop, which waits with the clock."""
-        super().__init__(clock)
-        self._told = clock
-
-    def time(self) -> float:
-        """Returns the clock's time."""
-        return self._told.now
 
 
 class Ending:

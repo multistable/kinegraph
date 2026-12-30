@@ -26,7 +26,7 @@ const INTERRUPTED: Duration = Duration::from_secs(10);
 /// The longest that a server stopped by `SIGTERM` takes to end: 5 seconds served on, and the drain's 10 (command line §1).
 const TERMINATED: Duration = Duration::from_secs(15);
 
-/// How long after Temporal's development server listens a run started while Temporal was away may take to complete: the runner's next try comes at most a minute after its last, its waits doubling from a second to a minute; that try may take 10 seconds to open its connection; and the tests' patience is left for the look that starts the run and for the run, which waits 5 seconds.
+/// How long after Temporal's development server listens a run started while Temporal was away may take to complete: the runner's next try comes at most a minute after its last, its waits doubling from a second to a minute; that try may take 10 seconds, whole; and the tests' patience is left for the look that starts the run and for the run, which waits 5 seconds.
 const AFTER_READY: Duration = Duration::from_secs(60 + 10 + 30);
 
 /// How many ports, each free as it is chosen, a test that starts its development server on a port that it chose tries before it fails for none that its server kept.
