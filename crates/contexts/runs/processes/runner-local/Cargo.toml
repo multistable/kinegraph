@@ -41,16 +41,21 @@ starting.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 
 # The tests run the task on tokio's runtime of one thread, over runs' tables in SQLite in
-# memory (`runs-sqlite`, `sqlite`), each call of which `at-once` answers, and releases' adapter
-# in memory of the deployments, included by its path with the texts that its tests keep, which
-# keep a revision through `deployments` and list what `releases` names; `serde_json` reads
-# and writes the JSON that the tests hand the runner and read back from it; `sha2` works out,
-# apart from the runner, the SHA-256 by which a line names an attempt (security §4); and
-# `validator` holds a reply to the worker's schema.
+# memory (`runs-sqlite`, `sqlite`) or in a schema of a Postgres database (`runs-postgres`,
+# `postgres`), and releases' adapter in memory of the deployments, included by its path with
+# the texts that its tests keep, which keep a revision through `deployments` and list what
+# `releases` names; `at-once` polls a call once, to take the answer of a read of SQLite's
+# tables past the tests' wrapper of the store and of a call of the deployments' adapter, and
+# to see whether a `take` or a `read` is answered; `serde_json` reads and writes the JSON
+# that the tests hand the runner and read back from it; `sha2` works out, apart from the
+# runner, the SHA-256 by which a line names an attempt (security §4); and `validator` holds
+# a reply to the worker's schema.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true
+postgres.workspace = true
 releases.workspace = true
+runs-postgres.workspace = true
 runs-sqlite.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

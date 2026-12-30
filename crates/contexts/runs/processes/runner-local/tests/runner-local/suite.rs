@@ -4,7 +4,7 @@
 use kinegraph_runner::suite;
 
 use crate::driver::Local;
-use crate::on_one_thread;
+use crate::kept::Over;
 
 /// The local runner gives each of the runners' cases as the case says: its observations, and its commands in their order.
 ///
@@ -14,5 +14,10 @@ use crate::on_one_thread;
 /// - the suite passes, at both its clauses.
 #[test]
 fn the_local_runner_passes_the_runners_suite() {
-    assert_eq!(on_one_thread(suite(&Local)), Ok(()));
+    passes(&Over::Sqlite);
+}
+
+/// Holds the local runner to the runners' suite, each of its cases on a server whose store `over` gives.
+pub(crate) fn passes(over: &Over<'_>) {
+    assert_eq!(over.run(suite(&Local(over))), Ok(()));
 }
