@@ -204,23 +204,24 @@ fn a_file_of_a_postgres_store_that_cannot_be_read_is_refused() {
 
 /// `store.kind` takes the three kinds of the page and no other, and every other setting is judged beside a store of any of them, as `migrate`, which moves the store alone, needs too (versions §3).
 ///
-/// Scenario: a start is given a `store.kind` of `mysql`, by its variable and then by the file; then a `postgres` store with a `listen` that is no address, and with a file whose key names no setting.
+/// Scenario: a start is given a `store.kind` of `mysql`, by its variable, then by the file, and then by its variable in production, with a file that lists a credential; then a `postgres` store with a `listen` that is no address, and with a file whose key names no setting.
 ///
 /// Expected behavior:
-/// - the first two are refused once, as `store.kind`, with the change that names the three kinds;
+/// - the first three are each refused once, as `store.kind`, with the change that names the three kinds: production's rule of the store, which rests on `store.kind`, is not judged where that is refused, so nothing is refused of `mode`;
 /// - the last is refused twice, as the key from the file and as `listen` from the option.
 #[test]
 fn a_store_kind_is_one_of_three_and_every_other_setting_is_judged_beside_it() {
     let kinds = "`memory`, `sqlite` or `postgres`";
 
-    let variable = read(None, &[("KINEGRAPH_STORE_KIND", "mysql")]);
+    let mysql = [("KINEGRAPH_STORE_KIND", "mysql")];
+    let variable = read(None, &mysql);
     let file = read(Some("[store]\nkind = \"mysql\""), &[]);
+    let production = settings(Some(CREDENTIAL), &[("--mode", "production")], &mysql);
     let faults = settings(Some("held = 5"), &[("--listen", "5463")], &POSTGRES);
 
-    assert_eq!(
-        refused(variable),
-        [by_variable("store.kind", "KINEGRAPH_STORE_KIND", kinds)]
-    );
+    let by_kind = [by_variable("store.kind", "KINEGRAPH_STORE_KIND", kinds)];
+    assert_eq!(refused(variable), by_kind);
+    assert_eq!(refused(production), by_kind);
     assert_eq!(
         refused(file),
         [(
