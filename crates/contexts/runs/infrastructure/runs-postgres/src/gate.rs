@@ -10,14 +10,14 @@ use kept_runs::NotRead;
 use postgres::{Connection, Pool, Schema};
 
 use crate::asked::{Asked, Value, parameters, statements};
-use crate::unserved::{held, unserved};
+use crate::unserved::unserved;
 
 /// The first key of the lock that a live write holds, beside the hash of the schema's name: the bytes of `kglw`. A lock of another's on the two keys is unlikely, and is met so:
 ///
 /// - While any other holds it, each call that finds a doubt standing is unavailable. Another program may, and so may the live writes of a second store of the database, whose schema's name hashes alike.
 /// - While another program holds it alone, which no store does, each live write waits at it too, and is unavailable where that lasts for the limit of a call; it has sent no commit then, and leaves no doubt.
 ///
-/// `hashtext` is the server's own function, which Postgres does not document. All that is asked of it is that it gives one name one key in one database, where a live write and an ask both work it out. A database without it refuses each ask and each live write, so no call of the ports is served, and each is unreadable.
+/// `hashtext` is the server's own function, which Postgres does not document. All that is asked of it is that it gives one name one key in one database, where a live write and an ask both work it out. A database without it refuses each ask, so no call of the ports is served, and each is unavailable.
 const LOCK_CLASS: i32 = 0x6b67_6c77;
 
 /// The pool of the adapter's connections, with the doubts of the live writes of which it is not known whether they were kept.
@@ -46,7 +46,7 @@ impl Gate {
     ///
     /// # Errors
     ///
-    /// [`NotRead::Unavailable`] where a live write is in flight, and as [`unserved`] answers what keeps a connection from being had or the ask from being answered.
+    /// [`NotRead::Unavailable`] where a live write is in flight, and where the ask is not answered with its one boolean, whatever kept it from that: the ask reads nothing of the store's, so nothing that it meets says that what the store holds cannot be read. As [`unserved`] answers what keeps a connection from being had.
     pub(crate) async fn take(&self) -> Result<Connection, NotRead> {
         let connection = (self.pool.take().await).map_err(|fault| unserved(&fault))?;
         let Some(left) = self.doubts.standing() else {
@@ -58,9 +58,10 @@ impl Gate {
             .read()
             .commit(&statements(&asked, &parameters))
             .await)
-            .map_err(|not_committed| unserved(&not_committed.into_fault()))?;
+            .map_err(|_| NotRead::Unavailable)?;
         let row = (answers.first().and_then(|rows| rows.first())).ok_or(NotRead::Unavailable)?;
-        if held(row.try_get(0))? {
+        let held: bool = row.try_get(0).map_err(|_| NotRead::Unavailable)?;
+        if held {
             return Err(NotRead::Unavailable);
         }
         self.doubts.over(left);

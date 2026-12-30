@@ -5,13 +5,13 @@ use kept_runs::NotRead;
 use postgres::{Error, Fault};
 use runs::Instant;
 
-/// The class of the database's codes that refuse a statement for the names and the types that it states. The adapter's statements are fixed and are answered over the tables that its moves make, so a refusal of this class says that a table, a column or a key is not there as they made it, or that the view or the function that the gate names is not there. `42501`, a privilege, is of the class and is [`Fault::Refused`].
+/// The class of the database's codes that refuse a statement for the names and the types that it states. The adapter's statements are fixed and are answered over the tables that its moves make, so a refusal of this class says that a table, a column or a key is not there as they made it. `42501`, a privilege, is of the class and is [`Fault::Refused`].
 const NOT_AS_MADE: &str = "42";
 
 /// The codes that say that the store's schema is gone (`3F000`), or that a page of a table (`XX001`) or of an index (`XX002`) is damaged.
 const GONE_OR_DAMAGED: [&str; 3] = ["3F000", "XX001", "XX002"];
 
-/// Returns how a call that `fault` ended was not read, case by case: [`NotRead::Unreadable`] where the database answered that what the store holds is not as runs' moves made it or is damaged, or that what a statement names is not there, and [`NotRead::Unavailable`] for every other cause.
+/// Returns how a call that `fault` ended was not read, case by case: [`NotRead::Unreadable`] where the database answered that what the store holds is not as runs' moves made it or is damaged, and [`NotRead::Unavailable`] for every other cause.
 pub(crate) fn unserved(fault: &Fault) -> NotRead {
     match fault {
         Fault::Failed {

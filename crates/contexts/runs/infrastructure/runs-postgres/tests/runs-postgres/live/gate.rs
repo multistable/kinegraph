@@ -305,13 +305,13 @@ fn a_doubt_left_while_an_ask_is_out_stands_after_its_answer() {
     });
 }
 
-/// A call whose ask the database refuses is not served, and the doubt stands after it.
+/// A call whose ask the database refuses is unavailable, though no live write is in flight, and the doubt stands after it.
 ///
-/// Scenario: in a schema as `kept` leaves it, an adapter is made whose connections go through a relay that writes another name for the view that the ask reads; each read of the port is asked for, one after another; then the relay changes nothing, and each is asked for again.
+/// Scenario: in a schema as `kept` leaves it, where every write is over, an adapter is made whose connections go through a relay that writes another name for the view that the ask reads; each read of the port is asked for, one after another; then the relay changes nothing, and each is asked for again.
 ///
 /// Expected behavior:
-/// - each read is unreadable while its ask is refused, since what the ask names is not there;
-/// - each is answered once the ask is.
+/// - each read is unavailable while its ask is refused: the first is not served without an answer, and each after it asks again;
+/// - each is answered once the ask is, so nothing but the refusal kept them from it.
 #[test]
 fn a_call_whose_ask_is_refused_is_not_served() {
     let Some(place) = database("live_unasked") else {
@@ -333,7 +333,7 @@ fn a_call_whose_ask_is_refused_is_not_served() {
         let unasked = asks.reads(&through).await;
         refused.store(false, Ordering::SeqCst);
 
-        assert_eq!(unasked, [Answer::Unreadable; 6]);
+        assert_eq!(unasked, [Answer::Unavailable; 6]);
         assert_eq!(asks.reads(&through).await, [Answer::Answered; 6]);
     });
 }
