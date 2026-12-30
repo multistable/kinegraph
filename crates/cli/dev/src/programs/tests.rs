@@ -166,12 +166,12 @@ fn a_program_that_ends_by_itself_is_heard_after_its_lines() {
     assert_eq!(count, 0);
 }
 
-/// A program is told the variables that `dev` is given for it, each over the value that `dev` has of it, and never in place of its server or its space.
+/// Each time that `dev` starts a program to work, the program is told the variables that `dev` is given for it, each over the value that `dev` has of it, and never in place of its server or its space.
 ///
-/// Scenario: `dev` is given `KINEGRAPH_TOLD` as a text that holds a space, `PATH`, which the tests' own process has, as `/told`, and `KINEGRAPH_SPACE` as `another`; a worker's program writes the three, one on each line, and ends.
+/// Scenario: `dev` is given `KINEGRAPH_TOLD` as a text that holds a space, `PATH`, which the tests' own process has, as `/told`, and `KINEGRAPH_SPACE` as `another`; a worker's program writes the three, one on each line, and ends; once it has ended, `dev` starts it again.
 ///
 /// Expected behavior:
-/// - it writes the text whole, then `/told`, then `dev`.
+/// - at each of the two starts, it writes the text whole, then `/told`, then `dev`.
 #[test]
 fn a_program_is_told_what_dev_is_given_over_what_dev_has() {
     let script = "echo \"$KINEGRAPH_TOLD\"\necho \"$PATH\"\necho \"$KINEGRAPH_SPACE\"\n";
@@ -183,10 +183,12 @@ fn a_program_is_told_what_dev_is_given_over_what_dev_has() {
         ("KINEGRAPH_SPACE", "another".into()),
     ];
 
-    let heard = runtime().block_on(async {
+    let (first, again) = runtime().block_on(async {
         let mut programs = Programs::telling(variables);
         assert!(programs.start(&project, "http://127.0.0.1:1").is_empty());
-        until_none(&mut programs).await
+        let first = until_none(&mut programs).await;
+        assert!(programs.start(&project, "http://127.0.0.1:1").is_empty());
+        (first, until_none(&mut programs).await)
     });
 
     let said = ["a text", "/told", "dev"].map(|text| Heard::Said {
@@ -194,7 +196,8 @@ fn a_program_is_told_what_dev_is_given_over_what_dev_has() {
         stream: SaidStream::Out,
         line: line(text),
     });
-    assert_eq!(heard[..3], said);
+    assert_eq!(first[..3], said);
+    assert_eq!(again[..3], said);
 }
 
 /// `dev` asks a program's group to end, and ends the group outright where the program has not ended within its grace: a program that the worker's command started ends with it, and an end that `dev` asked for is not heard.
