@@ -42,7 +42,7 @@ async fn within<F: Future>(until: Option<Instant>, future: F) -> Option<F::Outpu
 
 /// A connection taken from a [`Pool`](crate::Pool), which goes back to it as it is dropped, unless it is not clean.
 ///
-/// It is not clean where a call on it failed because the connection is lost, or is in a state that this crate cannot know, or where a transaction was begun on it and not ended: a caller that went away in the middle of one, such as a request whose client left. Then it never goes back: it is taken out of the pool and closed, and the database rolls back what it held open. This crate never sends a statement a second time, on this connection or another.
+/// It is not clean where a call on it failed because the connection is lost, or is in a state that this crate cannot know, or where a transaction was begun on it and not ended: a caller that went away in the middle of one, such as a request whose client left. Then it never goes back: it is taken out of the pool and closed, and the database rolls back what it held open. This crate never sends a [`Statement`] a second time, on this connection or another.
 ///
 /// A transaction takes its connection, and gives it back only where it ends well, committed or rolled back, so no value of a connection stands on which a transaction is open: nothing can begin a second transaction on a connection whose first is open, and the types hold it.
 ///
@@ -146,7 +146,7 @@ pub struct Statement<'a> {
 
 /// A transaction on a connection, which it holds until it ends. Each call sends its statements together, `BEGIN` before them on the first and `COMMIT` after them on [`Transaction::commit`], and reads their answers together: one round trip for each call.
 ///
-/// A call that fails ends the transaction, and the connection with it: a statement that the database refuses aborts the transaction, which ends before the call answers, so the connection goes back to the pool clean (a [`Transaction::send`] sends `ROLLBACK` after the refusal, and so does a read of what stands, a move's under its lock or [`found`](crate::found)'s; the `COMMIT` that a [`Transaction::commit`] and a move's own statements are sent with ends the aborted transaction, which the database rolls back); one that the driver fails on this side, before it is sent, is sent with nothing after it, and its connection, as one that is lost, is taken out of the pool, so the database rolls back what the call began. A call that is not answered within the pool's limit is given up as [`Fault::Waited`], and its connection is taken out of the pool and closed; the database may go on with it, as the head of the crate says. A transaction that is dropped before it ends, its connection with it, is never handed to another caller open.
+/// A call that fails ends the transaction, and the connection with it: a statement that the database refuses aborts the transaction, which ends before the call answers, so the connection goes back to the pool clean (a [`Transaction::send`] sends `ROLLBACK` after the refusal, and so does a read of what stands, a move's under its lock or [`found`](crate::found)'s; the `COMMIT` that a [`Transaction::commit`] and a move's own statements are sent with ends the aborted transaction, which the database rolls back, and a `ROLLBACK` goes after a `COMMIT` that the database refuses, since one refused before it ran, as where a cancel meets it, leaves the transaction open); one that the driver fails on this side, before it is sent, is sent with nothing after it, and its connection, as one that is lost, is taken out of the pool, so the database rolls back what the call began. A call that is not answered within the pool's limit is given up as [`Fault::Waited`], and its connection is taken out of the pool and closed; the database may go on with it, as the head of the crate says. A transaction that is dropped before it ends, its connection with it, is never handed to another caller open.
 pub struct Transaction {
     /// The connection.
     connection: Connection,
@@ -173,6 +173,17 @@ pub(crate) enum Ending {
     Commit,
     /// Rolled back.
     Rollback,
+}
+
+impl Ending {
+    /// Returns what is sent last in the call, after its parts, where the transaction is ended.
+    const fn sent(self) -> Option<&'static str> {
+        match self {
+            Self::Open => None,
+            Self::Commit => Some("COMMIT"),
+            Self::Rollback => Some("ROLLBACK"),
+        }
+    }
 }
 
 /// Why a call failed, and of its first part that failed, the place among the parts that the call was given; none where it was `BEGIN` or the ending, or where the call failed whole.
@@ -250,7 +261,7 @@ impl Transaction {
     ///
     /// # Errors
     ///
-    /// [`NotCommitted::Never`] where nothing of the transaction is committed or ever will be, with the fault of the first statement that failed, or of the commit, as [`fault`] sorts it: a statement that the database refuses aborts the transaction, which its `COMMIT` then ends, so the connection goes back to the pool; and where the driver failed a statement on this side, before it was sent, nothing after it is sent, `COMMIT` among them, and the connection is taken out of the pool, which ends the transaction.
+    /// [`NotCommitted::Never`] where nothing of the transaction is committed or ever will be, with the fault of the first statement that failed, or of the commit, as [`fault`] sorts it: a statement that the database refuses aborts the transaction, which its `COMMIT` then ends, or a `ROLLBACK` after a `COMMIT` that is refused itself, so the connection goes back to the pool; and where the driver failed a statement on this side, before it was sent, nothing after it is sent, `COMMIT` among them, and the connection is taken out of the pool, which ends the transaction.
     ///
     /// [`NotCommitted::Unsettled`] where `COMMIT` was sent and no answer says what became of it, with what was met: the limit passed ([`Fault::Waited`]), the connection was lost or the database ended the session ([`Fault::Unreachable`]), or its answer is one that the driver does not expect ([`Fault::Failed`] with no code). The connection is taken out of the pool and closed, and the database may commit the transaction all the same, before this answer or after it, so what the call wrote is to be read again before it is called unwritten, and a read before the database has ended the transaction may miss it.
     pub async fn commit(
@@ -268,7 +279,7 @@ impl Transaction {
     ///
     /// # Errors
     ///
-    /// As [`fault`] sorts what the rollback met, or [`Fault::Waited`] where the limit passed; the connection is then taken out of the pool.
+    /// As [`fault`] sorts what the rollback met, or [`Fault::Waited`] where the limit passed; the connection is then taken out of the pool, unless the database refused the `ROLLBACK` and answered one after it.
     pub async fn rollback(mut self) -> Result<Connection, Fault> {
         match self.call(&[], Ending::Rollback).await {
             Ok(_) => Ok(self.connection),
@@ -284,6 +295,8 @@ impl Transaction {
     /// Sends `parts` together, after `BEGIN` where it is still to be sent and before what `ending` sends, and returns the rows of each part that asks, in their order. The connection is open from the moment the first is sent until the transaction ends, so a call that is left before its answers come leaves it open, and it is taken out of the pool.
     ///
     /// Where a part fails on this side as it is first polled, before it is sent, nothing after it is sent, the ending among them; the connection is then lost, as for every failure that is not the database's answer, so it goes back to no pool, and the database rolls back what the parts before it began as the connection closes. No round trip is spent on a `ROLLBACK` for a call that this side could not send, and one rule judges every failure that is not the database's.
+    ///
+    /// The transaction is over where the database answered its ending, whatever it refused before it. Where it refused the ending, nothing says whether it had begun to end the transaction, as where a check that waits for the commit fails it, or not, as where a cancel meets it before it runs: a `ROLLBACK` then goes after it, as after a statement that is refused with no ending behind it, and ends the transaction in either case.
     ///
     /// The whole call, a `ROLLBACK` after a refusal among it, is given up once the transaction's limit has passed, the first on a connection once what the take left of it has; the connection is then lost.
     pub(crate) async fn call(
@@ -301,11 +314,7 @@ impl Transaction {
         };
         let client: &Client = object;
         let begin = self.begin.take();
-        let end = match ending {
-            Ending::Open => None,
-            Ending::Commit => Some("COMMIT"),
-            Ending::Rollback => Some("ROLLBACK"),
-        };
+        let end = ending.sent();
         if begin.is_none() && end.is_none() && parts.is_empty() {
             return Ok(Vec::new());
         }
@@ -330,6 +339,7 @@ impl Transaction {
                 unsettled: commit_sent,
             });
         };
+        let ended = ending != Ending::Open && answers.last().is_some_and(Result::is_ok);
         let mut rows = Vec::new();
         let mut first = None;
         for (index, (place, answer)) in places.into_iter().zip(answers).enumerate() {
@@ -342,7 +352,7 @@ impl Transaction {
             }
         }
         let Some((part, error, failed_unsent)) = first else {
-            if ending != Ending::Open {
+            if ended {
                 connection.state = State::Clean;
             }
             return Ok(rows);
@@ -350,7 +360,7 @@ impl Transaction {
         let unsettled = commit_sent && lost(&error);
         connection.state = if lost(&error) {
             State::Lost
-        } else if ending != Ending::Open && unsent.is_none() {
+        } else if ended {
             State::Clean
         } else {
             match within(until, client.batch_execute("ROLLBACK")).await {
