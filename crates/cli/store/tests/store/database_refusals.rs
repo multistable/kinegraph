@@ -104,7 +104,7 @@ fn what_postgres_does_not_answer_is_a_store_that_is_unreachable() {
 
 /// Each way in which a database that answers refuses a store is the `why` of the row of command line §5 that names it, with the keys that the row gives a `postgres` store, and with nothing that the database said where the row has no key for it.
 ///
-/// Scenario: a store is refused for a database that offers no encryption, a certificate that is not verified, one of another name, and a handshake that failed; for a refused connection, a lock, a schema that is not made, one that is no store, a version past the moves, and a move that is not made.
+/// Scenario: a store is refused for a database that offers no encryption, a certificate that is not verified, one of another name, and TLS that is refused for another cause; for a refused connection, a lock, a schema that is not made, one that is no store, a version past the moves, and a move that is not made.
 ///
 /// Expected behavior:
 /// - the first four are `not_verified` with the host;

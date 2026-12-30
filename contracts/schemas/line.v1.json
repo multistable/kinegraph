@@ -1015,7 +1015,7 @@
                   },
                   {
                     "type": "object",
-                    "description": "Reaching it: a `postgres` database is reached, and the connection to it is not verified (settings §2): the database offers no encryption, the server does not verify its certificate or its name, or the handshake fails for another cause.",
+                    "description": "Reaching it: a `postgres` database is reached, and the connection to it is not verified (settings §2): the database offers no encryption, the server does not verify its certificate or its name, or the TLS of the connection is refused for another cause.",
                     "properties": {
                       "why": {
                         "type": "string",
