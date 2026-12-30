@@ -14,6 +14,7 @@ application failure of Temporal's, written whole by this module.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
@@ -220,7 +221,9 @@ async def _done(handler: Carried, job: EffectJob, secrets: Path | None, attempt:
 
     Where Temporal cancels the activity, the work is cancelled and waited for. Where the cancel
     is a stop's, nothing is given back, as a worker that dies gives nothing back; where it is
-    Temporal's own, it is raised as it came, and Temporal's library answers it.
+    Temporal's own, it is raised as it came, and Temporal's library answers it. An activity that
+    is cancelled again waits for the work no longer, and ends in the same way: so a stopped
+    worker's event loop cancels it, where it closes before the work has ended.
     """
     work = asyncio.create_task(handler.attempt(job, secrets=secrets))
     try:
@@ -228,8 +231,9 @@ async def _done(handler: Carried, job: EffectJob, secrets: Path | None, attempt:
             temporalio.activity.heartbeat()
     except asyncio.CancelledError:
         work.cancel()
-        await asyncio.wait({work})
-        if temporalio.activity.is_worker_shutdown():
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.wait({work})
+        if _stopped():
             _LOG.warning(
                 "the work of the attempt at %s is cancelled: the worker stopped, and gives "
                 "nothing back for the attempt",
@@ -242,6 +246,19 @@ async def _done(handler: Carried, job: EffectJob, secrets: Path | None, attempt:
     except NotInForm:
         _unread(attempt)
     return crossed(body, named(job))
+
+
+def _stopped() -> bool:
+    """Returns whether the worker of a cancelled activity is stopped.
+
+    Temporal's library says so by an event of its worker's, which it makes with the worker's first
+    activity: where that one is handed out as the stop comes, the event says nothing of the stop,
+    and the details of the cancel alone do. Either goes on to say it at a later cancel, which holds
+    no details of its own.
+    """
+    details = temporalio.activity.cancellation_details()
+    cancelled = details is not None and details.worker_shutdown
+    return cancelled or temporalio.activity.is_worker_shutdown()
 
 
 def crossed(body: SettleFailure | dict[str, JsonValue], said: str) -> RawValue:

@@ -2,8 +2,9 @@
 """The tests of the activity of a worker for the Temporal runner: what it does with each job.
 
 Each runs the activity in Temporal's test environment, through `tests/aids/temporal.py`, and none
-starts a server. `test_activity_crossed.py` holds what a failure crosses as, and
-`test_activity_withheld.py` what a secret's value crosses as.
+starts a server. `test_activity_crossed.py` holds what a failure crosses as,
+`test_activity_withheld.py` what a secret's value crosses as, and `test_activity_stopped.py` that a
+stop gives nothing back however it reaches the activity.
 """
 
 import asyncio
