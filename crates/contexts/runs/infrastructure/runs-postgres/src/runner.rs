@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The runner's module: every statement of `runs_runner`, the table of the store's runner, and no other table's. A store is one runner's (local §1, temporal §1): the first server that serves it writes its runner there, and the row, once written, is never changed. A store that keeps a run and names no runner was the local runner's, since until the move that makes the table only the local runner served a store, and a build before that move serves a store at the next version as it stands and writes runs into it with no runner's row (versions §3).
 
-use postgres::{Connection, Fault, Pool, Row, Schema, fault};
+use postgres::{Connection, Fault, NotCommitted, Pool, Row, Schema, fault};
 use runs::{ServerRunner, Whose, whose};
 
 use crate::asked::{Asked, Value, parameters, statements};
@@ -29,7 +29,8 @@ pub(crate) async fn runner_written(
     ];
     let parameters = parameters(&asked);
     let writing = pool.take().await?.write();
-    let (_, answers) = writing.commit(&statements(&asked, &parameters)).await?;
+    let (_, answers) = (writing.commit(&statements(&asked, &parameters)).await)
+        .map_err(NotCommitted::into_fault)?;
     let written = written_word(answers.last())?.ok_or_else(|| Fault::Failed {
         sqlstate: None,
         said: "the store's runner was taken away as it was written".to_owned(),
@@ -69,7 +70,8 @@ pub(crate) async fn runner_read(
         }))
         .collect();
     let values = parameters(&asked);
-    let (connection, answers) = reading.commit(&statements(&asked, &values)).await?;
+    let (connection, answers) =
+        (reading.commit(&statements(&asked, &values)).await).map_err(NotCommitted::into_fault)?;
     let mut answers = answers.iter();
     let written = written_word(runner_there.then(|| answers.next()).flatten())?;
     let keeps_one = match answers.next().and_then(|rows| rows.first()) {

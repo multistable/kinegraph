@@ -24,7 +24,7 @@ use kinegraph_postgres::{
 /// The variable that names the tests' Postgres.
 const VARIABLE: &str = "KINEGRAPH_TEST_POSTGRES_URL";
 
-/// How long a take of the tests waits, unless a test says otherwise: long enough for a machine under load, and a bound on a test that would wait for ever.
+/// How long one call of the tests may take, unless a test says otherwise: long enough for a machine under load, and a bound on a test that would wait for ever.
 pub(crate) const PATIENT: Duration = Duration::from_secs(30);
 
 /// How many schemas this process has named, so that each test's is its own.
@@ -114,7 +114,7 @@ fn said(line: &str) {
     let _ = writeln!(std::io::stderr(), "{line}");
 }
 
-/// Returns the database that `address` names, `postgresql://<user>@<host>:<port>/<database>`, with no encryption, no password, `schema`, two connections and the patient wait.
+/// Returns the database that `address` names, `postgresql://<user>@<host>:<port>/<database>`, with no encryption, no password, `schema`, two connections and the patient limit.
 fn read(address: &str, schema: Schema) -> Database {
     let rest = address
         .strip_prefix("postgresql://")
@@ -133,7 +133,7 @@ fn read(address: &str, schema: Schema) -> Database {
         password_file: None,
         schema,
         connections: NonZeroUsize::new(2).unwrap(),
-        wait: PATIENT,
+        limit: PATIENT,
     }
 }
 

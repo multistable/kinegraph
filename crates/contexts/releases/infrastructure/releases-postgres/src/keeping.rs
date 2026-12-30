@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use access::Space;
 use deployments::Kept;
 use kept_deployments::{Deployment, NotKept, NotRead, listed};
-use postgres::{Fault, Pool, Transaction};
+use postgres::{Fault, NotCommitted, Pool, Transaction};
 use releases::Change;
 
 use crate::asked::{Asked, Value, parameters, statements};
@@ -16,7 +16,7 @@ use crate::unserved::unserved;
 
 /// Keeps `deployment` in `space`, all of it or none of it, and returns its number.
 ///
-/// Where its number is not taken, or the evidence cannot be written as text, the transaction is rolled back, and what the rollback meets changes nothing of the answer: a transaction that is not committed keeps nothing.
+/// Where its number is not taken, or the evidence cannot be written as text, the transaction is rolled back, and what the rollback meets changes nothing of the answer: a transaction that is not committed keeps nothing. Where the commit is not answered as made, the keep is answered by the fault alone, settled or not: of one that is unavailable the port says no more than that it is kept whole or not at all.
 pub(crate) async fn keep(
     pool: &Pool,
     names: &Names,
@@ -33,7 +33,9 @@ pub(crate) async fn keep(
     match written {
         Ok((number, asked)) => {
             let parameters = parameters(&asked);
-            (writing.commit(&statements(&asked, &parameters)).await).map_err(failed)?;
+            (writing.commit(&statements(&asked, &parameters)).await)
+                .map_err(NotCommitted::into_fault)
+                .map_err(failed)?;
             Ok(number)
         }
         Err(refused) => {

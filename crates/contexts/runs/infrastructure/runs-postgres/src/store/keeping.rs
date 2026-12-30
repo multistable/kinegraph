@@ -5,7 +5,7 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use kept_runs::{Keep, KeptStart, NotKept, NotRead, counted, whole};
-use postgres::{Fault, Pool, Row, Transaction};
+use postgres::{Fault, NotCommitted, Pool, Row, Transaction};
 use runs::record::{PartText, RecordWrite};
 use runs::{Occurrence, RunId, StartKey, hashed};
 
@@ -211,11 +211,12 @@ fn parts_kept<'p>(
     ))
 }
 
-/// Sends `asked` in `writing` with its commit.
+/// Sends `asked` in `writing` with its commit, and answers one that is not answered as made by its fault alone, settled or not: of a write that is unavailable the port says no more than that it is kept whole or not at all.
 async fn committed(writing: Transaction, asked: &[Asked<'_>]) -> Result<(), NotKept> {
     let parameters = parameters(asked);
     (writing.commit(&statements(asked, &parameters)).await)
         .map(|_| ())
+        .map_err(NotCommitted::into_fault)
         .map_err(failed)
 }
 

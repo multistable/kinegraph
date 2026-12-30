@@ -34,7 +34,7 @@
 //! | [`Tables::runner_written`] | 1: the runner's row where none is, the row, and the commit |
 //! | [`runner_read`] | 2: which of its two tables are there, then what they hold |
 //!
-//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction for as long as that one holds them: no bound is set on a statement.
+//! beside those of making the connection, where the pool makes one. A pool is taken from one runtime, so the calls run on the runtime that first took a connection of it. A call waits for the locks of another's transaction no longer than the wrapper's limit of a call, and is then answered `Unavailable`.
 //!
 //! *A read* is one read of the wrapper ([`Connection::read`]), so it reads one state of the rows throughout, and one of the ports' is sent whole with its end and is ended before a row of it is judged. What that does not hold, of a table or a column that another changes whole meanwhile, the wrapper's doc says, and the moves keep to what it asks of them. [`runner_read`] looks for its tables in `pg_class`, as its one state holds it, since a function that looks a name up finds a table made after that state was taken, whose rows the read would not see.
 //!
@@ -55,13 +55,13 @@
 //! | `Unreachable` | no answer, or a connection lost | `Unavailable` |
 //! | `CannotServe` | a server starting, stopping or full | `Unavailable` |
 //! | `Unverified`, `Refused`, `PasswordUnread` | a connection that cannot be made, or a privilege that is lacked | `Unavailable` |
-//! | `Waited` | the pool's wait passed | `Unavailable` |
+//! | `Waited` | the limit of a call passed, a take's or a transaction's | `Unavailable` |
 //! | `Locked` | the database ended a deadlock: a call holds each table that it has named until it ends, and waits where another changes a whole table, as a move does, so the two can wait on each other. Nothing is wrong with what is kept, and the call asked again is served once the change is made | `Unavailable` |
 //! | `RootsUnread`, `Unmade`, `NotAStore`, `Newer`, `Unmoved` | none: a pool's making and the moves alone give them, and the adapter makes neither | `Unavailable` |
 //!
 //! A row that came and does not hold what was kept is `Unreadable` too, and nothing that the call read is given: a value that is null or of another type than its column's, where another has changed the column; a number or a `changed` below 1, held by the read and never by a cast; a digest not of its form; a `started` that is not an occurrence as the format writes one, nests past the deepest nesting or is followed by more; a start's first occurrence that is no `started`, or none of a live run; a start with no record of its run, or with one numbered below 1, which the starts of pending runs read too; a space that is not written as a space is; or an instant that is not one. The starts of pending runs are read from the table of the starts, so a live run numbered 1 whose `started` is gone is not among them, and what its start was kept with is unreadable. What another tool writes is outside what the ports promise. [`Tables::runner_written`] and [`runner_read`] answer what the database meets as the wrapper's [`Fault`], which a host refuses as a store's opening is refused.
 //!
-//! **A start or a write whose outcome is not known.** Where the connection is lost after a call's `COMMIT` was sent and before its answer came, or that answer cannot be read, the database may have kept what the call wrote, and the call answers [`NotKept::Unavailable`], as does one that kept nothing. It was kept whole or not at all; and where it was kept, the same start again is answered [`Keep::Named`] with its run where it has a key, and [`NotKept::Unavailable`] where it has none, since its run is kept already, and the same write again is answered as made. Every other refusal says that nothing of the call is kept.
+//! **A start or a write whose outcome is not known.** Where a call's `COMMIT` was sent and the connection is lost before its answer came, that answer cannot be read, or the limit of a call passes first, the database may have kept what the call wrote, or may keep it after this answer, and the call answers [`NotKept::Unavailable`], as does one that kept nothing. It is kept whole or not at all. The same call again waits for one that is being committed; and where that one was kept, the same start again is answered [`Keep::Named`] with its run where it has a key, and [`NotKept::Unavailable`] where it has none, since its run is kept already, and the same write again is answered as made. Every other refusal says that nothing of the call is kept.
 //!
 //! **The three modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts; `live` every statement of the tables of the occurrences, the progress, the attempts and the timers; and `runner` every statement of the table of the store's runner. The store makes one call into `live`, its clearing of a run, from its one end of a run.
 
@@ -126,7 +126,7 @@ impl Tables {
     ///
     /// # Errors
     ///
-    /// The [`Fault`] that the wrapper gives of what the database met, as a store's opening is refused for it: among them [`Fault::Waited`] where no connection was had in the pool's time, and [`Fault::Failed`] where the table is not there. Where the connection is lost as the row is committed, the runner may be written all the same, and the same call again finds it.
+    /// The [`Fault`] that the wrapper gives of what the database met, as a store's opening is refused for it: among them [`Fault::Waited`] where no connection was had, or a call had no answer, within the pool's limit, and [`Fault::Failed`] where the table is not there. Where no answer says what became of the row's commit, the runner may be written all the same, and the same call again finds it.
     pub async fn runner_written(&self, runner: ServerRunner) -> Result<Whose, Fault> {
         runner::runner_written(&self.pool, &self.names, runner).await
     }
