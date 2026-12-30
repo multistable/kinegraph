@@ -13,7 +13,7 @@ pub const FIRST_TRY_AGAIN: Duration = Duration::from_secs(1);
 /// The longest wait between two tries: a Temporal that comes back is reached within a minute of it, and a program whose Temporal stays away says so once a minute.
 pub const MOST_APART: Duration = Duration::from_mins(1);
 
-/// The longest that one try takes to open its connection, so that a try against an address that answers nothing ends.
+/// The longest that one try takes to connect, whole, so that a try against an address that answers nothing ends: whoever makes the try puts it around all of the connecting. Temporal's library is given it too, for the opening of its socket, which by itself does not bound TLS's opening; and the library's first call has a longer limit of its own.
 pub const TRY_LIMIT: Duration = Duration::from_secs(10);
 
 /// What a try that fails met, said in a program's line in fixed words: none names a file's contents, a path or an address that the program is told, or a text that the system or Temporal's library gave (security §4).

@@ -28,12 +28,13 @@ workspace = true
 # port that keeps the revisions, and `deploying` why a revision's graph is not given; `starting`
 # the map of checked graphs, the waiters of held `read`s, and the words in which a revision's
 # graph that is not given is said; `tokio` the queue of the graphs that a program asks to be
-# loaded and the serving's stop, and `futures-util` the boxed future of each of the server's
-# activities and the worker's choice between serving and loading, and the serving's among its
-# tries, its worker, its look and its stop; `log` the server's lines; and Temporal's five crates
-# the program, its activities, the server's worker of Temporal's and the client that connects and
-# starts a program. `reach` gives the waits between the serving's tries, what each try reads and
-# the words of one that failed, and `runs` the encoding of a value that crosses Temporal too.
+# loaded, the serving's stop and the timer that ends a try to connect at its limit, and
+# `futures-util` the boxed future of each of the server's activities and the worker's choice
+# between serving and loading, and the serving's among its tries, its worker, its look and its
+# stop; `log` the server's lines; and Temporal's five crates the program, its activities, the
+# server's worker of Temporal's and the client that connects and starts a program. `reach` gives
+# the waits between the serving's tries, the limit of one, what each try reads and the words of
+# one that failed, and `runs` the encoding of a value that crosses Temporal too.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
@@ -69,10 +70,12 @@ tokio = { workspace = true, features = ["sync"] }
 # releases' adapter of the deployments, with the texts that its tests keep, which keep a
 # revision through `deployments` and list what `releases` names. A run's start is taken at the
 # server's clock, `runs-clock`, or at one that the test moves, `moved.rs` of the runner port's
-# tests.
+# tests. The tests of the serving's tries, beside its code, run against an address of this
+# machine at which no Temporal is, and tokio's `test-util` stops the clock of one, so that the
+# limit of a try that nothing answers passes at once.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true
 releases.workspace = true
 runs-clock.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "test-util"] }

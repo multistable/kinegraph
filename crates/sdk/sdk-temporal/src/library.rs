@@ -99,7 +99,7 @@ impl<W: Work> Reaches for Library<W> {
     type Client = Client;
 
     async fn tried(&self, handed: Option<Handed>) -> Result<Client, Met> {
-        // The library's own limit ends with the socket's connection: it bounds no opening of TLS, which an address that takes the connection and answers nothing would leave open. The first call has a limit of the library's own, of 30 seconds.
+        // The try's own limit: what the library bounds by itself is less, as `TRY_LIMIT` says.
         let connecting = Connection::connect(connection(&self.target, handed));
         let connection = timeout(TRY_LIMIT, connecting)
             .await
