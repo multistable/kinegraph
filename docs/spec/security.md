@@ -76,7 +76,7 @@ It never holds:
 - the name and the build that a worker gave of itself (worker §3). The record shows both to those who may read the run;
 - a credential, or a secret's value.
 
-The same holds of a span of a trace (worker §2) and of a metric (§5): each holds what a log line may hold, and nothing else.
+The same holds of a span of a trace (worker §2) and of a metric (§5): each holds what a log line may hold, and nothing else. This is said of what kinegraph writes. A Rust worker that serves Temporal runs Temporal's own library in its process, and that library gives its spans a failure's message and its type, and a result's bytes; they are written only where the worker's program installs a subscriber that takes them.
 
 A worker's log is its author's. The library of a worker writes to it the run, the node and the tag that a job names (worker §2), the tag as its SHA-256, and nothing else of the job.
 
