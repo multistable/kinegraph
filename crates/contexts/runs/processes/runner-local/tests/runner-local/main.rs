@@ -54,6 +54,8 @@ mod settles;
 #[cfg(test)]
 mod suite;
 #[cfg(test)]
+mod unanswered;
+#[cfg(test)]
 mod wakes;
 
 #[cfg(test)]

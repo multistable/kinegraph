@@ -6,12 +6,14 @@ use std::time::Duration;
 use kinegraph_runs::record::Status;
 
 use kinegraph_runner::{Ran, Runner, case, observed};
+use log::Level;
 use serde_json::json;
 use temporalio_common::protos::temporal::api::enums::v1::EventType;
 use tokio::sync::mpsc::unbounded_channel;
 
 use crate::driver::{by_step, issued};
 use crate::kept_texts::kept;
+use crate::said::{listen, said_with};
 use crate::shop;
 use crate::stored::{Losing, Stored};
 use crate::temporal::{carried, carried_over, expected, graphs};
@@ -183,6 +185,52 @@ fn each_write_whose_first_try_is_lost_is_made_again() {
                     [false, true],
                     "the write numbered {number}: {tried:?}"
                 );
+            }
+        },
+    );
+}
+
+/// A write of the record that is kept and whose answer is lost is made once: Temporal tries it again, the store answers that try as made and changes nothing, and the program goes on; the line of the try whose answer was lost says that the write is not known to be made, not that it is not made.
+///
+/// Scenario: the store keeps the first try of each write of the record that reaches it, and answers it as a write that it did not serve; the case `two_waits` is carried with time skipped.
+///
+/// Expected behavior:
+/// - the run's record gives what the runners' suite expects of the case;
+/// - each write from the second, the first after the start's, to the record's number reached the store twice: its first try not answered as made, and then a try that was; and each changed the record once;
+/// - a line is said of each such write, at `warn`, that it is not known to be made, and none that it is not made.
+///
+/// It breaks where the line says that the write is not made, and where a write that the store did not serve is answered as one of a run that is not kept: Temporal does not try it again.
+#[test]
+fn a_write_kept_and_not_answered_is_made_once() {
+    listen();
+    carried_over(
+        Stored::losing(Losing::FirstAnswers),
+        LIMIT,
+        |rig| async move {
+            let case = case("two_waits").unwrap();
+            rig.deploy(&case);
+            let graphs = graphs();
+            let body = async {
+                let run = rig.start(&case, &graphs).await;
+                rig.skip_time(&run).await;
+                rig.ended(&run).await;
+                run
+            };
+            let run = rig.serving(&graphs, Box::pin(body)).await;
+            assert_eq!(rig.observed(&run).await, expected(&case));
+            let writes: Vec<u64> = (2..=rig.record(&run).await.number.get()).collect();
+            let twice: Vec<(u64, bool)> = (writes.iter())
+                .flat_map(|number| [(*number, false), (*number, true)])
+                .collect();
+            assert_eq!(rig.store.tried(), twice);
+            assert_eq!(rig.store.changed(), writes);
+            let said: Vec<(Level, String)> = (said_with(&run.0).into_iter())
+                .filter(|(_, line)| line.contains("a write of the record"))
+                .collect();
+            assert_eq!(said.len(), writes.len(), "{said:?}");
+            for (level, line) in &said {
+                assert_eq!(*level, Level::Warn, "{line}");
+                assert!(line.contains(" is not known to be made: "), "{line}");
             }
         },
     );

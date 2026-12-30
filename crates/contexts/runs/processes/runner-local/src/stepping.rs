@@ -7,7 +7,7 @@ use std::sync::Arc;
 use access::Space;
 use check::Graph;
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{FirstLimit, KeptLiveRuns, Recorded, StepWrite, Write};
+use kept_live_runs::{FirstLimit, KeptLiveRuns, NotStepped, Recorded, StepWrite, Write};
 use kept_runs::KeptRuns;
 use machine::{Seen, apply, record_after};
 use runner::{Clock, Unavailable};
@@ -41,7 +41,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and what its writes tell the task is taken, as [`Task::wrote`] says.
+    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and each held `take` of its space is tried again where it opened an attempt. Where it is kept, and where the store does not serve it and may have kept it, the task wakes for the limits and the timers that it sets, as [`Task::wakes_for`] says.
     pub(crate) async fn step(&mut self, run: RunOf) {
         if self.aside.contains(&run) {
             return;
@@ -87,7 +87,17 @@ where
             self.befall(&run, Befell::Aside(Case::Unmade));
             return;
         };
-        if let Err(not_stepped) = self.store.step(&run.0, &write).await {
+        let kept = self.store.step(&run.0, &write).await;
+        match kept {
+            Ok(()) | Err(NotStepped::Unavailable) => self.wakes_for(&write),
+            Err(
+                NotStepped::NotNext
+                | NotStepped::OtherRecord
+                | NotStepped::Ended
+                | NotStepped::Unreadable,
+            ) => {}
+        }
+        if let Err(not_stepped) = kept {
             self.befall(&run, stepped(not_stepped));
             return;
         }
@@ -113,12 +123,22 @@ where
         }
     }
 
-    /// Takes what the writes of `write`, a step of a run of `space` that the store kept, tell the task: each held `take` of the space is tried again where it opened an attempt, whose wait the next limit then comes no later than, and the next timer comes no later than each timer that it set.
+    /// Tries each held `take` of `space` again where `write`, a step of a run of the space that the store kept, opened an attempt.
     fn wrote(&mut self, space: &Space, write: &StepWrite) {
+        let opens = |written: &Write| match written {
+            Write::Attempt(_) => true,
+            Write::Timer { key: _, at: _ } => false,
+        };
+        if write.writes().iter().any(opens) {
+            self.opened(space);
+        }
+    }
+
+    /// Has the task wake for what `write` sets, a step that the store kept, or did not serve and may have kept: the next limit comes no later than the wait of each attempt that it opens, and the next timer no later than each timer that it sets.
+    fn wakes_for(&mut self, write: &StepWrite) {
         for written in write.writes() {
             match written {
                 Write::Attempt(attempt) => {
-                    self.opened(space);
                     let waiting = FirstLimit::waiting(attempt).at;
                     self.next_limit = earliest(self.next_limit, Some(waiting));
                 }

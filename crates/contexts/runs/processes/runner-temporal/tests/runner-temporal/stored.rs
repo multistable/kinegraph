@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, the readings of a start while a test holds them, and the lists of the starts of pending runs that a test asks to fail, whose count a test waits on and whose instants on a clock that a test gives it are kept, and the first try of each write of the record, where a test asks for it to be lost, which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`; the number of each try of a write that reached it, in their order, with whether it was made; and the number of the last write that was made, on which a test waits.
+//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, the readings of a start while a test holds them, and the lists of the starts of pending runs that a test asks to fail, whose count a test waits on and whose instants on a clock that a test gives it are kept, and the first try of each write of the record, where a test asks for it to be lost, which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`, or for its answer to be lost, which is kept and answered as one that the store did not serve; the number of each try of a write that reached it, in their order, with whether it was answered as made; the number of each try that changed the record; and the number of the last write that was made, on which a test waits.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::future::{Future, ready};
@@ -31,13 +31,15 @@ pub(crate) enum Unkept {
     Nowhere,
 }
 
-/// Which tries of the record's writes that reach it are lost.
+/// Which tries of the record's writes that reach it are lost, or which tries' answers.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Losing {
     /// None.
     Nothing,
     /// The first try of each write, by its number.
     FirstTries,
+    /// The answer to the first try of each write, by its number: the write is kept.
+    FirstAnswers,
 }
 
 /// What keeps the runs and their starts, as the crate's head says.
@@ -54,9 +56,11 @@ pub(crate) struct Stored {
     losing: Losing,
     /// The number of each write of which a try was lost.
     lost: Mutex<BTreeSet<u64>>,
-    /// The number of each try of a write that reached it, in their order, with whether it was made.
+    /// The number of each try of a write that reached it, in their order, with whether it was answered as made.
     tried: Mutex<Vec<(u64, bool)>>,
-    /// The number of the last write that was made.
+    /// The number of each try of a write that changed what is kept of its run's record, in their order.
+    changed: Mutex<Vec<u64>>,
+    /// The number of the last write that was answered as made.
     made: watch::Sender<u64>,
     /// Whether each reading of a written start is answered as one that the store did not serve, until a test lets them go.
     held: AtomicBool,
@@ -87,6 +91,7 @@ impl Stored {
             losing,
             lost: Mutex::default(),
             tried: Mutex::default(),
+            changed: Mutex::default(),
             made: watch::channel(0).0,
             held: AtomicBool::new(false),
             listed: Mutex::default(),
@@ -145,7 +150,7 @@ impl Stored {
         kept.extend(answers.iter().copied());
     }
 
-    /// Returns the number of each try of a write that reached it, in their order, with whether it was made.
+    /// Returns the number of each try of a write that reached it, in their order, with whether it was answered as made.
     pub(crate) fn tried(&self) -> Vec<(u64, bool)> {
         self.tried
             .lock()
@@ -153,22 +158,45 @@ impl Stored {
             .clone()
     }
 
-    /// Waits until a write numbered `number` or later was made.
+    /// Returns the number of each try of a write that changed what is kept of its run's record, in their order.
+    pub(crate) fn changed(&self) -> Vec<u64> {
+        self.changed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Waits until a write numbered `number` or later was answered as made.
     pub(crate) async fn made(&self, number: u64) {
         begins("the wait for a write of a record");
         let mut made = self.made.subscribe();
         made.wait_for(|made| *made >= number).await.unwrap();
     }
 
-    /// Returns whether the try of the write numbered `number` that reaches it now is one to lose, and counts it lost.
-    fn loses(&self, number: u64) -> bool {
+    /// Returns what is lost of the try of the write numbered `number` that reaches it now, and counts it lost: nothing of a try after the first.
+    fn loses(&self, number: u64) -> Losing {
         match self.losing {
-            Losing::Nothing => false,
-            Losing::FirstTries => {
+            Losing::Nothing => Losing::Nothing,
+            Losing::FirstTries | Losing::FirstAnswers => {
                 let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
-                lost.insert(number)
+                if lost.insert(number) {
+                    self.losing
+                } else {
+                    Losing::Nothing
+                }
             }
         }
+    }
+
+    /// Makes the write `write` of the record of `run` in `space` over what is kept, notes its number where it changed the record, and returns its answer.
+    fn keeps(&self, space: &Space, run: &RunId, write: &RecordWrite) -> Result<(), NotKept> {
+        let record = || at_once(self.kept.parts(space, run, None)).unwrap();
+        let before = record();
+        let answer = at_once(self.kept.write(space, run, write)).unwrap();
+        if record() != before {
+            (self.changed.lock().unwrap_or_else(PoisonError::into_inner)).push(write.number.get());
+        }
+        answer
     }
 }
 
@@ -211,10 +239,10 @@ impl KeptRuns for Stored {
         write: &RecordWrite,
     ) -> impl Future<Output = Result<(), NotKept>> + Send {
         let number = write.number.get();
-        let written = if self.loses(number) {
-            at_once(self.refusing.write(space, run, write)).unwrap()
-        } else {
-            at_once(self.kept.write(space, run, write)).unwrap()
+        let written = match self.loses(number) {
+            Losing::Nothing => self.keeps(space, run, write),
+            Losing::FirstTries => at_once(self.refusing.write(space, run, write)).unwrap(),
+            Losing::FirstAnswers => (self.keeps(space, run, write)).and(Err(NotKept::Unavailable)),
         };
         let tried = (number, written.is_ok());
         (self.tried.lock().unwrap_or_else(PoisonError::into_inner)).push(tried);

@@ -69,7 +69,7 @@ impl LocalRunner {
         }
     }
 
-    /// Answers a worker's `settle` in `space` (local §4, worker §3), in these steps, each answering where it stops, and nothing of the settle recorded where one stops:
+    /// Answers a worker's `settle` in `space` (local §4, worker §3), in these steps, each answering where it stops, and nothing of the settle recorded where one stops, but where the store does not serve the record of the settlement (step 8), which may then be recorded: the call asked again answers `ended` where it was:
     ///
     /// 1. it is not answered while the limits that came at or before its instant are not settled, as the crate's head says;
     /// 2. the attempt is read: `unknown` where the store holds no such attempt of the space;
