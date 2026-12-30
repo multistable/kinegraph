@@ -20,7 +20,8 @@ workspace = true
 # name and moves it, as `migrate` does and as `serve` does as it starts, by the moves
 # that `releases-sqlite` and `runs-sqlite` give, and gives a further connection to it,
 # so that each context's adapter keeps its own; `runs-sqlite` reads the store's runner
-# before. `runner-local` or `runner-temporal`, as the settings name the runner, goes on
+# before. `migrate` moves a store in Postgres too, by the moves that `releases-postgres`
+# and `runs-postgres` give. `runner-local` or `runner-temporal`, as the settings name the runner, goes on
 # with the runs of the store, with the map of checked graphs and the waiters that
 # `starting` gives, and the server's clock that `runs-clock` reads from the system's
 # time; `runner` is the port that a start carries a run out through, either runner;
@@ -59,6 +60,7 @@ log.workspace = true
 output.workspace = true
 principals.workspace = true
 release-calls.workspace = true
+releases-postgres.workspace = true
 releases-sqlite.workspace = true
 requests.workspace = true
 run-calls.workspace = true
@@ -67,6 +69,7 @@ runner-local.workspace = true
 runner-temporal.workspace = true
 runs-clock.workspace = true
 runs.workspace = true
+runs-postgres.workspace = true
 runs-sqlite.workspace = true
 serde_json.workspace = true
 settings.workspace = true
@@ -91,6 +94,8 @@ deployments.workspace = true
 jsonschema = { version = "0.65.0", default-features = false }
 kept-deployments.workspace = true
 kept-runs.workspace = true
+# `postgres` gives a test a schema of its own in the tests' database, and what stands there.
+postgres.workspace = true
 # The proofs over HTTP and on Temporal work their runs with a worker of the Rust
 # library, `sdk`, whose part for Temporal its feature `temporal` brings, and the
 # example `refunds_worker` is the worker's program of the first session; each kind

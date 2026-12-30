@@ -10,15 +10,15 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use graphs::{NAMESPACE_OF_KINDS, is_namespace};
-use reach::{HOST_AND_PORT, Probed, is_host_and_port, probed};
+use reach::{HOST_AND_PORT, is_host_and_port};
 use runs::{
     DEFAULT_TEMPORAL_NAMESPACE, QUEUE_NAME, ServerRunner, ServerTemporal, TemporalTls, is_queue,
 };
 
 use crate::file::as_written;
-use crate::layer::Read;
+use crate::layer::{Read, opened, or};
 use crate::read::{Reading, Refused};
-use crate::readable::no_folder;
+use crate::readable::readable;
 use crate::store::is_given;
 use crate::table::{
     RUNNER_ADDRESS, RUNNER_API_KEY_FILE, RUNNER_CA, RUNNER_KIND, RUNNER_NAMESPACE, RUNNER_QUEUE,
@@ -130,16 +130,6 @@ impl Told {
         .flatten()
         .collect()
     }
-}
-
-/// Returns a reading's value of a setting, or `default` where no layer gives one.
-fn or<T>(default: Read<T>) -> impl FnOnce(Option<Read<T>>) -> Read<T> {
-    move |given| given.unwrap_or(default)
-}
-
-/// Returns the layer of a setting that has no default, where it was read with no refusal and is given.
-fn opened<T>(read: &Result<Option<Read<T>>, Refused>) -> Option<Layer> {
-    read.as_ref().ok()?.as_ref().map(|read| read.layer)
 }
 
 impl Reading<'_, '_> {
@@ -320,32 +310,6 @@ fn file(
         return Err(Refused);
     }
     readable(setting, path, folder, refusals).map(Some)
-}
-
-/// Returns the file that `path`, the value of `setting`, names, read from the folder that `folder` gives where it is relative, where the server can read it. A file that is not there is refused: nothing makes it. No refusal repeats the path.
-///
-/// # Errors
-///
-/// [`Refused`] where the server cannot read it, with its refusal put in `refusals`.
-fn readable(
-    setting: &Setting,
-    path: &Read<PathBuf>,
-    folder: &dyn Fn() -> Option<PathBuf>,
-    refusals: &mut Vec<SettingRefusal>,
-) -> Result<PathBuf, Refused> {
-    let name = setting.name;
-    let change = match probed(&path.value, folder) {
-        Probed::Readable(file) => return Ok(file),
-        Probed::Missing(_) => {
-            format!("Name in `{name}` a file that this server can read: it is not there.")
-        }
-        Probed::NoFolder => no_folder(name),
-        Probed::Unreadable(why) => {
-            format!("Name in `{name}` a file that this server can read: {why}.")
-        }
-    };
-    refusals.push(SettingRefusal::new(name, path.layer, change));
-    Err(Refused)
 }
 
 /// Returns the queue's name of each namespace that `queues` names, or none where a key is no namespace of kinds or a name is not one that a queue takes, with a refusal in `refusals` for each, in the file's order. A refusal names the key, cut as a text that the caller gave, and never the queue's name.

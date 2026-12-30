@@ -34,12 +34,12 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `held` | an integer of 1 or more | `500` | | `KINEGRAPH_HELD` | | How many requests the server holds open at one time, held requests and streams together (API §6) |
 | `store.kind` | `memory`, `sqlite` or `postgres` | `sqlite` | none | `KINEGRAPH_STORE_KIND` | | Where the store is kept: in memory, and lost when the server stops; in the SQLite file that `store.data` names; or in the Postgres database that `store.url` names |
 | `store.data` | a path | `.kinegraph/dev.db` | none | `KINEGRAPH_STORE_DATA` | | The file of a `sqlite` store. Whatever makes the store makes the file where it is missing, with the folders above it ([versions](versions.md) §3) |
-| `store.url` | `postgresql://<user>@<host>:<port>/<database>` | none | | `KINEGRAPH_STORE_URL` | | The database of a `postgres` store. It holds no password. The store verifies the database's certificate and its name. Its query may say `sslmode=disable`, which turns that off, and nothing else |
+| `store.url` | `postgresql://<user>@<host>:<port>/<database>` | none | | `KINEGRAPH_STORE_URL` | | The database of a `postgres` store. It holds no password. Each of its names is written as it is, and holds no `%`. Its user and its database are each of 1 to 63 bytes. The store verifies the database's certificate and its name. Its query may say `sslmode=disable`, which turns that off, and nothing else |
 | `store.ca` | a path | none | | `KINEGRAPH_STORE_CA` | | A file of certificates, in PEM, against which the database's certificate is verified, in place of the system's own |
 | `store.password_file` | a path | none | | `KINEGRAPH_STORE_PASSWORD_FILE` | | The file that holds the password of the user that `store.url` names |
-| `store.schema` | a text of 1 to 63 characters | `kinegraph` | | `KINEGRAPH_STORE_SCHEMA` | | The schema of the database in which the store's tables are. Two servers with two schemas keep two stores in one database |
+| `store.schema` | a text of 1 to 63 bytes | `kinegraph` | | `KINEGRAPH_STORE_SCHEMA` | | The schema of the database in which the store's tables are. Two servers with two schemas keep two stores in one database |
 | `store.pool` | an integer from 1 to 64 | `8` | | `KINEGRAPH_STORE_POOL` | | How many connections to the database the server holds |
-| `store.timeout` | an integer from 1 to 300 | `10` | | `KINEGRAPH_STORE_TIMEOUT` | | How many seconds one call to the database may take, its wait for a connection among them, before the request that asked for it is `unavailable`; a request may make several (API §4) |
+| `store.timeout` | an integer from 1 to 300 | `10` | | `KINEGRAPH_STORE_TIMEOUT` | | The most seconds that one call to the database may take, its wait for a connection among them, before the request that asked for it is `unavailable`; a request may make several (API §4) |
 | `runner.kind` | `local` or `temporal` | `local` | | `KINEGRAPH_RUNNER_KIND` | | Which runner carries the server's runs: the [local runner](local.md), on this one server, or the [Temporal runner](temporal.md) |
 | `runner.temporal.address` | a host and a port, as `127.0.0.1:7233` | none | | `KINEGRAPH_RUNNER_TEMPORAL_ADDRESS` | | Where Temporal is reached |
 | `runner.temporal.namespace` | a text | `default` | | `KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE` | | The Temporal namespace that the server works in (Temporal runner §1) |
@@ -56,6 +56,10 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `record.keep_days_by_space` | a table from a space's name to an integer of 1 or more | empty | | | | The same for one space, in place of `record.keep_days` |
 | `secrets` | a path | none | | `KINEGRAPH_SECRETS` | | The folder under which the server finds a secret's value, as a worker's library does ([worker](worker.md) §2): for the work that it does itself ([local runner](local.md) §4, Temporal runner §5) and for the door ([starts](starts.md) §4.2). A server with none finds no secret's value |
 | `agent.script` | a path | none | | `KINEGRAPH_AGENT_SCRIPT` | | The script that stands where the model's service is, for the agent nodes whose ids it holds ([agent](agent.md) §3). The server reads it as it starts |
+
+**A `postgres` store rests on its database keeping what it has answered as committed,** which Postgres does as it is installed: `fsync` is `on`, and `synchronous_commit` is anything but `off`. The server sets neither, and does not look. Where `synchronous_commit` is `off`, a crash of the database can lose what the server answered last, such as a start that it answered as started, or a settlement that it accepted, whose work may then be done again; and each step is there whole or not at all. Where `fsync` is `off`, a crash of the machine that the database is on can damage the store itself.
+
+**The database's encoding is UTF-8.** The server does not look at that either. A text that a database of another encoding does not take is refused as it is written: nothing of what was asked is kept, and the request is `unavailable` (API §4).
 
 ## 3. Whom a server believes
 

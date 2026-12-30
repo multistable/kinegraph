@@ -12,8 +12,8 @@ use crate::file::{Unread, Written, written};
 use crate::layer::Read;
 use crate::rules::{Ruled, check};
 use crate::runner::{Runner, runner};
-use crate::store::{Kind, Stated, Store, store};
-use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, STORE_DATA, STORE_KIND, Setting};
+use crate::store::{AnyStore, Store, Stored};
+use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, Setting};
 use crate::takes::Takes;
 use crate::{Address, Layer, SettingRefusal, credentials};
 
@@ -74,14 +74,21 @@ impl From<NotRead> for ProgramRefusal {
 /// The settings that a start runs with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
+    /// Where the store is kept, as `store.kind` and `store.data` say.
+    store: Store,
+    /// Every other setting.
+    others: Others,
+}
+
+/// The settings that a start runs with, but for those of its store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Others {
     /// `mode`.
     mode: Read<Mode>,
     /// `listen`.
     listen: Read<SocketAddr>,
     /// `address`, where it is given.
     address: Option<Read<Address>>,
-    /// Where the store is kept, as `store.kind` and `store.data` say.
-    store: Store,
     /// The runner that serves the runs, as the settings of `runner` say, with the layer of `runner.kind`.
     runner: Read<Runner>,
     /// `access.credentials`.
@@ -92,19 +99,19 @@ impl Settings {
     /// Returns how the server runs.
     #[must_use]
     pub const fn mode(&self) -> Mode {
-        self.mode.value
+        self.others.mode.value
     }
 
     /// Returns where the server listens.
     #[must_use]
     pub const fn listen(&self) -> SocketAddr {
-        self.listen.value
+        self.others.listen.value
     }
 
     /// Returns the server's own address, where the settings give one.
     #[must_use]
     pub fn address(&self) -> Option<&Address> {
-        self.address.as_ref().map(|address| &address.value)
+        (self.others.address.as_ref()).map(|address| &address.value)
     }
 
     /// Returns where the store is kept.
@@ -116,19 +123,19 @@ impl Settings {
     /// Returns the runner that serves the server's runs.
     #[must_use]
     pub const fn runner(&self) -> &Runner {
-        &self.runner.value
+        &self.others.runner.value
     }
 
     /// Returns the layer that `runner.kind` came from: `default` where the runner is local by default.
     #[must_use]
     pub const fn runner_layer(&self) -> Layer {
-        self.runner.layer
+        self.others.runner.layer
     }
 
     /// Returns the listed credentials, in the order that the file lists them.
     #[must_use]
     pub const fn credentials(&self) -> &Listed {
-        &self.credentials.value
+        &self.others.credentials.value
     }
 }
 
@@ -157,7 +164,40 @@ impl Settings {
 /// assert_eq!(settings.store(), &Store::Sqlite { data });
 /// ```
 pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
-    read_serving(given, Serving::AsSettingsSay)
+    let (store, others) = read_serving(given, Serving::AsSettingsSay)?;
+    Ok(Settings { store, others })
+}
+
+/// Reads the settings that `given` gives over their defaults, as [`read`] does, for `migrate`, and returns the store that they name, which may be of any kind that settings §2 names: `store.kind` takes `postgres` too, whose own settings are read, and refused where they do not pass. Every other setting is read and judged as a start does (versions §3), and none is returned.
+///
+/// # Errors
+///
+/// As [`read`].
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_settings::{AnyStore, Encryption, Given, read_store};
+///
+/// let given = Given {
+///     config: None,
+///     options: &[],
+///     variables: &|name| match name {
+///         "KINEGRAPH_STORE_KIND" => Some("postgres".into()),
+///         "KINEGRAPH_STORE_URL" => Some("postgresql://kinegraph@db.example.com:5432/flows".into()),
+///         _ => None,
+///     },
+///     folder: &|| None,
+/// };
+/// let AnyStore::Postgres(store) = read_store(&given).unwrap() else {
+///     panic!("the store is in Postgres");
+/// };
+/// assert_eq!((store.host.as_str(), store.port), ("db.example.com", 5432));
+/// assert_eq!((store.database.as_str(), store.schema.as_str()), ("flows", "kinegraph"));
+/// assert_eq!(store.encryption, Encryption::Verified { ca: None });
+/// ```
+pub fn read_store(given: &Given<'_>) -> Result<AnyStore, NotRead> {
+    read_serving(given, Serving::AsSettingsSay).map(|(store, _)| store)
 }
 
 /// Reads the settings that `given` gives over their defaults, as [`read`] does, for `dev` over the project's folder `project` (project §5): `dev` serves in development alone, so a `mode` of `production` is refused among the start's refusals, as the first setting's, and is not taken, so that the others are read as in development; and where no layer gives `store.data`, its default is read from `project`, in place of the folder that the program was started in. A `store.data` that a layer gives is read as every path is.
@@ -184,13 +224,14 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
 /// assert_eq!(settings.store(), &Store::Sqlite { data });
 /// ```
 pub fn read_in_project(given: &Given<'_>, project: &Path) -> Result<Settings, NotRead> {
-    read_serving(given, Serving::InProject(project))
+    let (store, others) = read_serving(given, Serving::InProject(project))?;
+    Ok(Settings { store, others })
 }
 
 /// What a start serves in.
 #[derive(Clone, Copy)]
 enum Serving<'p> {
-    /// The mode that its settings say, as `serve` does.
+    /// The mode that its settings say, as `serve` does, and as `migrate` reads them.
     AsSettingsSay,
     /// Development alone, with the default of `store.data` in the project's folder that it holds, as `dev` serves a project.
     InProject(&'p Path),
@@ -206,11 +247,16 @@ impl Serving<'_> {
     }
 }
 
-/// Reads the settings that `given` gives over their defaults, refusing `production` where the start serves in development alone.
-fn read_serving(given: &Given<'_>, serving: Serving<'_>) -> Result<Settings, NotRead> {
+/// Reads the settings that `given` gives over their defaults, refusing `production` where the start serves in development alone, and returns the store, as `S` reads it, and every other setting.
+fn read_serving<S: Stored>(
+    given: &Given<'_>,
+    serving: Serving<'_>,
+) -> Result<(S, Others), NotRead> {
     let mut refusals = Vec::new();
     let written = match given.config {
-        Some(named) => written(named, given.folder, &mut refusals).map_err(NotRead::File)?,
+        Some(named) => {
+            written(named, given.folder, S::reads, &mut refusals).map_err(NotRead::File)?
+        }
         None => Written::default(),
     };
     let mut reading = Reading {
@@ -249,8 +295,7 @@ fn read_serving(given: &Given<'_>, serving: Serving<'_>) -> Result<Settings, Not
     };
     let listen = (reading.given(&LISTEN)).map(|listen| listen.unwrap_or(listened));
     let address = reading.given(&ADDRESS);
-    let kind = reading.given_or(&STORE_KIND, (!production).then_some(Kind::Sqlite));
-    let data = reading.given_or(&STORE_DATA, (!production).then(|| serving.data()));
+    let kept = S::told(&mut reading, (!production).then(|| serving.data()));
     let told = reading.runner(mode.as_ref().ok().map(|mode| mode.value));
     let credentials = reading.credentials();
     let Reading { mut refusals, .. } = reading;
@@ -260,25 +305,20 @@ fn read_serving(given: &Given<'_>, serving: Serving<'_>) -> Result<Settings, Not
         credentials: credentials.as_ref().ok(),
     };
     check(&ruled, &mut refusals);
-    let stated = Stated {
-        mode: mode.as_ref().ok(),
-        kind: kind.as_ref().ok(),
-        data: data.as_ref().ok(),
-    };
-    let store = store(&stated, given.folder, &mut refusals);
+    let store = S::stored(&kept, mode.as_ref().ok(), given.folder, &mut refusals);
     let runner = runner(&told, given.folder, &mut refusals);
     match (mode, listen, address, store, runner, credentials) {
         (Ok(mode), Ok(listen), Ok(address), Some(store), Some(runner), Ok(credentials))
             if refusals.is_empty() =>
         {
-            Ok(Settings {
+            let others = Others {
                 mode,
                 listen,
                 address,
-                store,
                 runner,
                 credentials,
-            })
+            };
+            Ok((store, others))
         }
         _ => Err(NotRead::Refused(refusals)),
     }
@@ -356,7 +396,7 @@ impl Reading<'_, '_> {
     /// # Errors
     ///
     /// [`Refused`] where a layer gives one that it does not take, each such refusal put among the start's.
-    fn given_or<T: Takes>(
+    pub(crate) fn given_or<T: Takes>(
         &mut self,
         setting: &Setting,
         default: Option<T>,

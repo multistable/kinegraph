@@ -72,14 +72,14 @@ fn result() -> Value {
     serde_json::to_value(line).unwrap()
 }
 
-/// A line of `store_refused` passes the schema for each `why` that §5's table names, with the keys beside it, those that this build does not write among them.
+/// A line of `store_refused` passes the schema for each `why` that §5's table names, with the keys beside it.
 ///
-/// Scenario: the `why` column of §5's table of a refused store is read; a line of `store_refused` is given the details of each word, each of `not_admitted`, `not_made` and `not_moved` once with each of its two keys, and `not_admitted` once more with `setting`; then `not_verified` without `host`, `not_admitted` with neither key, `not_moved` with neither `said` nor `table`, and `not_moved` without `server_version`, and without `store_version`.
+/// Scenario: the `why` column of §5's table of a refused store is read; a line of `store_refused` is given the details of each word, each of `not_a_store`, `not_admitted`, `not_made` and `not_moved` once with each of its two keys, and `not_admitted` once more with `setting`; then `not_verified` without `host`, `not_a_store` with neither key, `not_admitted` with neither key, `not_moved` with neither `said` nor `table`, and `not_moved` without `server_version`, and without `store_version`.
 ///
 /// Expected behavior:
 /// - the words of the details are the table's, in its order;
 /// - each line passes;
-/// - each of the last five fails.
+/// - each of the last six fails.
 #[test]
 fn each_why_of_the_stores_table_passes_the_schema() {
     let tabled: Vec<String> = whys(CLI).unwrap().into_iter().map(|row| row.word).collect();
@@ -87,6 +87,7 @@ fn each_why_of_the_stores_table_passes_the_schema() {
         json!({"why": "memory"}),
         json!({"why": "not_verified", "host": "db.example"}),
         json!({"why": "not_a_store", "path": "/srv/kinegraph.db"}),
+        json!({"why": "not_a_store", "schema": "kinegraph"}),
         json!({"why": "not_admitted", "sqlstate": "28000"}),
         json!({"why": "not_admitted", "path": "/srv/kinegraph.db"}),
         json!({"why": "not_admitted", "path": "/srv/kinegraph.db", "setting": "journal_mode"}),
@@ -113,6 +114,7 @@ fn each_why_of_the_stores_table_passes_the_schema() {
     }
     for one in [
         json!({"why": "not_verified"}),
+        json!({"why": "not_a_store"}),
         json!({"why": "not_admitted"}),
         json!({"why": "not_moved", "server_version": 2, "store_version": 1}),
         json!({"why": "not_moved", "store_version": 1, "said": "a"}),
@@ -298,7 +300,7 @@ fn always(cell: &str, key: &str) -> bool {
 /// - the words of its cases are the table's, in its order, and its case of a later build holds a `why` that is none of them;
 /// - each case's description is its row's stage, then where its row is given, each link written as its text, as the row's own words;
 /// - each case states the keys of its row, and no other;
-/// - each line without a key that its row always gives fails: those of `not_verified`, `not_a_store` and `version`.
+/// - each line without a key that its row always gives fails: those of `not_verified` and `version`.
 #[test]
 fn the_store_refused_schema_is_section_5s_table() {
     let rows = whys(CLI).unwrap();
@@ -350,7 +352,7 @@ fn the_store_refused_schema_is_section_5s_table() {
         let planted = with(&line, "/error", "details", Some(without));
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }
-    assert_eq!(lacking, ["not_verified", "not_a_store", "version"]);
+    assert_eq!(lacking, ["not_verified", "version"]);
 }
 
 /// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, a role that this build does not know, a check that no row of this build names, with what it found under keys of its own, and a `found` on a check whose row names no keys (command line §3 item 2, §8, principals §3). What a check found is told apart by the check's `id`, so a check of a row of this build that names keys holds that row's `found`, and no other's.
