@@ -73,7 +73,8 @@ pub(crate) fn developed(at: &Path, written: &str, variables: &[(OsString, OsStri
             &json!({"greeting": "Hello, Ada."}),
             Some(0)
         ),
-        "{read}"
+        "{read}\n`dev` wrote {}",
+        json!(events)
     );
     let others: Vec<&Value> = (events.iter())
         .filter(|event| {

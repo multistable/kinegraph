@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The folder of a first session over a store in Postgres, under each runner: `dev` is told a store in a schema of the tests' database, in place of the one that it keeps in the project's folder, and a run of the project that `init` wrote, whose worker's program is in Python, completes as the session's own did (laws W1 and W8).
 //!
-//! The cases share one first session, which ends before either begins ([`left`]): the one under the local runner takes its folder as the session left it, and the one under the Temporal runner a copy of that folder, which its author edits. Each has a schema of its own, which no other server serves, in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and is not run where the variable is not set.
+//! The cases share one first session ([`left`]), which is made once, by the first case that asks for it, and has ended before either case uses its folder or the copy of it: the one under the local runner takes its folder as the session left it, and the one under the Temporal runner the copy, which its author edits. Each has a schema of its own, which no other server serves, in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and is not run where the variable is not set.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -27,11 +27,11 @@ use crate::telling_the_runner::attempts;
 struct Left {
     /// The session, whose project's folder stands as it left it.
     session: Session,
-    /// The folder that holds the copy, `refunds`, with every file that the session left in the project's, uv's environment and `dev`'s store among them.
+    /// The folder that holds the copy, `refunds`, with every file that the session left in the project's, uv's environment and `dev`'s store among them: [`left`] holds it to that folder, file by file, but for those that [`held`] leaves out.
     copied: PathBuf,
 }
 
-/// Returns the first session that the cases share, run to its end once in a run of the tests, with the copy of what it left.
+/// Returns the first session that the cases share, run to its end, with the copy of what it left, both made once in a run of the tests. Holds the copy to the folder that it was made from, before either case uses one of the two: each file that [`held`] gives of that folder stands in the copy with the same bytes, and it gives no other of the copy.
 fn left() -> &'static Left {
     static LEFT: OnceLock<Left> = OnceLock::new();
     LEFT.get_or_init(|| {
@@ -43,11 +43,17 @@ fn left() -> &'static Left {
             .status()
             .unwrap();
         assert!(made.success(), "the project's folder was not copied");
+        let (wanted, copy) = (held(&session.refunds), held(&copied.join("refunds")));
+        assert_eq!(
+            changed(&wanted, &copy),
+            BTreeSet::new(),
+            "the copy is not the project's folder"
+        );
         Left { session, copied }
     })
 }
 
-/// Holds that the run of `read`, a line of `runs read`, ended as the first session's did, with one attempt at `greet`, which ended with no failure; and that the store in the schema of `place` holds that run alone, and names the runner `word`.
+/// Holds that the run of `read`, a line of `runs read`, made one attempt at `greet`, which ended with no failure; and that the store in the schema of `place` holds that run alone, and names the runner `word`.
 fn kept_in(place: &Database, read: &Value, word: &str) {
     let attempts = attempts(&read["result"], "greet");
     assert_eq!(attempts, [(&json!(1), true, &Value::Null)], "{read}");
