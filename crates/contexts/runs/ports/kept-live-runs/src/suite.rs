@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, each of an attempt or a timer of the run that it names alone, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for, and leaves out the runs that it is asked to; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; what is kept in one space is not in another, and a run ends alone; the limits' read gives the attempts whose first limit passed, as the port's own function works each out, in its order and in every space; and a beat moves an attempt's 90 seconds alone, of an attempt of its space that a worker holds and that has not ended at the beat's instant.
+//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, each of an attempt or a timer of the run that it names alone, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for, and leaves out the runs that it is asked to; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; what is kept in one space is not in another, and a run ends alone; the limits' read gives the attempts whose first limit passed, as the port's own function works each out, in its order and in every space; and a beat moves an attempt's 90 seconds alone, of an attempt of its space that a worker holds and that has not ended at the beat's instant; and an attempt at the work of a mounted process, which nothing runs, is settled in the step that asks for it, as the run's next occurrence, and nothing of it is kept.
 //!
-//! It walks its runs as a runner does: each started through `KeptRuns`, from the record that the start writes, and each write made by the machine's own steps and records, from the documents and settlements of the runners' fixture and from one document of its own. Its instants are its own, a day apart from one clause to the next, and it reads no clock. Since the store holds every run that an earlier clause left, a clause reads, of what spans runs, the runs that it made alone.
+//! It walks its runs as a runner does: each started through `KeptRuns`, from the record that the start writes, and each write made by the machine's own steps and records, from the documents and settlements of the runners' fixture and from two documents of its own. Its instants are its own, a day apart from one clause to the next, and it reads no clock. Since the store holds every run that an earlier clause left, a clause reads, of what spans runs, the runs that it made alone.
 
 mod attempts;
 mod beats;
 mod ended;
 mod held;
 mod limits;
+mod no_runner;
 mod ready;
 mod spaces;
 mod steps;
@@ -21,6 +22,7 @@ use self::beats::beat;
 use self::ended::ended;
 use self::held::{answers, built, read, same};
 use self::limits::limits;
+use self::no_runner::no_runner;
 use self::ready::{left_out, ready, ready_of, refunds, waiting};
 use self::spaces::spaces;
 use self::steps::{not_next, other_record};
@@ -65,6 +67,8 @@ pub enum Clause {
     Limits,
     /// A beat of an attempt that a worker holds moves its 90 seconds, and not those of an attempt of its key in another space, counted from the later of its hand-out's instant and its latest beat's, so that a beat at an instant before the latest's leaves them; a beat leaves a deadline as it is; a beat of an attempt that the space does not keep, also where another space keeps one of its key, or that was never handed out, whether it or its run has ended or not, is refused as unknown; and a beat of one that has ended at the beat's instant, settled, of a run that ended, or whose first limit is at or before that instant, is refused as ended. Each refused beat moves nothing.
     Beat,
+    /// A step that settles the attempt at the work of a mounted process, which nothing runs, records that settlement as the run's next occurrence, after each that was recorded before it, so that two of one step have two numbers, in the step's order, at the write's instant, and does not take it: whoever reads the run finds it there, and a later step takes it. It keeps nothing of the attempt: the ready read gives it for no worker of its kind; a hand-out of it is refused as not waiting, and a beat and a worker's settlement of it as unknown; and the limits' read gives no limit of it. The step is kept whole or not at all: one made from a record other than the store's records nothing.
+    NoRunner,
 }
 
 /// Why [`suite`] does not pass: how an adapter breaks a clause of the port, in the state that the suite arranged.
@@ -80,7 +84,7 @@ pub enum Broken {
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts its runs in `space`, and in `other` those that hold what tells two spaces apart and what a read of every space gives, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready and whose limits passed, hands them out, and beats for them.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts its runs in `space`, and in `other` those that hold what tells two spaces apart and what a read of every space gives, of the thin workflow at an order of 500 cents, of two waits, and of its own two documents, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready and whose limits passed, hands them out, and beats for them.
 ///
 /// # Errors
 ///
@@ -108,7 +112,8 @@ pub async fn suite<A: KeptRuns + KeptLiveRuns>(
     spaces(adapter, space, other, &kit).await?;
     left_out(adapter, space, &kit).await?;
     limits(adapter, space, other, &kit).await?;
-    beat(adapter, space, other, &kit).await
+    beat(adapter, space, other, &kit).await?;
+    no_runner(adapter, space, &kit).await
 }
 
 /// Starts `walk`'s run through `KeptRuns`, and holds that it was kept, at `clause`.

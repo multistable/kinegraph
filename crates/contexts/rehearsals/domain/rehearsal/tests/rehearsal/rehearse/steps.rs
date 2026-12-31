@@ -23,10 +23,12 @@ fn made(name: &str) -> (Rehearsed, Vec<Shown>) {
                     settlement: _,
                 } => "attempt_settled",
                 Occurrence::TimerFired { key: _ } => "timer_fired",
+                Occurrence::Emitted(_) => "emitted",
             };
             let commands = (step.commands.iter())
                 .map(|command| match command {
                     Command::Run(attempt) => format!("run {} {}", attempt.node.0, attempt.attempt),
+                    Command::Cancel { key: _ } => "cancel".to_owned(),
                     Command::SetTimer { key: _, at: _ } => "set_timer".to_owned(),
                     Command::Finish { key: _, ended: _ } => "finish".to_owned(),
                 })

@@ -74,6 +74,9 @@ impl fmt::Display for NotTested {
                     }
                     match thing {
                         Uncarried::Graph(thing) => write!(formatter, "{thing}")?,
+                        Uncarried::Mounted { node } => {
+                            write!(formatter, "the mounted work of the node `{}`", node.0)?;
+                        }
                         Uncarried::Arrival { at } => write!(formatter, "the arrival at `{at}`")?,
                     }
                 }

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over the generated cases of [`cases`].
+//! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over the generated cases of [`cases`]; L5 is in [`emissions`].
 
 pub(crate) mod cases;
+mod emissions;
 
 use std::time::Duration;
 
 use kinegraph_machine::{Step, attempt_key, ending, move_phase};
 use proptest::test_runner::{Config as ProptestConfig, TestRunner};
 use proptest::{prop_assert, prop_assert_eq, prop_assert_ne};
-use runs::{Command, Ended, Instant, Occurrence, RunId, Started, State, Status};
+use runs::{Command, Ended, Instant, Occurrence, RunId, Started, State, Status, Taken};
 
 use crate::step_at;
 use cases::{cases, steps};
@@ -112,10 +113,10 @@ fn the_log_only_grows_and_no_phase_moves_back() {
 
 /// Law L4: an occurrence whose id was taken changes nothing, and so does one that names nothing open in the run, and any occurrence for a run that has ended.
 ///
-/// Scenario: 256 generated cases; every occurrence after the start, among them starts of the same run with other events, timers and attempts of any key, the timers of its waits more than once, and the settlements of its effects' attempts more than once, is applied to the state that the steps before it gave.
+/// Scenario: 256 generated cases; every occurrence after the start, among them starts of the same run with other events, timers and attempts of any key, the timers of its waits more than once, the settlements of its attempts more than once, and emissions of its mounted processes whose ids repeat, is applied to the state that the steps before it gave.
 ///
 /// Expected behavior:
-/// - each but the `timer_fired` of a timer that the state holds open, and the `attempt_settled` of the newest attempt of a job that it holds open, gives the state that it was applied to, and asks for no command.
+/// - each but the `timer_fired` of a timer that the state holds open, the `attempt_settled` of the newest attempt of a job that it holds open, and an `emitted` of the firing of such a job whose id was not taken, gives the state that it was applied to, and asks for no command.
 #[test]
 fn a_duplicate_changes_nothing() {
     TestRunner::default()
@@ -126,6 +127,11 @@ fn a_duplicate_changes_nothing() {
                     Occurrence::TimerFired { key } => state.timers.contains_key(key),
                     Occurrence::AttemptSettled { key, settlement: _ } => (state.jobs.iter())
                         .any(|(job, open)| attempt_key(job, open.attempt) == *key),
+                    Occurrence::Emitted(emitted) => {
+                        let id = emitted.id.clone();
+                        !state.taken.contains(&Taken::Arrival { id })
+                            && (state.jobs.values()).any(|job| job.firing == emitted.firing)
+                    }
                     Occurrence::Started(Started {
                         run: _,
                         trigger: _,
@@ -151,7 +157,7 @@ fn a_duplicate_changes_nothing() {
 ///
 /// Expected behavior:
 /// - each state whose run is running holds a timer or a job open;
-/// - in every state, each open timer's and each open job's firing is running, so a timer that is open can fire and end its wait, and an attempt of a job that is open can settle and end its effect. A firing settles only as its timer fires or its job's attempt settles, and a step that settles it closes its timer or its job in the same step.
+/// - in every state, each open timer's and each open job's firing is running, so a timer that is open can fire and end its wait, and an attempt of a job that is open can settle and end its firing. A firing that waits settles only as its timer fires, its job's attempt settles or its work closes it, and a step that settles it closes its timer or its job in the same step.
 #[test]
 fn a_run_that_is_not_final_has_a_timer_or_a_job_open() {
     TestRunner::default()
@@ -199,7 +205,7 @@ fn tally(
                     seen.insert("a named wait".to_owned());
                 }
             }
-            Command::Run(_) | Command::SetTimer { key: _, at: _ } => {}
+            Command::Run(_) | Command::Cancel { key: _ } | Command::SetTimer { key: _, at: _ } => {}
         }
     }
     for (firing, reached) in &step.state.firings {
@@ -258,14 +264,34 @@ fn tally(
     }
 }
 
+/// Adds to `seen` what `step` of the run of `graph` came to of its mounted processes: `closed on` and the port of each that closed, the type of the error of each that closed on `failed`, and `a job told to stop` where it asks `cancel`.
+fn tally_closings(
+    step: &Step,
+    graph: &check::Graph,
+    seen: &mut std::collections::BTreeSet<String>,
+) {
+    for token in &step.state.tokens {
+        let node = graph.node(&token.node);
+        if let Some(check::Shape::Mounted(_)) = node.map(check::Node::shape) {
+            seen.insert(format!("closed on {}", token.port.0));
+            if token.port.0 == "failed" {
+                seen.insert(token.payload["type"].as_str().unwrap().to_owned());
+            }
+        }
+    }
+    if (step.commands.iter()).any(|command| matches!(command, Command::Cancel { key: _ })) {
+        seen.insert("a job told to stop".to_owned());
+    }
+}
+
 /// Law L10: in a run that completed, every firing has settled.
 ///
-/// Scenario: 1,024 generated cases; the state after each step, and after the last, once every wait's timer has fired and every effect's attempts have settled.
+/// Scenario: 1,024 generated cases; the state after each step, and after the last, once every wait's timer has fired, every effect's attempts have settled and every mounted process has closed.
 ///
 /// Expected behavior:
-/// - after the last step the run has ended, with a firing for each node, since every node is a trigger, a transform, a switch, a wait whose timer fired or that settled without one, or an effect whose attempt settled or that settled without one; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
+/// - after the last step the run has ended, with a firing for each node, since every node is a trigger, a transform, a switch, a wait whose timer fired or that settled without one, an effect whose attempt settled or that settled without one, or a mounted process that closed or that settled without work; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
 /// - in each state whose run has completed, every firing has settled;
-/// - over the cases, switches succeeded under each mode, with a default port and with none, one made a port active, one left a port of its own inactive and one made none active, and a switch failed; firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named, and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
+/// - over the cases, switches succeeded under each mode, with a default port and with none, one made a port active, one left a port of its own inactive and one made none active, and a switch failed; firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named; mounted processes closed on each port of their kind and on `failed`, with `emission.violated` and `closing.missing` among their errors, and a job was told to stop; and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
 #[test]
 fn a_completed_run_has_every_firing_settled() {
     let seen = std::cell::RefCell::new(std::collections::BTreeSet::new());
@@ -276,6 +302,7 @@ fn a_completed_run_has_every_firing_settled() {
             let mut seen = seen.borrow_mut();
             for ((_, step), (_, at)) in all.iter().zip(&case.occurrences) {
                 tally(step, &case.graph, *at, &mut seen);
+                tally_closings(step, &case.graph, &mut seen);
             }
             let last = &all.last().unwrap().1.state;
             prop_assert_ne!(last.status, Status::Running);
@@ -319,6 +346,12 @@ fn a_completed_run_has_every_firing_settled() {
         "a port left inactive",
         "no port active",
         "a switch failed",
+        "closed on done",
+        "closed on left",
+        "closed on failed",
+        "emission.violated",
+        "closing.missing",
+        "a job told to stop",
     ] {
         assert!(seen.borrow().contains(outcome), "{outcome}");
     }

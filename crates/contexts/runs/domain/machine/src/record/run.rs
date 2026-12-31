@@ -26,7 +26,7 @@ pub(super) fn written(
     let state = &step.state;
     let ended = step.commands.iter().find_map(|command| match command {
         Command::Finish { key: _, ended } => Some(ended),
-        Command::Run(_) | Command::SetTimer { key: _, at: _ } => None,
+        Command::Run(_) | Command::Cancel { key: _ } | Command::SetTimer { key: _, at: _ } => None,
     });
     let status = match ended {
         Some(Ended::Completed { output }) => Status::Completed {

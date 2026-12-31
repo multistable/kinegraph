@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The errors that the machine makes, one maker for each, with its sentence and its `details` as errors §3 states them. A sentence is for a person and holds no value taken from a payload (errors §1).
 
-use graphs::{EngineErrorType, Name};
+use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
-use runs::{Error, Status, Violation};
+use runs::{Error, Failure, Status, Violation};
 use serde_json::{Map, Value, json};
 
 /// Returns `nodes`, the ids of nodes in the order given, as the `details` of a run's error hold them (errors §3.3).
@@ -32,11 +32,12 @@ pub(crate) fn stalled(nodes: &[Name]) -> Error {
     }
 }
 
-/// Returns the error of a run in which a firing failed and nothing answered for it (errors §3.3, foundations §2.3). Its `details` hold `nodes`, the ids of the nodes that hold such a firing, in the document's order, as `nodes` is given.
+/// Returns the error of a run in which a firing failed, or a node that stays open closed on its port `failed`, and nothing answered for it (errors §3.3, foundations §2.3). Its `details` hold `nodes`, the ids of the nodes that hold such a firing, in the document's order, as `nodes` is given.
 pub(crate) fn unanswered(nodes: &[Name]) -> Error {
     Error {
         error_type: EngineErrorType::RunUnansweredFailure.error_type(),
-        message: "A firing failed, and nothing answered for it.".to_owned(),
+        message: "A firing failed, or a node closed on `failed`, and nothing answered for it."
+            .to_owned(),
         details: Some(nodes_details(nodes)),
     }
 }
@@ -88,13 +89,31 @@ pub(crate) fn result_violated(violation: &Violation) -> Error {
     }
 }
 
-/// Returns the error of a firing whose value, which the engine worked out for its port, does not pass what types §2.5 holds it to (errors §3.1): a value's bound (bounds §1), which is all that this build holds it to. Its `details` are the violation, with `at` counted from the value that is held: a transform's value, or a switch's whole emission.
+/// Returns the error of a firing whose value for a port does not pass what types §2.5 holds it to (errors §3.1): a value that the engine worked out, a value's bound (bounds §1), which is all that this build holds one to; and the closing emission of a mounted process, the bound, its port's schema and, on `failed`, the errors that its kind states (errors §4). Its `details` are the violation, with `at` counted from the value that is held: a transform's value, a switch's whole emission, or an emission's payload.
 pub(crate) fn emission_violated(violation: &Violation) -> Error {
     Error {
         error_type: EngineErrorType::EmissionViolated.error_type(),
-        message: "The value worked out for the node's port does not pass a value's bound."
-            .to_owned(),
+        message:
+            "A value for the node's port does not pass what the port takes, or a value's bound."
+                .to_owned(),
         details: Some(violation.details()),
+    }
+}
+
+/// Returns the failure of the attempt at the work of a mounted process that settled with nothing while its firing was open (errors §3.1, machine §5.3): its error, `closing.missing`, which has no `details`, and no other attempt, as its row says.
+pub(crate) fn closing_missing() -> Failure {
+    let engine_type = EngineErrorType::ClosingMissing;
+    Failure {
+        error: Error {
+            error_type: engine_type.error_type(),
+            message: "The work of the node ended, and had closed nothing.".to_owned(),
+            details: None,
+        },
+        retryable: (engine_type
+            .another_attempt()
+            .and_then(AnotherAttempt::retryable))
+        .unwrap_or_default(),
+        retry_after_seconds: None,
     }
 }
 

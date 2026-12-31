@@ -25,7 +25,7 @@ use crate::unserved::{held, instant_of};
 
 /// Makes `step` of the run of `space` that its record's write names, all of it or none of it, or answers why it is not kept.
 ///
-/// First the run's row, locked, and its progress; then an `INSERT` for each attempt and each timer that the step writes, the progress, taken, and the record's write, through the store, with the store's end of the run where the write ends it, which clears the progress too; and the commit.
+/// First the run's row, locked, and its progress; then an `INSERT` for each attempt and each timer that the step writes, the recording of each settlement that it writes for want of a runner, the progress, taken, and the record's write, through the store, with the store's end of the run where the write ends it, which clears the progress too; and the commit.
 pub(super) async fn stepped(
     gate: &Gate,
     names: &Names,
@@ -56,18 +56,24 @@ fn step_judged<'s>(
     }
     let record =
         store::next_written(names, run, number, step.record())?.ok_or(NotStepped::OtherRecord)?;
-    let mut asked = (step.writes().iter())
-        .map(|write| match write {
-            Write::Attempt(attempt) => opened(names, run, attempt),
-            Write::Timer { key, at } => Ok(run.asked(
+    let mut asked = Vec::new();
+    let mut next = progress.next();
+    for write in step.writes() {
+        match write {
+            Write::Attempt(attempt) => asked.push(opened(names, run, attempt)?),
+            Write::NoRunner(none) => {
+                asked.extend(recorded(names, run, next, &none.occurrence(), none.at())?);
+                next = next.saturating_add(1);
+            }
+            Write::Timer { key, at } => asked.push(run.asked(
                 format!(
                     "INSERT INTO {timers} (space, run, key, at) VALUES ($1, $2, $3, $4)",
                     timers = names.timers,
                 ),
                 [Value::text(&key.0), Value::text(compared(*at))],
             )),
-        })
-        .collect::<Result<Vec<_>, NotRead>>()?;
+        }
+    }
     asked.push(run.asked(
         format!(
             "INSERT INTO {progress} (space, run, taken, given) VALUES ($1, $2, $3, $4) \

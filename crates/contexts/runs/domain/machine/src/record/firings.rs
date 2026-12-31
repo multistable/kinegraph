@@ -4,20 +4,21 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
-use check::Graph;
+use check::{Graph, Shape};
 use graphs::Name;
 use runs::record::{Attempt, Firing, OutsideWork, Phase};
-use runs::{Command, Failure, Instant, Occurrence, Reached, Settled, Settlement, Tag, Taken};
+use runs::{Command, Failure, Instant, Occurrence, Reached, Settled, Tag, Taken};
 
 use super::stamped;
-use crate::attempts::{Judged, effect_of, judged};
+use crate::attempts::mounted::failed;
+use crate::attempts::{Judged, judged};
 use crate::{Step, attempt_key, job_key};
 
 /// Returns every firing after `step`, made at `now` from `occurrence`, as the write numbered `next` holds them, by its node and then its tag as the state holds them, of the run whose firings were `before`.
 ///
 /// Each firing's phase is the state's, with the instants that the record keeps: a firing that starts in a step started at its `now`, and one that settles in a step settled at its `now`, which the firing keeps after. A firing that both started and settled in one step started and settled at the same instant.
 ///
-/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt, ready from the instant before which the `run` says it must not start, and not handed out. An attempt keeps the worker that it was handed out to, and the instant at which it was, from the record before, since no step writes them (record §1). An `attempt_settled` that the step took, as the state's taken ids say, ends the newest attempt at `now` where it is that attempt's and the attempt has not ended, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, the engine's where what the worker gave does not pass, and the failure that the engine made where it made one. One that the step did not take ends nothing: a settlement that arrives after its firing was cancelled changes no state, so it changes no record either. A firing that fails before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
+/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt, ready from the instant before which the `run` says it must not start, and not handed out. An attempt keeps the worker that it was handed out to, and the instant at which it was, from the record before, since no step writes them (record §1). An `attempt_settled` that the step took, as the state's taken ids say, ends the newest attempt at `now` where it is that attempt's and the attempt has not ended, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, the engine's where what the worker gave does not pass, and the failure that the engine made where it made one. An `emitted` that closed its firing ends the firing's attempt too, at `now` and with no failure: the step asks `cancel` for the job, which is over (machine §5.4). One that the step did not take ends nothing: a settlement that arrives after its firing was cancelled, or closed, changes no state, so it changes no record either. A firing that ends before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
 pub(super) fn written(
     before: &[Firing],
     graph: &Graph,
@@ -46,7 +47,7 @@ pub(super) fn written(
         .collect()
 }
 
-/// Writes the work of `firing`, the firing of `key` as the record holds it, after `step`, made at `now` from `occurrence`, where it holds the work that the record before held of it: the attempt whose settlement the step took ended, and each attempt that the step asks `run` for added, the first with the configuration and the secrets that its `run` carries.
+/// Writes the work of `firing`, the firing of `key` as the record holds it, after `step`, made at `now` from `occurrence`, where it holds the work that the record before held of it: the attempt whose settlement the step took ended, or the newest, where the step asks `cancel` for its job, and each attempt that the step asks `run` for added, the first with the configuration and the secrets that its `run` carries.
 fn work(
     firing: &mut Firing,
     key: &runs::Firing,
@@ -55,6 +56,7 @@ fn work(
     step: &Step,
     now: Instant,
 ) {
+    let job = job_key(&step.state.run, &key.node, &key.tag);
     if let Occurrence::AttemptSettled {
         key: settled,
         settlement,
@@ -62,18 +64,22 @@ fn work(
         && (step.state.taken).contains(&Taken::AttemptSettled {
             key: settled.clone(),
         })
-    {
-        let job = job_key(&step.state.run, &key.node, &key.tag);
-        if let Some(newest) = firing.newest_mut().filter(|newest| {
+        && let Some(newest) = firing.newest_mut().filter(|newest| {
             newest.ended_at.is_none() && attempt_key(&job, newest.attempt) == *settled
-        }) {
-            newest.ended_at = Some(now);
-            newest.failure = failure(graph, &key.node, settlement);
-        }
+        })
+    {
+        newest.ended_at = Some(now);
+        newest.failure = failure(graph, &key.node, settlement);
     }
     for command in &step.commands {
         let asked = match command {
             Command::Run(attempt) if attempt.node == key.node && attempt.tag == key.tag => attempt,
+            Command::Cancel { key: cancelled } => {
+                if let Some(newest) = firing.newest_mut().filter(|_| *cancelled == job) {
+                    newest.ended_at = Some(now);
+                }
+                continue;
+            }
             Command::Run(_)
             | Command::SetTimer { key: _, at: _ }
             | Command::Finish { key: _, ended: _ } => continue,
@@ -167,17 +173,18 @@ fn phase(reached: &Reached, before: Option<&Phase>, now: Instant) -> Phase {
     }
 }
 
-/// Returns the failure that a step makes of `settled` of an attempt at the work of the node `node` of `graph`, as it judges the settlement (machine §5.3, errors §4): none for a result that passes, the failure itself where it passes what the kind states or where the engine made it, and the engine's where what was given does not pass. A node that is no effect's has no job, so it has no attempt; its settlement is written as it came.
+/// Returns the failure that a step makes of `settled` of an attempt at the work of the node `node` of `graph`, as it judges the settlement (machine §5.3, errors §4): none for a result that passes, the failure itself where it passes what the kind states or where the engine made it, and the engine's where what was given does not pass, or where the work of a mounted process ended and had closed nothing. A node of another shape has no job, so it has no attempt.
 fn failure(graph: &Graph, node: &Name, settled: &Settled) -> Option<Failure> {
-    let Some((_, effect)) = effect_of(graph, node) else {
-        return match settled {
-            Settled::Given(Settlement::Result(_)) => None,
-            Settled::Given(Settlement::Failure(failure)) => Some(failure.clone()),
-            Settled::Made(made) => Some(made.failure().clone()),
-        };
-    };
-    match judged(effect, settled) {
-        Judged::Passed(_) => None,
-        Judged::Failed(failed) => Some(failed),
+    match graph.node(node)?.shape() {
+        Shape::Effect(effect) => match judged(effect, settled) {
+            Judged::Passed(_) => None,
+            Judged::Failed(failed) => Some(failed),
+        },
+        Shape::Mounted(mounted) => Some(failed(mounted.manifested(), settled)),
+        Shape::Trigger(_)
+        | Shape::Transform(_)
+        | Shape::Choice(_)
+        | Shape::Wait(_)
+        | Shape::Receive(_) => None,
     }
 }

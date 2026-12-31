@@ -200,7 +200,9 @@ pub(crate) fn asked(server: &Server, run: &RunId) -> Vec<Attempt> {
         .flat_map(|written| written.commands)
         .filter_map(|command| match command {
             Command::Run(attempt) => Some(attempt),
-            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
+            Command::Cancel { key: _ }
+            | Command::SetTimer { key: _, at: _ }
+            | Command::Finish { key: _, ended: _ } => None,
         })
         .collect()
 }

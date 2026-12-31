@@ -66,6 +66,9 @@ fn answer(settled: &Settled) -> Value {
         Settled::Given(Settlement::Result(output)) => json!({"output": output}),
         Settled::Given(Settlement::Failure(failure)) => json!({"error": failure}),
         Settled::Made(made) => json!({"error": made}),
+        Settled::Nothing => {
+            panic!("an attempt at an effect's work settles with a result or a failure")
+        }
     }
 }
 

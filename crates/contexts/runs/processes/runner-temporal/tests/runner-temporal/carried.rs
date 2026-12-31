@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program on Temporal's development server: a run carried to its end through the runner, the server's worker and its two activities, over the ports' adapters in memory, gives what the runners' suite expects of its case.
 
+pub(crate) mod mounted;
+
 use std::time::Duration;
 
 use kinegraph_runs::record::Status;

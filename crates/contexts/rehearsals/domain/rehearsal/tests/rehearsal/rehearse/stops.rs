@@ -211,18 +211,21 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
     }
 }
 
-/// What this build does not carry out is answered once the start is judged, once and whole, and nothing after the start is applied: what the machine refuses of the graph at the start, then each arrival, which the machine takes none of yet. An expectation of a token is no such thing. A start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared.
+/// What this build does not carry out is answered once the start is judged, once and whole, and nothing after the start is applied: what the machine refuses of the graph at the start, then the work of each mounted process that the machine takes, then each arrival, which the machine takes none of yet. An expectation of a token is no such thing. A start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared.
 ///
-/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then `thin` with no event, so its start is refused, with an arrival and an expectation of a token of `shape`.
+/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, and `pack` of the mounted process `shop.pack@1`, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then `thin` with no event, so its start is refused, with an arrival and an expectation of a token of `shape`.
 ///
 /// Expected behavior:
-/// - the first is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`, and for nothing more;
+/// - the first is not carried out, for the edge's guard, then the mounted work of `pack`, then the arrival at `/arrivals/0` and the one at `/arrivals/1`, and for nothing more;
 /// - the second stops as `refused` at `input`, with no difference.
 #[test]
 fn what_this_build_does_not_carry_out_is_answered_whole() {
-    let Err(NotRehearsed::NotCarriedOut(things)) = rehearsed("a guard, two arrivals and a token")
-    else {
-        panic!("rehearsed");
+    let rehearsal = rehearsed("a guard, a mounted process, two arrivals and a token");
+    let Err(NotRehearsed::NotCarriedOut(things)) = rehearsal else {
+        panic!("{rehearsal:?}");
+    };
+    let pack = Uncarried::Mounted {
+        node: Name("pack".to_owned()),
     };
     let arrival = |at: &str| Uncarried::Arrival { at: pointer(at) };
     assert!(matches!(
@@ -235,7 +238,7 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     ));
     assert_eq!(
         things.get(1..),
-        Some(&[arrival("/arrivals/0"), arrival("/arrivals/1")][..])
+        Some(&[pack, arrival("/arrivals/0"), arrival("/arrivals/1")][..])
     );
     let refused = rehearsed("no event, an arrival and a token");
     let Ok(Rehearsed::Refused {
@@ -249,12 +252,13 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     assert_eq!((refusal.step, differences.len()), (StartStep::Input, 0));
 }
 
-/// A scenario whose document holds a node of a mounted process fits its document and is not rehearsed, since this build does not carry out the node's work: it is answered with the node named, whether the scenario has a stand-in for the node or none, and whatever that stand-in is.
+/// A scenario whose document holds a node of a mounted process fits its document and is not rehearsed, since this build's rehearsal does not carry out the node's work: it is answered with the node named, whether the scenario has a stand-in for the node or none, and whatever that stand-in is; and once, where the machine refuses the node for a port that does not close.
 ///
-/// Scenario: a document of a start and `pack`, a node of the mounted process `shop.pack@1`, is rehearsed with no stand-in; with one of `emits`, on a port of the kind's; with one whose emission names a port that the kind does not state; and with an effect's answer.
+/// Scenario: a document of a start and `pack`, a node of the mounted process `shop.pack@1`, is rehearsed with no stand-in; with one of `emits`, on a port of the kind's; with one whose emission names a port that the kind does not state; and with an effect's answer. Then, with no stand-in, beside a kind whose port `packed` does not close.
 ///
 /// Expected behavior:
-/// - each is not carried out, for the mounted work of `pack`, and for nothing more.
+/// - each of the first four is not carried out, for the mounted work of `pack`, and for nothing more;
+/// - the last is not carried out for the port `packed` of `pack`, as the machine refuses it, and for nothing more.
 #[test]
 fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() {
     let document = json!({
@@ -267,23 +271,37 @@ fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() 
         "edges": [{"from": "start", "to": "pack"}]
     })
     .to_string();
-    let lock_file = json!({"lock": 1, "kinds": [{
-        "manifest": 1,
-        "kind": "shop.pack",
-        "version": "1",
-        "shape": "process",
-        "description": "Pack an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
-        "runner": "temporal",
-        "timeout_seconds": 60
-    }]})
-    .to_string();
-    for stand_ins in [
-        json!({}),
-        json!({"pack": {"emits": [{"port": "packed", "payload": {}}]}}),
-        json!({"pack": {"emits": [{"port": "lost"}]}}),
-        json!({"pack": {"output": {}}}),
+    let lock_file = |closes: bool| {
+        json!({"lock": 1, "kinds": [{
+            "manifest": 1,
+            "kind": "shop.pack",
+            "version": "1",
+            "shape": "process",
+            "description": "Pack an order.",
+            "config": {"type": "object", "additionalProperties": false},
+            "ports": {
+                "lost": {"closes": true, "schema": {"type": "object"}},
+                "packed": {"closes": closes, "schema": {"type": "object"}}
+            },
+            "runner": "temporal",
+            "timeout_seconds": 60
+        }]})
+        .to_string()
+    };
+    let work = || Uncarried::Mounted {
+        node: Name("pack".to_owned()),
+    };
+    let open = Uncarried::Graph(NotCarriedOut::Mounted {
+        node: Name("pack".to_owned()),
+        port: Name("packed".to_owned()),
+    });
+    let emits = json!({"pack": {"emits": [{"port": "packed", "payload": {}}]}});
+    for (stand_ins, closes, uncarried) in [
+        (json!({}), true, work()),
+        (emits, true, work()),
+        (json!({"pack": {"emits": [{"port": "none"}]}}), true, work()),
+        (json!({"pack": {"output": {}}}), true, work()),
+        (json!({}), false, open),
     ] {
         let scenario = json!({
             "scenario": 1,
@@ -293,16 +311,13 @@ fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() 
         });
         let beside = Beside {
             document: Some(&document),
-            lock_file: Some(&lock_file),
+            lock_file: Some(&lock_file(closes)),
         };
         let fitted = fit(read(&scenario.to_string()).unwrap(), beside).unwrap();
         let Err(NotRehearsed::NotCarriedOut(things)) = rehearse(&fitted) else {
             panic!("rehearsed with {stand_ins}");
         };
-        let work = NotCarriedOut::Mounted {
-            node: Name("pack".to_owned()),
-        };
-        assert_eq!(things, [Uncarried::Graph(work)], "{stand_ins}");
+        assert_eq!(things, [uncarried], "{stand_ins}");
     }
 }
 

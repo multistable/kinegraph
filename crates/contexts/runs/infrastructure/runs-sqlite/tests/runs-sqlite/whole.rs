@@ -188,6 +188,45 @@ fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
     );
 }
 
+/// A step that settles the attempts at the work of two mounted processes, stopped at any of the instructions that SQLite runs for it, keeps neither what it took nor either settlement, and is then made whole.
+///
+/// Scenario: on a database in a file, a run of the suite's document of two mounted processes after a wait is started and stepped, and its wait's timer fires. The step that takes the firing, which asks for the mounted work, is made through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole; and the run's occurrences are read.
+///
+/// Expected behavior:
+/// - each call that SQLite stopped answers that it is unavailable, and every table holds what it held before it;
+/// - it is then made whole: of the run's occurrences the two settlements alone, numbered 3 and 4, are recorded and not taken, after the firing, numbered 2.
+#[test]
+fn a_step_that_settles_a_mounted_attempt_keeps_nothing_where_it_is_stopped() {
+    let path = database("stopped-no-runner");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let kit = kit();
+    let (mut d, start) = begin(&kit.packing, "d", at(0));
+    at_once(tables.start(&shop(), &start)).unwrap().unwrap();
+    at_once(tables.step(&shop(), &d.step())).unwrap().unwrap();
+    let key = d.timer("pause");
+    at_once(tables.record_fired(&shop(), &d.run, &key, at(30)))
+        .unwrap()
+        .unwrap();
+    d.recorded(Occurrence::TimerFired { key }, at(30));
+
+    let settling = d.step();
+    let made = stopped_at_each_instruction(
+        &path,
+        |own| at_once(own.step(&shop(), &settling)),
+        &Some(Err(NotStepped::Unavailable)),
+    );
+    let kept = at_once(tables.occurrences(&shop(), &d.run))
+        .unwrap()
+        .unwrap();
+
+    let numbers: Vec<u64> = (kept.recorded.iter())
+        .map(|recorded| recorded.number.get())
+        .collect();
+    assert_eq!((made, numbers), (Some(Ok(())), vec![1, 2, 3, 4]));
+    assert_eq!(kept.taken.map(std::num::NonZeroU64::get), Some(2));
+    assert_eq!(kept, d.occurrences());
+}
+
 /// Each read, stopped by SQLite at any of the instructions that SQLite runs for it, answers that it is unavailable, and once it is not stopped gives what it gives unstopped.
 ///
 /// Scenario: on a database in a file, a run of the suite's own document, `a`, is started and stepped, which opens two attempts, ready, and sets a timer, and the settlement of one attempt is recorded. Each read is asked unstopped: the live runs, `a`'s occurrences, the timers, the ready attempts, `a`'s attempt and the limits. Then each is asked again through an adapter whose connection SQLite stops at the first instruction that it runs for the read, then at the second, and so on, until it is not answered as unavailable.

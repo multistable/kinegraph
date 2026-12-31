@@ -155,7 +155,7 @@ impl CaseWorker {
                     .build();
                 Err(ActivityError::Application(Box::new(given)))
             }
-            Some(Settled::Made(_)) | None => Err(self.unsettled()),
+            Some(Settled::Made(_) | Settled::Nothing) | None => Err(self.unsettled()),
         }
     }
 

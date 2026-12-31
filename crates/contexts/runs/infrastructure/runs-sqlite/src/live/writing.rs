@@ -18,7 +18,7 @@ use crate::store::{self, Written, failed};
 
 /// Makes `step` of the run of `space` that its record's write names, all of it or none of it, or answers why it is not kept; [`NotRead`] where what it reads cannot be read back as it was kept, or SQLite fails it otherwise, and a transaction that is not committed rolls back as it is dropped.
 ///
-/// The run's digest and ended mark; the run's progress; the record's write, through the store; an `INSERT` for each attempt and each timer that the step writes; the progress, taken; where the write ends the run, the store's end of it; and the commit.
+/// The run's digest and ended mark; the run's progress; the record's write, through the store; an `INSERT` for each attempt and each timer that the step writes, and the recording of each settlement that it writes for want of a runner; the progress, taken; where the write ends the run, the store's end of it; and the commit.
 pub(super) fn stepped(
     connection: &mut Connection,
     space: &Space,
@@ -54,6 +54,9 @@ pub(super) fn stepped(
     for each in step.writes() {
         match each {
             Write::Attempt(attempt) => opened(&writing, space, run, attempt)?,
+            Write::NoRunner(none) => {
+                recorded(&writing, space, run, &none.occurrence(), none.at())?;
+            }
             Write::Timer { key, at } => {
                 writing
                     .execute(

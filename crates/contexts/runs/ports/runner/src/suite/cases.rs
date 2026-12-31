@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite's cases, over the documents and the manifest of the fixture beside the crate (`cases/`): the thin workflow, which takes a refund for an order of more than 100 cents and waits 30 days for a smaller one, its refund succeeding at once, succeeding after two failures, or failing at each attempt; and two waits whose timers are set in one order and fire in the other.
+//! The suite's cases, over the documents and the manifest of the fixture beside the crate (`cases/`): the thin workflow, which takes a refund for an order of more than 100 cents and waits 30 days for a smaller one, its refund succeeding at once, succeeding after two failures, or failing at each attempt; and two waits whose timers are set in one order and fire in the other. The fixture's `shop.pack.json`, the manifest of a mounted process, is of no case: the tests of such work take it by its path.
 
 use std::collections::BTreeMap;
 

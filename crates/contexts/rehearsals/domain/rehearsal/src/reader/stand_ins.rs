@@ -13,7 +13,7 @@ use super::{Fault, failure};
 
 /// Returns what item 4 finds of `stand_ins`, by node in the order of their ids: a node that the graph does not have; one that takes no stand-in; a stand-in of another shape than its node's; and of an effect's answers, in their order, an `output` that is past a value's bound or does not pass the schema of `main`, or an `error` that its node cannot fail with or that says of another attempt what its type's row does not.
 ///
-/// A node either takes no stand-in, the machine doing its work itself, or, of a receive, none being done; or is an effect, whose work settles once and for which `emits` is of another shape; or is a mounted process's, whose stand-in is not read here, of whatever shape: this build carries out no such work, and the rehearsal names the node as it is refused for it ([`NotCarriedOut`](machine::NotCarriedOut)).
+/// A node either takes no stand-in, the machine doing its work itself, or, of a receive, none being done; or is an effect, whose work settles once and for which `emits` is of another shape; or is a mounted process's, whose stand-in is not read here, of whatever shape: this build's rehearsal carries out no such work, and names the node as what it does not carry out ([`Uncarried::Mounted`](crate::Uncarried::Mounted)), or as the machine refuses it, whose port does not close ([`NotCarriedOut`](machine::NotCarriedOut)).
 ///
 /// # Errors
 ///

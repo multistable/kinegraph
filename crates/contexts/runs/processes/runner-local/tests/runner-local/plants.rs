@@ -98,7 +98,7 @@ pub(crate) struct Written {
     pub(crate) run: RunId,
     /// For a step, the number of the occurrence that it took.
     pub(crate) taken: Option<NonZeroU64>,
-    /// For a step, the commands that its writes carry out, in their order: a `run` for each attempt and a `set_timer` for each timer.
+    /// For a step, the commands that its writes carry out, in their order: a `run` for each attempt and a `set_timer` for each timer; and none for an attempt that it settles in place of opening it.
     pub(crate) commands: Vec<Command>,
     /// For a step, whether its record's write ends the run.
     pub(crate) ends: bool,
@@ -122,12 +122,13 @@ impl Written {
     /// Returns the commands that `step`'s writes carry out, in their order.
     pub(crate) fn commands(step: &StepWrite) -> Vec<Command> {
         (step.writes().iter())
-            .map(|write| match write {
-                Write::Attempt(attempt) => Command::Run((**attempt).clone()),
-                Write::Timer { key, at } => Command::SetTimer {
+            .filter_map(|write| match write {
+                Write::Attempt(attempt) => Some(Command::Run((**attempt).clone())),
+                Write::NoRunner(_) => None,
+                Write::Timer { key, at } => Some(Command::SetTimer {
                     key: key.clone(),
                     at: *at,
-                },
+                }),
             })
             .collect()
     }

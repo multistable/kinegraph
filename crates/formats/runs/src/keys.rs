@@ -3,6 +3,8 @@
 //!
 //! The machine makes each key of its parts and writes it as the canonical form of the JSON list of those parts. Whoever holds one compares, hashes and sends back its text and never reads its parts out of it, so each is read back as it is written, judging nothing.
 //!
+//! An arrival's id is not one of the machine's: whoever sent the emission or the message gave it (machine §2), and any text is one.
+//!
 //! A start's key is not one of the machine's: a caller gives it, or a trigger works it out (starts §3). It is made only of a text that is not empty, and read only so: a body whose key is empty is refused, as the server refuses it (`malformed`, API §4). Nothing bounds its length but the body's (starts §3, API §1).
 //!
 //! A run's id, a tag and a job's key are in what a worker is handed, so the schema of the worker's calls states each, with its doc as its description: each is a string, and no part of it is read. A timer's key is in a record's `open`, and a start's key in the run's own fields, and the record's schema states each so too.
@@ -45,6 +47,11 @@ pub struct AttemptKey(pub String);
 )]
 #[serde(transparent)]
 pub struct TimerKey(pub String);
+
+/// An arrival's id: the text that an emission's emitter, or a message's sender, gave it (machine §2). One set of ids serves every arrival of a run (foundations §2.5), and it comes from outside the run, so it is compared as it is written, and no part is read out of it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ArrivalId(pub String);
 
 /// The key of a run's end (machine §4): the run's id and the word `finish`. The key of `finish`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

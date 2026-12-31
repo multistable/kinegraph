@@ -41,7 +41,6 @@ fn an_adapter_that_keeps_to_the_port_passes_both_suites() {
 /// - each breaks, by its answer, the clause named beside it below.
 #[test]
 fn an_adapter_with_a_fault_breaks_its_clause() {
-    let (space, other) = spaces();
     let faults = [
         (Fault::MadeUp, Clause::Empty),
         (Fault::NoStart, Clause::Start),
@@ -116,12 +115,38 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
     ];
 
     for (fault, clause) in faults {
-        assert_eq!(
-            at_once(suite(&Keeping::with(fault), &space, &other)),
-            Some(Err(Broken::Unequal(clause))),
-            "{fault:?}"
-        );
+        breaks(fault, clause);
     }
+}
+
+/// An adapter that keeps wrongly what a step records for want of a runner breaks the last clause, and none before it.
+///
+/// Scenario: the suite is run over an empty adapter for each fault of the settlement that a step writes in place of an attempt at the work of a mounted process: it drops it; numbers it next after the occurrence that the step took, though another was recorded since; numbers the two of one step the same; records it at the instant of the occurrence that the step took; or takes it with the step.
+///
+/// Expected behavior:
+/// - each breaks, by its answer, `NoRunner`.
+#[test]
+fn a_fault_of_no_runner_breaks_its_clause() {
+    for fault in [
+        Fault::NoRunnerDropped,
+        Fault::NoRunnerAfterTaken,
+        Fault::NoRunnersOneNumber,
+        Fault::NoRunnerEarly,
+        Fault::NoRunnerTaken,
+    ] {
+        breaks(fault, Clause::NoRunner);
+    }
+}
+
+/// Asserts that an empty adapter that keeps with `fault` breaks `clause` by its answer, and no clause before it.
+#[cfg(test)]
+fn breaks(fault: Fault, clause: Clause) {
+    let (space, other) = spaces();
+    assert_eq!(
+        at_once(suite(&Keeping::with(fault), &space, &other)),
+        Some(Err(Broken::Unequal(clause))),
+        "{fault:?}"
+    );
 }
 
 /// An adapter that does not answer, or cannot read what it keeps, is caught at the first clause, at a read or at a write.

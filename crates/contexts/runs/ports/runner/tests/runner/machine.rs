@@ -115,6 +115,8 @@ impl Machine {
                         let settled = Occurrence::AttemptSettled { key, settlement };
                         (attempt.not_before, settled)
                     }
+                    // Nothing is owed for a `cancel`: the job's attempt settles, and changes nothing.
+                    Command::Cancel { key: _ } => continue,
                     Command::SetTimer { key, at } => {
                         (*at, Occurrence::TimerFired { key: key.clone() })
                     }

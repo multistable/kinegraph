@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a step fires once its occurrence is taken in: every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6); and the one end of a firing that succeeds with `main` active and emits on it, which a trigger, a transform, a wait and an effect each come to.
+//! What a step fires once its occurrence is taken in: every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6); and the one end of a firing that succeeds with one port active and emits on it, `main`, which a trigger, a transform, a wait and an effect each come to, or the port on which a mounted process closes.
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;
@@ -12,7 +12,8 @@ use runs::state::TokenId;
 use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token};
 use serde_json::{Map, Value, json};
 
-use crate::attempts::{Begun, first_attempt};
+use crate::attempts::first_attempt;
+use crate::attempts::mounted::closed_on_failed;
 use crate::phase::advance;
 use crate::values::guard::holds;
 use crate::values::reading::node_sources;
@@ -24,7 +25,7 @@ use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, roo
 ///
 /// A join that is satisfied fires its node: a transform settles at once, as [`transformed`] says, and so does a choice, as [`chose`] says (kinds §2). A wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A trigger settles at the start, so none is met pending here.
 ///
-/// An effect starts its first attempt, through [`first_attempt`], and runs until an attempt settles; or fails at once where its configuration cannot be worked out or does not pass (machine §5.2).
+/// An effect and a mounted process each start their first attempt, through [`first_attempt`], and run until an attempt settles or, of a mounted process, until its work closes the firing. Where the configuration cannot be worked out or does not pass, an effect's firing fails at once, and a mounted process's closes at once on `failed` (machine §5.2, foundations §2.3).
 ///
 /// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, item 4): each node fires once under the root tag, so its place in the document orders them.
 pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
@@ -57,22 +58,24 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
                         let Some(command) = set_timer(state, &firing, wait, now) else {
                             continue;
                         };
-                        asked.push((place, command));
-                        Reached::Running
+                        runs(&mut asked, place, command)
                     }
                     Shape::Effect(effect) => {
-                        match first_attempt(graph, state, place, node, effect, &firing, now) {
-                            Begun::Asked(command) => {
-                                asked.push((place, command));
-                                Reached::Running
-                            }
-                            Begun::Failed(error) => Reached::Failed { error },
-                        }
+                        let held = effect.manifested();
+                        first_attempt(graph, state, place, node, held, &firing, now).map_or_else(
+                            |error| Reached::Failed { error },
+                            |command| runs(&mut asked, place, command),
+                        )
                     }
-                    // A trigger settles at the start, no run starts of a graph that holds mounted work, and a receive has no firing.
-                    Shape::Trigger(_) | Shape::Mounted(_) | Shape::Receive(_) => {
-                        continue;
+                    Shape::Mounted(mounted) => {
+                        let held = mounted.manifested();
+                        first_attempt(graph, state, place, node, held, &firing, now).map_or_else(
+                            |error| closed_on_failed(state, &firing, TokenId::Firing, &error),
+                            |command| runs(&mut asked, place, command),
+                        )
                     }
+                    // A trigger settles at the start, and a receive has no firing.
+                    Shape::Trigger(_) | Shape::Receive(_) => continue,
                 },
                 Judgment::Skipped => Reached::Skipped,
                 Judgment::UpstreamFailed => Reached::UpstreamFailed,
@@ -88,17 +91,33 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
     }
 }
 
+/// Puts `command`, which a firing of the node at `place` asks for as it starts, among what the step asks for, and returns what the firing has then reached: it runs until what it asked for ends.
+fn runs(asked: &mut Vec<(usize, Command)>, place: usize, command: Command) -> Reached {
+    asked.push((place, command));
+    Reached::Running
+}
+
 /// Returns the end of `firing` where it succeeds with `main` active, and the token that it emits on `main`, which holds `payload`.
 pub(crate) fn succeeded_on_main(firing: &Firing, payload: Value) -> (Reached, Token) {
+    succeeded_on(firing, Name::main(), TokenId::Firing, payload)
+}
+
+/// Returns the end of `firing` where it succeeds with `port` alone active, and the token that it emits there, which has the id `id` and holds `payload`.
+pub(crate) fn succeeded_on(
+    firing: &Firing,
+    port: Name,
+    id: TokenId,
+    payload: Value,
+) -> (Reached, Token) {
     let token = Token {
-        id: TokenId::Firing,
+        id,
         node: firing.node.clone(),
-        port: Name::main(),
+        port: port.clone(),
         tag: firing.tag.clone(),
         payload,
     };
     let succeeded = Reached::Succeeded {
-        ports: BTreeSet::from([Name::main()]),
+        ports: BTreeSet::from([port]),
     };
     (succeeded, token)
 }
