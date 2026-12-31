@@ -49,18 +49,8 @@ const BESIDE: &str = r#"{
 /// The manifest of the effect `shop.refund@1`, as the runners' suite has it.
 const REFUND: &str = include_str!("../../../../../ports/runner/cases/shop.refund.json");
 
-/// The manifest of the mounted process `shop.pack@1`, which closes on `packed` and gives an attempt 20 seconds.
-const PACK: &str = r#"{
-  "manifest": 1,
-  "kind": "shop.pack",
-  "version": "1",
-  "shape": "process",
-  "description": "Pack an order.",
-  "config": {"type": "object", "additionalProperties": false},
-  "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
-  "runner": "temporal",
-  "timeout_seconds": 20
-}"#;
+/// The manifest of the mounted process `shop.pack@1`, which closes on `packed` and gives an attempt 20 seconds, as the runners' fixture has it.
+const PACK: &str = include_str!("../../../../../ports/runner/cases/shop.pack.json");
 
 /// Returns the case of [`PACKED`], which settles no attempt.
 fn packed() -> Case {
