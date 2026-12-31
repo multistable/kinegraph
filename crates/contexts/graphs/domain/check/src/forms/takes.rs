@@ -29,9 +29,11 @@
 //! `$ref` gives, or another keyword beside those, is not reached by this build: a literal part
 //! there is not held, and an expression there, where the position that holds it takes a
 //! literal, is refused as what this build does not read, since the schema there may say that it
-//! takes one; and so is a text with `{{` there, where the position that holds it takes no
-//! template, since a run would hand it on with its braces. The keywords asked of are those of the
-//! schema that holds the position, and none of its own but a `$ref` in Draft 7.
+//! takes one. So is a text with `{{` there, whatever the position that holds it takes, since the
+//! schema there may say that it takes a template, and may say that it takes none: a run would hand
+//! on a slot with its braces, or print a text that is plain. The cost is that a template there is
+//! refused too, until the position says `x-takes` of its own. The keywords asked of are those of
+//! the schema that holds the position, and none of its own but a `$ref` in Draft 7.
 use std::collections::BTreeMap;
 
 use graphs::Rule;
@@ -136,6 +138,11 @@ const ITEMS: [&[&str]; 2] = [
     ],
     &["$dynamicRef", "unevaluatedItems"],
 ];
+
+/// What gives a position a schema that the check does not read, as a finding names it, where the
+/// schema there, or the one that holds it, is a `$ref` in Draft 7: that draft ignores every keyword
+/// beside one, an `x-takes` among them.
+const REFERRED: &str = "a \"$ref\" in Draft 7";
 
 /// A position of `config`, where a value stands: the schema that the check reaches it by, and
 /// the keyword by which a schema may give it one that the check does not read.
@@ -284,7 +291,7 @@ impl<'s> Position<'s> {
             .is_some_and(|schema| schema.contains_key("$ref"));
         match (self.draft, holds, &self.unread) {
             (Draft::V7, true, None) => Self {
-                unread: Some("a \"$ref\" in Draft 7".to_owned()),
+                unread: Some(REFERRED.to_owned()),
                 ..self
             },
             (Draft::V7 | Draft::V202012, _, _) => self,
@@ -386,9 +393,9 @@ fn inside(
 
 /// Returns the text `text`, at `at`, a position that takes `takes`, by its form: a template
 /// where the position takes one and the text has a slot, and else a literal. Refused where the
-/// position takes no template as far as the check reads `config`, a schema that it does not read
-/// may say otherwise, and the text holds `{{`; and where the position takes an expression, as one
-/// that takes a template does, and the literal is a path from a source, with the expression meant.
+/// text holds `{{` and a schema that the check does not read may say what the position takes, and
+/// so whether a slot opens there; and where the position takes an expression, as one that takes a
+/// template does, and the literal is a path from a source, with the expression meant.
 fn text(
     findings: &mut Findings,
     at: &Pointer,
@@ -396,14 +403,15 @@ fn text(
     takes: Takes,
     position: Option<&Position<'_>>,
 ) -> Result<Formed, Refused> {
-    if takes == Takes::Template {
-        if let Some(template) = template::template(findings, at, text)? {
-            return Ok(Formed::Template(template));
-        }
-    } else if let Some(way) = unsaid(position)
+    if let Some(way) = unsaid(position)
         && ::template::parts(text) != Ok(None)
     {
         return Err(findings.add(at.clone(), Rule::NotChecked, unread_template(way)));
+    }
+    if takes == Takes::Template
+        && let Some(template) = template::template(findings, at, text)?
+    {
+        return Ok(Formed::Template(template));
     }
     let meant = match takes {
         Takes::Expression | Takes::Template => path_text(text),
@@ -432,8 +440,9 @@ fn gives(way: &str, given: &Value) -> bool {
 }
 
 /// Returns the keyword by which a schema that the check does not read may say what `position`
-/// takes, as [`Position::unsaid`] gives it: what an expression and a text with `{{` are both asked
-/// of where the position takes neither as far as the check reads `config`. None at no position.
+/// takes, as [`Position::unsaid`] gives it: what a text with `{{` is asked of at every position,
+/// and an expression at one that takes a literal as far as the check reads `config`. None at no
+/// position.
 fn unsaid<'p>(position: Option<&'p Position<'_>>) -> Option<&'p str> {
     position.and_then(Position::unsaid)
 }
@@ -448,13 +457,19 @@ fn unread_expression(way: &str) -> String {
     )
 }
 
-/// Returns the finding of a text with `{{` at a position that takes no template as far as the
-/// check reads `config`, where `way` may give it a schema as [`unread_expression`] says.
+/// Returns the finding of a text with `{{` at a position to which `way` may give a schema as
+/// [`unread_expression`] says, with the two ways to write one that is read: with an `x-takes` of
+/// its own, but where the draft would ignore it, and without `way`.
 fn unread_template(way: &str) -> String {
+    let own = if way == REFERRED {
+        ""
+    } else {
+        "with an \"x-takes\" of its own, or "
+    };
     format!(
         "This build does not read whether this position takes a template, where {way} may give \
          it a schema, and this text holds \"{{{{\", which opens a slot in one: write the \
-         position's schema in the kind's manifest without {way}."
+         position's schema in the kind's manifest {own}without {way}."
     )
 }
 

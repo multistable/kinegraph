@@ -217,36 +217,48 @@ fn a_graph_gives_each_template_of_a_value_at_its_position() {
 }
 
 /// A text with `{{`, where a keyword of the schema that holds its position may give the position one
-/// that the walk of `config` does not reach, is refused as what this build does not read, naming the
-/// keyword and what to write, as an expression there is; and it is plain text where no such keyword
-/// stands and the position takes no template.
+/// that the walk of `config` does not reach, is refused as what this build does not read, whatever
+/// the position that holds it takes, naming the keyword and what to write; and it is judged by what
+/// the position takes where the position says so of its own, or where no such keyword stands.
 ///
-/// Scenario: `note` holds `{"a": "{{ input.x }}"}`, where an `allOf` may give `a` a schema that
-/// takes a template: with nothing more; where `note` takes an expression; and where `a` has a schema
-/// of its own that takes an expression. In place of the `allOf`, `patternProperties` may give `a`
-/// one, and `dependencies` lists keys alone, which gives none. Beside the `allOf`, `a` holds a text
-/// whose slot is never closed, and one with no `{{`; and `note` takes a template.
+/// Scenario: `note` holds `{"a": "{{ input.x }}"}`, where an `allOf` may give `a` a schema: with
+/// nothing more; where `note` takes an expression; and where it takes a template. Beside the
+/// `allOf`, `a` has a schema of its own that takes an expression, and one that takes a template, in a
+/// `note` that takes the other. In place of the `allOf`, `patternProperties` may give `a` a schema, a
+/// `$ref` in Draft 7 may, and `dependencies` lists keys alone, which gives none. Beside the `allOf`,
+/// `a` holds a text whose slot is never closed, and one with no `{{`.
 ///
 /// Expected behavior:
-/// - under `allOf`, whether `note` takes nothing or an expression, and under `patternProperties`,
-///   the text is refused at `a` as not checked, with the keyword, and so is the slot never closed;
-/// - where `a` says what it takes of its own, where `dependencies` lists keys, and where the text
-///   holds no `{{`, the text is a literal;
-/// - where `note` takes a template, the text is one.
+/// - under `allOf`, whatever `note` takes, and under `patternProperties`, the text is refused at `a`
+///   as not checked, with the keyword and both ways to write the schema, with an `x-takes` of its
+///   own and without the keyword; and so is the slot never closed;
+/// - under the `$ref`, beside which that draft reads no `x-takes`, it is refused with the second way
+///   alone;
+/// - where `a` says that it takes an expression, the text is a literal, and where it says a
+///   template, a template; where `dependencies` lists keys, and where the text holds no `{{`, it is a
+///   literal.
 #[test]
 fn a_text_with_a_slot_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     let slotted = "{{ input.x }}";
     let formed = |note: Value, text: &str| {
-        let config =
-            json!({"type": "object", "additionalProperties": false, "properties": {"note": note}});
+        let config = json!({
+            "$schema": if note.get("$ref").is_some() {
+                "http://json-schema.org/draft-07/schema#"
+            } else {
+                "https://json-schema.org/draft/2020-12/schema"
+            },
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"note": note}
+        });
         let with = json!({"with": {"note": {"a": text}}});
         pinged(&with, &json!({"config": config})).map(|graph| form(told(&graph, "note")))
     };
-    let refused = |way: &str| {
+    let told_to = |own: &str, way: &str| {
         let message = format!(
             "This build does not read whether this position takes a template, where {way} may \
              give it a schema, and this text holds \"{{{{\", which opens a slot in one: write the \
-             position's schema in the kind's manifest without {way}."
+             position's schema in the kind's manifest {own}without {way}."
         );
         Err(vec![found(
             "/nodes/1/with/note/a",
@@ -254,24 +266,31 @@ fn a_text_with_a_slot_where_this_build_does_not_read_x_takes_is_refused_as_such(
             &message,
         )])
     };
+    let refused = |way: &str| told_to("with an \"x-takes\" of its own, or ", way);
     let literal = |text: &str| Ok(json!({"literal": {"a": text}}));
     let all = json!([{"properties": {"a": {"x-takes": "template"}}}]);
     let joined = |own: Value| changed(own, "/allOf", Some(all.clone()));
-    let own = json!({"properties": {"a": {"x-takes": "expression"}}});
+    let taking = |note: &str, own: &str| {
+        joined(json!({"x-takes": note, "properties": {"a": {"x-takes": own}}}))
+    };
     let patterned = json!({"patternProperties": {"^a": {"x-takes": "template"}}});
     let keys = json!({"properties": {"a": {}}, "dependencies": {"b": ["a"]}});
     let all_of = "\"allOf\"";
     assert_eq!(formed(joined(json!({})), slotted), refused(all_of));
-    let expressed = joined(json!({"x-takes": "expression"}));
-    assert_eq!(formed(expressed, slotted), refused(all_of));
+    for note in ["expression", "template"] {
+        let note = joined(json!({"x-takes": note}));
+        assert_eq!(formed(note, slotted), refused(all_of));
+    }
     assert_eq!(formed(joined(json!({})), "{{ input.x"), refused(all_of));
     assert_eq!(formed(patterned, slotted), refused("\"patternProperties\""));
-    assert_eq!(formed(joined(own), slotted), literal(slotted));
+    let referred = json!({"$ref": "#/properties/note/definitions/n", "definitions": {"n": {}}});
+    let without = told_to("", "a \"$ref\" in Draft 7");
+    assert_eq!(formed(referred, slotted), without);
+    let plain = taking("template", "expression");
+    assert_eq!(formed(plain, slotted), literal(slotted));
+    let template = json!({"object": [["a", {"template": [{"slot": "input.x"}]}]]});
+    let slot = taking("expression", "template");
+    assert_eq!(formed(slot, slotted), Ok(template));
     assert_eq!(formed(keys, slotted), literal(slotted));
     assert_eq!(formed(joined(json!({})), "}} x"), literal("}} x"));
-    let template = json!({"object": [["a", {"template": [{"slot": "input.x"}]}]]});
-    assert_eq!(
-        formed(joined(json!({"x-takes": "template"})), slotted),
-        Ok(template)
-    );
 }
