@@ -88,7 +88,8 @@ pub fn triggered<'g>(
             | Shape::Choice(_)
             | Shape::Wait(_)
             | Shape::Effect(_)
-            | Shape::Mounted(_) => None,
+            | Shape::Mounted(_)
+            | Shape::Receive(_) => None,
         });
     match named {
         Some(named) => {

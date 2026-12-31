@@ -13,15 +13,18 @@
 //! | a node | its configuration, its guard, a case's guard | `input`, `steps.<id>` of each node from which a path of edges leads to it, `now`, `run`, `space`; a secret, in the configuration of an effect or a mounted process alone |
 //! | an edge | its guard | as a node, where the node that it leaves is the last before it, read through the edge's port alone |
 //! | a trigger's mapping | `input_mapping` | `event` alone (document §7, 14) |
-//! | the output | `output` | `input`, and `steps.<id>` of every node (document §6) |
+//! | the output | `output` | `input`, and `steps.<id>` of every node of the root region (document §6) |
 //!
 //! A node is read at one of the five fields that document §4 gives it, and the run at one of its
 //! four keys. Where only the port `error` of a node leads to the reader, a read of what the node
 //! emitted is a mistake, since nothing is emitted on `error`: such a reader reads the node's error
-//! (rule 4), and a mounted process has no such port. A secret is read only as the whole of an
-//! expression in such a configuration, by a name written as a space's name is (document §7, 11);
-//! [`secret`] tells that whole, and a position that takes a secret holds it alone (`takes.rs`). A
-//! read's source, and the field or the key that it names there, are judged wherever it stands; that
+//! (rule 4), and a mounted process and a receive have no such port. A node of a receive's region
+//! fires once for each message, so the output, which is in no region, reads none of its fields
+//! (rule 1), nor what a receive emitted, each on a tag that the output is not read under (rule 4);
+//! every other reader of such a node is in its region, by the path that leads to it. A secret is
+//! read only as the whole of an expression in the configuration of an effect or a mounted process,
+//! by a name written as a space's name is (document §7, 11); [`secret`] tells that whole, and a
+//! position that takes a secret holds it alone (`takes.rs`). A read's source, and the field or the key that it names there, are judged wherever it stands; that
 //! it names a node of the document, where every node's id was read; and that a path of edges leads
 //! from that node to its reader, and whether only the port `error` does, where every edge's three
 //! fields were read too and each edge's ends name nodes of the document. So an edge that was not
@@ -40,7 +43,8 @@ use super::links::Links;
 use super::whole::{self, Alone};
 use crate::check::{ReadEdge, ReadNode};
 use crate::findings::{Findings, no_node};
-use crate::graph::{DurationSeconds, Effect, Formed, Guard, Mounted, Shape, positions};
+use crate::graph::{DurationSeconds, Effect, Formed, Guard, Mounted, Receive, Shape, positions};
+use crate::structure::Regions;
 
 /// The fields at which a node is read, in document §4's order: the one statement of their
 /// names, by which the check judges a read of a node, and the machine builds a node's record.
@@ -81,21 +85,25 @@ enum Stands {
 
 /// A reader, with the document's nodes, where every node's id was read, and the nodes that it
 /// may read: by id, whether only the port `error` of each leads to it, where the document's
-/// edges were read too.
+/// edges were read too; and, of the output alone, the regions of the document's receives, whose
+/// nodes it does not read: any other reader shares each region of a node that leads to it.
 struct Reading<'d> {
     reader: Reader,
     ids: Option<&'d BTreeSet<&'d Name>>,
     nodes: Option<BTreeMap<&'d Name, bool>>,
+    apart: Option<&'d Regions<'d>>,
 }
 
 /// Adds a finding at each read of `nodes`, `edges` and `output`, read from `document`, that names
-/// what its reader may not read, or what is not there to read.
+/// what its reader may not read, or what is not there to read. `regions` are those of the document's
+/// receives, which tell what the output may not read.
 pub(crate) fn judge(
     findings: &mut Findings,
     document: &Value,
     nodes: Option<&[ReadNode]>,
     edges: Option<&[ReadEdge]>,
     output: Option<&Formed>,
+    regions: &Regions<'_>,
 ) {
     let ids = ids(nodes);
     let ids = ids.as_ref();
@@ -115,6 +123,7 @@ pub(crate) fn judge(
             nodes: links
                 .zip(through)
                 .map(|(links, (from, (port, _)))| links.readable(from, Some(port))),
+            apart: None,
         };
         guard(findings, document, &edge.at.key("when"), when, &reading);
     }
@@ -123,6 +132,7 @@ pub(crate) fn judge(
             reader: Reader::Output,
             ids,
             nodes: ids.map(|ids| ids.iter().map(|id| (*id, false)).collect()),
+            apart: Some(regions),
         };
         let at = positions::output();
         formed(findings, &at, output, &reading, Stands::Elsewhere);
@@ -147,6 +157,7 @@ fn node_reads<'d>(
         reader,
         ids,
         nodes: links.map(|links| links.readable(&node.id, None)),
+        apart: None,
     };
     if let Some(when) = &node.when {
         guard(
@@ -207,6 +218,12 @@ fn node_reads<'d>(
                 formed(findings, &at, value, &reading, Stands::Configuration);
             }
         }
+        // Each field of a receive is a literal.
+        Shape::Receive(Receive {
+            name: _,
+            data_schema: _,
+            cap: _,
+        }) => {}
     }
 }
 
@@ -413,9 +430,10 @@ fn named<'s>(
 /// step that follows it, where `reading` does not give it: a node that the document does not hold,
 /// where its nodes were read, by [`no_node`], as an edge's end that names such a node is; a node
 /// that the document holds and from which no path leads to the reader, where its edges were read
-/// too, which is `not_an_ancestor`; no step, or an index, since a node is no source alone; a field
-/// that a node is not read at; and `output`, where only the node's port `error` leads to the
-/// reader. None where it gives it.
+/// too, which is `not_an_ancestor`; of the output, a node of a receive's region, at any field; no
+/// step, or an index, since a node is no source alone; a field that a node is not read at; and
+/// `output`, where only the node's port `error` leads to the reader, or, of the output, where the
+/// node is a receive. None where it gives it.
 fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<(Rule, String)> {
     let quoted = Value::from(id);
     let name = Name(id.to_owned());
@@ -430,6 +448,16 @@ fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<(Rule, 
         );
         return Some((Rule::NotAnAncestor, message));
     }
+    let holding = reading.apart.and_then(|regions| regions.holding(&name));
+    if let Some(receive) = holding.and_then(BTreeSet::first) {
+        let message = format!(
+            "The output reads a node that fires at most once, and {quoted} fires once for each \
+             message of the receive {}.",
+            Value::from(receive.0.as_str())
+        );
+        return Some((Rule::ReadNotAllowed, message));
+    }
+    let receive = (reading.apart).is_some_and(|regions| regions.receives(&name));
     let error_alone = (reading.nodes.as_ref()).is_some_and(|nodes| nodes.get(&name) == Some(&true));
     let Some(Step::Key(field)) = field else {
         return whole::stops(Alone::Node, field);
@@ -445,6 +473,13 @@ fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<(Rule, 
                 "Only the port \"error\" of {quoted} leads to this reader, and nothing is emitted \
                  on \"error\": read the node's error, at steps.{}.error.",
                 Step::Key(id.to_owned())
+            ),
+        )),
+        "output" if receive => Some((
+            Rule::ReadNotAllowed,
+            format!(
+                "The receive {quoted} emits each message apart, for the nodes after it, and the \
+                 output reads none of them."
             ),
         )),
         _ => None,

@@ -17,7 +17,7 @@ use crate::read::Schema;
 /// How a node's work is done, which is all that the machine knows of its kind, with what the
 /// machine reads of that work: an author's kind states its shape in its manifest, an effect or a
 /// process, one that is mounted here (manifest §1), and each of kinegraph's own has its own by the
-/// rules (foundations §5; kinds §2, §4, §7, §8).
+/// rules (foundations §5; kinds §2, §4, §5, §7, §8).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
     /// A trigger: the node that a run starts from (kinds §7).
@@ -33,6 +33,9 @@ pub enum Shape {
     /// Work that is one program of a runner's own, which is started for each firing and emits as it
     /// goes until an emission closes the firing: a mounted process's (manifest §1).
     Mounted(Mounted),
+    /// A mailbox for messages, which has no firing: each message that it admits is a token on its
+    /// port `main` (foundations §2.5, kinds §5).
+    Receive(Receive),
 }
 
 /// What a trigger of `on_start` takes: a start of the workflow by its name (kinds §7).
@@ -118,6 +121,15 @@ pub struct Port {
     pub(crate) closes: bool,
     pub(crate) cap: NonZeroU32,
     pub(crate) schema: Schema,
+}
+
+/// What a receive takes messages by: its name, the schema of a message's payload, and the most
+/// messages that it admits (kinds §5).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Receive {
+    pub(crate) name: Name,
+    pub(crate) data_schema: Option<Schema>,
+    pub(crate) cap: NonZeroU32,
 }
 
 /// What a node of a kind that has a manifest holds, whatever the shape that its manifest states:
@@ -304,6 +316,31 @@ impl Port {
     #[must_use]
     pub fn validator(&self) -> &Validator {
         self.schema.validator()
+    }
+}
+
+impl Receive {
+    /// Returns the name that a message names the receive by, as the document writes it, which is
+    /// not the node's id: no other receive of the graph has it, the case of letters ignored (kinds
+    /// §5).
+    #[must_use]
+    pub fn name(&self) -> &Name {
+        &self.name
+    }
+
+    /// Returns the validator of a message's payload, of the receive's `data_schema` as the
+    /// document writes it, which the check read once, where the document writes one: a message is
+    /// admitted only where its payload passes it (foundations §2.5, types §2.5).
+    #[must_use]
+    pub fn payload_validator(&self) -> Option<&Validator> {
+        self.data_schema.as_ref().map(Schema::validator)
+    }
+
+    /// Returns the most messages that the receive admits: what the document states, or 500 where
+    /// it leaves it out (foundations §2.6).
+    #[must_use]
+    pub fn cap(&self) -> NonZeroU32 {
+        self.cap
     }
 }
 

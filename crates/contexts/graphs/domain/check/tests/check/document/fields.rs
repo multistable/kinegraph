@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The fields that each object of a document takes, and no other (document §1 to §3, §7, 1):
-//! the version of the format, a description and a label in their forms, and on a node of the
-//! four kinds no field of work done in attempts or of a connection (kinds §1).
+//! the version of the format, a description and a label in their forms, and on a node of a start, a
+//! transform, a switch or a wait no field of work done in attempts or of a connection (kinds §1).
 
 use graphs::Rule;
 use serde_json::json;

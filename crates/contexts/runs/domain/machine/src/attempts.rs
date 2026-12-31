@@ -222,7 +222,8 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
         | Shape::Transform(_)
         | Shape::Choice(_)
         | Shape::Wait(_)
-        | Shape::Mounted(_) => None,
+        | Shape::Mounted(_)
+        | Shape::Receive(_) => None,
     }
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The kinds that this build checks, each with what its configuration takes and the ports that
-//! it gives a node (kinds §2, §4, §7, §9), and the name of each kind that it does not check. A
+//! it gives a node (kinds §2, §4, §5, §7, §9), and the name of each kind that it does not check. A
 //! kind with a namespace is checked by its manifest, which a project's lock file holds.
 
 use std::num::NonZeroU32;
@@ -10,17 +10,20 @@ use graphs::{KindName, KindVersion, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::attempts::{whole, whole_refused};
+use crate::attempts::{self, whole, whole_refused};
 use crate::findings::{Findings, Object, Refused};
 use crate::forms::{self, grouped, guard, optional, path_text};
-use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
+use crate::graph::{Case, Choice, DurationSeconds, Mode, Receive, Shape, Transform, Trigger, Wait};
 use crate::read::{self, Reading, Schema};
 
 /// A node's ports, each once, with where a finding of it points.
 pub(crate) type Ports = Vec<(Name, Pointer)>;
 
-/// What the judgment of a node's configuration gives: its ports, where each was read, and its
-/// shape, where every field that the shape holds was taken.
+/// The most messages that a receive admits where it states no `cap` (foundations §2.6, kinds §5).
+const RECEIVE_CAP_LEFT_OUT: u32 = 500;
+
+/// What the judgment of a node's configuration gives: its ports, where each was read, its shape,
+/// where every field that the shape holds was taken, and the name that a receive takes messages by.
 #[derive(Debug)]
 pub(crate) struct Judged {
     /// The node's ports, each once, with where a finding of it points; none where a port's name
@@ -30,9 +33,12 @@ pub(crate) struct Judged {
     /// The node's shape, with what the machine reads of its work; none where a field that it
     /// holds was refused.
     pub(crate) shape: Option<Shape>,
+    /// The name of a receive, where it was read, whatever its other fields came to, so that
+    /// another of that name is refused beside them; none of a node of any other kind.
+    pub(crate) receives: Option<Name>,
 }
 
-/// A kind that this build checks: four of kinegraph's own, each at version `1`.
+/// A kind that this build checks: five of kinegraph's own, each at version `1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Core {
     /// `on_start`, the trigger that takes a start by the workflow's name (kinds §7).
@@ -43,6 +49,8 @@ pub(crate) enum Core {
     Switch,
     /// `wait`, a wait for a time (kinds §4).
     Wait,
+    /// `receive`, a mailbox for messages (kinds §5).
+    Receive,
 }
 
 /// What a node's kind is to this build.
@@ -72,19 +80,30 @@ impl Checked {
     pub(crate) fn trigger(self) -> bool {
         match self {
             Self::Core(Core::OnStart) => true,
-            Self::Core(Core::Transform | Core::Switch | Core::Wait)
+            Self::Core(Core::Transform | Core::Switch | Core::Wait | Core::Receive)
             | Self::Effect
             | Self::Mounted => false,
+        }
+    }
+
+    /// Returns the word of the model for a node of the kind where no edge enters such a node: a
+    /// trigger or a receive (document §7, 5); none where edges enter it.
+    pub(crate) fn unentered(self) -> Option<&'static str> {
+        match self {
+            Self::Core(Core::OnStart) => Some("trigger"),
+            Self::Core(Core::Receive) => Some("receive"),
+            Self::Core(Core::Transform | Core::Switch | Core::Wait)
+            | Self::Effect
+            | Self::Mounted => None,
         }
     }
 }
 
 /// kinegraph's own kinds that this build does not check (kinds §1, starts §4, pack §1, agent).
-const UNCHECKED: [&str; 13] = [
+const UNCHECKED: [&str; 12] = [
     "map",
     "collect",
     "emit",
-    "receive",
     "call",
     "approval",
     "on_call",
@@ -111,6 +130,7 @@ pub(crate) fn carried(name: &KindName, version: &KindVersion) -> Option<Carried>
         "transform" => Some(Core::Transform),
         "switch" => Some(Core::Switch),
         "wait" => Some(Core::Wait),
+        "receive" => Some(Core::Receive),
         _ => None,
     };
     match core {
@@ -129,15 +149,16 @@ impl Core {
             Self::Transform => "transform",
             Self::Switch => "switch",
             Self::Wait => "wait",
+            Self::Receive => "receive",
         }
     }
 
     /// Judges `with`, a node's configuration at `at`, as the kind takes it, and returns the
     /// node's ports, each once, with where a finding of it points, and its shape, each as it was
     /// judged: of a switch, the ports at the first case or the default that names each, in the
-    /// order written; of the others, `main`, at the node; and then `error`, at the node, which
-    /// every node that settles once has (foundations §2.3). `with` is an empty object where the node writes
-    /// none, at the node.
+    /// order written; of the others, `main`, at the node; and then, but for a receive, `error`, at
+    /// the node, which every node that settles once has (foundations §2.3). `with` is an empty
+    /// object where the node writes none, at the node.
     pub(crate) fn configuration(
         self,
         findings: &mut Findings,
@@ -150,11 +171,13 @@ impl Core {
             Self::Transform => &["value", "value_schema"],
             Self::Switch => &["cases", "default_port", "mode"],
             Self::Wait => &["duration_seconds", "until"],
+            Self::Receive => &["name", "data_schema", "cap"],
         };
         let Ok(object) = findings.object(at, with, what, takes) else {
             return Judged {
                 ports: None,
                 shape: None,
+                receives: None,
             };
         };
         let shape = match self {
@@ -184,17 +207,21 @@ impl Core {
                 })
             }
             Self::Switch => {
-                let Judged { ports, shape } = switch(findings, at, object);
+                let judged = switch(findings, at, object);
                 return Judged {
-                    ports: ports.map(|ports| failing(ports, at)),
-                    shape,
+                    ports: judged.ports.map(|ports| failing(ports, at)),
+                    ..judged
                 };
             }
             Self::Wait => wait(findings, at, object)
                 .map(|duration_seconds| Shape::Wait(Wait { duration_seconds })),
+            Self::Receive => return receive(findings, at, object),
         };
-        let ports = Some(failing(vec![(Name::main(), at.clone())], at));
-        Judged { ports, shape }
+        Judged {
+            ports: Some(failing(vec![(Name::main(), at.clone())], at)),
+            shape,
+            receives: None,
+        }
     }
 }
 
@@ -214,6 +241,13 @@ fn value_schema(
 ) -> Result<Map<String, Value>, Refused> {
     let schema = forms::schema(findings, at, value)?;
     read::schema(findings, at, &schema, Reading::Value).map(|_| schema)
+}
+
+/// Returns a receive's `data_schema`, `value` at `at`: a schema that the validator reads, with
+/// its validator.
+fn data_schema(findings: &mut Findings, at: &Pointer, value: &Value) -> Result<Schema, Refused> {
+    let schema = forms::schema(findings, at, value)?;
+    read::schema(findings, at, &schema, Reading::Data)
 }
 
 /// Returns `ports`, a node's own, at `at`, with the port `error` after them.
@@ -283,7 +317,11 @@ fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) ->
                 mode,
             })
         });
-    Judged { ports, shape }
+    Judged {
+        ports,
+        shape,
+        receives: None,
+    }
 }
 
 /// Judges a switch's `cases`, `listed` at `at`, and returns the port of each case, in order, with
@@ -341,6 +379,36 @@ fn cases(
         }
     }
     (whole.then_some(ports), cases)
+}
+
+/// Judges a receive's configuration, of literals alone: its `name`, written as a node's id is, the
+/// schema of a message's payload, which the validator reads, and its `cap`, which holds as
+/// [`RECEIVE_CAP_LEFT_OUT`] where it is left out (kinds §5). Returns its one port, `main`, at the
+/// node: it has no port `error`, since it has no firing that could fail (foundations §2.5).
+fn receive(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) -> Judged {
+    let name = findings.required(at, object, Object::Configuration("receive"), "name");
+    let name = name.and_then(|name| findings.name(&at.key("name"), name));
+    let name = name.ok();
+    let data_schema = optional(findings, at, object, "data_schema", data_schema);
+    let left_out = Value::from(RECEIVE_CAP_LEFT_OUT);
+    let cap = object.get("cap").unwrap_or(&left_out);
+    let cap = attempts::cap(findings, &at.key("cap"), cap);
+    let shape =
+        (name.clone())
+            .zip(data_schema.ok())
+            .zip(cap.ok())
+            .map(|((name, data_schema), cap)| {
+                Shape::Receive(Receive {
+                    name,
+                    data_schema,
+                    cap,
+                })
+            });
+    Judged {
+        ports: Some(vec![(Name::main(), at.clone())]),
+        shape,
+        receives: name,
+    }
 }
 
 /// Judges a wait's configuration: exactly one of its two fields, and a literal length of time

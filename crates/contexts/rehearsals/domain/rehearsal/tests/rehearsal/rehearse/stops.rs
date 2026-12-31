@@ -305,3 +305,54 @@ fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() 
         assert_eq!(things, [Uncarried::Graph(work)], "{stand_ins}");
     }
 }
+
+/// A scenario whose document holds a receive fits its document and is not rehearsed, since this build does not carry out a receive: it is answered with the node named, and with each message that the scenario sends.
+///
+/// Scenario: a document of a start, a transform after it, `asked`, a receive named `nudge`, and a transform after it, is rehearsed with no arrival; and with a message to `nudge` after 5 seconds.
+///
+/// Expected behavior:
+/// - the first is not carried out, for the receive of `asked`, and for nothing more;
+/// - the second for that receive and then for the arrival at `/arrivals/0`.
+#[test]
+fn a_scenario_of_a_receive_is_not_rehearsed_with_a_message_or_without_one() {
+    let document = json!({
+        "kinegraph": 1,
+        "name": "nudged",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "sent", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
+            {"id": "told", "kind": "transform@1", "with": {"value": {"$expr": "steps.asked.output"}}}
+        ],
+        "edges": [{"from": "start", "to": "sent"}, {"from": "asked", "to": "told"}]
+    })
+    .to_string();
+    let receive = Uncarried::Graph(NotCarriedOut::Receive {
+        node: Name("asked".to_owned()),
+    });
+    let arrival = Uncarried::Arrival {
+        at: pointer("/arrivals/0"),
+    };
+    let message =
+        json!([{"after_seconds": 5, "message": {"receive": "nudge", "payload": {"by": "Ann"}}}]);
+    for (arrivals, not_carried_out) in [
+        (json!([]), vec![receive.clone()]),
+        (message, vec![receive, arrival]),
+    ] {
+        let scenario = json!({
+            "scenario": 1,
+            "name": "a nudge",
+            "document": "nudged.json",
+            "arrivals": arrivals
+        });
+        let beside = Beside {
+            document: Some(&document),
+            lock_file: None,
+        };
+        let fitted = fit(read(&scenario.to_string()).unwrap(), beside).unwrap();
+        let Err(NotRehearsed::NotCarriedOut(things)) = rehearse(&fitted) else {
+            panic!("rehearsed with {arrivals}");
+        };
+        assert_eq!(things, not_carried_out, "{arrivals}");
+    }
+}

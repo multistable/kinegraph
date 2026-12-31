@@ -35,7 +35,7 @@ fn settled(graph: &check::Graph) -> State {
 
 /// A quiet run with a firing that has not settled has stalled: it fails with `run.stalled`, naming the nodes that hold such a firing in the document's order.
 ///
-/// Scenario: a document of a trigger `start`, a chain of transforms `z`, `m` and `a`, written in that order, and a second trigger `t` written last, which `z` joins with `start` by `all_success`. The run's state is built as the page calls a stall: `start` has succeeded, and `t`, `z`, `m` and `a` are pending, so nothing is ready, since `z` waits for an edge from `t` and a trigger is fired only by a start; and nothing is open. The state's keys order the four `a`, `m`, `t`, `z`.
+/// Scenario: a document of a trigger `start`, a chain of transforms `z`, `m` and `a`, written in that order, and a second trigger `t` written last, which `z` joins with `start` by `all_done`. The run's state is built as the page calls a stall: `start` has succeeded, and `t`, `z`, `m` and `a` are pending, so nothing is ready, since `z` waits for an edge from `t` and a trigger is fired only by a start; and nothing is open. The state's keys order the four `a`, `m`, `t`, `z`.
 ///
 /// Expected behavior:
 /// - the run ends as failed, with the error type `run.stalled`;
@@ -47,7 +47,7 @@ fn a_quiet_run_with_a_pending_firing_fails_as_stalled_naming_its_nodes_in_order(
         "name": "stalled",
         "nodes": [
             {"id": "start", "kind": "on_start@1"},
-            {"id": "z", "kind": "transform@1", "join": "all_success", "with": {"value": 1}},
+            {"id": "z", "kind": "transform@1", "join": "all_done", "with": {"value": 1}},
             {"id": "m", "kind": "transform@1", "with": {"value": 2}},
             {"id": "a", "kind": "transform@1", "with": {"value": 3}},
             {"id": "t", "kind": "on_start@1"}
