@@ -7,7 +7,7 @@
 //!
 //! Where a test acts while a server goes on with [`RUNS`] runs, the store is *weighed*: a trigger on runs' table of progress, which each step of a run writes once, counts over a table of [`WEIGHT`] rows joined to itself, so that each step costs the server a known lot of work on any machine, and the test's acts come long before the server is through its runs, with no clock in what it asserts.
 
-mod on_postgres;
+pub(crate) mod on_postgres;
 
 use std::future::{Future, ready};
 use std::path::{Path, PathBuf};

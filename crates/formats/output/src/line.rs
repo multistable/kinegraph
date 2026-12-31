@@ -22,9 +22,9 @@ pub use code::Code;
 pub use details::{
     CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, FileRefused,
     FileUnreadable, InvalidArgument, InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused,
-    ListenWhy, NoFile, NotPassed, ReplyUnread, RunnerRefused, ScenarioRefused, ServerUnreachable,
-    ServerUnverified, SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
-    UnreachableWhy,
+    ListenWhy, NoFile, NotConverted, NotConvertedWhy, NotPassed, ReplyUnread, RunnerRefused,
+    ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
+    Unconfirmed, UnknownLeaf, UnknownOption, UnreachableWhy,
 };
 pub use event::{
     CheckedEvent, Deployed, DeployedEvent, DevReady, ENDING, End, Ended, Event, EventName,
@@ -37,8 +37,9 @@ pub use project::{LockStale, ManifestsNotGiven, NoKind, NotGivenWhy, PathTaken, 
 pub use read::NotALine;
 pub use refusal::ProgramRefusal;
 pub use result::{
-    Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, FirstWord, Group,
-    KindFrom, LeafItem, LeafResult, ListedKind, ListedKinds, Listing, LockedKinds, Migrated,
+    ChangeWord, Checked, Converted, ConvertedChange, ConvertedLeft, ConvertedWhat, CutChanges,
+    CutRecord, CutRun, DeployResult, DeploymentResult, FirstWord, Group, KindFrom, LeafItem,
+    LeafResult, LeftWhat, ListedKind, ListedKinds, Listing, LockedKinds, Migrated, NewFile,
     PlanResult, ReadResult, ShownKind, Tested, Version, WrittenProject,
 };
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};

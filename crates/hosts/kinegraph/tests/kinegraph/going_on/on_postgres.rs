@@ -32,7 +32,7 @@ use crate::starting::{refusal, refused_in, said_of};
 const WEIGHT: u32 = 700;
 
 /// Returns the settings of a store in the schema of `place`, reached with no encryption, with `with`, a line, in the same table.
-fn in_schema(place: &Database, with: &str) -> String {
+pub(crate) fn in_schema(place: &Database, with: &str) -> String {
     let (url, schema) = named(place);
     format!(
         "[store]\nkind = \"postgres\"\nurl = \"{url}?sslmode=disable\"\nschema = \"{schema}\"\n{with}\n"
@@ -87,7 +87,7 @@ fn holding(word: &str) -> Option<Place> {
 }
 
 /// Returns the runs that the store in the schema of `place` holds, each with the number of its record: 1 for one that is at its `started`, untaken.
-fn numbers(place: &Database) -> BTreeMap<RunId, u64> {
+pub(crate) fn numbers(place: &Database) -> BTreeMap<RunId, u64> {
     let records = place.schema.table("runs_records");
     let listing =
         format!("SELECT coalesce(string_agg(run || ' ' || number, ','), '') FROM {records}");
@@ -98,7 +98,7 @@ fn numbers(place: &Database) -> BTreeMap<RunId, u64> {
 }
 
 /// Returns the word of the runner that the store in the schema of `place` names, or none where it names none.
-fn runner(place: &Database) -> Option<String> {
+pub(crate) fn runner(place: &Database) -> Option<String> {
     let runners = place.schema.table("runs_runner");
     let read = format!("SELECT max(runner) FROM {runners}");
     run(async { row(&Pool::new(place).unwrap(), &read).await.get(0) })

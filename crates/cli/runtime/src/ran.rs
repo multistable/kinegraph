@@ -7,7 +7,9 @@
 //!
 //! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, `document_refused`, `scenario_refused` and `not_passed`, whose lists are those that may be long, hold their first settings, findings or scenarios, in their order, as many as fit, beside the counts of them all; `lock_stale` its first kinds of each of its three lists, which share the line's room in their order, `added`, `changed` and `removed`, beside the count of each; and `manifests_not_given` the last lines of its `said`, as many as fit, beside `said_count` (project §7). An entry of `test`'s two refusals that would take the line deeper than anything read, judged where it stands in the line, is as one that does not fit: the list stops before it (command line §10 item 7).
 //!
-//! A leaf that asks no server and gives a page of a list says it by [`page_line`], with as many of the page's items as fit its line and the next actions that the leaf gives for them, and one whose result may be past its line by [`kept_line`], with its cut in its place where it is, with `result_cut` (command line §10 item 5).
+//! A leaf that asks no server and gives a page of a list says it by [`page_line`], with as many of the page's items as fit its line and the next actions that the leaf gives for them, and one whose result may be past its line by [`kept_line`], with its cut in its place where it is, with `result_cut` (command line §10 item 5), or, where the leaf's own next actions follow it either way, by [`parted_line`], with as many of its items as fit.
+
+mod parted;
 
 use output::{
     DocumentRefused, Event, LeafDescription, LeafError, LeafResult, Line, LineReason, LockStale,
@@ -21,6 +23,8 @@ use crate::actions::{describe_leaf, describe_program, first_example, once};
 use crate::fit::{first_fitting, last_fitting};
 use crate::given::carried;
 use crate::words;
+
+pub use parted::parted_line;
 
 /// Returns the line's `command` of `leaf`.
 fn command(leaf: &LeafDescription) -> String {
@@ -131,7 +135,8 @@ pub fn refusal_line(
         | ProgramRefusal::WriteRefused(_)
         | ProgramRefusal::PathTaken(_)
         | ProgramRefusal::ProjectRefused(_)
-        | ProgramRefusal::NoKind(_) => made(leaf, args, refusal),
+        | ProgramRefusal::NoKind(_)
+        | ProgramRefusal::NotConverted(_) => made(leaf, args, refusal),
     }
 }
 
