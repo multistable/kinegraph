@@ -23,9 +23,13 @@
 #   the release's Service as this machine reaches it, which outlives a pod, as a port that
 #   `kubectl port-forward` forwards does not. The phase `answers` finds both.
 #
+# A `WORK` or an `ARCHIVES` that is no whole path is read from the repository's root.
+#
 # The phases `answers`, `browser` and `run` need what the job has and another machine may
-# not, as each says above it. Where one is asked for alone and lacks it, it fails, so the
-# job passes nothing by. In a run of them all it is passed by, with a line that says why.
+# not, as each says above it. One that is asked for alone fails where it lacks any of it,
+# so the job passes nothing by. A run of them all passes by `answers` where `ARCHIVES` is
+# not given, `browser` where it finds no program, no address or no Chrome, and `run` where
+# it finds no program, no address or no uv, each with a line that says so.
 #
 # It needs helm, kubectl and jq, and bash 4 for `rollout.sh`. A phase ends as a step of
 # the job's does: at the first command that fails, and a pipe as its last command. So
@@ -100,24 +104,24 @@ pod() {
 # command is asked by its full path, so that no other is. The pod is asked at its
 # Service's own address, which the machine reaches through the node.
 answers() {
-  mkdir answers
-  tar -xzf "$ARCHIVES"/*.tar.gz --strip-components 1 --directory answers --wildcards '*/kinegraph'
+  mkdir "$WORK/answers"
+  tar -xzf "$ARCHIVES"/*.tar.gz --strip-components 1 --directory "$WORK/answers" --wildcards '*/kinegraph'
   python3 -m venv "$WORK/installed"
   "$WORK/installed/bin/python" -m pip install --no-index "$ARCHIVES"/*.whl
-  cmp answers/kinegraph "$WORK/installed/bin/kinegraph"
+  cmp "$WORK/answers/kinegraph" "$WORK/installed/bin/kinegraph"
   node=$(docker inspect --format '{{.NetworkSettings.Networks.kind.IPAddress}}' kinegraph-control-plane)
   address=$(kubectl get service kinegraph --namespace kinegraph --output jsonpath='{.spec.clusterIP}')
   sudo ip route add "$address/32" via "$node"
-  leaves KINEGRAPH "$PWD/answers/kinegraph"
+  leaves KINEGRAPH "$WORK/answers/kinegraph"
   leaves KINEGRAPH_URL "http://$address:5463"
-  answers/kinegraph describe > answers/program
-  "$WORK/installed/bin/kinegraph" describe > answers/wheel
-  curl --fail --silent --show-error --max-time 20 "http://$address:5463/v1/describe" > answers/pod
-  jq --exit-status '.ok and .result.program.name == "kinegraph"' answers/program
-  sha256sum answers/program answers/wheel answers/pod
-  cmp answers/program answers/wheel
-  jq --compact-output .result.program answers/program > answers/described
-  cmp answers/described answers/pod
+  "$WORK/answers/kinegraph" describe > "$WORK/answers/program"
+  "$WORK/installed/bin/kinegraph" describe > "$WORK/answers/wheel"
+  curl --fail --silent --show-error --max-time 20 "http://$address:5463/v1/describe" > "$WORK/answers/pod"
+  jq --exit-status '.ok and .result.program.name == "kinegraph"' "$WORK/answers/program"
+  sha256sum "$WORK/answers/program" "$WORK/answers/wheel" "$WORK/answers/pod"
+  cmp "$WORK/answers/program" "$WORK/answers/wheel"
+  jq --compact-output .result.program "$WORK/answers/program" > "$WORK/answers/described"
+  cmp "$WORK/answers/described" "$WORK/answers/pod"
 }
 
 # Loads the page from the pod in Chrome, and compares what it shows with what the
@@ -140,7 +144,11 @@ run() (
   uv venv --no-config --python "$(python3 -I packaging/package.py runtime python)" "$WORK/wheel-env"
   uv pip install --no-config --python "$WORK/wheel-env" --require-hashes --only-binary :all: -r packaging/wheel/build.txt
   "$WORK/wheel-env/bin/python" -I packaging/package.py client --out "$WORK/wheels"
-  export UV_FIND_LINKS="$WORK/wheels" KINEGRAPH_SERVER="$KINEGRAPH_URL" KINEGRAPH_SPACE=shop
+  # The project has no lock. So no release younger than 14 days is taken, as a bad one is
+  # most often withdrawn in its first days. The cache is the phase's own: uv keeps a wheel
+  # by its folder and its name, and all builds of one version have one name.
+  export UV_FIND_LINKS="$WORK/wheels" UV_EXCLUDE_NEWER="14 days" UV_CACHE_DIR="$WORK/uv-cache"
+  export KINEGRAPH_SERVER="$KINEGRAPH_URL" KINEGRAPH_SPACE=shop
   cd "$WORK"
   "$KINEGRAPH" init refunds | tee initialized
   jq --exit-status .ok initialized
@@ -189,7 +197,7 @@ restart() {
     # The Service sends calls to the new pod a moment after the pod is ready.
     curl --fail --silent --show-error --output /dev/null --max-time 5 --retry 30 --retry-delay 1 --retry-max-time 30 --retry-connrefused "$KINEGRAPH_URL/readyz"
     KINEGRAPH_CREDENTIAL_FILE="$WORK/starter.credential" "$KINEGRAPH" runs read "$(jq --raw-output .result.run.run "$WORK/waited")" --server "$KINEGRAPH_URL" --space shop | tee "$WORK/read"
-    jq --slurp --exit-status '.[0].result == .[1].result' "$WORK/waited" "$WORK/read"
+    jq --slurp --exit-status '.[1].ok and .[0].result == .[1].result' "$WORK/waited" "$WORK/read"
   fi
 }
 

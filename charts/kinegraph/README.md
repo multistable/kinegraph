@@ -83,7 +83,9 @@ sha256sum < deployer.credential
 kubectl port-forward --namespace kinegraph service/kinegraph 5463:5463
 ```
 
-**The run.** With the program `kinegraph` and [uv](https://docs.astral.sh/uv/) on your `PATH`, from the folder of the three files:
+**The library.** The project that `kinegraph init` writes names the library that its worker is written with, `kinegraph`, at the program's version. A development build holds the library's wheel ([`docs/guide/release.md`](../../docs/guide/release.md)). Put each build's wheel in a folder of its own, since uv's cache keeps a wheel by its folder and its name, and all builds of one version have one name. Name the folder in the variable `UV_FIND_LINKS`, by its whole path, since uv reads a relative one from the project's folder.
+
+**The run.** With the program `kinegraph` and [uv](https://docs.astral.sh/uv/) on your `PATH`, and with `UV_FIND_LINKS` set for a development build, from the folder of the three files:
 
 ```sh
 export KINEGRAPH_SERVER=http://127.0.0.1:5463 KINEGRAPH_SPACE=shop
@@ -95,7 +97,6 @@ KINEGRAPH_CREDENTIAL_FILE=starter.credential kinegraph runs wait <run>
 ```
 
 - `init` writes a new project, whose worker is in Python. `uv run worker.py` is the `command` of its `kinegraph.toml`, and the worker asks the server for jobs until it is told to end.
-- The project names the library that its worker is written with, `kinegraph`, at the program's version. A development build holds the library's wheel ([`docs/guide/release.md`](../../docs/guide/release.md)): put it in a folder, and name the folder in the variable `UV_FIND_LINKS`.
 - `runs start` answers with the run's id, as `result.run`, and `runs wait` takes it. `runs wait` answers once the run has ended, with its record, whose `result.run.status` is `completed`.
 
 ## The values

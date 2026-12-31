@@ -394,7 +394,7 @@ jobs:
     needs: program
     runs-on: ubuntu-24.04
     # The store's proofs wait at most 21 minutes between them, each wait bounded by
-    # itself, and about three minutes of the job stand before them, the run of a
+    # itself, and about two minutes of the job stand before them, the run of a
     # workflow among them: the limit stands above their sum, so that a wait that fails
     # says so itself, and the limit does not end it unsaid.
     timeout-minutes: 25
@@ -460,7 +460,8 @@ jobs:
         id: tools
         uses: $/.github/actions/tools
       # From here to the last proof, each step is a phase of the script, which says above each
-      # phase what it holds and why. The script writes in the runner's own `RUNNER_TEMP`.
+      # phase what it holds and why. What a phase read, and what a later one needs, the script
+      # writes in the runner's own `RUNNER_TEMP`.
       - name: Install the chart, where Kubernetes refuses a pod that is not restricted
         id: chart
         run: charts/kinegraph/ci/cluster.sh chart
