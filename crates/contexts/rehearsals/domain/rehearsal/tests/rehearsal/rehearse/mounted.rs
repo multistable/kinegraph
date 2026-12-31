@@ -146,6 +146,7 @@ fn of_what_is_due_at_one_instant_what_was_owed_first_goes_first() {
 ///
 /// Expected behavior:
 /// - the first completes as it starts, and the second a day later, each with `pack`'s token on `packed` and then `sent`'s, which holds what `pack` emitted, and with no other after them;
+/// - the first makes two steps, both at the start's instant: the start, asking `run` of `pack`, and the emission on `packed`, asking `cancel` and `finish`; what is owed a minute later is given to no step;
 /// - the third completes, with `pack`'s token on `failed`, the stand-in's error as it stands, and then `told`'s;
 /// - the fourth fails with `run.unanswered_failure` of the node `pack`, whose token on `failed` is the same error.
 #[test]
@@ -203,6 +204,14 @@ fn a_mounted_process_closes_on_the_port_that_its_stand_in_names() {
             assert_eq!(payload(&record, node), Some(read), "{name}");
         }
     }
+    let start = instant(START);
+    assert_eq!(
+        made("packed as it starts, then lost").1,
+        [
+            ("started", start, words(&["run pack 1"])),
+            ("emitted", start, words(&["cancel", "finish"])),
+        ]
+    );
     let failed = record_of(&rehearsed("no box, unanswered").unwrap());
     let error = &failed["run"]["error"];
     assert_eq!(
