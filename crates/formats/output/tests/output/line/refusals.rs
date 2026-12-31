@@ -88,11 +88,9 @@ fn after(refusal: Option<&ProgramRefusal>) -> Option<ProgramRefusal> {
                 )],
             })
         }
-        Some(ProgramRefusal::SettingsRefused(_)) => {
-            ProgramRefusal::StoreRefused(StoreRefused::InUse)
-        }
         Some(
-            later @ (ProgramRefusal::StoreRefused(_)
+            later @ (ProgramRefusal::SettingsRefused(_)
+            | ProgramRefusal::StoreRefused(_)
             | ProgramRefusal::StoreUnreachable(_)
             | ProgramRefusal::ListenRefused(_)
             | ProgramRefusal::RunnerRefused(_)
@@ -132,8 +130,7 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
         | ProgramRefusal::CredentialUnusable(_)
         | ProgramRefusal::NoFile(_)
         | ProgramRefusal::ReadRefused(_)
-        | ProgramRefusal::FileUnreadable(_)
-        | ProgramRefusal::SettingsRefused(_) => return None,
+        | ProgramRefusal::FileUnreadable(_) => return None,
         ProgramRefusal::WriteRefused(_)
         | ProgramRefusal::PathTaken(_)
         | ProgramRefusal::ProjectRefused(_)
@@ -141,6 +138,7 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
         | ProgramRefusal::LockStale(_)
         | ProgramRefusal::NoKind(_)
         | ProgramRefusal::NotConverted(_) => return crate::line::project::after_a_write(refusal),
+        ProgramRefusal::SettingsRefused(_) => ProgramRefusal::StoreRefused(StoreRefused::InUse),
         ProgramRefusal::StoreRefused(_) => ProgramRefusal::StoreUnreachable(StoreUnreachable {
             why: "canceling statement due to user request".to_owned(),
             sqlstate: Some("57014".to_owned()),

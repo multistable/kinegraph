@@ -10,10 +10,27 @@ use kinegraph_output::{
 };
 use runs::{Found, Violation};
 
+/// Returns the refusal of a worker's program that gave no manifests, for `why`, having said `said`.
+fn not_given(why: NotGivenWhy, said: Option<&str>) -> ProgramRefusal {
+    ProgramRefusal::ManifestsNotGiven(Box::new(ManifestsNotGiven {
+        command: vec!["./worker".to_owned(), "--manifests".to_owned()],
+        why,
+        said: said.map(|line| vec![line.to_owned()]),
+        said_count: said.map(|_| 1),
+    }))
+}
+
+/// Returns the refusal of a file that `convert` does not convert, for `why`.
+fn not_converted(why: NotConvertedWhy) -> ProgramRefusal {
+    ProgramRefusal::NotConverted(NotConverted {
+        path: "/srv/refunds/late.json".to_owned(),
+        why,
+    })
+}
+
 /// Returns the refusal that the test lists after `refusal`, from `write_refused` on, as the walk of every refusal does: those of the leaves that work on a project (project §7), `manifests_not_given` twice, since its `status` and its `kind` are of two cases of its `why`, and that of `convert` (converting §5) twice, since its `line` and its `trigger` are of two.
 pub(crate) fn after_a_write(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
     let path = "/srv/refunds/kinegraph.toml".to_owned();
-    let command = vec!["./worker".to_owned(), "--manifests".to_owned()];
     let next = match refusal {
         ProgramRefusal::WriteRefused(_) => ProgramRefusal::PathTaken(PathTaken { path }),
         ProgramRefusal::PathTaken(_) => ProgramRefusal::ProjectRefused(Box::new(ProjectRefused {
@@ -25,24 +42,13 @@ pub(crate) fn after_a_write(refusal: &ProgramRefusal) -> Option<ProgramRefusal> 
             },
         })),
         ProgramRefusal::ProjectRefused(_) => {
-            ProgramRefusal::ManifestsNotGiven(Box::new(ManifestsNotGiven {
-                command,
-                why: NotGivenWhy::Ended { status: Some(2) },
-                said: Some(vec!["no such kind".to_owned()]),
-                said_count: Some(1),
-            }))
+            not_given(NotGivenWhy::Ended { status: Some(2) }, Some("no such kind"))
         }
         ProgramRefusal::ManifestsNotGiven(given)
             if matches!(given.why, NotGivenWhy::Ended { status: _ }) =>
         {
-            ProgramRefusal::ManifestsNotGiven(Box::new(ManifestsNotGiven {
-                command,
-                why: NotGivenWhy::Differs {
-                    kind: KindAndVersion::written("shop.refund@1").unwrap(),
-                },
-                said: None,
-                said_count: None,
-            }))
+            let kind = KindAndVersion::written("shop.refund@1").unwrap();
+            not_given(NotGivenWhy::Differs { kind }, None)
         }
         ProgramRefusal::ManifestsNotGiven(_) => ProgramRefusal::LockStale(Box::new(LockStale {
             path: "/srv/refunds/kinds.lock.json".to_owned(),
@@ -56,21 +62,15 @@ pub(crate) fn after_a_write(refusal: &ProgramRefusal) -> Option<ProgramRefusal> 
         ProgramRefusal::LockStale(_) => ProgramRefusal::NoKind(NoKind {
             kind: "shop.refnud@1".to_owned(),
         }),
-        ProgramRefusal::NoKind(_) => ProgramRefusal::NotConverted(NotConverted {
-            path,
-            why: NotConvertedWhy::NotJson {
-                line: NonZeroU32::MIN,
-                column: NonZeroU32::MIN,
-            },
+        ProgramRefusal::NoKind(_) => not_converted(NotConvertedWhy::NotJson {
+            line: NonZeroU32::MIN,
+            column: NonZeroU32::MIN,
         }),
         ProgramRefusal::NotConverted(refused)
             if matches!(refused.why, NotConvertedWhy::NotJson { line: _, column: _ }) =>
         {
-            ProgramRefusal::NotConverted(NotConverted {
-                path,
-                why: NotConvertedWhy::InputByMapping {
-                    trigger: "at_the_door".to_owned(),
-                },
+            not_converted(NotConvertedWhy::InputByMapping {
+                trigger: "at_the_door".to_owned(),
             })
         }
         ProgramRefusal::NotConverted(_)
