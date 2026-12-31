@@ -6,13 +6,14 @@
 
 mod slots;
 
+use graphs::Name;
 use graphs::Rule;
-use kinegraph_check::{Formed, Graph};
+use kinegraph_check::{Formed, Graph, Node, Shape};
 use pointer::Pointer;
 use serde_json::{Value, json};
 
-use crate::document::{Found, NO_EXPRESSION, changed, effect, form, found, pinged};
-use crate::reads::expr;
+use crate::document::{Found, NO_EXPRESSION, changed, checked, effect, form, found, pinged, steps};
+use crate::reads::{after_a_start, edge, expr, transform};
 
 /// Returns the graph, or the findings, of a start and the effect `ping` whose field `field` holds
 /// `value`. `note` takes a template of 12 characters at most. `letter` takes one too, of any type,
@@ -128,12 +129,16 @@ fn a_value_at_a_position_that_takes_a_template_is_taken_by_its_form() {
 /// a literal that is not what its position holds, as at a position that takes an expression.
 ///
 /// Scenario: `note` holds an object with the key `$expr` that is no expression, a path from a
-/// source written as text, and a text of 13 characters with no slot; and `letter` an object whose
-/// `to` is such a path, and whose `copies` is a text with no slot.
+/// source written as text, and a text of 13 characters with no slot. `letter` holds an object whose
+/// `to` is such a path and whose `copies`, which takes a whole number, is a text; and then one whose
+/// `to` is a template and whose `copies` is that text.
 ///
 /// Expected behavior:
-/// - each is refused at the place that holds it: the first as no expression, each path with the
-///   expression meant, and each literal by the schema of its position.
+/// - of `note`, each is refused at it: the first as no expression, the path with the expression
+///   meant, and the text by the schema of its position;
+/// - of the first `letter`, the path at `to` alone is refused, as at `note`, since a value of which
+///   a part is refused is not held to `config`;
+/// - of the second, `copies` is refused by the schema of its own position, beside the template.
 #[test]
 fn a_value_at_a_position_that_takes_a_template_is_refused_as_where_an_expression_is_taken() {
     let note = "/nodes/1/with/note";
@@ -170,6 +175,39 @@ fn a_value_at_a_position_that_takes_a_template_is_refused_as_where_an_expression
     );
 }
 
+/// A text with a slot is plain in each field that takes an expression whatever its kind: a trigger's
+/// `input_mapping`, a transform's `value` and the document's output take no template (document §4).
+///
+/// Scenario: each of the three holds `{{ input.a }}`: the mapping and the transform's value as the
+/// whole of the field, and the output at a key of an object.
+///
+/// Expected behavior:
+/// - each is a literal whole, with its braces.
+#[test]
+fn a_text_with_a_slot_is_plain_in_a_field_that_takes_an_expression_whatever_its_kind() {
+    let slotted = json!("{{ input.a }}");
+    let output = json!({"told": slotted});
+    let said = transform("said", &slotted);
+    let document = after_a_start(&[said], &[edge("start", "said")], Some(output.clone()));
+    let mapping = json!({"input_mapping": slotted});
+    let graph = checked(&changed(document, "/nodes/0/with", Some(mapping))).unwrap();
+    let shape = |id: &str| graph.node(&Name(id.to_owned())).map(Node::shape);
+    let (Some(Shape::Trigger(start)), Some(Shape::Transform(said))) =
+        (shape("start"), shape("said"))
+    else {
+        panic!("a trigger and a transform");
+    };
+    let literal = |value: &Value| Some(json!({"literal": value}));
+    assert_eq!(
+        [
+            start.input_mapping().map(form),
+            Some(form(said.value())),
+            graph.output().map(form)
+        ],
+        [literal(&slotted), literal(&slotted), literal(&output)]
+    );
+}
+
 /// A graph gives each template of a value at its position, apart from the value's expressions, its
 /// text as written and the path of each slot; and the value written back is the one that the
 /// document holds.
@@ -179,7 +217,8 @@ fn a_value_at_a_position_that_takes_a_template_is_refused_as_where_an_expression
 ///
 /// Expected behavior:
 /// - the two templates are given at their positions, by the keys, each with its text as written and
-///   its slots' paths in their order, and the expression alone among the expressions;
+///   the paths of its slots in the order in which they stand, and the expression alone among the
+///   expressions;
 /// - the value written back is the document's.
 #[test]
 fn a_graph_gives_each_template_of_a_value_at_its_position() {
@@ -191,22 +230,22 @@ fn a_graph_gives_each_template_of_a_value_at_its_position() {
     let graph = telling("letter", &value).unwrap();
     let letter = told(&graph, "letter");
     let at: Pointer = "/letter".parse().unwrap();
-    let templates: Vec<(String, &str, usize)> = (letter.templates(&at))
-        .map(|(at, template)| (at.to_string(), template.text(), template.slots().count()))
+    let templates: Vec<Value> = (letter.templates(&at))
+        .map(|(at, template)| {
+            let slots: Vec<String> = template.slots().map(steps).collect();
+            json!([at.to_string(), template.text(), slots])
+        })
         .collect();
+    let start = "steps.start.output.event";
     assert_eq!(
         templates,
         [
-            (
-                "/letter/of/0".to_owned(),
-                "{{ steps.start.output.event }}",
-                1
-            ),
-            (
-                "/letter/to".to_owned(),
-                "{{input.name}} of {{\tinput.of[1].town }}",
-                2
-            ),
+            json!(["/letter/of/0", value["of"][0], [start]]),
+            json!([
+                "/letter/to",
+                value["to"],
+                ["input.name", "input.of.[1].town"]
+            ]),
         ]
     );
     let expressions: Vec<(String, &str)> = (letter.expressions(&at))

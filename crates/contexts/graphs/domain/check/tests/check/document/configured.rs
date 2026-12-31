@@ -11,8 +11,8 @@ use validator::Validator;
 
 use crate::document::{checked_beside, effect, form, pinged};
 
-/// Returns each field of `effect`'s configuration, by name, with its form: `{"expression": text}`
-/// or `{"literal": value}`.
+/// Returns each field of `effect`'s configuration, by name, with its form: `{"expression": text}`,
+/// `{"template": [part, ...]}` or `{"literal": value}`.
 fn forms(effect: &Effect) -> Vec<(String, Value)> {
     effect
         .manifested()

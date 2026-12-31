@@ -184,7 +184,7 @@ pub(crate) fn form(formed: &Formed) -> Value {
 }
 
 /// Returns `path` by its steps, keys and `[index]`es joined by dots.
-fn steps(path: &Path) -> String {
+pub(crate) fn steps(path: &Path) -> String {
     let steps: Vec<String> = (path.steps().iter())
         .map(|step| match step {
             Step::Key(key) => key.clone(),

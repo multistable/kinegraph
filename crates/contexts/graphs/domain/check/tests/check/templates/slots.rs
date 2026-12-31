@@ -79,13 +79,17 @@ fn a_slot_that_holds_no_path_is_refused_by_its_text() {
 
 /// Returns the graph, or the findings, of a start, a transform `t` after it that says `on_error:
 /// continue`, a transform `late` after `tell`, and `tell`, an effect after the port `port` of `t`,
-/// whose `note` is `text`.
-fn reading(text: &str, port: &str) -> Result<Graph, Vec<Found>> {
+/// whose field `field`, `note` or `letter`, holds `value`. Either takes a template, and `letter` one
+/// at each position inside it too.
+fn reading(field: &str, value: &Value, port: &str) -> Result<Graph, Vec<Found>> {
     let mut manifest = projects::effect("shop.tell", "1", "Tell a customer.");
-    manifest["config"]["properties"] = json!({"note": {"type": "string", "x-takes": "template"}});
+    manifest["config"]["properties"] = json!({
+        "note": {"type": "string", "x-takes": "template"},
+        "letter": {"x-takes": "template"}
+    });
     let mut t = transform("t", &json!(1));
     t["on_error"] = json!("continue");
-    let tell = json!({"id": "tell", "kind": "shop.tell@1", "with": {"note": text}});
+    let tell = json!({"id": "tell", "kind": "shop.tell@1", "with": {field: value}});
     let edges = [
         edge("start", "t"),
         json!({"from": "t", "port": port, "to": "tell"}),
@@ -97,24 +101,26 @@ fn reading(text: &str, port: &str) -> Result<Graph, Vec<Found>> {
 
 /// A slot reads what an expression of its node may read, and a secret nowhere: each path is judged
 /// by the source at which it starts and the node that it names, as a predicate's subject is, at the
-/// template's text.
+/// template's own place.
 ///
 /// Scenario: `tell` follows `t`, and `late` follows `tell`. Its template reads the input, the
 /// start's event, what `t` emitted, whether it succeeded, `now`, the run's id and `space`, in one
 /// text; then a secret alone in its text; `event`; `late`; a node that the document does not hold;
 /// what starts at no source; a field that a node does not have; what `t` emitted, where only `t`'s
-/// port `error` leads to `tell`; and two of these in one text.
+/// port `error` leads to `tell`; and two of these in one text. `letter` holds a secret in a
+/// template that is an item of a list in an object.
 ///
 /// Expected behavior:
 /// - the first is taken;
 /// - each other is refused at `note`, with the finding that the same read has in a guard or in an
 ///   expression: the secret with the one that a secret stands as the whole of an expression alone;
-/// - the text with two such slots has a finding for each.
+/// - the text with two such slots has a finding for each;
+/// - the secret in `letter` is refused at the item that holds it.
 #[test]
 fn a_slot_reads_what_its_node_may_read_and_no_secret() {
     let sources = "{{ input }}{{ steps.start.output.event }}{{ steps.t.output.value }}\
                    {{ steps.t.successful }}{{ now }}{{ run.id }}{{ space }}";
-    assert!(reading(sources, "main").is_ok());
+    assert!(reading("note", &json!(sources), "main").is_ok());
     let error_alone = "Only the port \"error\" of \"t\" leads to this reader, and nothing is \
                        emitted on \"error\": read the node's error, at steps.t.error.";
     let table = [
@@ -163,11 +169,21 @@ fn a_slot_reads_what_its_node_may_read_and_no_secret() {
     ];
     for (text, port, rule, message) in table {
         assert_eq!(
-            reading(text, port).unwrap_err(),
+            reading("note", &json!(text), port).unwrap_err(),
             [found("/nodes/2/with/note", rule, &message)],
             "{text}"
         );
     }
-    let both = reading("{{ steps.late.output }} {{ secrets.desk }}", "main").unwrap_err();
+    let both = json!("{{ steps.late.output }} {{ secrets.desk }}");
+    let both = reading("note", &both, "main").unwrap_err();
     assert_eq!(both.len(), 2, "{both:?}");
+    let inside = json!({"to": ["Ann", "{{ secrets.desk }}"]});
+    assert_eq!(
+        reading("letter", &inside, "main").unwrap_err(),
+        [found(
+            "/nodes/2/with/letter/to/1",
+            Rule::ReadNotAllowed,
+            SECRET_ELSEWHERE
+        )]
+    );
 }

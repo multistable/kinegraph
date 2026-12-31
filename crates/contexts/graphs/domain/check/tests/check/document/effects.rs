@@ -298,9 +298,9 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 }
 
 /// Each field of an effect's configuration holds a form that its position takes (manifest §2,
-/// document §4), and what this build does not check of it is refused as not checked.
+/// document §4).
 ///
-/// Scenario: of `shop.refund@1`, the template `note` holds text, and an expression; `order_id`,
+/// Scenario: of `shop.refund@1`, the field `note`, which takes a template, holds text, and an expression; `order_id`,
 /// which takes an expression, holds a literal, and each of three objects with the key `$expr`
 /// that are no expression: one whose `$expr` is a number, one with another key, and one that
 /// names its language with `lang`. Of `shop.label@1`, whose `size` says nothing of what it takes, whose

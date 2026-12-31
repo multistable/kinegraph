@@ -25,7 +25,7 @@ fn tell() -> Value {
     })
 }
 
-/// Returns the step that starts a run with `input` of a start, a transform `skipped` after it that no run fires, since its guard gives false, and the effect `tell` after both, whose node writes `with`.
+/// Returns the step that starts a run with `input` of a start and the effect `tell` after it, whose node writes `with`.
 fn telling(with: &Value, input: Value) -> Step {
     let document = document(
         &json!([
@@ -124,18 +124,21 @@ fn a_template_inside_a_value_prints_in_its_place() {
 ///
 /// Expected behavior:
 /// - the text of 12 characters is given;
-/// - the one of 13 fails `tell` with `config.violated`, whose `details` say that `/short` is longer than 12, and the one that does not open with `Dear ` with `/short` and the pattern;
-/// - the two slots fail it with the violation of the whole configuration, past a value's bound.
+/// - the one of 13 fails `tell` with `config.violated`, whose `details` say that `/short` is a text of at most 12 characters, and the one that does not open with `Dear ` with `/short` and the pattern;
+/// - the two slots fail it with the violation of the whole configuration, which says a value's bound;
+/// - no attempt is asked for in any of the three.
 #[test]
 fn what_a_template_prints_is_held_to_its_position() {
     let dear = json!({"short": "Dear {{ input.name }}"});
     let config = given(&dear, json!({"name": "Annabel"}));
     assert_eq!(config["short"], "Dear Annabel");
     let violated = |with: &Value, input: Value| {
-        let state = telling(with, input).state;
-        let (error_type, details) = failed_with(&state, "tell");
+        let stepped = telling(with, input);
+        assert!(runs(&stepped).is_empty(), "{:?}", stepped.commands);
+        let (error_type, details) = failed_with(&stepped.state, "tell");
         assert_eq!(error_type, EngineErrorType::ConfigViolated.error_type());
-        Value::Object(details.unwrap())
+        let details = details.unwrap();
+        [details["at"].clone(), details["expected"].clone()]
     };
     let long = violated(&dear, json!({"name": "Annabell"}));
     let other = violated(
@@ -144,9 +147,11 @@ fn what_a_template_prints_is_held_to_its_position() {
     );
     let twice = json!({"note": "{{ input.name }}{{ input.name }}"});
     let past = violated(&twice, json!({"name": "a".repeat(524_288)}));
+    let bound = "a value of at most 1048576 bytes, written in its canonical form";
+    assert_eq!(long, ["/short", "text of at most 12 characters"]);
     assert_eq!(
-        [&long["at"], &other["at"], &past["at"]],
-        [&json!("/short"), &json!("/short"), &json!("")],
-        "{long} {other} {past}"
+        other,
+        ["/short", "text in which the pattern \"^Dear \" is found"]
     );
+    assert_eq!(past, ["", bound]);
 }

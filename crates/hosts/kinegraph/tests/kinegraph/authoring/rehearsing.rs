@@ -272,7 +272,7 @@ const TELLING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind"
 ///
 /// Expected behavior:
 /// - `check` passes, and so does the scenario: `tell` was given the one text that its `note` holds;
-/// - with the other name the scenario does not pass: the run failed, and `tell` emitted nothing;
+/// - with the other name the scenario does not pass, for two differences: the run failed, and no token was found where `tell`'s is expected;
 /// - the slot of an expression is `document_refused` with one finding at `note`, `wrong_form`, whose message names the slot.
 #[test]
 fn a_project_whose_effect_takes_a_template_is_checked_and_rehearsed() {
@@ -305,8 +305,13 @@ fn a_project_whose_effect_takes_a_template_is_checked_and_rehearsed() {
         (&other["error"]["reason"], exit),
         (&json!("not_passed"), Some(1))
     );
-    let differences = &other["error"]["details"]["scenarios"][0]["differences"];
-    assert_eq!(differences[0]["found"], "failed", "{other}");
+    assert_eq!(
+        other["error"]["details"]["scenarios"][0]["differences"],
+        json!([
+            {"at": "/expect/status", "expected": "completed", "found": "failed"},
+            {"at": "/expect/tokens/0", "expected": {"node": "tell", "holds": {"/told": true}}}
+        ])
+    );
 
     let faulty = TELLING.replace("input.count", "input.count + 1");
     std::fs::write(at.join("d.workflow.json"), faulty).unwrap();
