@@ -72,8 +72,8 @@ pub use misread::{Misread, variable_line};
 pub use names::{Lists, Names};
 pub use parameters::member_of;
 pub use ran::{
-    Place, kept_line, out_line, page_line, passed_line, ready_event, refusal_line, refused_line,
-    result_line, result_line_then,
+    Place, kept_line, out_line, page_line, parted_line, passed_line, ready_event, refusal_line,
+    refused_line, result_line, result_line_then,
 };
 pub use tree::{NotATree, Tree};
 pub use words::{Asked, Expected, Forms, Invocation, read, read_judged};
