@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the check takes and refuses of a node of a mounted process: the port that an edge leaves it
 //! by (manifest §3, foundations §2.3), its `retry`, `timeout_seconds` and `connection` (document
-//! §2), and its configuration (manifest §2).
+//! §2), its configuration (manifest §2), and what that configuration reads (document §4).
 
 use graphs::{Name, Rule};
 use kinegraph_check::Shape;
@@ -10,17 +10,19 @@ use serde_json::json;
 use super::{checked_with, found_with, packing};
 use crate::document::{changed, checked_beside, found};
 use crate::lock::{pack, projects};
+use crate::reads::{SECRET_ELSEWHERE, expr, no_path};
 
-/// A node of a mounted process has the ports that its kind's manifest states and `failed`, which its
-/// shape gives it, and no port `error`; an edge on `failed` needs no `on_error: continue` (manifest
-/// §3, foundations §2.3).
+/// A node of a mounted process has the ports that its kind's manifest states and `failed`, which
+/// its shape gives it, and no port `error`; an edge on `failed` needs no `on_error: continue`
+/// (manifest §3, foundations §2.3).
 ///
 /// Scenario: the document whose edges leave `pack` by `packed`, by `abandoned` and by `failed`, and
 /// whose `pack` states no `on_error`, is checked beside the manifest of `shop.pack@1`, whose port
 /// `boxed` does not close and is left by no edge.
 ///
 /// Expected behavior:
-/// - it is a graph, whose reader after `failed` reads what `pack` emitted there, and whose `pack` is a mounted process's node of `shop.pack` at version `1`;
+/// - it is a graph, whose reader after `failed` reads what `pack` emitted there, and whose `pack`
+///   is a mounted process's node of `shop.pack` at version `1`;
 /// - its ports are `abandoned`, `boxed`, `packed` and `failed`.
 #[test]
 fn a_node_of_a_mounted_process_has_its_manifest_s_ports_and_failed() {
@@ -41,12 +43,13 @@ fn a_node_of_a_mounted_process_has_its_manifest_s_ports_and_failed() {
 /// only where its kind states it (document §3).
 ///
 /// Scenario: the edge on `packed` leaves by `error`; by `shipped`; by no port that it names; and by
-/// `boxed`, which does not close. The edge that names no port is checked again beside a manifest that
-/// has a closing port `main` in the place of `packed`.
+/// `boxed`, which does not close. The edge that names no port is checked again beside a manifest
+/// that has a closing port `main` in the place of `packed`.
 ///
 /// Expected behavior:
-/// - the first two are refused at the edge's port, and the third at the edge, each with the port and
-///   the ports that the node has, and with nothing said of the read of `steps.pack.output` after it;
+/// - the first two are refused at the edge's port, and the third at the edge, each with the port
+///   and the ports that the node has, and with nothing said of the read of `steps.pack.output` after
+///   it;
 /// - the fourth is refused at the edge's port as not checked, with the port;
 /// - beside the port `main`, the edge that names none is taken.
 #[test]
@@ -78,18 +81,19 @@ fn an_edge_leaves_a_mounted_process_by_a_port_that_closes_or_by_failed() {
     assert!(checked_beside(&document, &projects::lock_file(&[manifest])).is_ok());
 }
 
-/// A node of a mounted process takes no `retry`, since its work is tried once (document §2, §7), and
-/// takes `timeout_seconds` and `on_error` as an effect's node does; its `connection`, and its kind's,
-/// is refused as not checked.
+/// A node of a mounted process takes no `retry`, since its work is tried once (document §2, §7),
+/// and takes `timeout_seconds` and `on_error` as an effect's node does; its `connection`, and its
+/// kind's, is refused as not checked.
 ///
-/// Scenario: `pack` states a `retry` of the form that an effect's node takes; a `timeout_seconds` of
-/// 0, and one of 60; an `on_error` of `continue`; and a `connection`. The document is checked too
-/// beside a manifest that states `connection`.
+/// Scenario: `pack` states a `retry` of the form that an effect's node takes; a `timeout_seconds`
+/// of 0, and one of 60; an `on_error` of `continue`; and a `connection`. The document is checked
+/// too beside a manifest that states `connection`.
 ///
 /// Expected behavior:
 /// - the `retry` is refused at it, with why;
 /// - the `timeout_seconds` of 0 is refused at it, and the one of 60 and the `on_error` are taken;
-/// - the node's `connection` is refused as not checked at it, and the manifest's at the node's kind.
+/// - the node's `connection` is refused as not checked at it, and the manifest's at the node's
+///   kind.
 #[test]
 fn a_node_of_a_mounted_process_takes_no_retry_and_the_rest_as_an_effect_s() {
     let refused =
@@ -117,18 +121,18 @@ fn a_node_of_a_mounted_process_takes_no_retry_and_the_rest_as_an_effect_s() {
 }
 
 /// The configuration of a mounted process's node is held to its kind's `config` as an effect's is:
-/// its fields, the form that each position takes, each literal, and each schema that it states for a
-/// position of a port (manifest §2, §3).
+/// its fields, the form that each position takes, each literal, and each schema that it states for
+/// a position of a port (manifest §2, §3).
 ///
-/// Scenario: `pack`'s `order_id` is a literal text, and then a number; `order_id` is left out; `pack`
-/// states a field `x`; its `reason_schema`, which `config` leaves without `x-takes`, is an
+/// Scenario: `pack`'s `order_id` is a literal text, and then a number; `order_id` is left out;
+/// `pack` states a field `x`; its `reason_schema`, which `config` leaves without `x-takes`, is an
 /// expression; and `reason_schema`, which states a position of `abandoned`, is a schema that the
 /// validator does not read.
 ///
 /// Expected behavior:
 /// - the literal text is taken;
-/// - each of the others is refused once: the number at `order_id`, the field left out at `with`, and
-///   each of the rest at its own field, or inside it.
+/// - each of the others is refused once: the number at `order_id`, the field left out at `with`,
+///   and each of the rest at its own field, or inside it.
 #[test]
 fn the_configuration_of_a_mounted_process_s_node_is_held_to_config() {
     let at = |field: &str| format!("/nodes/1/with/{field}");
@@ -159,5 +163,31 @@ fn the_configuration_of_a_mounted_process_s_node_is_held_to_config() {
             one(&at("reason_schema"), Rule::ExpressionNotTaken),
             one(&at("reason_schema/type"), Rule::SchemaUnread),
         ]
+    );
+}
+
+/// The configuration of a mounted process's node reads what an effect's may (document §4, §7): a
+/// node before it, and a secret as the whole of an expression.
+///
+/// Scenario: `pack`'s `order_id` reads the start's output; `secrets.floor`, whole; `secrets.floor`
+/// joined to text; and the output of `sent`, which stands after `pack`.
+///
+/// Expected behavior:
+/// - the first two are taken;
+/// - the third is refused at `order_id`, as a secret read elsewhere than as the whole of an
+///   expression, and the fourth there too, since no path leads from `sent` to `pack`.
+#[test]
+fn the_configuration_of_a_mounted_process_s_node_reads_what_an_effect_s_may() {
+    let at = "/nodes/1/with/order_id";
+    let read = |expression: &str| found_with(at, expr(expression));
+    assert_eq!(read("steps.start.output.order_id"), []);
+    assert_eq!(read("secrets.floor"), []);
+    assert_eq!(
+        read("secrets.floor & \"x\""),
+        [found(at, Rule::ReadNotAllowed, SECRET_ELSEWHERE)]
+    );
+    assert_eq!(
+        read("steps.sent.output.order_id"),
+        [found(at, Rule::NotAnAncestor, &no_path("sent"))]
     );
 }
