@@ -46,6 +46,7 @@ fn failed(named: &str) -> Value {
 /// The stubs of a process or of a call, each a line of three cells between bars: the stub; the emissions that it becomes, where `LOST` stands for the error that the page gives for the node's work; and the place at which a process's stub is said to be answered otherwise, where it is.
 const STUBS: &str = r#"
     {"type":"process","emissions":[{"after":"PT1M","port":"found","port_id":"p1","payload":{"n":null}},{"port":"found"}],"terminal":{"status":"completed","after":5,"payload":{"n":1}}} | [{"after_seconds":60,"port":"found","payload":{"n":null}},{"port":"found"},{"after_seconds":5,"port":"completed","payload":{"n":1}}] |
+    {"type":"foo","emissions":[{"port":"found"}],"terminal":{"status":"hang"}} | [{"port":"found"}] |
     {"terminal":{"status":"completed"}} | [{"port":"completed"}] | /node_stubs/x/terminal
     {"emissions":[]} | [{"port":"completed"}] | /node_stubs/x
     {"terminal":{"status":"failed","payload":{"type":"shop.busy","message":"Closed."}}} | [{"port":"failed","payload":{"type":"shop.busy","message":"Closed."}}] |
@@ -58,10 +59,10 @@ const STUBS: &str = r#"
 
 /// A process's and a call's stub become the emissions that its row says, the last of them on the port that closes.
 ///
-/// Scenario: a stub of either with emissions, whose ids the old format stamped; with each `terminal`, that states a payload, an `after`, both or neither, and with a crash and a hang whose payload is `null`; and with none.
+/// Scenario: a stub of either with emissions, whose ids the old format stamped; with a `type` that is another word; with each `terminal`, that states a payload, an `after`, both or neither, and with a crash and a hang whose payload is `null`; and with none.
 ///
 /// Expected behavior:
-/// - each emission is an entry, in its order, and the id that was stamped goes without a word;
+/// - each emission is an entry, in its order, and the id that was stamped goes without a word, as the stub's `type` does, whatever it holds;
 /// - `completed` and `failed` are the last entry, on the port of that name, and `hang` is none;
 /// - a `completed` with no payload is an entry of none, and so is a stub with no `terminal`; of a process each is said to be answered otherwise, at the `terminal` or at the stub, and of a call nothing is said;
 /// - `failed` with no payload, and `crash`, are an error on `failed`: `closing.missing` of a process and `engine.failed` of a call;

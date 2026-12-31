@@ -22,7 +22,7 @@ fn of_start(new: &Value) -> Value {
 
 /// A trigger of each type that the table gives a kind becomes a trigger of that kind, and one of any other type is left.
 ///
-/// Scenario: a `source` of `direct`, of `phone_call` and of `call`; each of the three with an `input_mapping` on its node, with one stated as `null`, and with one in its `source`; one of `schedule`; one with each thing that the old format stamped, as it wrote them and as another wrote them; one whose node states a label, a description, a field that no row names, and what is stamped on a `source`; and one that is no object.
+/// Scenario: a `source` of `direct`, of `phone_call` and of `call`; each of the three with an `input_mapping` on its node, with one stated as `null`, and with one in its `source`; one of `schedule`; one with each thing that the old format stamped, as it wrote them and as another wrote them; one whose node states a label, a description, a field that no row names, and what is stamped on a `source`; one that is no object; and a node of the type `source` that states none.
 ///
 /// Expected behavior:
 /// - the first two are `on_start@1` and the third `on_call@1`, with nothing under `with`;
@@ -30,7 +30,8 @@ fn of_start(new: &Value) -> Value {
 /// - the `schedule` keeps `source`, its node's type, as its kind, with no version, and its `source` under `with`, as it stood;
 /// - what the old format stamped goes without a word, but for an id that is not its node's, which is said to be dropped;
 /// - a field beside the `source` that no row names there, a stamp among them, stands under `with`, left as a field;
-/// - a `source` that is no object, and so of no type, is left so too.
+/// - a `source` that is no object, and so of no type, is left so too;
+/// - a node that states no `source` is left so with nothing under `with`, and is named at its own type.
 #[test]
 fn a_source_of_each_type_becomes_a_trigger_of_its_kind() {
     let at = folder("sources");
@@ -55,6 +56,11 @@ fn a_source_of_each_type_becomes_a_trigger_of_its_kind() {
         no object | "direct" | {"kind":"source","with":{"source":"direct"}} | | kind /graph/nodes/0/source
     "#;
     hold(cases, &at, &json!({}), source, of_start);
+
+    let bare = r#"
+        no source | {"node_id":"start","type":"source"} | {"kind":"source"} | | kind /graph/nodes/0/type
+    "#;
+    hold(bare, &at, &json!({}), of_node, of_start);
 }
 
 /// A webhook's fields become what its row says of each.

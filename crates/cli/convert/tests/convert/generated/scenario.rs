@@ -74,7 +74,11 @@ fn answers() -> BoxedStrategy<Part> {
         select(vec![json!(5), json!("PT5S")]).prop_map(Part::dropped),
     ];
     let stub = fields(vec![
-        optional("type", "", Just(Part::goes(json!("effect")))),
+        optional(
+            "type",
+            "",
+            select(vec![json!("effect"), json!("foo"), json!(5)]).prop_map(Part::goes),
+        ),
         optional("error", "error", error),
         optional("output", "output", stated()),
         optional("after", "", after),
@@ -167,7 +171,11 @@ fn emissions(work: NodeWork) -> BoxedStrategy<Part> {
     ]);
     let emission = emission.prop_map(|fields| Object::of(fields).part());
     let more = fields(vec![
-        optional("type", "", Just(Part::goes(json!("process")))),
+        optional(
+            "type",
+            "",
+            select(vec![json!("process"), json!("foo"), json!(5)]).prop_map(Part::goes),
+        ),
         unnamed("", ""),
     ]);
     let stated = proptest::option::of(vec(emission, 0..3));

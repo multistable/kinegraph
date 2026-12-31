@@ -118,7 +118,7 @@ mod tests {
 
     /// A path of the old format is written as this format writes one, and a text of another form is none.
     ///
-    /// Scenario: a path of plain names; paths with a key that is no plain name, with each of the four words that a path reads as values, and with a key of digits that open with 0; reads of a node whose id is digits, with an index after a point below it, and with one between brackets after it; paths with an index written `.0`, `.-1`, `[0]`, and both; each source that has another name here, one with a key after it, and `$.workflow` with another key; and texts that are no path: without `$.`, with a space, with an empty key, with an index for a source, with a text between brackets, with a filter, and with an open bracket.
+    /// Scenario: a path of plain names; paths with a key that is no plain name, with each of the four words that a path reads as values, and with a key of digits that open with 0; reads of a node whose id is digits, with an index after a point below it, and with one between brackets after it; paths with an index written `.0`, `.-1`, `[0]`, and both; each source that has another name here, one with a key after it, and `$.workflow` with another key; and texts that are no path: without `$.`, with a space, with each of two control characters, with an empty key, with an index for a source, with a text between brackets, with a filter, and with an open bracket.
     ///
     /// Expected behavior:
     /// - each path is written as its row says, with its `$.`, and says whether it wrote an index between brackets;
@@ -164,6 +164,8 @@ mod tests {
             "$input",
             "$.",
             "$.a b",
+            "$.a\u{1}b",
+            "$.a\u{7f}b",
             "$.a..b",
             "$.0.a",
             "$.a[\"b\"]",

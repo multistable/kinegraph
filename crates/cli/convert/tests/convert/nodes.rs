@@ -20,11 +20,12 @@ fn of_x(new: &Value) -> Value {
 
 /// A node of each type that the table gives a kind becomes a node of that kind, each of its own fields as its row says.
 ///
-/// Scenario: for each row, a node with every field that the row names, one with none of them, and one with each field stated as `null`; and nodes with a field of another form than its row gives, or with one that no row names.
+/// Scenario: for each row, a node with every field that the row names, one with none of them, and one with each field stated as `null`; nodes with a field of another form than its row gives, or with one that no row names; and an `llm` whose `model` is none of the old format's words for one.
 ///
 /// Expected behavior:
 /// - each field stands under `with`, under its name here and in its form here;
 /// - a field left out, or stated as `null`, is left out, but for what a row writes in its place: a call's `arguments` and an `llm`'s `model`;
+/// - an `llm`'s `model` stays, whatever it states;
 /// - a call's `ports` go, which is said;
 /// - a value of a form that no row gives stands at its place and is left as a value, and a field that no row names stands under its old name, left as a field.
 #[test]
@@ -63,6 +64,7 @@ fn a_node_of_each_type_becomes_one_of_its_kind() {
         human_approval | "human_approval","title":"Refund {{ $.steps.fetch-order.output.id }}?","context":"By {{ $.workflow.id }}","timeout_seconds":600 | {"kind":"approval@1","with":{"title":"Refund {{ $.steps.`fetch-order`.output.id }}?","context":"By {{ $.run.id }}","window_seconds":600}} | |
         human_approval, no window | "human_approval","title":"Refund?","timeout_seconds":null | {"kind":"approval@1","with":{"title":"Refund?"}} | |
         llm | "llm","model":"small","prompt":"Read {{ $.input.data.note }}.","system_prompt":"Be brief.","max_tokens":100,"temperature":0.5,"output_schema":{"type":"object","title":"$.input.id"} | {"kind":"llm@1","with":{"model":"small","prompt":"Read {{ $.input.data.note }}.","system_prompt":"Be brief.","max_tokens":100,"temperature":0.5,"output_schema":{"type":"object","title":"$.input.id"}}} | |
+        llm, another model | "llm","model":"gpt-9","prompt":"Read." | {"kind":"llm@1","with":{"model":"gpt-9","prompt":"Read."}} | |
         llm, no model | "llm","prompt":"Read." | {"kind":"llm@1","with":{"model":"claude-sonnet-4-6","prompt":"Read."}} | |
         llm, a null model | "llm","model":null,"prompt":"Read." | {"kind":"llm@1","with":{"model":"claude-sonnet-4-6","prompt":"Read."}} | |
         a field that no row names | "wait","duration_seconds":60,"colour":null | {"kind":"wait@1","with":{"duration_seconds":60,"colour":null}} | | field /graph/nodes/0/colour
