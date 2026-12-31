@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the space and the event that it starts with, a start that is refused, the difference of `status`, what this build does not carry out, and how the record that it stops with is numbered.
 
-use kinegraph_rehearsal::{NotRehearsed, Uncarried, rehearse};
+use graphs::Name;
+use kinegraph_rehearsal::{Beside, NotRehearsed, Uncarried, fit, read, rehearse};
 use kinegraph_rehearsals::{Difference, Rehearsed};
 use kinegraph_runs::{StartStep, Status};
 use machine::NotCarriedOut;
@@ -246,4 +247,61 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
         panic!("{refused:?}");
     };
     assert_eq!((refusal.step, differences.len()), (StartStep::Input, 0));
+}
+
+/// A scenario whose document holds a node of a mounted process fits its document and is not rehearsed, since this build does not carry out the node's work: it is answered with the node named, whether the scenario has a stand-in for the node or none, and whatever that stand-in is.
+///
+/// Scenario: a document of a start and `pack`, a node of the mounted process `shop.pack@1`, is rehearsed with no stand-in; with one of `emits`, on a port of the kind's; with one whose emission names a port that the kind does not state; and with an effect's answer.
+///
+/// Expected behavior:
+/// - each is not carried out, for the mounted work of `pack`, and for nothing more.
+#[test]
+fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() {
+    let document = json!({
+        "kinegraph": 1,
+        "name": "packing",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "pack", "kind": "shop.pack@1"}
+        ],
+        "edges": [{"from": "start", "to": "pack"}]
+    })
+    .to_string();
+    let lock_file = json!({"lock": 1, "kinds": [{
+        "manifest": 1,
+        "kind": "shop.pack",
+        "version": "1",
+        "shape": "process",
+        "description": "Pack an order.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
+        "runner": "temporal",
+        "timeout_seconds": 60
+    }]})
+    .to_string();
+    for stand_ins in [
+        json!({}),
+        json!({"pack": {"emits": [{"port": "packed", "payload": {}}]}}),
+        json!({"pack": {"emits": [{"port": "lost"}]}}),
+        json!({"pack": {"output": {}}}),
+    ] {
+        let scenario = json!({
+            "scenario": 1,
+            "name": "an order",
+            "document": "packing.json",
+            "stand_ins": stand_ins
+        });
+        let beside = Beside {
+            document: Some(&document),
+            lock_file: Some(&lock_file),
+        };
+        let fitted = fit(read(&scenario.to_string()).unwrap(), beside).unwrap();
+        let Err(NotRehearsed::NotCarriedOut(things)) = rehearse(&fitted) else {
+            panic!("rehearsed with {stand_ins}");
+        };
+        let work = NotCarriedOut::Mounted {
+            node: Name("pack".to_owned()),
+        };
+        assert_eq!(things, [Uncarried::Graph(work)], "{stand_ins}");
+    }
 }

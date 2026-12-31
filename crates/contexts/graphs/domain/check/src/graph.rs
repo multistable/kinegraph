@@ -16,7 +16,8 @@ use crate::read::Schema;
 pub use formed::{Expression, Formed, Guard};
 pub(crate) use shape::Failure;
 pub use shape::{
-    Case, Choice, DurationSeconds, Effect, Manifested, Mode, Retry, Shape, Transform, Trigger, Wait,
+    Case, Choice, DurationSeconds, Effect, Manifested, Mode, Mounted, Port, Retry, Shape,
+    Transform, Trigger, Wait,
 };
 
 /// A workflow's graph: its document, checked. Only [`check`](crate::check) makes one, so what
@@ -236,8 +237,10 @@ impl Node {
     }
 
     /// Returns the node's ports, each once: of a choice, its cases' in their order, then its
-    /// default; of any other node, `main`; and then `error`, which every node that settles once
-    /// has, on which nothing is emitted and which is never active (foundations §2.3).
+    /// default; of a mounted process, its manifest's, by name; of any other node, `main`; and then,
+    /// of a mounted process, `failed`, on which it closes where its work fails (manifest §3), and of
+    /// each other node, which settles once, `error`, on which nothing is emitted and which is never
+    /// active (foundations §2.3).
     #[must_use]
     pub fn ports(&self) -> &[Name] {
         &self.ports

@@ -19,6 +19,8 @@ mod locations;
 #[cfg(test)]
 mod lock;
 #[cfg(test)]
+mod mounted;
+#[cfg(test)]
 mod nesting;
 #[cfg(test)]
 mod numbers;

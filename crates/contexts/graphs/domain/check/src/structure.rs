@@ -2,7 +2,8 @@
 //! What the check refuses of a document's structure: ids, edges, ports and triggers (document
 //! §7, 2 to 6), an edge on the port `error` of a node that does not say `on_error: continue`
 //! (document §7, 7), a node of more than one in-edge that names no join (foundations §2.2), and
-//! a switch's port that leads nowhere (kinds §9, 2).
+//! a switch's port that leads nowhere (kinds §9, 2); and, as not checked, an edge on a port that
+//! does not close.
 //!
 //! Each judgment waits for what it reads, and for nothing else. An edge that leaves and enters
 //! one node, and one that enters a trigger, are judged on the edge's two ends; two edges alike
@@ -115,9 +116,10 @@ pub(crate) fn judge(
 }
 
 /// Adds a finding of each end of `edge` that names no node of the document, of the port that it
-/// leaves where its node, of a kind that this build checks, has none of that name, and of the
+/// leaves where its node, of a kind that this build checks, has none of that name, of the
 /// port `error` where its node does not say `on_error: continue` (document §7, 3, 4 and 7;
-/// foundations §2.3).
+/// foundations §2.3), and of a port of a mounted process that does not close, which opens a region
+/// (foundations §2.1): this build judges none of a region's rules.
 fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEdge) {
     for (end, id) in [("from", &edge.from), ("to", &edge.to)] {
         let Some(id) = id.as_ref().filter(|id| !ids.contains_key(id)) else {
@@ -146,6 +148,13 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
             Rule::ErrorEdgeWithoutContinue,
             message.to_owned(),
         );
+    } else if (from.manifest.as_ref()).is_some_and(|manifest| manifest.leaves_open(port)) {
+        let message = format!(
+            "This build does not check an edge that leaves {}, a port that does not close, and so \
+             opens a region.",
+            quoted(port)
+        );
+        findings.add(at.clone(), Rule::NotChecked, message);
     }
 }
 
@@ -187,7 +196,9 @@ fn entered(
         }
         match checked {
             Checked::Core(Core::Switch) => leads(findings, id, ports.as_ref(), edges),
-            Checked::Core(Core::OnStart | Core::Transform | Core::Wait) | Checked::Effect => {}
+            Checked::Core(Core::OnStart | Core::Transform | Core::Wait)
+            | Checked::Effect
+            | Checked::Mounted => {}
         }
     }
 }

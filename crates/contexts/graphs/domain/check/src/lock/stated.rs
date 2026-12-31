@@ -18,8 +18,8 @@ use crate::forms::takes::{self, Takes};
 use crate::read::{self, Reading, Schema};
 
 /// The schemas of a manifest that the check reads whole, each read by the validator once and each
-/// where it was read: `config`, the schema of each port, and the `details` of each failure that
-/// states them, by error type; and the fields of `config` that `x-stated-by` names in the schemas
+/// where it was read: `config`, the schema of each port, the `details` of each failure that
+/// states them, by error type, and the schema of each message; and the fields of `config` that `x-stated-by` names in the schemas
 /// of the ports, read in the one walk that judges each. A node's shape takes them from here; none
 /// are of a manifest whose schemas are not read.
 #[derive(Debug, Clone, Default)]
@@ -30,6 +30,8 @@ pub(crate) struct Schemas {
     pub(crate) ports: BTreeMap<Name, Schema>,
     /// The `details` of each failure that states them, by error type.
     pub(crate) details: BTreeMap<ErrorType, Schema>,
+    /// The schema of each message that a process takes, by the message's name.
+    pub(crate) messages: BTreeMap<String, Schema>,
     /// The fields of `config` that `x-stated-by` names in the schema of a port, each of which
     /// holds a schema on a node (manifest §3).
     pub(crate) stated_by: BTreeSet<String>,
@@ -62,7 +64,7 @@ const CONNECTION: [(&str, ()); 2] = [("required", ()), ("optional", ())];
 /// shape: the fields that it `takes`, and each that is not left to its shape. Its kind's namespace
 /// is `namespace`, where its kind was read, and `ports` judges what `ports` holds, where it is
 /// stated, as its shape states its ports, against `config`. Returns its schemas that the validator
-/// read.
+/// read, with no message's.
 pub(super) fn judge(
     findings: &mut Findings,
     at: &Pointer,
@@ -113,6 +115,7 @@ pub(super) fn judge(
         config: read_config,
         ports: ports.schemas,
         details,
+        messages: BTreeMap::new(),
         stated_by: ports.stated_by,
     }
 }

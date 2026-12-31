@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check of a node of an effect, by the manifest that the lock file holds of its kind: its
-//! `retry` and `timeout_seconds` (document §2), and its configuration as an exact object of the
+//! The check of a node of an effect or of a mounted process, by the manifest that the lock file
+//! holds of its kind: its ports (manifest §3), its `retry`, which a mounted process's takes none of,
+//! and `timeout_seconds` (document §2), and its configuration as an exact object of the
 //! fields that `config` declares, each holding a form that its position takes (manifest §2,
 //! document §4, §7, 1 and 10).
 //!
@@ -19,21 +20,21 @@
 //! one, parsed within its bounds (bounds §2), and the judgment of each field gives it by its form.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 
 use graphs::{ErrorType, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unmet, Validator};
 
-use crate::attempts;
+use crate::attempts::{self, positive};
 use crate::findings::{Findings, Object, Refused};
 use crate::forms::Form;
 use crate::forms::form;
 use crate::forms::takes::{self, Because, Position, Takes};
-use crate::graph::{Effect, Failure, Formed, Manifested, Shape};
+use crate::graph::{Effect, Failure, Formed, Manifested, Mounted, Port, Shape};
 use crate::kinds::Judged;
-use crate::lock::Manifest;
-use crate::lock::schemas;
+use crate::lock::{Manifest, closes, schemas};
 use crate::read::{self, Reading, Schema};
 
 /// Judges a node of an effect, `object` at `at`, whose kind and version are `written`, by the
@@ -66,6 +67,54 @@ pub(crate) fn effect(
     });
     Judged {
         ports: Some(ports.map(|port| (port, at.clone())).into()),
+        shape,
+    }
+}
+
+/// Judges a node of a mounted process, `object` at `at`, whose kind and version are `written`, by
+/// the kind's `manifest`, and returns its ports, at the node, and its shape, as [`effect`] does: the
+/// ports that the manifest states, by name, and then `failed`, which its shape gives it (manifest
+/// §3, foundations §2.3). It takes no `retry`, since its work is tried once (document §2, §7, 9).
+pub(crate) fn mounted(
+    findings: &mut Findings,
+    at: &Pointer,
+    object: &Map<String, Value>,
+    manifest: &Manifest,
+    written: &Value,
+) -> Judged {
+    if object.contains_key("retry") {
+        let message =
+            format!("A node of {written} takes no \"retry\", since its kind's work is tried once.");
+        findings.add(at.key("retry"), Rule::FieldNotTaken, message);
+    }
+    let read = manifest.schemas();
+    let ports = (read.ports.keys().cloned()).chain([Name("failed".to_owned())]);
+    let ports = ports.map(|port| (port, at.clone())).collect();
+    let judged = judge(findings, at, object, manifest, written);
+    let shape = judged.and_then(|(manifested, schemas)| {
+        let ports = (schemas.into_iter())
+            .map(|(name, schema)| {
+                let stated = manifest.port(&name)?;
+                let cap = stated.get("cap").map_or(Some(NonZeroU32::MIN), positive)?;
+                let closes = closes(stated);
+                Some((
+                    name,
+                    Port {
+                        closes,
+                        cap,
+                        schema,
+                    },
+                ))
+            })
+            .collect::<Option<_>>()?;
+        Some(Shape::Mounted(Mounted {
+            ports,
+            messages: read.messages.clone(),
+            manifested,
+        }))
+    });
+    Judged {
+        ports: Some(ports),
         shape,
     }
 }

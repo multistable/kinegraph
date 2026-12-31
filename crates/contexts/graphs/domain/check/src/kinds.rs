@@ -63,6 +63,8 @@ pub(crate) enum Checked {
     Core(Core),
     /// An effect, by its manifest in the lock file (manifest §1).
     Effect,
+    /// A mounted process, by its manifest in the lock file (manifest §1).
+    Mounted,
 }
 
 impl Checked {
@@ -70,7 +72,9 @@ impl Checked {
     pub(crate) fn trigger(self) -> bool {
         match self {
             Self::Core(Core::OnStart) => true,
-            Self::Core(Core::Transform | Core::Switch | Core::Wait) | Self::Effect => false,
+            Self::Core(Core::Transform | Core::Switch | Core::Wait)
+            | Self::Effect
+            | Self::Mounted => false,
         }
     }
 }

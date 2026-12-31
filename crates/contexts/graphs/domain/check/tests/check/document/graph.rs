@@ -68,6 +68,7 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
             Shape::Choice(_) => "choice",
             Shape::Wait(_) => "wait",
             Shape::Effect(_) => "effect",
+            Shape::Mounted(_) => "mounted",
         })
         .collect();
     let expected = ["trigger", "transform", "choice", "wait", "transform"];

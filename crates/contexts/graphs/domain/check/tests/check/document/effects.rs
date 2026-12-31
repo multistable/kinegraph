@@ -129,15 +129,17 @@ fn a_kind_whose_manifest_the_lock_file_does_not_hold_is_refused() {
     assert_eq!(hold, no_manifest("shop.hold@v2.1-beta_1"));
 }
 
-/// A node of a kind whose manifest is a process's or a trigger's is refused as not checked.
+/// A node of a kind whose manifest is a trigger's, or that of a process that takes turns, is refused
+/// as not checked.
 ///
-/// Scenario: the refund is made a node of `shop.pick@1`, the page's process; and, beside a lock
+/// Scenario: the refund is made a node of `shop.pick@1`, the page's process, whose manifest names no
+/// runner; and, beside a lock
 /// file that holds a trigger's manifest of `shop.on_order@1`, a node of that kind.
 ///
 /// Expected behavior:
 /// - one finding each, at the kind: "This build does not check" and the kind.
 #[test]
-fn a_node_of_a_process_or_a_trigger_is_refused_as_not_checked() {
+fn a_node_of_a_process_that_takes_turns_or_a_trigger_is_refused_as_not_checked() {
     let process = refused_with("/nodes/4/kind", Some(json!("shop.pick@1")));
     let says = "This build does not check \"shop.pick@1\".";
     assert_eq!(process, [found("/nodes/4/kind", Rule::NotChecked, says)]);

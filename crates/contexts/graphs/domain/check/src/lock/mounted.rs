@@ -6,7 +6,7 @@
 //! of a process that takes turns and no `retry`; its ports, one at least of which closes; and its
 //! messages. Its `node_ports` are refused as not checked, and nothing inside them is read.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use graphs::{Name, Rule};
 use pointer::Pointer;
@@ -16,7 +16,7 @@ use super::stated::{self, Config, Ports, Schemas};
 use crate::attempts::{whole, whole_refused};
 use crate::findings::{Findings, Object};
 use crate::forms::grouped;
-use crate::read::{self, Reading};
+use crate::read::{self, Reading, Schema};
 
 /// The fields that the manifest of a mounted process takes, and those that it is refused with a
 /// sentence of their own: the three of [`NONE_OF`], and `node_ports`, which are not checked
@@ -71,11 +71,15 @@ pub(super) fn judge(
     findings
         .required(at, object, Object::Mounted, "timeout_seconds")
         .ok();
-    if let Some(messages) = object.get("messages") {
-        self::messages(findings, &at.key("messages"), messages);
-    }
+    let messages = object.get("messages");
+    let messages = messages.map_or_else(BTreeMap::new, |messages| {
+        self::messages(findings, &at.key("messages"), messages)
+    });
     let fields = (Object::Mounted, &MOUNTED[..]);
-    stated::judge(findings, at, object, fields, namespace, ports)
+    Schemas {
+        messages,
+        ..stated::judge(findings, at, object, fields, namespace, ports)
+    }
 }
 
 /// Judges what a process's `ports`, at `at`, holds, where the manifest states it: each by a name,
@@ -159,23 +163,27 @@ fn port(
 
 /// Returns whether `port`, a process's as its manifest writes it, says that it closes: an emission
 /// on it is its firing's closing emission (manifest §3).
-fn closes(port: &Value) -> bool {
+pub(crate) fn closes(port: &Value) -> bool {
     port.get("closes") == Some(&Value::Bool(true))
 }
 
 /// Judges a process's `messages`, at `at`: a schema by each message's name, which the validator
-/// reads, as `read.rs` reads a schema (manifest §3).
-fn messages(findings: &mut Findings, at: &Pointer, messages: &Value) {
+/// reads, as `read.rs` reads a schema (manifest §3). Returns each that it read, by name.
+fn messages(findings: &mut Findings, at: &Pointer, messages: &Value) -> BTreeMap<String, Schema> {
+    let mut read = BTreeMap::new();
     let Some(messages) = messages.as_object() else {
         let message = "\"messages\" is an object of messages by their names, and this value is not \
                        one.";
         findings.add(at.clone(), Rule::WrongForm, message.to_owned());
-        return;
+        return read;
     };
     for (name, schema) in messages {
         let at = at.key(name);
-        if let Ok(schema) = findings.schema(&at, schema) {
-            read::schema(findings, &at, &schema, Reading::Message(name)).ok();
+        if let Ok(schema) = findings.schema(&at, schema)
+            && let Ok(schema) = read::schema(findings, &at, &schema, Reading::Message(name))
+        {
+            read.insert(name.clone(), schema);
         }
     }
+    read
 }

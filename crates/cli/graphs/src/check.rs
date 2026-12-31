@@ -116,7 +116,7 @@ pub enum NodeWork {
     },
     /// An effect, whose stand-in is an answer for its attempts.
     Effect,
-    /// A process, whose stand-in is what its firing emits. This build's check takes no kind of a process, and so gives this of no node.
+    /// A process, whose stand-in is what its firing emits. This build's check takes a mounted process, and no kind of one that takes turns.
     Process,
     /// A call, whose stand-in is what the called run emits. This build's check takes no `call`, and so gives this of no node.
     Call,
@@ -218,6 +218,7 @@ pub fn checked_nodes(path: &Path) -> Result<Vec<(String, NodeWork)>, ProgramRefu
                 maps: trigger.input_mapping().is_some(),
             },
             Shape::Effect(_) => NodeWork::Effect,
+            Shape::Mounted(_) => NodeWork::Process,
             Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) => NodeWork::Own,
         };
         (node.id().0.clone(), work)

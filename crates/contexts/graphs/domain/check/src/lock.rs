@@ -32,10 +32,11 @@ mod stated;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Rule};
+use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
+pub(crate) use self::mounted::closes;
 use self::stated::Schemas;
 use crate::check::list;
 use crate::digest::digest;
@@ -245,6 +246,17 @@ impl Manifest {
     /// process's; none of another's.
     pub(crate) fn schemas(&self) -> &Schemas {
         &self.schemas
+    }
+
+    /// Returns the port `name` as the manifest writes it, where it states one.
+    pub(crate) fn port(&self, name: &Name) -> Option<&Value> {
+        self.written.get("ports")?.get(&name.0)
+    }
+
+    /// Returns whether the manifest, a mounted process's, states the port `name` and does not say
+    /// that it closes (manifest §3).
+    pub(crate) fn leaves_open(&self, name: &Name) -> bool {
+        self.shape == Written::Mounted && self.port(name).is_some_and(|port| !closes(port))
     }
 
     /// Returns the examples of an effect's manifest or a mounted process's, in the order that it

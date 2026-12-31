@@ -82,7 +82,7 @@ pub(crate) struct ReadNode {
     pub(crate) on_error: Option<OnError>,
     /// Its kind, where this build checks it, and its ports where its configuration gives them.
     pub(crate) checked: Option<(Checked, Option<Ports>)>,
-    /// The manifest that it was checked by, where its kind is an effect.
+    /// The manifest that it was checked by, where its kind has one.
     pub(crate) manifest: Option<Manifest>,
     /// The node, where every field that it needs was read.
     pub(crate) node: Option<Node>,
@@ -110,7 +110,7 @@ pub(crate) struct ReadEdge {
 /// the kinds that its nodes name.
 ///
 /// This build checks a node of `on_start`, `transform`, `switch` or `wait` (kinds §2, §4, §7),
-/// and of an effect by its kind's manifest in the lock file: what document §7 refuses of fields
+/// and of an effect or a mounted process by its kind's manifest in the lock file: what document §7 refuses of fields
 /// and their forms, ids, edges, ports, triggers and an edge on the port `error`, that a node of
 /// more than one in-edge names its join (foundations §2.2), and what kinds §9 refuses of the
 /// four. It refuses a kind with a namespace whose manifest `lock_file` does not hold, and what
@@ -118,7 +118,7 @@ pub(crate) struct ReadEdge {
 /// Each value at a position that takes an expression is judged and given by its form, each
 /// expression parsed within its bounds, and each guard as an expression or a predicate built
 /// within its own (bounds §2), before the graph is made (bounds §6, B2). A schema is kept as
-/// written, but for an effect's schema of `main`, in which each position that the node states is
+/// written, but for a manifest's schema of a port, in which each position that the node states is
 /// the node's schema.
 ///
 /// # Errors
@@ -343,8 +343,8 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
 /// Judges a node, `object` at `at`, whose kind with a namespace is `kind`, written `written`,
 /// by the kind's manifest in `lock_file`, and returns the manifest, what the node was checked by,
 /// and its ports and its shape, where every field that it holds was taken; none, with a finding at
-/// the kind, where the lock file holds no manifest of the kind, or holds a
-/// process's or a trigger's, which this build does not check (document §2).
+/// the kind, where the lock file holds no manifest of the kind, or holds that of a process that
+/// takes turns or of a trigger, which this build does not check (document §2).
 fn of_manifest(
     findings: &mut Findings,
     at: &Pointer,
@@ -366,7 +366,11 @@ fn of_manifest(
             Checked::Effect,
             manifested::effect(findings, at, object, manifest, written),
         ),
-        Written::Process | Written::Mounted | Written::Trigger => {
+        Written::Mounted => (
+            Checked::Mounted,
+            manifested::mounted(findings, at, object, manifest, written),
+        ),
+        Written::Process | Written::Trigger => {
             let message = format!("This build does not check {written}.");
             findings.add(at.key("kind"), Rule::NotChecked, message);
             return None;
