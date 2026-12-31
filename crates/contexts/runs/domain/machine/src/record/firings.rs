@@ -181,6 +181,10 @@ fn failure(graph: &Graph, node: &Name, settled: &Settled) -> Option<Failure> {
             Judged::Failed(failed) => Some(failed),
         },
         Shape::Mounted(mounted) => Some(failed(mounted.manifested(), settled)),
-        Shape::Trigger(_) | Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) => None,
+        Shape::Trigger(_)
+        | Shape::Transform(_)
+        | Shape::Choice(_)
+        | Shape::Wait(_)
+        | Shape::Receive(_) => None,
     }
 }

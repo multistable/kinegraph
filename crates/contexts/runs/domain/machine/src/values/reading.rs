@@ -24,7 +24,7 @@ pub(crate) enum Reader<'r> {
     Mapping,
 }
 
-/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region; of a mapping, none.
+/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since a graph that starts a run holds no receive, and so no node outside the root region; of a mapping, none.
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
     match reader {
         Reader::Node(node) => graph.readable(node).into_keys().cloned().collect(),

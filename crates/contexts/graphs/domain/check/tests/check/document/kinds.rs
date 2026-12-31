@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The kinds that a node may name: `name@version` in its form, a kind that kinegraph carries,
-//! and of those the four that this build checks; any other is refused with a finding that says
+//! and of those the five that this build checks; any other is refused with a finding that says
 //! that this build does not check it, as a list that holds a message edge is.
 
 use graphs::Rule;
@@ -67,7 +67,7 @@ fn a_kind_with_no_namespace_that_kinegraph_does_not_carry_is_refused() {
 /// A node of a kind that this build does not check is refused, with a finding that says so,
 /// and the document gives no graph: one of kinegraph's own, and one with a namespace.
 ///
-/// Scenario: the wait is made a node of each of kinegraph's thirteen other kinds, at version
+/// Scenario: the wait is made a node of each of kinegraph's twelve other kinds, at version
 /// `1`.
 ///
 /// Expected behavior:
@@ -78,7 +78,6 @@ fn a_node_of_a_kind_that_this_build_does_not_check_is_refused() {
         "map@1",
         "collect@1",
         "emit@1",
-        "receive@1",
         "call@1",
         "approval@1",
         "on_call@1",

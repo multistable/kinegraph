@@ -9,15 +9,15 @@
 //! where they stand.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 
 use graphs::{Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use super::stated::{self, Config, Ports, Schemas};
-use crate::attempts::{whole, whole_refused};
+use crate::attempts::{self, positive};
 use crate::findings::{Findings, Object};
-use crate::forms::grouped;
 use crate::read::{self, Reading, Schema};
 
 /// The fields that the manifest of a mounted process takes, and those that it is refused with a
@@ -164,12 +164,8 @@ fn port(
         if closes(value) {
             let message = "A port that closes takes no \"cap\", since it emits once.";
             findings.add(at, Rule::FieldNotTaken, message.to_owned());
-        } else if whole(cap, 1, u32::MAX).is_none() {
-            let message = format!(
-                "\"cap\" is a whole number from 1 to {}, and this value is not one.",
-                grouped(u32::MAX)
-            );
-            findings.add(at, whole_refused(cap), message);
+        } else {
+            attempts::cap(findings, &at, cap).ok();
         }
     }
     read.read(findings, at, name, (Object::ProcessPort, port), config);
@@ -179,6 +175,13 @@ fn port(
 /// on it is its firing's closing emission (manifest §3).
 pub(crate) fn closes(port: &Value) -> bool {
     port.get("closes") == Some(&Value::Bool(true))
+}
+
+/// Returns the most emissions that one firing makes on `port`, a process's as its manifest writes
+/// it: its `cap`, or 1 where it states none, as a port that closes does (manifest §3); none where
+/// it is no whole number of 1 or more, which the check has refused.
+pub(crate) fn cap(port: &Value) -> Option<NonZeroU32> {
+    port.get("cap").map_or(Some(NonZeroU32::MIN), positive)
 }
 
 /// Judges a process's `messages`, at `at`: a schema by each message's name, which the validator

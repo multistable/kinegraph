@@ -4,6 +4,7 @@
 use check::{Effect, Graph, Node, Shape};
 use found::Found;
 use graphs::{EngineErrorType, Name};
+use kinegraph_rehearsal::{Beside, NotRead, fit, read};
 use kinegraph_rehearsals::Unfit;
 use kinegraph_runs::{Failure, Made, NotMade, Violation};
 use machine::{details_violated, past_the_bound};
@@ -103,6 +104,47 @@ fn a_stand_in_is_for_a_node_that_takes_one_in_its_shape() {
                 at: pointer("/stand_ins/refund")
             },
         ]
+    );
+}
+
+/// A receive takes no stand-in: what it emits is what a message holds, and a message is an arrival (scenario §2, §3).
+///
+/// Scenario: a scenario of a document of a start, a transform after it, and `asked`, a receive with a transform after it, has a stand-in of `emits` for `asked`.
+///
+/// Expected behavior:
+/// - it is refused with `stand_in_not_taken` at `/stand_ins/asked`.
+#[test]
+fn a_receive_takes_no_stand_in() {
+    let document = json!({
+        "kinegraph": 1,
+        "name": "nudged",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "sent", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
+            {"id": "told", "kind": "transform@1", "with": {"value": 2}}
+        ],
+        "edges": [{"from": "start", "to": "sent"}, {"from": "asked", "to": "told"}]
+    })
+    .to_string();
+    let scenario = json!({
+        "scenario": 1,
+        "name": "a nudge",
+        "document": "nudged.json",
+        "stand_ins": {"asked": {"emits": [{"port": "main", "payload": {}}]}}
+    });
+    let beside = Beside {
+        document: Some(&document),
+        lock_file: None,
+    };
+    let Err(NotRead::Refused(refusal)) = fit(read(&scenario.to_string()).unwrap(), beside) else {
+        panic!("the scenario fits");
+    };
+    assert_eq!(
+        refusal.reasons,
+        [Unfit::StandInNotTaken {
+            at: pointer("/stand_ins/asked")
+        }]
     );
 }
 

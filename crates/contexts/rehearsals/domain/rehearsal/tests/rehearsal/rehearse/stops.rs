@@ -213,17 +213,20 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
 
 /// What this build does not carry out is answered once the start is judged, once and whole, and nothing after the start is applied: what the machine refuses of the graph at the start, then each arrival, which the machine takes none of yet. An expectation of a token is no such thing. A start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared.
 ///
-/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then `thin` with no event, so its start is refused, with an arrival and an expectation of a token of `shape`.
+/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, beside the receive `asked`, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then `thin` with no event, so its start is refused, with an arrival and an expectation of a token of `shape`.
 ///
 /// Expected behavior:
-/// - the first is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`, and for nothing more;
+/// - the first is not carried out, for the edge's guard and the receive of `asked`, then the arrival at `/arrivals/0` and the one at `/arrivals/1`, and for nothing more;
 /// - the second stops as `refused` at `input`, with no difference.
 #[test]
 fn what_this_build_does_not_carry_out_is_answered_whole() {
-    let Err(NotRehearsed::NotCarriedOut(things)) = rehearsed("a guard, two arrivals and a token")
-    else {
-        panic!("rehearsed");
+    let rehearsal = rehearsed("a guard, a receive, two arrivals and a token");
+    let Err(NotRehearsed::NotCarriedOut(things)) = rehearsal else {
+        panic!("{rehearsal:?}");
     };
+    let asked = Uncarried::Graph(NotCarriedOut::Receive {
+        node: Name("asked".to_owned()),
+    });
     let arrival = |at: &str| Uncarried::Arrival { at: pointer(at) };
     assert!(matches!(
         things.first(),
@@ -235,7 +238,7 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     ));
     assert_eq!(
         things.get(1..),
-        Some(&[arrival("/arrivals/0"), arrival("/arrivals/1")][..])
+        Some(&[asked, arrival("/arrivals/0"), arrival("/arrivals/1")][..])
     );
     let refused = rehearsed("no event, an arrival and a token");
     let Ok(Rehearsed::Refused {
@@ -278,5 +281,56 @@ fn a_mounted_process_of_a_port_that_does_not_close_is_not_carried_out() {
             Err(NotRehearsed::NotCarriedOut(vec![open])),
             "{stand_ins}"
         );
+    }
+}
+
+/// A scenario whose document holds a receive fits its document and is not rehearsed, since this build does not carry out a receive: it is answered with the node named, and with each message that the scenario sends.
+///
+/// Scenario: a document of a start, a transform after it, `asked`, a receive named `nudge`, and a transform after it, is rehearsed with no arrival; and with a message to `nudge` after 5 seconds.
+///
+/// Expected behavior:
+/// - the first is not carried out, for the receive of `asked`, and for nothing more;
+/// - the second for that receive and then for the arrival at `/arrivals/0`.
+#[test]
+fn a_scenario_of_a_receive_is_not_rehearsed_with_a_message_or_without_one() {
+    let document = json!({
+        "kinegraph": 1,
+        "name": "nudged",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "sent", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
+            {"id": "told", "kind": "transform@1", "with": {"value": {"$expr": "steps.asked.output"}}}
+        ],
+        "edges": [{"from": "start", "to": "sent"}, {"from": "asked", "to": "told"}]
+    })
+    .to_string();
+    let receive = Uncarried::Graph(NotCarriedOut::Receive {
+        node: Name("asked".to_owned()),
+    });
+    let arrival = Uncarried::Arrival {
+        at: pointer("/arrivals/0"),
+    };
+    let message =
+        json!([{"after_seconds": 5, "message": {"receive": "nudge", "payload": {"by": "Ann"}}}]);
+    for (arrivals, not_carried_out) in [
+        (json!([]), vec![receive.clone()]),
+        (message, vec![receive, arrival]),
+    ] {
+        let scenario = json!({
+            "scenario": 1,
+            "name": "a nudge",
+            "document": "nudged.json",
+            "arrivals": arrivals
+        });
+        let beside = Beside {
+            document: Some(&document),
+            lock_file: None,
+        };
+        let fitted = fit(read(&scenario.to_string()).unwrap(), beside).unwrap();
+        let Err(NotRehearsed::NotCarriedOut(things)) = rehearse(&fitted) else {
+            panic!("rehearsed with {arrivals}");
+        };
+        assert_eq!(things, not_carried_out, "{arrivals}");
     }
 }

@@ -71,6 +71,11 @@ pub enum NotCarriedOut {
         /// The port that does not close.
         port: Name,
     },
+    /// A receive, whose messages a run would admit, each a token with a tag of its own (foundations §2.5, kinds §5).
+    Receive {
+        /// The node.
+        node: Name,
+    },
     /// An effect whose node or kind says `exhausted: hold` (document §2): a held firing comes with the hold's own change.
     Hold {
         /// The node.
@@ -146,6 +151,9 @@ impl fmt::Display for NotCarriedOut {
                 "the mounted work of the node `{}`, whose port `{}` does not close",
                 node.0, port.0
             ),
+            Self::Receive { node } => {
+                write!(formatter, "the receive of the node `{}`", node.0)
+            }
             Self::Hold { node } => {
                 write!(formatter, "`exhausted: hold` of the node `{}`", node.0)
             }
@@ -153,7 +161,7 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions and the templates of its configuration by their fields' names, for the same reason, and within a field the expressions and then the templates, each in the order of a mapping's expressions, then `exhausted: hold`; of a mounted process, its work, for each port that does not close, by the ports' names, then the expressions and the templates of its configuration as an effect's.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions and the templates of its configuration by their fields' names, for the same reason, and within a field the expressions and then the templates, each in the order of a mapping's expressions, then `exhausted: hold`; of a mounted process, its work, for each port that does not close, by the ports' names, then the expressions and the templates of its configuration as an effect's; of a receive, itself.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
@@ -196,6 +204,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
                 things.extend(configured_things(graph, place, id, mounted.manifested()));
             }
             Shape::Choice(choice) => things.extend(choice_things(graph, place, id, choice)),
+            Shape::Receive(_) => things.push(NotCarriedOut::Receive { node: id.clone() }),
         }
         if node.when().is_some() {
             things.push(NotCarriedOut::Guard { node: id.clone() });

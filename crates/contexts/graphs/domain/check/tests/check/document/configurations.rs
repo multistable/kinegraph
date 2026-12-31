@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What each of the four kinds takes under `with` (kinds §2, §4, §7, §9): a transform's value,
-//! each schema as an object, a switch's mode and each case's guard, and a wait's one field and
-//! the length of time that it may last; a wait's `until` is refused with a finding that says
-//! that this build does not check it.
+//! What a transform, a switch, a wait and a start take under `with` (kinds §2, §4, §7, §9): a
+//! transform's value, each schema as an object, a switch's mode and each case's guard, and a wait's
+//! one field and the length of time that it may last; a wait's `until` is refused with a finding
+//! that says that this build does not check it.
 
 use graphs::Rule;
 use kinegraph_check::Shape;

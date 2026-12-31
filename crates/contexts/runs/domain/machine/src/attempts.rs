@@ -118,7 +118,11 @@ pub(crate) fn attempt_settled(
             ))
         }
         // A job that this build opens is an effect's or a mounted process's, so a job of another node is none that it opened.
-        Shape::Trigger(_) | Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) => return None,
+        Shape::Trigger(_)
+        | Shape::Transform(_)
+        | Shape::Choice(_)
+        | Shape::Wait(_)
+        | Shape::Receive(_) => return None,
     };
     let mut commands = Vec::new();
     match after {
@@ -252,7 +256,8 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
         | Shape::Transform(_)
         | Shape::Choice(_)
         | Shape::Wait(_)
-        | Shape::Mounted(_) => None,
+        | Shape::Mounted(_)
+        | Shape::Receive(_) => None,
     }
 }
 

@@ -79,22 +79,24 @@ fn here() -> String {
     .to_string()
 }
 
-/// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; the edge from the start to `a` holds a guard where `guarded` says so, and the output is `{"done": true}`.
+/// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; where `guarded` says so, the edge from the start to `a` holds a guard, and the receive `asked` stands after the waits in the nodes; and the output is `{"done": true}`.
 #[cfg(test)]
 fn waits(b_seconds: u32, a_seconds: u32, guarded: Guarded) -> String {
+    let mut nodes = vec![
+        json!({"id": "start", "kind": "on_start@1"}),
+        json!({"id": "b", "kind": "wait@1", "with": {"duration_seconds": b_seconds}}),
+        json!({"id": "a", "kind": "wait@1", "with": {"duration_seconds": a_seconds}}),
+    ];
     let mut to_a = json!({"from": "start", "to": "a"});
-    if let (Guarded::Yes, Some(edge)) = (guarded, to_a.as_object_mut()) {
+    if let (Guarded::BesideReceive, Some(edge)) = (guarded, to_a.as_object_mut()) {
         edge.insert("when".to_owned(), json!({"$expr": "true"}));
+        nodes.push(json!({"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}}));
     }
     let edges = vec![json!({"from": "start", "to": "b"}), to_a];
     json!({
         "kinegraph": 1,
         "name": "waits",
-        "nodes": [
-            {"id": "start", "kind": "on_start@1"},
-            {"id": "b", "kind": "wait@1", "with": {"duration_seconds": b_seconds}},
-            {"id": "a", "kind": "wait@1", "with": {"duration_seconds": a_seconds}}
-        ],
+        "nodes": nodes,
         "edges": edges,
         "output": {"done": true}
     })
@@ -209,11 +211,11 @@ pub(super) enum Failing {
     Unanswered,
 }
 
-/// Whether the edge from the start to `a` of [`waits`] holds a guard.
+/// Whether the document of [`waits`] holds what this build does not carry out.
 #[derive(Clone, Copy)]
 pub(super) enum Guarded {
-    /// It holds the guard `true`.
-    Yes,
-    /// It holds none.
+    /// The edge from the start to `a` holds the guard `true`, and the document holds the receive `asked`.
+    BesideReceive,
+    /// It holds nothing of the kind.
     No,
 }
