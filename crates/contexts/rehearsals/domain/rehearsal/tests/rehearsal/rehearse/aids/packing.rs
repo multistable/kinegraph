@@ -32,6 +32,14 @@ pub(super) fn closing() -> Vec<Rehearsal> {
             Failing::Unanswered,
             json!([{"port": "packed", "payload": {"boxes": 2}, "after_seconds": 86_400}]),
         ),
+        pack(
+            "lost, then packed, at one instant",
+            Failing::Unanswered,
+            json!([
+                {"port": "lost", "after_seconds": 30},
+                {"port": "packed", "payload": {"boxes": 2}, "after_seconds": 30}
+            ]),
+        ),
         pack("no box, answered", Failing::Answered, failed(no_box())),
         pack("no box, unanswered", Failing::Unanswered, failed(no_box())),
         pack(
@@ -62,6 +70,12 @@ pub(super) fn closing() -> Vec<Rehearsal> {
                 ]},
                 "label": {"emits": [{"port": "lost"}]}
             }}),
+        ),
+        rehearsal(
+            "packed between two waits, at one instant",
+            Document::PackingBetween,
+            Example::None,
+            json!({"stand_ins": {"pack": {"emits": [{"port": "lost", "after_seconds": 60}]}}}),
         ),
     ]
 }

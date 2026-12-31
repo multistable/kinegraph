@@ -17,6 +17,12 @@ fn payload(record: &Value, node: &str) -> Option<Value> {
         .map(|token| token["payload"].clone())
 }
 
+/// Returns `words`, the commands of a step as [`made`] writes them.
+#[cfg(test)]
+fn words(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| (*word).to_owned()).collect()
+}
+
 /// Each entry of a mounted process's stand-in is an emission of its firing, due its `after_seconds` after the firing started and not after the run did, and by an id of its firing and of its number in the list, which its place in time does not change (scenario §2, §4). One that comes once the firing is closed is given to the machine, which refuses it, and changes nothing; the job is handed to no one and nothing settles it, and the step that closes the firing asks `cancel` for it.
 ///
 /// Scenario: a run waits 60 seconds, and then starts `pack` and `label`, two mounted processes, while another wait of an hour goes on: `pack`'s stand-in emits on `lost` after 30.5 seconds and, second in its list, on `packed` after 10; and `label`'s emits on `lost`, with no payload, as it starts.
@@ -28,7 +34,6 @@ fn payload(record: &Value, node: &str) -> Option<Value> {
 #[test]
 fn each_entry_is_emitted_at_its_instant_by_the_id_of_its_firing_and_its_number() {
     let (rehearsed, steps) = made("two packed beside a longer wait");
-    let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect();
     assert_eq!(
         steps,
         [
@@ -89,6 +94,50 @@ fn each_entry_is_emitted_at_its_instant_by_the_id_of_its_firing_and_its_number()
             assert_eq!(attempts[0].get(absent), None, "{node} {absent}");
         }
     }
+}
+
+/// Of two things due at one instant, the one that was owed first goes first: of one stand-in's entries, the first in its list, so the list's order says on which port the node closes; and of what one step asks for, a mounted process's work among its timers, what its first command calls for (scenario §4, machine §6).
+///
+/// Scenario: `pack`, a mounted process, emits on `lost` and then on `packed`, each 30 seconds after the run started. Then a run starts a wait of 60 seconds, `pack`, and another wait of 60 seconds, in that order, and `pack` emits on `lost` after 60.
+///
+/// Expected behavior:
+/// - the first run closes `pack` on `lost`, by the one token that it emits, whose id names the entry 1, and ends in that step, the second of two;
+/// - the second makes four steps: the start, asking `set_timer`, `run` of `pack` and `set_timer`; and, 60 seconds later, a timer's, the emission's, asking `cancel`, and the other timer's, asking `finish`.
+#[test]
+fn of_what_is_due_at_one_instant_what_was_owed_first_goes_first() {
+    let (rehearsed, steps) = made("lost, then packed, at one instant");
+    let record = record_of(&rehearsed);
+    let emitted: Vec<_> = (record["tokens"].as_array().unwrap().iter())
+        .filter(|token| token["node"] == "pack")
+        .map(|token| [&token["port"], &token["id"]])
+        .collect();
+    let first = json!(r#"["arrival","[[\"pack\",[]],1]"]"#);
+    assert_eq!(emitted, [[&json!("lost"), &first]]);
+    let start = instant(START);
+    let closed = instant("2000-01-01T00:00:30Z");
+    assert_eq!(
+        steps,
+        [
+            ("started", start, words(&["run pack 1"])),
+            ("emitted", closed, words(&["cancel", "finish"])),
+        ]
+    );
+
+    let (_, steps) = made("packed between two waits, at one instant");
+    let due = instant("2000-01-01T00:01:00Z");
+    assert_eq!(
+        steps,
+        [
+            (
+                "started",
+                start,
+                words(&["set_timer", "run pack 1", "set_timer"])
+            ),
+            ("timer_fired", due, words(&[])),
+            ("emitted", due, words(&["cancel"])),
+            ("timer_fired", due, words(&["finish"])),
+        ]
+    );
 }
 
 /// A mounted process closes on the port that its stand-in names, `failed` among them, where the payload is an error of its kind's, and the run goes on as it does with the process's own work: by the edge on that port, or, where nothing answers for `failed`, to an end that names the node (scenario §2, foundations §2.3). A rehearsal whose run has ended stops there, whatever is owed.

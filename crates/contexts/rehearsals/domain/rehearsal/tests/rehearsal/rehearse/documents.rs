@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The documents that the rehearsal's tests rehearse: the runners' suite's thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, one of a transform that reads the run's space, and two of the mounted process `shop.pack`.
+//! The documents that the rehearsal's tests rehearse: the runners' suite's thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, one of a transform that reads the run's space, and three of the mounted process `shop.pack`.
 
 use serde_json::{Value, json};
 
@@ -20,6 +20,8 @@ pub(super) enum Document {
     Packing(Failing),
     /// A start, a wait, two mounted processes after it, and a longer wait beside them ([`packing_late`]).
     PackingLate,
+    /// A start, and after it a wait, a mounted process and another wait ([`packing_between`]).
+    PackingBetween,
 }
 
 impl Document {
@@ -34,6 +36,7 @@ impl Document {
             Self::Here => here(),
             Self::Packing(failing) => packing(failing),
             Self::PackingLate => packing_late(),
+            Self::PackingBetween => packing_between(),
         }
     }
 }
@@ -168,6 +171,29 @@ fn packing_late() -> String {
             {"from": "x", "to": "pack"},
             {"from": "x", "to": "label"},
             {"from": "start", "to": "rest"}
+        ],
+        "output": {"done": true}
+    })
+    .to_string()
+}
+
+/// Returns the text of a document of a start and, after it, the wait `b` of 60 seconds, `pack`, of the mounted process `shop.pack@1`, and the wait `a` of 60 seconds, in that order in its nodes and in its edges, so that the document's order is not that of their ids; with the output `{"done": true}`.
+#[cfg(test)]
+fn packing_between() -> String {
+    let wait = |id| json!({"id": id, "kind": "wait@1", "with": {"duration_seconds": 60}});
+    json!({
+        "kinegraph": 1,
+        "name": "packing-between",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            wait("b"),
+            {"id": "pack", "kind": "shop.pack@1"},
+            wait("a")
+        ],
+        "edges": [
+            {"from": "start", "to": "b"},
+            {"from": "start", "to": "pack"},
+            {"from": "start", "to": "a"}
         ],
         "output": {"done": true}
     })
