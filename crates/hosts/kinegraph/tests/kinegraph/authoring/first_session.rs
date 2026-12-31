@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `test`'s next action as it is written, a run started by the `start` of its `ready`, and that run waited for and its record read by the next actions of `runs start`, after which `dev` is told to end. A second case takes the folder that such a session left to Temporal, by the author's two edits and no other (law W8). Beside the session, `kinds lock` writes the lock file of a project that holds none, and `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
+//! The session begins with `init refunds`, as an author's does, in a folder that holds nothing of it: a project in Python, whose worker's program uv starts with the program's own build of the library, as law W1's case in Python gives it ([`libraries`](crate::libraries)). A step is the words that it gives, from the folder that holds `refunds`, with uv's variables, and what its line holds. The session goes on through `check`, `test`, the lock file judged, the kinds listed and shown, and a deployment made and read; its last steps are `dev` over the folder, started by `test`'s next action as it is written, a run started by the `start` of its `ready`, and that run waited for and its record read by the next actions of `runs start`, after which `dev` is told to end. A second case takes the folder that such a session left to Temporal, by the author's two edits and no other (law W8), and the cases of `on_postgres` run such a folder over a store in Postgres. Beside the session, `kinds lock` writes the lock file of a project that holds none, and `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
+
+#[path = "first_session/on_postgres.rs"]
+mod on_postgres;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -171,11 +175,52 @@ fn an_author_s_first_session() {
     developed(&session, dev, &variables);
 }
 
+/// A first session that has ended, and what it left.
+struct Session {
+    /// The folder that it was run from, which holds the project's, `refunds`.
+    at: PathBuf,
+    /// The variables that each of its programs ran with: uv's, with the folder of the library's wheel and a cache of the session's own.
+    variables: Vec<(OsString, OsString)>,
+    /// `init`'s line.
+    initialized: Value,
+    /// The project's folder, as the system resolves it.
+    refunds: PathBuf,
+    /// `dev` of that folder, as `test`'s next action writes it.
+    dev: String,
+    /// The line of `runs read`, of the run that the session's `dev` carried out.
+    read: Value,
+}
+
+impl Session {
+    /// Runs a first session to its end from the folder `name` of the tests' own, and returns it: with the library's wheel built with the release's commands, `init refunds`, then what a case of law W1 runs over the project, and `dev` and a run of it as [`developed`] runs them, so that uv's environment and `dev`'s store under the local runner stand in the project's folder.
+    fn ended(name: &str) -> Self {
+        let Wheel { folder: wheels, .. } = wheel();
+        let at = folder(name);
+        let mut variables = with_uv();
+        variables.push(("UV_FIND_LINKS".into(), wheels.into()));
+        variables.push(("UV_CACHE_DIR".into(), at.join("uv-cache").into()));
+        let (initialized, _exit) = ran(&["init", "refunds"], &at, &variables);
+        let (refunds, dev) = passes(&at, "refunds", &variables, &initialized);
+        let read = developed(&at, &dev, &variables);
+        Self {
+            at,
+            variables,
+            initialized,
+            refunds,
+            dev,
+            read,
+        }
+    }
+}
+
 /// The words of `dev` over the session's folder, from the folder above it, with the settings file that names the Temporal runner, which [`temporal_settings`] writes there.
 const ON_TEMPORAL: [&str; 3] = ["refunds", "--config", "temporal.toml"];
 
-/// What the author writes in that settings file for a store of another file, as the refusal's fix says.
+/// What the author writes in that settings file for a store of another file, [`ANOTHER_FILE`], as the refusal's fix says.
 const ANOTHER_STORE: &str = "[store]\ndata = \"refunds/.kinegraph/temporal.db\"\n";
+
+/// The file of that store, by its path from the project's folder.
+const ANOTHER_FILE: &str = ".kinegraph/temporal.db";
 
 /// What the fix of the refusal says of a store that the other runner has served.
 const FOR_THE_OTHER_RUNNER: &str = "for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file, or `store.schema` another name;";
@@ -183,18 +228,35 @@ const FOR_THE_OTHER_RUNNER: &str = "for `other_runner`, set `runner.kind` to the
 /// The last line of a program in Python that is told the Temporal runner and whose environment holds the library without its part for Temporal.
 const WITHOUT_ITS_PART: &str = "kinegraph.server.NotStarted: KINEGRAPH_RUNNER_KIND is `temporal`, and Temporal's library is not installed: write `kinegraph[temporal]` in place of `kinegraph` in the file that names the project's dependencies, such as `pyproject.toml`, and install them again";
 
-/// Returns what each file under the project's folder `refunds` holds, by its path from there, but those that a run of the project on Temporal may write: uv's lock and its environment, the file of [`ANOTHER_STORE`], and Python's `__pycache__`, which [`files`] leaves out.
+/// Returns what each file under the project's folder `refunds` holds, by its path from there, but those that the project's program may write as it starts: uv's lock and its environment, and Python's `__pycache__`, which [`files`] leaves out.
 fn held(refunds: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     (files(refunds).into_iter())
-        .filter(|path| {
-            let text = path.to_string_lossy();
-            text != "uv.lock" && !path.starts_with(".venv") && text != ".kinegraph/temporal.db"
-        })
+        .filter(|path| path.to_string_lossy() != "uv.lock" && !path.starts_with(".venv"))
         .map(|path| {
             let bytes = std::fs::read(refunds.join(&path)).unwrap();
             (path, bytes)
         })
         .collect()
+}
+
+/// Returns the paths of the files that hold other bytes in `left` than in `wanted`, each as [`held`] gives it, or that only one of the two holds.
+fn changed<'a>(
+    wanted: &'a BTreeMap<PathBuf, Vec<u8>>,
+    left: &'a BTreeMap<PathBuf, Vec<u8>>,
+) -> BTreeSet<&'a PathBuf> {
+    (wanted.keys().chain(left.keys()))
+        .filter(|path| wanted.get(*path) != left.get(*path))
+        .collect()
+}
+
+/// Names the library's part for Temporal in `pyproject.toml` of the project in `refunds`, as the refusal of the project's program says it, and returns what the file then holds.
+fn part_named(refunds: &Path) -> Vec<u8> {
+    let build = refunds.join("pyproject.toml");
+    let text = std::fs::read_to_string(&build).unwrap();
+    let (before, after) = text.split_once("\"kinegraph==").unwrap();
+    let edited = format!("{before}\"kinegraph[temporal]=={after}");
+    std::fs::write(&build, &edited).unwrap();
+    edited.into_bytes()
 }
 
 /// Holds that `dev`, run from `session` by [`ON_TEMPORAL`] with `variables` alone, is refused for the store that the local runner has served, with the fix that says what its author does.
@@ -237,17 +299,17 @@ fn refused_for_its_store(session: &Path, variables: &[(&str, &str)]) {
 /// - `dev` with no setting starts on the store that the first session left, and reads that session's run from it.
 #[test]
 fn the_folder_of_a_first_session_runs_on_temporal_with_its_library_s_part_named() {
-    let Wheel { folder: wheels, .. } = wheel();
-    let session = folder("tfoafsrotwilpn");
-    let mut variables = with_uv();
-    variables.push(("UV_FIND_LINKS".into(), wheels.into()));
-    variables.push(("UV_CACHE_DIR".into(), session.join("uv-cache").into()));
+    let Session {
+        at: session,
+        variables,
+        initialized,
+        refunds,
+        read: first,
+        ..
+    } = Session::ended("tfoafsrotwilpn");
     let told: Vec<(&str, &str)> = (variables.iter())
         .map(|(name, value)| (name.to_str().unwrap(), value.to_str().unwrap()))
         .collect();
-    let (initialized, _exit) = ran(&["init", "refunds"], &session, &variables);
-    let (refunds, dev) = passes(&session, "refunds", &variables, &initialized);
-    let first = developed(&session, &dev, &variables);
     let mut wanted = held(&refunds);
 
     let temporal = DevProcess::listening();
@@ -265,23 +327,16 @@ fn the_folder_of_a_first_session_runs_on_temporal_with_its_library_s_part_named(
         ]
     );
 
-    let build = refunds.join("pyproject.toml");
-    let text = std::fs::read_to_string(&build).unwrap();
-    let (before, after) = text.split_once("\"kinegraph==").unwrap();
-    let edited = format!("{before}\"kinegraph[temporal]=={after}");
-    std::fs::write(&build, &edited).unwrap();
-    wanted.insert("pyproject.toml".into(), edited.into_bytes());
+    wanted.insert("pyproject.toml".into(), part_named(&refunds));
     passes(&session, "refunds", &variables, &initialized);
     let written = format!("kinegraph dev {}", ON_TEMPORAL.join(" "));
     let read = developed(&session, &written, &variables);
 
     let attempts = attempts(&read["result"], "greet");
     assert_eq!(attempts, [(&json!(1), true, &Value::Null)], "{read}");
-    let left = held(&refunds);
-    let changed: BTreeSet<&PathBuf> = (wanted.keys().chain(left.keys()))
-        .filter(|path| wanted.get(*path) != left.get(*path))
-        .collect();
-    assert_eq!(changed, BTreeSet::new());
+    let mut left = held(&refunds);
+    left.remove(Path::new(ANOTHER_FILE));
+    assert_eq!(changed(&wanted, &left), BTreeSet::new());
 
     let (_developing, ready) = Developing::ready_with(&refunds, &told);
     let run = first["result"]["run"]["run"].as_str().unwrap();
