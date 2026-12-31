@@ -5,7 +5,7 @@
 //!
 //! The new file is `<name>.workflow.json`, by the document's name, or the old file's own name with the ending of what it holds, in the folder of `--dir`, which the leaf makes where it is missing, or in the old file's. The system makes it where nothing stands, so nothing is written over. A file of this format, one whose top holds `kinegraph` or `scenario`, is converted no further, whatever the options: its result is its path and what it is, and nothing is written.
 //!
-//! The leaf is refused in the order of converting §2: for its words, as `invalid_argument`; for a file that gives no text, the one that it converts and then the document, as command line §5 says; as `not_converted`, where the file is no JSON, or none that the invocation converts; as `document_refused`, for the document that a scenario is converted beside; as `not_converted`, where that document's trigger makes the run's input by a mapping; as `path_taken`; and as `write_refused`. With `--out` its result holds `lines`, the old line of each line of the new file. A leaf gives its result or its refusal, and the program makes the line of it, or writes the file of `--out`: it builds no line and prints nothing.
+//! The leaf is refused in the order of converting §2: for its words, as `invalid_argument`; for a file that gives no text, the one that it converts and then the document, as command line §5 says; as `not_converted`, where the file is no JSON, or none that the invocation converts; as `document_refused`, for the document that a scenario is converted beside; as `not_converted`, where that document's trigger makes the run's input by a mapping; as `invalid_argument`, where `--out` names the file that is converted, the document or the new file; as `path_taken`; and as `write_refused`. The folder of `--dir` is made once nothing but the write is left to refuse. With `--out` its result holds `lines`, the old line of each line of the new file. A leaf gives its result or its refusal, and the program makes the line of it, or writes the file of `--out`: it builds no line and prints nothing.
 
 mod document;
 mod fields;
@@ -21,7 +21,7 @@ mod template;
 mod value;
 mod words;
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::Write as _;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
@@ -91,7 +91,7 @@ pub fn description() -> Result<LeafDescription, NotALeaf> {
             "dir": {"type": "string", "minLength": 1, "description": "The folder to write the new file into, made where it is missing. Given none, the old file's own."},
             "kind": {"type": "array", "items": {"type": "string", "pattern": "^.+=[^=@]+@[^=@]+$"}, "description": "A kind, with its version, for the nodes of a type of the old format to which this leaf gives none, written `<type>=<kind>`; one for each type. Without it such a node is left as it stood."},
             "document": {"type": "string", "minLength": 1, "description": "The converted document that the file, a scenario of the old format, rehearses."},
-            "out": {"type": "string", "minLength": 1, "description": "A file to write the whole result to, as one JSON value, in place of the result, with the old line of each line of the new file."},
+            "out": {"type": "string", "minLength": 1, "description": "A file to write the whole result to, as one JSON value, in place of the result, with the old line of each line of the new file. It names neither the file that is converted, nor the document given, nor the new file."},
         },
         "required": ["file"],
         "not": {"required": ["kind", "document"]},
@@ -162,7 +162,6 @@ pub fn ran(
         words: &words,
         from: &from,
         folder,
-        lines: args.contains_key("out"),
     };
     let current = [
         ("kinegraph", ConvertedWhat::Document),
@@ -219,8 +218,6 @@ struct Converting<'c> {
     from: &'c Path,
     /// What gives the folder in which the program was started.
     folder: &'c dyn Fn() -> Option<PathBuf>,
-    /// Whether the result holds the old line of each line of the new file.
-    lines: bool,
 }
 
 impl Converting<'_> {
@@ -232,7 +229,7 @@ impl Converting<'_> {
         let mut said = Said::default();
         let new = document::converted(old, &self.words.kinds, &mut said);
         let name = placed::document_name(document::name(old), self.from);
-        let to = self.placed()?.join(name);
+        let to = self.placed(&name, None)?.join(name);
         self.written(&to, ConvertedWhat::Document, &new, said)
     }
 
@@ -248,24 +245,41 @@ impl Converting<'_> {
             return Err(not_converted(self.from, why));
         }
         let name: OsString = placed::scenario_name(self.from);
-        let folder = self.placed()?;
+        let folder = self.placed(&name, Some(document))?;
         let mut said = Said::default();
         let document = placed::from_folder(document, &folder);
         let new = scenario::converted(old, &document, &nodes, &mut said);
         self.written(&folder.join(name), ConvertedWhat::Scenario, &new, said)
     }
 
-    /// Returns the folder that the new file is written into, as the system resolves it: that of `--dir`, made where it is missing, or the old file's own.
-    fn placed(&self) -> Result<PathBuf, ProgramRefusal> {
-        let Some(dir) = &self.words.dir else {
-            let own = self.from.parent().map(Path::to_owned);
-            return Ok(own.unwrap_or_default());
+    /// Returns the folder that the new file, whose name is `name`, is written into, as the system resolves it: that of `--dir`, made where it is missing, or the old file's own. `document` is the one that a scenario is converted beside, as the system resolves it.
+    ///
+    /// # Errors
+    ///
+    /// `invalid_argument` of `--out` where it names the old file, `document` or the new file, before any folder is made; and then `write_refused`, where the system refuses to make the folder.
+    fn placed(&self, name: &OsStr, document: Option<&Path>) -> Result<PathBuf, ProgramRefusal> {
+        let folder = match &self.words.dir {
+            Some(dir) => {
+                let dir = resolved(dir, self.folder).ok_or_else(|| {
+                    let why = "the folder that the program was started in cannot be read";
+                    placed::refused(dir, &std::io::Error::other(why))
+                })?;
+                placed::standing(&dir)
+            }
+            None => self.from.parent().map_or_default(Path::to_owned),
         };
-        let folder = resolved(dir, self.folder).ok_or_else(|| {
-            let why = "the folder that the program was started in cannot be read";
-            placed::refused(dir, &std::io::Error::other(why))
-        })?;
-        placed::made(&folder)
+        let out = self.words.out.as_deref();
+        let out = out.and_then(|out| resolved(out, self.folder));
+        if let Some(out) = out.map(|out| placed::standing(&out))
+            && (out == self.from || Some(out.as_path()) == document || out == folder.join(name))
+        {
+            return Err(words::over());
+        }
+        if self.words.dir.is_some() {
+            placed::made(&folder)
+        } else {
+            Ok(folder)
+        }
     }
 
     /// Writes `new`, which is `what`, at `to`, and returns what the leaf gives of it, with what was `said` of it.
@@ -285,7 +299,7 @@ impl Converting<'_> {
             changes,
             left_count: counted(left.len()),
             left,
-            lines: self.lines.then_some(lines),
+            lines: self.words.out.is_some().then_some(lines),
         };
         Ok(Gave {
             converted: Converted {

@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use cli_runtime::{Asked, Tree, cut_path, read_judged};
@@ -81,6 +81,26 @@ fn files(at: &Path) -> PathBuf {
     fs::canonicalize(at).unwrap()
 }
 
+/// Returns what stands in the folder `at` and beneath it, in order, each by its path with what it holds: a file its bytes, and a folder or a link nothing.
+fn held(at: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(at).unwrap() {
+        let entry = entry.unwrap();
+        let (path, kind) = (entry.path(), entry.file_type().unwrap());
+        let bytes = if kind.is_file() {
+            fs::read(&path).unwrap()
+        } else {
+            Vec::new()
+        };
+        if kind.is_dir() {
+            found.extend(held(&path));
+        }
+        found.push((path, bytes));
+    }
+    found.sort();
+    found
+}
+
 /// Invocations for each of which one reason alone holds, each a line of two cells: the arguments, over the files of [`files`] and of the test, and the reason, with the argument of `invalid_argument`.
 const ALONE: &str = r#"
     {"file":"old.json","dir":"file"} | invalid_argument --dir
@@ -102,12 +122,14 @@ const ALONE: &str = r#"
     {"file":"old.json","document":"refunds.workflow.json","dir":"new"} | not_converted
     {"file":"late.json","document":"refused.json","dir":"new"} | document_refused
     {"file":"late.json","document":"locks/refunds.workflow.json","dir":"new"} | document_refused
+    {"file":"late.json","document":"unread/refunds.workflow.json","dir":"new"} | read_refused
     {"file":"late.json","document":"mapped.json","dir":"new"} | not_converted
+    {"file":"old.json","dir":"new","out":"old.json"} | invalid_argument --out
 "#;
 
 /// Each reason of the page refuses the leaf where it alone holds, and no file is written.
 ///
-/// Scenario: the leaf runs with `--dir` naming a file; with `--kind` naming a type that has a kind, a type twice, and a kind with no version; over a file and a document that do not stand, that are folders, that may not be read and that hold no text; over each file that is not converted; beside a document that the check refuses, one whose lock file it refuses, and one whose start maps its event; and with a new file whose name is taken, in the old file's folder, and in one that may not be written. The test needs a user whom the system holds to a file's mode, and so not root.
+/// Scenario: the leaf runs with `--dir` naming a file; with `--kind` naming a type that has a kind, a type twice, and a kind with no version; over a file and a document that do not stand, that are folders, that may not be read and that hold no text; over each file that is not converted; beside a document that the check refuses, one whose lock file it refuses, one whose lock file may not be read, and one whose start maps its event; with `--out` naming the file; and with a new file whose name is taken, in the old file's folder, and in one that may not be written. The test needs a user whom the system holds to a file's mode, and so not root.
 ///
 /// Expected behavior:
 /// - each is refused for its reason, `invalid_argument` with its argument;
@@ -116,12 +138,19 @@ const ALONE: &str = r#"
 fn each_reason_refuses_where_it_alone_holds() {
     let at = folder("alone");
     let real = files(&at);
-    for name in ["shut.json", "locks/refunds.workflow.json"] {
+    for name in [
+        "shut.json",
+        "locks/refunds.workflow.json",
+        "unread/refunds.workflow.json",
+        "unread/kinds.lock.json",
+    ] {
         fs::create_dir_all(at.join(name).parent().unwrap()).unwrap();
         fs::copy(at.join("refunds.workflow.json"), at.join(name)).unwrap();
     }
     fs::write(at.join("locks/kinds.lock.json"), "{}").unwrap();
-    fs::set_permissions(at.join("shut.json"), Permissions::from_mode(0o000)).unwrap();
+    for shut in ["shut.json", "unread/kinds.lock.json"] {
+        fs::set_permissions(at.join(shut), Permissions::from_mode(0o000)).unwrap();
+    }
     assert!(
         fs::read(at.join("shut.json")).is_err(),
         "the test needs a user whom the system holds to a file's mode, and so not root"
@@ -166,7 +195,7 @@ fn each_reason_refuses_where_it_alone_holds() {
 
 /// Where two reasons hold at once, the first of the page's order is given.
 ///
-/// Scenario: for each reason of the page's order and the one after it, in turn, an invocation in which both hold: `--dir` naming a file and `--kind` a type that has a kind; that `--kind` and a file that does not stand; a file and a document that do not stand; a document that does not stand and a file that is no JSON; a file that is no old scenario and a document that the check refuses; a document that the check refuses and whose start maps its event; a start that maps its event and a new file whose name is taken; and a new file whose name is taken in a folder that may not be written.
+/// Scenario: for each reason of the page's order and the one after it, in turn, an invocation in which both hold: `--kind` naming a type that has a kind and `--dir` a file; that `--dir` and a file that does not stand; a file and a document that do not stand; a document that does not stand and a file that is no JSON; a file that is no old scenario and a document that the check refuses; a document that the check refuses and whose start maps its event; a start that maps its event and `--out` naming the scenario; `--out` naming the old file and a new file whose name is taken; and a new file whose name is taken in a folder that may not be written.
 ///
 /// Expected behavior:
 /// - each invocation is refused for the first of its two.
@@ -184,11 +213,11 @@ fn of_two_reasons_the_first_in_the_pages_order_is_given() {
             &json!({"file": "old.json", "dir": "file", "kind": kind}),
             &at
         ),
-        "invalid_argument --dir"
+        "invalid_argument --kind"
     );
     assert_eq!(
-        reason(&json!({"file": "none.json", "kind": kind}), &at),
-        "invalid_argument --kind"
+        reason(&json!({"file": "none.json", "dir": "file"}), &at),
+        "invalid_argument --dir"
     );
     let none = refused(&json!({"file": "none.json", "document": "gone.json"}), &at);
     assert_eq!(
@@ -207,7 +236,7 @@ fn of_two_reasons_the_first_in_the_pages_order_is_given() {
         )
     );
     let why = |file: &str, document: &str| {
-        let args = json!({"file": file, "document": document, "dir": "taken"});
+        let args = json!({"file": file, "document": document, "dir": "taken", "out": file});
         let (reason, details) = refused(&args, &at);
         (reason, details["why"].clone())
     };
@@ -221,6 +250,13 @@ fn of_two_reasons_the_first_in_the_pages_order_is_given() {
         why("late.json", "mapped.json"),
         ("not_converted".to_owned(), json!("input_by_mapping"))
     );
+    assert_eq!(
+        reason(
+            &json!({"file": "old.json", "dir": "taken", "out": "old.json"}),
+            &at
+        ),
+        "invalid_argument --out"
+    );
 
     let taken = at.join("taken");
     let shut = Closed::of(&taken);
@@ -231,6 +267,61 @@ fn of_two_reasons_the_first_in_the_pages_order_is_given() {
     .map(|args| reason(&args, &at));
     drop(shut);
     assert_eq!(of_both, ["path_taken", "path_taken"]);
+}
+
+/// The result that `--out` asks for is written over no file of its invocation: the leaf is refused, before anything is written, where `--out` names the file that is converted, the document given or the new file, by whatever path.
+///
+/// Scenario: a document and a scenario are each converted into a folder that is missing, with `--out` naming in turn the old file, the document and the new file, each by its own path, and some up through a folder, through a link, and through a link that leads to where the new file is to stand; a document is converted in its own folder, with `--out` naming the new file there; and then one is with `--out` naming a link that leads to itself.
+///
+/// Expected behavior:
+/// - each but the last is `invalid_argument` of `--out`;
+/// - every file holds what it held, and nothing else stands, no folder of `--dir` among it;
+/// - the last names none of the three, and is converted.
+#[test]
+fn the_result_is_written_over_no_file_of_its_invocation() {
+    let at = folder("out");
+    let _real = files(&at);
+    fs::create_dir(at.join("own")).unwrap();
+    fs::write(at.join("own/old.json"), old()).unwrap();
+    for (leads, link) in [
+        ("old.json", "to-old"),
+        ("refunds.workflow.json", "to-document"),
+        ("new/refunds.workflow.json", "to-new"),
+        ("to-itself", "to-itself"),
+    ] {
+        symlink(leads, at.join(link)).unwrap();
+    }
+    let stood = held(&at);
+
+    let document = json!({"file": "old.json", "dir": "new"});
+    let scenario = json!({"file": "late.json", "document": "refunds.workflow.json", "dir": "new"});
+    let own = json!({"file": "own/old.json"});
+    for (args, outs) in [
+        (&document, &["old.json", "taken/../old.json", "to-old"][..]),
+        (
+            &document,
+            &[
+                "new/refunds.workflow.json",
+                "new/../new/refunds.workflow.json",
+                "to-new",
+            ],
+        ),
+        (&own, &["own/refunds.workflow.json"]),
+        (&scenario, &["late.json"]),
+        (&scenario, &["refunds.workflow.json", "to-document"]),
+        (&scenario, &["new/late.scenario.json"]),
+    ] {
+        for out in outs {
+            let mut args = args.clone();
+            args["out"] = json!(out);
+            assert_eq!(reason(&args, &at), "invalid_argument --out", "{args}");
+        }
+    }
+    assert_eq!(held(&at), stood);
+
+    let mut args = document;
+    args["out"] = json!("to-itself");
+    assert!(converted(&args, &at).is_ok());
 }
 
 /// Each cause of `not_converted` is named with its details.

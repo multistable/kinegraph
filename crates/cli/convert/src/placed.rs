@@ -6,11 +6,14 @@
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use cli_project::{DOCUMENT_ENDING, SCENARIO_ENDING};
 use cli_runtime::cut_path;
 use output::{FileRefused, PathTaken, ProgramRefusal};
+
+/// How many links that lead nowhere [`standing`] follows from one to the next, so that links in a ring end.
+const LINKS: u8 = 32;
 
 /// What writes a new file's bytes: the system's own write, or one that a test gives to refuse it.
 pub(crate) type Write<'w> = dyn FnMut(&mut File, &[u8]) -> io::Result<()> + 'w;
@@ -44,6 +47,26 @@ fn ended(name: &OsStr, ending: &str) -> OsString {
     let mut name = name.to_owned();
     name.push(ending);
     name
+}
+
+/// Returns the path at which a file written at `path`, an absolute path, comes to stand once the folders of it that are missing are made, as the system then resolves it: each link in it followed, one that leads to nothing yet written too.
+pub(crate) fn standing(path: &Path) -> PathBuf {
+    followed(path, LINKS)
+}
+
+/// Returns `path` as [`standing`] does, with no more than `links` links that lead nowhere followed from one to the next.
+fn followed(path: &Path, links: u8) -> PathBuf {
+    path.components().fold(PathBuf::new(), |above, part| {
+        if part == Component::ParentDir {
+            return above.parent().map_or(above.clone(), Path::to_owned);
+        }
+        let named = above.join(part);
+        match (fs::canonicalize(&named), fs::read_link(&named)) {
+            (Ok(real), _) => real,
+            (Err(_), Ok(leads)) if links > 0 => followed(&above.join(leads), links - 1),
+            (Err(_), _) => named,
+        }
+    })
 }
 
 /// Returns the folder at `folder`, made where it is missing with those above it, as the system resolves it.

@@ -18,6 +18,9 @@ const KIND_FORM: &str = "written `<type>=<kind>`: a type of the old format to wh
 /// What `--dir` is to be, where a file stands at it.
 const FOLDER_FORM: &str = "a folder, or a path at which nothing stands";
 
+/// What `--out` is to be, where the result would be written over one of the leaf's own files.
+const OUT_FORM: &str = "a file other than the one that is converted, the document that `--document` names and the new file, since the result would be written over it";
+
 /// The arguments of the leaf, judged.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Words {
@@ -27,6 +30,8 @@ pub(crate) struct Words {
     pub(crate) dir: Option<PathBuf>,
     /// The converted document that the file, an old scenario, rehearses, as it is named, where one is.
     pub(crate) document: Option<PathBuf>,
+    /// The file that the result is written to, as it is named, where one is.
+    pub(crate) out: Option<PathBuf>,
     /// Each type that `--kind` names, with its kind.
     pub(crate) kinds: BTreeMap<String, String>,
 }
@@ -58,20 +63,12 @@ impl Words {
     ///
     /// # Errors
     ///
-    /// `invalid_argument` of `--dir` where a file stands at it, and then of `--kind` where one is of another form, or names a type that one before it names.
+    /// `invalid_argument` of `--kind` where one is of another form, or names a type that one before it names, and then, once the words are judged, of `--dir` where a file stands at it.
     pub(crate) fn of(
         args: &Map<String, Value>,
         folder: &dyn Fn() -> Option<PathBuf>,
     ) -> Result<Self, ProgramRefusal> {
         let path = |member: &str| args.get(member).and_then(Value::as_str).map(PathBuf::from);
-        let dir = path("dir");
-        let stands = |dir: &Path| {
-            let dir = resolved(dir, folder)?;
-            fs::metadata(dir).ok().filter(|stands| !stands.is_dir())
-        };
-        if dir.as_deref().and_then(stands).is_some() {
-            return Err(invalid("--dir", FOLDER_FORM));
-        }
         let mut kinds = BTreeMap::new();
         let stated = args.get("kind").and_then(Value::as_array);
         for stated in stated.into_iter().flatten() {
@@ -81,13 +78,27 @@ impl Words {
                 return Err(invalid("--kind", KIND_FORM));
             }
         }
+        let dir = path("dir");
+        let stands = |dir: &Path| {
+            let dir = resolved(dir, folder)?;
+            fs::metadata(dir).ok().filter(|stands| !stands.is_dir())
+        };
+        if dir.as_deref().and_then(stands).is_some() {
+            return Err(invalid("--dir", FOLDER_FORM));
+        }
         Ok(Self {
             file: path("file").unwrap_or_default(),
             dir,
             document: path("document"),
+            out: path("out"),
             kinds,
         })
     }
+}
+
+/// Returns the refusal of `--out` where it names one of the leaf's own files.
+pub(crate) fn over() -> ProgramRefusal {
+    invalid("--out", OUT_FORM)
 }
 
 /// Returns the refusal of `argument`, which is to be `expected`.

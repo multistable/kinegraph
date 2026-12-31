@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `convert`, run as whoever holds files of the old format runs it: each of its examples as it is written, with the next action that its line names; its refusal `not_converted`; a file of this format; and a result past its line, whose whole `--out` holds.
+//! `convert`, run as whoever holds files of the old format runs it: each of its examples as it is written, with the next action that its line names; its refusals `not_converted`, and `invalid_argument` of an `--out` that would be written over a file of its own; a file of this format; and a result past its line, whose whole `--out` holds.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -155,6 +155,43 @@ fn a_file_that_is_not_converted_says_why() {
         assert!(line["fix"].as_str().unwrap().contains(fix), "{line}");
     }
     assert_eq!(fs::read_dir(&at).unwrap().count(), stood);
+}
+
+/// `--out` names no file that `convert` reads or writes: the leaf is refused, and each of its files is as it was.
+///
+/// Scenario: an old document is converted with `--out` naming it, and naming the new document; and an old scenario with `--out` naming the document that it is given with.
+///
+/// Expected behavior:
+/// - each is `invalid_argument` of `--out`, and exits 2;
+/// - the three files hold what they held, and no new file stands.
+#[test]
+fn the_file_of_out_is_none_that_convert_reads_or_writes() {
+    let at = holding("converting-over");
+    let document = "refunds/refunds.workflow.json";
+    let names = ["refunds.json", "late.json", document];
+    let held = || names.map(|name| fs::read_to_string(at.join(name)).unwrap());
+    let stood = held();
+    for words in [
+        &["convert", "refunds.json", "--out", "refunds.json"][..],
+        &["convert", "refunds.json", "--out", "refunds.workflow.json"],
+        &[
+            "convert",
+            "late.json",
+            "--document",
+            document,
+            "--out",
+            document,
+        ],
+    ] {
+        let (line, exit) = ran(words, &at, &[]);
+        assert_eq!(exit, Some(2), "{line}");
+        assert_eq!(line["error"]["reason"], "invalid_argument", "{line}");
+        assert_eq!(line["error"]["details"]["argument"], "--out", "{line}");
+    }
+    assert_eq!(held(), stood);
+    for new in ["refunds.workflow.json", "late.scenario.json"] {
+        assert!(!at.join(new).exists(), "{new}");
+    }
 }
 
 /// A file of this format is answered with its path and what it is, and no next action, and nothing is written, not at `--out` either.
