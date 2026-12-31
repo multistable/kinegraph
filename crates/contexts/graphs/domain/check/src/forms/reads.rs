@@ -24,11 +24,12 @@
 //! every other reader of such a node is in its region, by the path that leads to it. A secret is
 //! read only as the whole of an expression in the configuration of an effect or a mounted process,
 //! by a name written as a space's name is (document §7, 11); [`secret`] tells that whole, and a
-//! position that takes a secret holds it alone (`takes.rs`). A read's source, and the field or the key that it names there, are judged wherever it stands; that
-//! it names a node of the document, where every node's id was read; and that a path of edges leads
-//! from that node to its reader, and whether only the port `error` does, where every edge's three
-//! fields were read too and each edge's ends name nodes of the document. So an edge that was not
-//! read, or is refused for an end, makes no read a mistake, and silences no other finding of one.
+//! position that takes a secret holds it alone (`takes.rs`). A read's source, and the field or the
+//! key that it names there, are judged wherever it stands; that it names a node of the document,
+//! where every node's id was read; and that a path of edges leads from that node to its reader, and
+//! whether only the port `error` does, where every edge's three fields were read too and each
+//! edge's ends name nodes of the document. So an edge that was not read, or is refused for an end,
+//! makes no read a mistake, and silences no other finding of one.
 
 use std::collections::{BTreeMap, BTreeSet};
 

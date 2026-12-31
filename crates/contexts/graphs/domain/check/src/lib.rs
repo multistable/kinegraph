@@ -47,12 +47,13 @@
 //! that region or of what the receive emitted (foundations §2.1, types §2.2), as
 //! `structure/regions.rs` and `forms/reads.rs` say. It judges what a read names and not the type of
 //! what is there: no read is typed. It refuses a kind with a namespace whose manifest the lock file
-//! does not hold. It refuses a node of any other kind, of a process that takes turns or of a trigger, a wait's `until`, a message edge, an edge
-//! on a port that does not close, a call at the whole whose answer turns on an argument that this
-//! build does not type, as `forms/whole.rs` says, and `non_retryable_error_types` and `connection`,
-//! where the node of an effect or a mounted process or its kind's manifest states them, with a
-//! finding that says "This build does not check" and what: the
-//! kind with its version, the port, the call by its function, or the field by its name; and so a
+//! does not hold. It refuses a node of any other kind, of a process that takes turns or of a
+//! trigger, a wait's `until`, a message edge, an edge on a port that does not close, a call at the
+//! whole whose answer turns on an argument that this build does not type, as `forms/whole.rs` says,
+//! and `non_retryable_error_types` and `connection`, where the node of an effect or a mounted
+//! process or its kind's manifest states them, with a finding that says "This build does not check"
+//! and what: the kind with its version, the port, the call by its function, or the field by its
+//! name; and so a
 //! reference, a base, an anchor or `$schema` in a schema that a node states for a position of a
 //! port, and, in a port's schema that leaves a position to the node, a `$schema` that is not the
 //! one text of 2020-12, whatever draft it names; and, with a finding that says "This build does not
