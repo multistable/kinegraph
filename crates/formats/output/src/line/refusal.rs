@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A refusal of the program's own: one of its reasons, with the details that its row gives (command line §5, project §7).
+//! A refusal of the program's own: one of its reasons, with the details that its row gives (command line §5, project §7, converting §5).
 //!
 //! A [`ProgramRefusal`] is made from its details alone, so its reason is the one that its details are of, and its details are under its reason's keys alone. Its code, its message, its fix and who answers it are its reason's.
 
@@ -8,9 +8,9 @@ use serde_json::{Map, Value};
 
 use crate::line::details::{
     CredentialUnusable, DocumentRefused, FileRefused, FileUnreadable, InvalidArgument,
-    InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused, NoFile, NotPassed, ReplyUnread,
-    RunnerRefused, ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused,
-    UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
+    InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused, NoFile, NotConverted, NotPassed,
+    ReplyUnread, RunnerRefused, ScenarioRefused, ServerUnreachable, ServerUnverified,
+    SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
 };
 use crate::line::project::{LockStale, ManifestsNotGiven, NoKind, PathTaken, ProjectRefused};
 use crate::{NotReady, ProgramReason, StoreRefused, StoreUnreachable};
@@ -97,6 +97,8 @@ pub enum ProgramRefusal {
     LockStale(Box<LockStale>),
     /// `no_kind`.
     NoKind(NoKind),
+    /// `not_converted`.
+    NotConverted(NotConverted),
 }
 
 impl ProgramRefusal {
@@ -135,6 +137,7 @@ impl ProgramRefusal {
             Self::ManifestsNotGiven(_) => ProgramReason::ManifestsNotGiven,
             Self::LockStale(_) => ProgramReason::LockStale,
             Self::NoKind(_) => ProgramReason::NoKind,
+            Self::NotConverted(_) => ProgramReason::NotConverted,
         }
     }
 

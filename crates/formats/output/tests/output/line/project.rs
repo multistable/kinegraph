@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The refusals of the reasons of project §7, as the walk of every refusal lists them after `write_refused`.
+//! The refusals of the reasons of project §7 and of converting §5, as the walk of every refusal lists them after `write_refused`.
+
+use std::num::NonZeroU32;
 
 use graphs::KindAndVersion;
 use kinegraph_output::{
-    LockStale, ManifestsNotGiven, NoKind, NotGivenWhy, PathTaken, ProgramRefusal, ProjectRefused,
+    LockStale, ManifestsNotGiven, NoKind, NotConverted, NotConvertedWhy, NotGivenWhy, PathTaken,
+    ProgramRefusal, ProjectRefused,
 };
 use runs::{Found, Violation};
 
-/// Returns the refusal that the test lists after `refusal`, from `write_refused` on, as the walk of every refusal does: those of the leaves that work on a project (project §7), `manifests_not_given` twice, since its `status` and its `kind` are of two cases of its `why`.
+/// Returns the refusal that the test lists after `refusal`, from `write_refused` on, as the walk of every refusal does: those of the leaves that work on a project (project §7), `manifests_not_given` twice, since its `status` and its `kind` are of two cases of its `why`, and that of `convert` (converting §5) twice, since its `line` and its `trigger` are of two.
 pub(crate) fn after_a_write(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
     let path = "/srv/refunds/kinegraph.toml".to_owned();
     let command = vec!["./worker".to_owned(), "--manifests".to_owned()];
@@ -53,7 +56,24 @@ pub(crate) fn after_a_write(refusal: &ProgramRefusal) -> Option<ProgramRefusal> 
         ProgramRefusal::LockStale(_) => ProgramRefusal::NoKind(NoKind {
             kind: "shop.refnud@1".to_owned(),
         }),
-        ProgramRefusal::NoKind(_)
+        ProgramRefusal::NoKind(_) => ProgramRefusal::NotConverted(NotConverted {
+            path,
+            why: NotConvertedWhy::NotJson {
+                line: NonZeroU32::MIN,
+                column: NonZeroU32::MIN,
+            },
+        }),
+        ProgramRefusal::NotConverted(refused)
+            if matches!(refused.why, NotConvertedWhy::NotJson { line: _, column: _ }) =>
+        {
+            ProgramRefusal::NotConverted(NotConverted {
+                path,
+                why: NotConvertedWhy::InputByMapping {
+                    trigger: "at_the_door".to_owned(),
+                },
+            })
+        }
+        ProgramRefusal::NotConverted(_)
         | ProgramRefusal::InvalidWord(_)
         | ProgramRefusal::UnknownLeaf(_)
         | ProgramRefusal::UnknownOption(_)

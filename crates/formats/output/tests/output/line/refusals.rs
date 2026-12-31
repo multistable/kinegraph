@@ -110,7 +110,8 @@ fn after(refusal: Option<&ProgramRefusal>) -> Option<ProgramRefusal> {
             | ProgramRefusal::ProjectRefused(_)
             | ProgramRefusal::ManifestsNotGiven(_)
             | ProgramRefusal::LockStale(_)
-            | ProgramRefusal::NoKind(_)),
+            | ProgramRefusal::NoKind(_)
+            | ProgramRefusal::NotConverted(_)),
         ) => return after_a_store(later),
     };
     Some(next)
@@ -138,7 +139,8 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
         | ProgramRefusal::ProjectRefused(_)
         | ProgramRefusal::ManifestsNotGiven(_)
         | ProgramRefusal::LockStale(_)
-        | ProgramRefusal::NoKind(_) => return crate::line::project::after_a_write(refusal),
+        | ProgramRefusal::NoKind(_)
+        | ProgramRefusal::NotConverted(_) => return crate::line::project::after_a_write(refusal),
         ProgramRefusal::StoreRefused(_) => ProgramRefusal::StoreUnreachable(StoreUnreachable {
             why: "canceling statement due to user request".to_owned(),
             sqlstate: Some("57014".to_owned()),
@@ -190,7 +192,7 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
 
 /// Each refusal writes its reason's keys alone, and the cases of a reason, together, with every key that each can write, each key that its reason's row gives; every reason has a case.
 ///
-/// Scenario: a refusal of every case, each with every key that it can write, has its details written, and the keys that the cases of each reason write together are compared with the keys that the reason states; `manifests_not_given` is listed twice, since its `status` and its `kind` stand beside two cases of its `why`.
+/// Scenario: a refusal of every case, each with every key that it can write, has its details written, and the keys that the cases of each reason write together are compared with the keys that the reason states; `manifests_not_given` is listed twice, since its `status` and its `kind` stand beside two cases of its `why`, and so is `not_converted`, for its `line` and its `trigger`.
 ///
 /// Expected behavior:
 /// - no refusal writes a key that its reason does not state, but `store_refused`, whose keys beside `why` the stores' test holds;

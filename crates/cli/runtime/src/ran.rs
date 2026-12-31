@@ -131,7 +131,8 @@ pub fn refusal_line(
         | ProgramRefusal::WriteRefused(_)
         | ProgramRefusal::PathTaken(_)
         | ProgramRefusal::ProjectRefused(_)
-        | ProgramRefusal::NoKind(_) => made(leaf, args, refusal),
+        | ProgramRefusal::NoKind(_)
+        | ProgramRefusal::NotConverted(_) => made(leaf, args, refusal),
     }
 }
 

@@ -7,8 +7,9 @@ use std::num::{NonZeroU32, NonZeroU64};
 use access::Whoami;
 use graphs::{Digest, WorkflowName};
 use kinegraph_output::{
-    Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, Described, FirstWord,
-    Group, KindFrom, LeafResult, ListedKind, ListedKinds, Listing, LockedKinds, Migrated,
+    ChangeWord, Checked, Converted, ConvertedChange, ConvertedLeft, ConvertedWhat, CutChanges,
+    CutRecord, CutRun, DeployResult, DeploymentResult, Described, FirstWord, Group, KindFrom,
+    LeafResult, LeftWhat, ListedKind, ListedKinds, Listing, LockedKinds, Migrated, NewFile,
     NoneFailed, PlanResult, Program, ReadResult, ShownKind, Tested, Version, WrittenProject,
     generated,
 };
@@ -63,6 +64,52 @@ fn written_project() -> WrittenProject {
     }
 }
 
+/// Returns what `convert` gives of three files: of a document of the old format, one change and one thing left, with its lines; of an old scenario, one node with no stub, of which the old file holds nothing; and of a document of this format, the file and what it is alone.
+fn converted() -> [Converted; 3] {
+    let line = NonZeroU32::new(12).unwrap();
+    let new = |changes, left, lines| NewFile {
+        to: "/srv/new/refunds.workflow.json".to_owned(),
+        changes: Vec::from_iter(changes),
+        changes_count: 1,
+        left: Vec::from_iter(left),
+        left_count: 1,
+        lines,
+    };
+    let of = |what, new| Converted {
+        from: "/srv/old/refunds.json".to_owned(),
+        what,
+        new,
+    };
+    let dropped = ConvertedChange {
+        change: ChangeWord::Dropped,
+        line: Some(line),
+        pointer: Some("/language".parse().unwrap()),
+        node: None,
+    };
+    let answered = ConvertedChange {
+        change: ChangeWord::AnsweredOtherwise,
+        line: None,
+        pointer: None,
+        node: Some("send_the_answer".to_owned()),
+    };
+    let left = ConvertedLeft {
+        line,
+        pointer: "/graph/nodes/0/type".parse().unwrap(),
+        what: LeftWhat::Kind,
+    };
+    [
+        of(
+            ConvertedWhat::Document,
+            Some(new(Some(dropped), Some(left), Some(vec![1, 0]))),
+        ),
+        of(
+            ConvertedWhat::Scenario,
+            Some(new(Some(answered), None, None)),
+        ),
+        of(ConvertedWhat::Document, None),
+    ]
+}
+
 /// Returns a page of `kinds list` of two items, one with a description and one without, with `next`.
 fn listed_kinds() -> ListedKinds {
     let item = |version: &str, description: Option<&str>| ListedKind {
@@ -102,7 +149,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, `init`'s result, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `init`'s of a folder and two files, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, `init`'s result, `convert`'s, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `init`'s of a folder and two files, `convert`'s of a document and of a scenario of the old format and of a document of this format, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
@@ -142,6 +189,7 @@ fn each_leaf_result_names_a_published_schema() {
     ]
     .into_iter()
     .chain([named(&written_project())])
+    .chain(converted().iter().map(named))
     .chain(kinds_results())
     .chain(crate::client_values::start_replies().iter().map(named))
     .chain(
@@ -207,6 +255,34 @@ fn files_of_init_given_as_one_text_do_not_pass_its_schema() {
         complaints_of_named(WrittenProject::SCHEMA, &unlike),
         Ok(Vec::new())
     );
+}
+
+/// What `convert` gives is judged by its own schema: what a file is, is a word, a change says its word, and a thing that was left says where it stands.
+///
+/// Scenario: what `convert` gives of a document of this format, with what it is given as a number; and what it gives of a document of the old format, with a change that has no word, and with a thing that was left that has no line, are each validated against the schema that it names.
+///
+/// Expected behavior:
+/// - none of them passes.
+#[test]
+fn a_result_of_convert_out_of_form_does_not_pass_its_schema() {
+    let whole = serde_json::to_value(&converted()[0]).unwrap();
+    let without = |pointer: &str, key: &str| {
+        let mut unlike = whole.clone();
+        let item = unlike.pointer_mut(pointer).unwrap();
+        item.as_object_mut().unwrap().remove(key).unwrap();
+        unlike
+    };
+    for unlike in [
+        json!({"from": "/srv/refunds.workflow.json", "what": 1}),
+        without("/changes/0", "change"),
+        without("/left/0", "line"),
+    ] {
+        assert_ne!(
+            complaints_of_named(Converted::SCHEMA, &unlike),
+            Ok(Vec::new()),
+            "{unlike}"
+        );
+    }
 }
 
 /// Returns what the three leaves of releases give, each by the name of its schema: a plan of an added and a retired workflow, the reply of its deployment and the deployment read back, each whole, then each cut to how many of its changes are of each `change`, the deployment's with its number.

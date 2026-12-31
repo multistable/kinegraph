@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program's own reasons: every fixed name of why the program refuses an invocation where no server gave a problem, in one closed sum of the reasons that this build knows (command line §5).
 //!
-//! Each reason has one [`Code`], one [`Answers`], a message, a fix, and the keys of its details. The message and the fix are the same each time, and stand in `program_reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`ProgramReason`], its place in [`ProgramReason::ALL`], and an arm in each `match` here and in `program_reason/texts.rs`, which the compiler asks for. The test `the_programs_reasons_are_section_5s_table` holds the list to the table of `docs/spec/cli.md` §5 and then to that of `docs/spec/project.md` §7, and `no_name_is_both_the_programs_and_the_apis` holds the two lists apart, so that a reason's name says whose it is.
+//! Each reason has one [`Code`], one [`Answers`], a message, a fix, and the keys of its details. The message and the fix are the same each time, and stand in `program_reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`ProgramReason`], its place in [`ProgramReason::ALL`], and an arm in each `match` here and in `program_reason/texts.rs`, which the compiler asks for. The test `the_programs_reasons_are_section_5s_table` holds the list to the table of `docs/spec/cli.md` §5, then to that of `docs/spec/project.md` §7 and then to that of `docs/spec/converting.md` §5, and `no_name_is_both_the_programs_and_the_apis` holds the two lists apart, so that a reason's name says whose it is.
 
 mod texts;
 
@@ -75,7 +75,7 @@ pub enum ProgramReason {
     NotPassed,
     /// The system refuses a write that the leaf was asked to make.
     WriteRefused,
-    /// `init` would make a folder where a file or a folder stands (project §7).
+    /// `init` would make a folder, or `convert` would write a file, where something stands (project §7).
     PathTaken,
     /// A project file is TOML and is not what project §2 states.
     ProjectRefused,
@@ -85,11 +85,13 @@ pub enum ProgramReason {
     LockStale,
     /// `kinds show` is asked for a kind of which neither the build nor the folder's lock file holds a manifest.
     NoKind,
+    /// The file that `convert` is given is text and cannot be converted: it is no JSON, it is none that the invocation converts, or it is a scenario that cannot be converted beside its document (converting §5).
+    NotConverted,
 }
 
 impl ProgramReason {
-    /// Every reason, in the order of the command line's table and then of project §7's.
-    pub const ALL: [Self; 31] = [
+    /// Every reason, in the order of the command line's table, then of project §7's and then of converting §5's.
+    pub const ALL: [Self; 32] = [
         Self::InvalidWord,
         Self::UnknownLeaf,
         Self::UnknownOption,
@@ -121,6 +123,7 @@ impl ProgramReason {
         Self::ManifestsNotGiven,
         Self::LockStale,
         Self::NoKind,
+        Self::NotConverted,
     ];
 
     /// Returns the reason's name, as the line's `error` writes it.
@@ -158,6 +161,7 @@ impl ProgramReason {
             Self::ManifestsNotGiven => "manifests_not_given",
             Self::LockStale => "lock_stale",
             Self::NoKind => "no_kind",
+            Self::NotConverted => "not_converted",
         }
     }
 
@@ -193,7 +197,8 @@ impl ProgramReason {
             | Self::DocumentRefused
             | Self::ScenarioRefused
             | Self::ProjectRefused
-            | Self::ManifestsNotGiven => Code::InvalidInput,
+            | Self::ManifestsNotGiven
+            | Self::NotConverted => Code::InvalidInput,
             Self::StoreUnreachable | Self::ServerUnreachable | Self::LeafTimedOut => {
                 Code::Transient
             }
@@ -234,7 +239,8 @@ impl ProgramReason {
             | Self::ProjectRefused
             | Self::ManifestsNotGiven
             | Self::LockStale
-            | Self::NoKind => Answers::Caller,
+            | Self::NoKind
+            | Self::NotConverted => Answers::Caller,
         }
     }
 
@@ -279,6 +285,7 @@ impl ProgramReason {
                 "removed_count",
             ],
             Self::NoKind => &["kind"],
+            Self::NotConverted => &["path", "why", "line", "column", "trigger"],
         }
     }
 }

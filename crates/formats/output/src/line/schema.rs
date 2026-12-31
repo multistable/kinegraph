@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use crate::line::asked::{NextAction, ServerAsked, SpaceAsked};
 use crate::line::details::{
     CredentialUnusable, DocumentRefused, FileRefused, FileUnreadable, InvalidArgument,
-    InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused, NoFile, NotPassed, ReplyUnread,
-    RunnerRefused, ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused,
-    UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
+    InvalidVariable, InvalidWord, LeafTimedOut, ListenRefused, NoFile, NotConverted, NotPassed,
+    ReplyUnread, RunnerRefused, ScenarioRefused, ServerUnreachable, ServerUnverified,
+    SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
 };
 use crate::line::project::{LockStale, ManifestsNotGiven, NoKind, PathTaken, ProjectRefused};
 use crate::problem::{REASON_PATTERN, details as problem_details};
@@ -161,6 +161,7 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
         ProgramReason::ManifestsNotGiven => generator.subschema_for::<ManifestsNotGiven>(),
         ProgramReason::LockStale => generator.subschema_for::<LockStale>(),
         ProgramReason::NoKind => generator.subschema_for::<NoKind>(),
+        ProgramReason::NotConverted => generator.subschema_for::<NotConverted>(),
     }
 }
 
