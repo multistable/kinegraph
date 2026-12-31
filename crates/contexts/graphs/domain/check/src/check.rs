@@ -366,7 +366,7 @@ fn of_manifest(
             Checked::Effect,
             manifested::effect(findings, at, object, manifest, written),
         ),
-        Written::Process | Written::Trigger => {
+        Written::Process | Written::Mounted | Written::Trigger => {
             let message = format!("This build does not check {written}.");
             findings.add(at.key("kind"), Rule::NotChecked, message);
             return None;

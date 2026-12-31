@@ -88,13 +88,14 @@
 //! manifests each by its kind and version, or refuses it with every finding of it; a lock file with
 //! any finding gives none, and [`LockFile::empty`] is the one of a project of no kinds of its own
 //! (manifest §5). It refuses two manifests of one kind and version, at the second, and a manifest's
-//! kind with no namespace. Of a process's manifest and a trigger's it reads the shape, the kind and
-//! the version alone. An effect's it checks as manifest §7 refuses it, its examples held to it
-//! (item 10), but for the error types that `non_retryable_error_types` names (item 12). Where
-//! it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
-//! and a `oneOf` are refused as not checked, since it reads none of them. Each schema of an
-//! effect's manifest, `config`, the schema of `main` and each failure's `details`, is read by the
-//! one validator, once; a reference in it leads inside it, and what the validator does not read
+//! kind with no namespace. An effect's manifest, and that of a mounted process, one that names a
+//! `runner`, it checks as manifest §7 refuses it, its examples held to it (item 10), but for the
+//! error types that `non_retryable_error_types` names (item 12), and with a mounted process's
+//! `node_ports` refused as not checked. Of the manifest of a process that takes turns and of a
+//! trigger's it reads the shape, the kind and the version alone. Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
+//! and a `oneOf` are refused as not checked, since it reads none of them. Each schema of a manifest
+//! that it checks whole, `config`, that of each port and of each message and each failure's
+//! `details`, is read by the one validator, once; a reference in it leads inside it, and what the validator does not read
 //! is refused in a sentence of ours. A document's schemas are read alike, as `read.rs` says.
 //!
 //! [`check_manifest`] judges one manifest alone, as [`check_lock_file`] judges each in its list,

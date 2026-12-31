@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of a lock file: its own fields and its manifests, each by its kind and version;
-//! an effect's manifest whole, its examples held to it; and the schemas in it, as far as their
-//! positions and their types are read; then a manifest judged alone, and the lock file of
+//! an effect's manifest and a mounted process's, each whole, its examples held to it; and the
+//! schemas in it, as far as their positions and their types are read; then a manifest judged alone, and the lock file of
 //! manifests so judged. What they share: the lock file of the page's effect and
 //! process, changed in one place, and what the check makes of it.
 
@@ -10,6 +10,7 @@ mod config;
 mod effect;
 mod examples;
 mod file;
+mod mounted;
 pub(crate) mod projects;
 mod schemas;
 
@@ -70,6 +71,58 @@ pub(crate) fn pick() -> Value {
             "expired": {"closes": true, "schema": {"type": "object"}}
         },
         "state": {"type": "object"}
+    })
+}
+
+/// Returns the manifest of a mounted process, `shop.pack@1`, which states every part that such a
+/// manifest may but `connection`: of its three ports, `abandoned` and `packed` close, and each leaves
+/// a position to the node, by a field of its own, and `boxed` does not close.
+pub(crate) fn pack() -> Value {
+    json!({
+        "manifest": 1,
+        "kind": "shop.pack",
+        "version": "1",
+        "shape": "process",
+        "description": "Pack an order by the packing floor's own program, for three days at most.",
+        "config": {
+            "type": "object",
+            "properties": {
+                "order_id": {"type": "string", "x-takes": "expression"},
+                "parcel_schema": {"type": "object"},
+                "reason_schema": {"type": "object"}
+            },
+            "required": ["order_id"],
+            "additionalProperties": false
+        },
+        "ports": {
+            "packed": {
+                "closes": true,
+                "schema": {"type": "object", "properties": {"parcel": {"x-stated-by": "parcel_schema"}}, "required": ["parcel"]}
+            },
+            "boxed": {
+                "cap": 20,
+                "schema": {"type": "object", "properties": {"box": {"type": "integer"}}, "required": ["box"]}
+            },
+            "abandoned": {
+                "closes": true,
+                "schema": {"type": "object", "properties": {"reason": {"x-stated-by": "reason_schema"}}}
+            }
+        },
+        "messages": {
+            "hurry": {"type": "object", "properties": {"by": {"type": "string"}}, "required": ["by"]}
+        },
+        "runner": "temporal",
+        "failures": {
+            "shop.floor_closed": {
+                "description": "The packing floor is closed, and opens again.",
+                "details": {"type": "object", "properties": {"opens": {"type": "string"}}}
+            }
+        },
+        "timeout_seconds": 259_200,
+        "examples": [
+            {"with": {"order_id": "o1", "parcel_schema": {"type": "string"}}, "port": "packed", "output": {"parcel": "p1"}},
+            {"with": {"order_id": "o2"}, "port": "boxed", "output": {"box": 1}}
+        ]
     })
 }
 

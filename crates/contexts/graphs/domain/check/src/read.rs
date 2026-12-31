@@ -5,7 +5,7 @@
 //! kind's `config`, so that each literal of a node's configuration is held to it at its
 //! position (manifest §2, document §4); the schema of each of its ports, so that each example's
 //! `output` is held to it (manifest §4); the `details` of each failure that it states (errors
-//! §4); a schema that a node or an example states for a position of a port, which is refused
+//! §4); the schema of each message that a process takes (manifest §3); a schema that a node or an example states for a position of a port, which is refused
 //! where it is not one (manifest §3); a trigger's `event_schema` and the document's
 //! `input_schema` (document §5), which a run holds an event and an input to (types §2.5); and a
 //! transform's `value_schema` (kinds §2).
@@ -70,6 +70,8 @@ pub(crate) enum Reading<'s> {
     Port(&'s str),
     /// The `details` of the failure of this error type that a kind states.
     Details(&'s str),
+    /// The schema of the message of this name that a process takes.
+    Message(&'s str),
     /// A schema that a node or an example states for a position of a port.
     Stated,
     /// The schema of a kind's port of this name with the schemas that a node or an example states
@@ -90,6 +92,7 @@ impl Reading<'_> {
             Self::Config => "\"config\"".to_owned(),
             Self::Port(port) => format!("the schema of {}", Value::from(port)),
             Self::Details(error_type) => format!("the \"details\" of {}", Value::from(error_type)),
+            Self::Message(name) => format!("the schema of the message {}", Value::from(name)),
             Self::Stated => "the stated schema".to_owned(),
             Self::Composed(port) => format!(
                 "the schema of {} with the stated schemas put in",
@@ -126,6 +129,7 @@ pub(crate) fn schema(
         Reading::Config
         | Reading::Port(_)
         | Reading::Details(_)
+        | Reading::Message(_)
         | Reading::Stated
         | Reading::Event
         | Reading::Input

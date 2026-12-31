@@ -44,8 +44,12 @@ pub(crate) enum Object {
     Manifest,
     /// The manifest of an effect.
     Effect,
+    /// The manifest of a mounted process.
+    Mounted,
     /// An effect's port.
     Port,
+    /// A process's port.
+    ProcessPort,
     /// A failure that a manifest states.
     Failure,
     /// What `retry` holds.
@@ -91,7 +95,9 @@ impl Object {
             Self::LockFile => "A lock file".to_owned(),
             Self::Manifest => "A manifest".to_owned(),
             Self::Effect => "The manifest of an effect".to_owned(),
+            Self::Mounted => "The manifest of a mounted process".to_owned(),
             Self::Port => "A port of an effect".to_owned(),
+            Self::ProcessPort => "A port of a process".to_owned(),
             Self::Failure => "A failure".to_owned(),
             Self::Retry => "The field \"retry\"".to_owned(),
             Self::Example => "An example".to_owned(),
