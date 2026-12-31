@@ -53,6 +53,52 @@ helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse
 
 The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
 
+## Deploy a project and run it
+
+A [project](../../docs/spec/project.md) holds the document of a workflow, and the program of a worker that does the work of the project's own kinds. The server carries the workflow's runs. The chart starts no worker: run yours wherever it reaches the Service.
+
+**The credentials.** A credential gives one role ([principals](../../docs/spec/principals.md) §3), and to deploy, to run and to work take three, so the release lists three credentials, each for the one space that the project is deployed to. This is the `credentials.yaml` that the install takes:
+
+```yaml
+access:
+  credentials:
+    # Deploys. No other role may.
+    - {name: deployer, role: admin, space: shop, sha256: "<the SHA-256>"}
+    # Starts a run, and reads it.
+    - {name: starter, role: operator, space: shop, sha256: "<the SHA-256>"}
+    # Takes jobs, and reads nothing.
+    - {name: worker, role: worker, space: shop, sha256: "<the SHA-256>"}
+```
+
+A listed credential is 32 random bytes or more in base64url, with no padding (principals §2.3). These lines make one, in a file that its owner alone reads, and print its SHA-256. Run them for each of the three:
+
+```sh
+(umask 077 && head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > deployer.credential)
+sha256sum < deployer.credential
+```
+
+**The address.** The Service answers inside the cluster alone. This line has it answer on your own machine too, for as long as the line runs and the pod that it found is there:
+
+```sh
+kubectl port-forward --namespace kinegraph service/kinegraph 5463:5463
+```
+
+**The library.** The project that `kinegraph init` writes names the library that its worker is written with, `kinegraph`, at the program's version. A development build holds the library's wheel ([`docs/guide/release.md`](../../docs/guide/release.md)). Put each build's wheel in a folder of its own, since uv's cache keeps a wheel by its folder and its name, and all builds of one version have one name. Name the folder in the variable `UV_FIND_LINKS`, by its whole path, since uv reads a relative one from the project's folder.
+
+**The run.** With the program `kinegraph` and [uv](https://docs.astral.sh/uv/) on your `PATH`, and with `UV_FIND_LINKS` set for a development build, from the folder of the three files:
+
+```sh
+export KINEGRAPH_SERVER=http://127.0.0.1:5463 KINEGRAPH_SPACE=shop
+kinegraph init refunds
+(cd refunds && KINEGRAPH_CREDENTIAL_FILE=../worker.credential exec uv run worker.py) &
+KINEGRAPH_CREDENTIAL_FILE=deployer.credential kinegraph releases deploy refunds
+KINEGRAPH_CREDENTIAL_FILE=starter.credential kinegraph runs start refunds --event @refunds/event.json
+KINEGRAPH_CREDENTIAL_FILE=starter.credential kinegraph runs wait <run>
+```
+
+- `init` writes a new project, whose worker is in Python. `uv run worker.py` is the `command` of its `kinegraph.toml`, and the worker asks the server for jobs until it is told to end.
+- `runs start` answers with the run's id, as `result.run`, and `runs wait` takes it. `runs wait` answers once the run has ended, with its record, whose `result.run.status` is `completed`.
+
 ## The values
 
 `values.schema.json` refuses any other key.
@@ -105,10 +151,12 @@ The pod meets Kubernetes' `restricted` profile: it runs as the user 65532, drops
 
 The schema holds each credential alone, and compares none with another: two credentials of one name, or of one SHA-256, pass it. The server refuses them as it starts, and the pod never becomes ready.
 
-In CI, the job `cluster` installs the chart in a new cluster, whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, its init container `migrate` with the same image and resources, what each is asked and how `migrate` ended, the settings' file that they read, the ConfigMap, the claim and the folder that they mount, its port, its probes, how long a stop may take, its user, its group and its security. Then the job runs the lines of "The store", and holds what each prints:
+In CI, the job `cluster` installs the chart in a new cluster, whose namespace refuses a pod that is not restricted. Its steps from the install on are the phases of `ci/cluster.sh`, whose head says how a person runs them against a cluster of their own. `ci/pod.jq` then holds the running pod to this page: its one container and its image, its init container `migrate` with the same image and resources, what each is asked and how `migrate` ended, the settings' file that they read, the ConfigMap, the claim and the folder that they mount, its port, its probes, how long a stop may take, its user, its group and its security. The release lists a credential of the job's own and the three of "Deploy a project and run it", which that section's lines make. Once the pod is held, the job runs the lines of "The run" there, with the worker on the runner. It reaches the Service at the Service's own address, through the cluster's node, and not by `kubectl port-forward`, and it builds the library's wheel from the repository. It holds that the deployment is made, that the run starts, and that the run's status is `completed`.
+
+Last, the job runs the lines of "The store", and holds what each prints:
 
 1. the first install, on an empty volume: the `result` of `migrate`'s line holds no `found`;
-2. the server started again by a rollout: `ci/rollout.jq` holds, of every pod that Kubernetes reported while it ran, that two that could run a server were never there at once: a pod counts from its first event until it is deleted or each of its containers has ended, and one that is being deleted and still runs counts; the new pod is held to `ci/pod.jq` once more, and `migrate` found the version that the first start left;
+2. the server started again by a rollout: `ci/rollout.jq` holds, of every pod that Kubernetes reported while it ran, that two that could run a server were never there at once: a pod counts from its first event until it is deleted or each of its containers has ended, and one that is being deleted and still runs counts; the new pod is held to `ci/pod.jq` once more, `migrate` found the version that the first start left, and the record of the run, read again with `runs read`, is the one that `runs wait` gave;
 3. an upgrade with another list of credentials, which starts a new pod: `ci/rollout.jq` holds the same of it, and `migrate` found the same version;
 4. the three lines of "Before an upgrade, copy the store", with another list of credentials in place of another image: after the first two, the upgrade to 0 and the wait, no pod of the release is there; the last starts a pod that `ci/pod.jq` passes, and its `migrate` found the same version;
 5. an uninstall and the wait for its pod: the claim is still there and is not being deleted, and no pod of the release; an install of the same name: `migrate` found the same version. The job then removes the claim.
