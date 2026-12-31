@@ -14,6 +14,24 @@ use serde_json::{Value, json};
 use crate::aids::{WAIT, beside, converted, of_node};
 use crate::shared::folder;
 
+/// A folder that the system lets no one write in for as long as this stands. It is opened again where the test fails too, so that the next run can empty it.
+struct Closed<'f>(&'f Path);
+
+impl<'f> Closed<'f> {
+    /// Closes `folder`.
+    fn of(folder: &'f Path) -> Self {
+        fs::set_permissions(folder, Permissions::from_mode(0o500)).unwrap();
+        Self(folder)
+    }
+}
+
+impl Drop for Closed<'_> {
+    fn drop(&mut self) {
+        // A test that fails is not to panic once more here.
+        let _opened = fs::set_permissions(self.0, Permissions::from_mode(0o700));
+    }
+}
+
 /// Returns the reason of the refusal of `convert` run with `args` in `at`, with its details.
 fn refused(args: &Value, at: &Path) -> (String, Value) {
     let refusal = converted(args, at).unwrap_err();
@@ -127,11 +145,11 @@ fn each_reason_refuses_where_it_alone_holds() {
 
     let closed = at.join("closed");
     fs::create_dir(&closed).unwrap();
-    fs::set_permissions(&closed, Permissions::from_mode(0o500)).unwrap();
+    let shut = Closed::of(&closed);
     let in_it = refused(&json!({"file": "old.json", "dir": "closed"}), &at);
     let under_it = refused(&json!({"file": "old.json", "dir": "closed/new"}), &at);
     let left = entries(&closed);
-    fs::set_permissions(&closed, Permissions::from_mode(0o700)).unwrap();
+    drop(shut);
     for (reason, details) in [in_it, under_it] {
         assert_eq!(reason, "write_refused");
         assert!(
@@ -205,13 +223,13 @@ fn of_two_reasons_the_first_in_the_pages_order_is_given() {
     );
 
     let taken = at.join("taken");
-    fs::set_permissions(&taken, Permissions::from_mode(0o500)).unwrap();
+    let shut = Closed::of(&taken);
     let of_both = [
         json!({"file": "old.json", "dir": "taken"}),
         json!({"file": "late.json", "document": "refunds.workflow.json", "dir": "taken"}),
     ]
     .map(|args| reason(&args, &at));
-    fs::set_permissions(&taken, Permissions::from_mode(0o700)).unwrap();
+    drop(shut);
     assert_eq!(of_both, ["path_taken", "path_taken"]);
 }
 
