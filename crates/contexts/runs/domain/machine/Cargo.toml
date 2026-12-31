@@ -32,8 +32,9 @@ workspace = true
 # map was seeded; and `found` names the kind of value that a
 # violation found, where the machine describes one itself (errors §1); `predicate` reads
 # whether a guard written as a predicate holds, by its own evaluator, each of its subjects a
-# path that `jsonata` reads (document §4); and `serde_json` holds the values that a run
-# carries.
+# path that `jsonata` reads (document §4); `template` gives the parts of a template, as the
+# graph holds them, a text or a slot, which the machine prints one after another (document
+# §4); and `serde_json` holds the values that a run carries.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
@@ -45,6 +46,7 @@ pointer.workspace = true
 predicate.workspace = true
 runs.workspace = true
 serde_json.workspace = true
+template.workspace = true
 validator.workspace = true
 
 # proptest generates the documents whose runs the laws are checked over, and

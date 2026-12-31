@@ -4,11 +4,11 @@
 //! §2), its configuration (manifest §2), and what that configuration reads (document §4).
 
 use graphs::{Name, Rule};
-use kinegraph_check::Shape;
+use kinegraph_check::{Node, Shape};
 use serde_json::json;
 
 use super::{checked_with, found_with, packing};
-use crate::document::{changed, checked_beside, found};
+use crate::document::{changed, checked_beside, form, found};
 use crate::lock::{pack, projects};
 use crate::reads::{SECRET_ELSEWHERE, expr, no_path};
 
@@ -193,5 +193,29 @@ fn the_configuration_of_a_mounted_process_s_node_reads_what_an_effect_s_may() {
     assert_eq!(
         read("steps.sent.output.order_id"),
         [found(at, Rule::NotAnAncestor, &no_path("sent"))]
+    );
+}
+
+/// A template in the configuration of a mounted process's node is given by its form, as in an
+/// effect's (manifest §2, document §4).
+///
+/// Scenario: `pack`'s `order_id`, which its kind's manifest says takes a template, holds
+/// `Order {{ input.order_id }}`.
+///
+/// Expected behavior:
+/// - the graph gives `order_id` as the template of the text and the slot's path.
+#[test]
+fn a_template_in_the_configuration_of_a_mounted_process_s_node_is_given_by_its_form() {
+    let takes = "/config/properties/order_id/x-takes";
+    let manifest = changed(pack(), takes, Some(json!("template")));
+    let written = json!("Order {{ input.order_id }}");
+    let document = changed(packing(), "/nodes/1/with/order_id", Some(written));
+    let graph = checked_beside(&document, &projects::lock_file(&[manifest])).unwrap();
+    let Some(Shape::Mounted(pack)) = graph.node(&Name("pack".to_owned())).map(Node::shape) else {
+        panic!("`pack` is no mounted process's node");
+    };
+    assert_eq!(
+        form(&pack.manifested().configuration()["order_id"]),
+        json!({"template": ["Order ", {"slot": "input.order_id"}]})
     );
 }

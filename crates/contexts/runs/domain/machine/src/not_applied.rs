@@ -57,9 +57,9 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. The check refuses each such read but a secret's, whole, in the configuration of an effect or a mounted process, and each read that takes a value whole and not by the key of a source (document §4, §7 items 11, 14 and 15), so that secret's read is the one of a checked graph that this names.
+    /// An expression, or a path that a predicate tests or a template prints the value at, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. The check refuses each such read but a secret's, whole, in the configuration of an effect or a mounted process, and each read that takes a value whole and not by the key of a source (document §4, §7 items 11, 14 and 15), so that secret's read is the one of a checked graph that this names.
     Source {
-        /// Where the expression, or the guard that tests the path, stands: a JSON Pointer into the document.
+        /// Where the expression, or the guard or the template that holds the path, stands: a JSON Pointer into the document.
         position: Pointer,
         /// What the read names, as a path, up to the key that names what is not given: as `secrets`, `steps.later` or `run.deep`.
         source: String,
@@ -153,7 +153,7 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`; of a mounted process, its work, for each port that does not close, by the ports' names, then the expressions of its configuration as an effect's.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions and the templates of its configuration by their fields' names, for the same reason, and within a field the expressions and then the templates, each in the order of a mapping's expressions, then `exhausted: hold`; of a mounted process, its work, for each port that does not close, by the ports' names, then the expressions and the templates of its configuration as an effect's.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
@@ -254,7 +254,7 @@ fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec
     things
 }
 
-/// Returns each expression of the configuration of `manifested`, that of the node `id`, at `place` in the document's `nodes`, whose reads name what the node is given no value of, by the fields' names.
+/// Returns each expression and each template of the configuration of `manifested`, that of the node `id`, at `place` in the document's `nodes`, whose reads name what the node is given no value of, by the fields' names.
 fn configured_things(
     graph: &Graph,
     place: usize,
@@ -269,7 +269,7 @@ fn configured_things(
         .collect()
 }
 
-/// Returns each expression of `formed`, a value by the form that the check gave it, which stands at `at`, one of whose reads names what `reader` is given no value of: a literal has none; an expression is named at `at`, by its first such read; and each in an object or a list at its own position, an object's members by their keys, as the graph holds them, and a list's items in their order.
+/// Returns each expression and each template of `formed`, a value by the form that the check gave it, which stands at `at`, one of whose reads names what `reader` is given no value of: a literal has none; an expression is named at `at`, by its first such read, and a template by its first such slot; and each in an object or a list at its own position, an object's members by their keys, as the graph holds them, and a list's items in their order, the expressions before the templates.
 fn formed_things(
     graph: &Graph,
     formed: &Formed,
@@ -282,7 +282,7 @@ fn formed_things(
     things
 }
 
-/// Puts in `things` each expression of `formed`, which stands at `at`, one of whose reads names what `reader`, which may read `nodes`, is given no value of: an expression at its position, by its first such read, and each in an object or a list at its own, in that order.
+/// Puts in `things` each expression of `formed`, which stands at `at`, then each template, one of whose reads names what `reader`, which may read `nodes`, is given no value of: an expression at its position, by its first such read, a template at its own, by its first such slot, and each in an object or a list at its own, in that order.
 fn unread_in(
     formed: &Formed,
     at: &Pointer,
@@ -297,5 +297,84 @@ fn unread_in(
                 source,
             }
         }));
+    }
+    for (at, template) in formed.templates(at) {
+        let source = (template.slots()).find_map(|path| unread_path(path, reader, nodes));
+        things.extend(source.map(|source| NotCarriedOut::Source {
+            position: at.clone(),
+            source,
+        }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use check::{Formed, Shape};
+    use graphs::Name;
+    use pointer::Pointer;
+    use serde_json::json;
+
+    use super::{NotCarriedOut, unread_in};
+    use crate::values::reading::Reader;
+
+    /// A template one of whose slots names what its reader is given no value of is named at its position, by the first such slot, as an expression is. The check refuses each such slot, so no checked graph brings one here, and the reader is changed in its place.
+    ///
+    /// Scenario: the value of a field of an effect after a start, a list of a literal, a template of a slot of `now`, one of `steps.start.output` and one of `run.id`, and an expression of `input`, is looked at for the effect as its reader, which may read `start`; for it, where it may read no node; and for a trigger's mapping, which reads `event` alone.
+    ///
+    /// Expected behavior:
+    /// - the first names nothing;
+    /// - the second names the template at its place, by `steps.start`;
+    /// - the third names the expression, by `input`, and the template, by `now`, its first slot, each at its place.
+    #[test]
+    fn a_template_is_named_by_its_first_slot_that_is_not_given() {
+        let lock = json!({"lock": 1, "kinds": [{
+            "manifest": 1,
+            "kind": "shop.tell",
+            "version": "1",
+            "shape": "effect",
+            "description": "Tell a customer.",
+            "config": {"type": "object", "additionalProperties": false, "properties": {
+                "lines": {"type": ["array", "string"], "x-takes": "template"}
+            }},
+            "ports": {"main": {"schema": {}}}
+        }]});
+        let lines =
+            json!(["Hi", "{{ now }}{{ steps.start.output }}{{ run.id }}", {"$expr": "input"}]);
+        let document = json!({
+            "kinegraph": 1,
+            "name": "tells",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "tell", "kind": "shop.tell@1", "with": {"lines": lines}}
+            ],
+            "edges": [{"from": "start", "to": "tell"}]
+        });
+        let lock = check::check_lock_file(&check::parse(&lock.to_string(), None).unwrap()).unwrap();
+        let graph =
+            check::check(&check::parse(&document.to_string(), None).unwrap(), &lock).unwrap();
+        let tell = Name("tell".to_owned());
+        let Shape::Effect(effect) = graph.node(&tell).unwrap().shape() else {
+            panic!("an effect");
+        };
+        let lines: &Formed = &effect.manifested().configuration()["lines"];
+        let at: Pointer = "/lines".parse().unwrap();
+        let named = |reader, nodes: &[&str]| {
+            let nodes: BTreeSet<_> = nodes.iter().map(|id| Name((*id).to_owned())).collect();
+            let mut things = Vec::new();
+            unread_in(lines, &at, reader, &nodes, &mut things);
+            things
+        };
+        let source = |index, source: &str| NotCarriedOut::Source {
+            position: at.index(index),
+            source: source.to_owned(),
+        };
+        assert_eq!(named(Reader::Node(&tell), &["start"]), []);
+        assert_eq!(named(Reader::Node(&tell), &[]), [source(1, "steps.start")]);
+        assert_eq!(
+            named(Reader::Mapping, &[]),
+            [source(2, "input"), source(1, "now")]
+        );
     }
 }

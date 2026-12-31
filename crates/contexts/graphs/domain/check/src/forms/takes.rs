@@ -7,17 +7,18 @@
 //! |---|---|---|---|
 //! | a literal | taken, and refused where any position inside it holds an object with `$expr` | refused, with why it takes none | refused |
 //! | an expression | taken; each position inside it takes what it says, and a text that is a path from a source is refused, with the expression meant | parsed | refused |
-//! | a template | refused as not checked | refused as not checked | refused as not checked |
+//! | a template | taken as at a position that takes an expression, but for a text with a slot, which is a template (`template.rs`) | parsed | refused |
 //! | a secret | refused | taken where it is the read of a secret, whole (`reads.rs`), and else refused | refused |
 //!
 //! A predicate's value and an example's configuration take a literal, as a schema does, each
 //! with its own reason.
 //!
 //! A position inside takes what the one that holds it takes, unless it says otherwise with its
-//! own `x-takes`, where a schema reaches it (manifest §2). So a field that `x-stated-by` names,
-//! which takes no expression (manifest §7, 7), holds a schema in which no position holds an
-//! object with `$expr` at any depth: such an object is refused where it stands, where it once
-//! passed inside one literal and a run handed it on, never evaluated. Held by
+//! own `x-takes`, where a schema reaches it (manifest §2). A text with `{{` is a template only at a
+//! position that takes one, and at any other it is plain text (document §4). So a field that
+//! `x-stated-by` names, which takes no expression (manifest §7, 7), holds a schema in which no
+//! position holds an object with `$expr` at any depth: such an object is refused where it stands,
+//! where it once passed inside one literal and a run handed it on, never evaluated. Held by
 //! `a_field_that_takes_no_expression_holds_none_at_any_depth`.
 //!
 //! A schema reaches a position inside the one that holds it by `properties`,
@@ -28,7 +29,12 @@
 //! `$ref` gives, or another keyword beside those, is not reached by this build: a literal part
 //! there is not held, and an expression there, where the position that holds it takes a
 //! literal, is refused as what this build does not read, since the schema there may say that it
-//! takes one.
+//! takes one. So is a text with `{{` there, whatever the position that holds it takes, since the
+//! schema there may say that it takes a template, and may say that it takes none: a run would hand
+//! on a slot with its braces, or print a text that is plain. The cost is that a template there is
+//! refused too, until the position is declared beside that keyword with an `x-takes` of its own.
+//! The keywords asked of are those of the schema that holds the position, and none of its own but
+//! a `$ref` in Draft 7.
 use std::collections::BTreeMap;
 
 use graphs::Rule;
@@ -37,7 +43,7 @@ use pointer::Pointer;
 use serde_json::Value;
 use validator::Draft;
 
-use super::{Form, expressed, form, no_expression, path_text, reads};
+use super::{Form, expressed, form, no_expression, path_text, reads, template};
 use crate::findings::{Findings, Refused};
 use crate::graph::Formed;
 
@@ -49,7 +55,7 @@ pub(crate) enum Takes {
     Literal(Because),
     /// A literal or an expression, at it and at each position inside it.
     Expression,
-    /// A literal, a template or an expression.
+    /// A literal, a template or an expression, at it and at each position inside it.
     Template,
     /// The read of a secret, alone.
     Secret,
@@ -134,6 +140,11 @@ const ITEMS: [&[&str]; 2] = [
     &["$dynamicRef", "unevaluatedItems"],
 ];
 
+/// What gives a position a schema that the check does not read, as a finding names it, where the
+/// schema there, or the one that holds it, is a `$ref` in Draft 7: that draft ignores every keyword
+/// beside one, an `x-takes` among them.
+const REFERRED: &str = "a \"$ref\" in Draft 7";
+
 /// A position of `config`, where a value stands: the schema that the check reaches it by, and
 /// the keyword by which a schema may give it one that the check does not read.
 #[derive(Debug, Clone)]
@@ -174,6 +185,13 @@ impl<'s> Position<'s> {
     pub(crate) fn takes(&self) -> Option<Takes> {
         let said = self.read()?.get("x-takes")?;
         Word::written(said.as_str()?).map(Takes::of)
+    }
+
+    /// Returns the keyword, quoted, of a schema that holds the position, by which one that the
+    /// check does not read may say what it takes, whatever the one that holds it takes; none where
+    /// no such keyword stands there, or the position's own `x-takes` is read.
+    fn unsaid(&self) -> Option<&str> {
+        self.unread.as_deref().filter(|_| self.takes().is_none())
     }
 
     /// Returns the position of the member `key` of an object that stands here: by `properties`,
@@ -267,17 +285,18 @@ impl<'s> Position<'s> {
         }
     }
 
-    /// Returns this position, unread where it holds a `$ref` in Draft 7, whose target the
-    /// check does not read.
+    /// Returns this position, unread by its own `$ref` where it holds one in Draft 7, whose target
+    /// the check does not read, and by it alone where a keyword of its holder may give it a schema
+    /// too: beside the `$ref` no `x-takes` of its own is read.
     fn referred(self) -> Self {
         let holds = (self.schema.and_then(Value::as_object))
             .is_some_and(|schema| schema.contains_key("$ref"));
-        match (self.draft, holds, &self.unread) {
-            (Draft::V7, true, None) => Self {
-                unread: Some("a \"$ref\" in Draft 7".to_owned()),
+        match (self.draft, holds) {
+            (Draft::V7, true) => Self {
+                unread: Some(REFERRED.to_owned()),
                 ..self
             },
-            (Draft::V7 | Draft::V202012, _, _) => self,
+            (Draft::V7, false) | (Draft::V202012, _) => self,
         }
     }
 }
@@ -292,13 +311,8 @@ pub(crate) fn formed(
     takes: Takes,
     position: Option<&Position<'_>>,
 ) -> Result<Formed, Refused> {
-    let own = position.and_then(Position::takes);
-    let unread = position
-        .filter(|_| own.is_none())
-        .and_then(|position| position.unread.as_deref());
-    let takes = own.unwrap_or(takes);
+    let takes = position.and_then(Position::takes).unwrap_or(takes);
     match (takes, form(value)) {
-        (Takes::Template, _) => Err(unchecked(findings, at, "\"template\"")),
         (Takes::Secret, Form::Expression) => {
             let expression = expressed(findings, at, value)?;
             if reads::secret(expression.parsed()).is_some() {
@@ -310,27 +324,28 @@ pub(crate) fn formed(
         (Takes::Secret, Form::Literal) => {
             Err(findings.add(at.clone(), Rule::WrongForm, SECRET.to_owned()))
         }
-        (Takes::Literal(_) | Takes::Expression | Takes::Secret, Form::NoExpression) => {
-            Err(no_expression(findings, at))
-        }
-        (Takes::Literal(because), Form::Expression) => Err(if let Some(way) = unread {
-            findings.add(at.clone(), Rule::NotChecked, unread_takes(way))
+        (
+            Takes::Literal(_) | Takes::Expression | Takes::Template | Takes::Secret,
+            Form::NoExpression,
+        ) => Err(no_expression(findings, at)),
+        (Takes::Literal(because), Form::Expression) => Err(if let Some(way) = unsaid(position) {
+            findings.add(at.clone(), Rule::NotChecked, unread_expression(way))
         } else {
             let message = because.finding().to_owned();
             findings.add(at.clone(), Rule::ExpressionNotTaken, message)
         }),
-        (Takes::Expression, Form::Expression) => {
+        (Takes::Expression | Takes::Template, Form::Expression) => {
             expressed(findings, at, value).map(Formed::Expression)
         }
-        (Takes::Literal(_) | Takes::Expression, Form::Literal) => {
+        (Takes::Literal(_) | Takes::Expression | Takes::Template, Form::Literal) => {
             inside(findings, at, value, takes, position)
         }
     }
 }
 
 /// Returns `value`, at `at`, a literal at a position that takes `takes`, each member or item
-/// [`formed`] at its own position: a literal whole where none inside holds an expression, and
-/// else by each member's or item's form.
+/// [`formed`] at its own position: a literal whole where none inside holds an expression or a
+/// template, and else by each member's or item's form; and a text as [`text`] judges it.
 fn inside(
     findings: &mut Findings,
     at: &Pointer,
@@ -373,11 +388,40 @@ fn inside(
                 Formed::List(items)
             })
         }
-        Value::String(text) => match path_text(text).filter(|_| takes == Takes::Expression) {
-            Some(meant) => Err(findings.add(at.clone(), Rule::PathAsText, meant)),
-            None => Ok(Formed::Literal(value.clone())),
-        },
+        Value::String(text) => self::text(findings, at, text, takes, position),
         Value::Null | Value::Bool(_) | Value::Number(_) => Ok(Formed::Literal(value.clone())),
+    }
+}
+
+/// Returns the text `text`, at `at`, a position that takes `takes`, by its form: a template
+/// where the position takes one and the text has a slot, and else a literal. Refused where the
+/// text holds `{{` and a schema that the check does not read may say what the position takes, and
+/// so whether a slot opens there; and where the position takes an expression, as one that takes a
+/// template does, and the literal is a path from a source, with the expression meant.
+fn text(
+    findings: &mut Findings,
+    at: &Pointer,
+    text: &str,
+    takes: Takes,
+    position: Option<&Position<'_>>,
+) -> Result<Formed, Refused> {
+    if let Some(way) = unsaid(position)
+        && ::template::parts(text) != Ok(None)
+    {
+        return Err(findings.add(at.clone(), Rule::NotChecked, unread_template(way)));
+    }
+    if takes == Takes::Template
+        && let Some(template) = template::template(findings, at, text)?
+    {
+        return Ok(Formed::Template(template));
+    }
+    let meant = match takes {
+        Takes::Expression | Takes::Template => path_text(text),
+        Takes::Literal(_) | Takes::Secret => None,
+    };
+    match meant {
+        Some(meant) => Err(findings.add(at.clone(), Rule::PathAsText, meant)),
+        None => Ok(Formed::Literal(Value::from(text))),
     }
 }
 
@@ -397,23 +441,43 @@ fn gives(way: &str, given: &Value) -> bool {
     }
 }
 
+/// Returns the keyword by which a schema that the check does not read may say what `position`
+/// takes, as [`Position::unsaid`] gives it: what a text with `{{` is asked of at every position,
+/// and an expression at one that takes a literal as far as the check reads `config`. None at no
+/// position.
+fn unsaid<'p>(position: Option<&'p Position<'_>>) -> Option<&'p str> {
+    position.and_then(Position::unsaid)
+}
+
 /// Returns the finding of an expression at a position that takes a literal as far as the check
 /// reads `config`, where `way`, a keyword, may give it a schema that the check does not read,
 /// whose `x-takes` may say otherwise.
-fn unread_takes(way: &str) -> String {
+fn unread_expression(way: &str) -> String {
     format!(
         "This build does not read whether this position takes an expression, where {way} may \
          give it a schema, and this value is one."
     )
 }
 
+/// Returns the finding of a text with `{{` at a position to which `way` may give a schema as
+/// [`unread_expression`] says, with the two ways to have what it takes read: declared beside `way`
+/// with an `x-takes` of its own, but where `way` is a `$ref` in Draft 7, beside which none is read;
+/// and written without `way`.
+fn unread_template(way: &str) -> String {
+    let mend = if way == REFERRED {
+        format!("write the position's schema in the kind's manifest without {way}.")
+    } else {
+        format!(
+            "in the kind's manifest, declare the position beside {way} with an \"x-takes\" of \
+             its own, or write its schema without {way}."
+        )
+    };
+    format!(
+        "This build does not read whether this position takes a template, where {way} may give \
+         it a schema, and this text holds \"{{{{\", which opens a slot in one: {mend}"
+    )
+}
+
 /// The finding of a value at a position that takes a secret, which is not the read of one.
 const SECRET: &str = "A position that takes a secret holds the read of one alone, written \
                       {\"$expr\": \"secrets.<name>\"}, and this value is not one.";
-
-/// Adds the finding, at `at`, of what a position that takes `what`, a template, holds: this
-/// build does not check it.
-fn unchecked(findings: &mut Findings, at: &Pointer, what: &str) -> Refused {
-    let message = format!("This build does not check what a position that takes a {what} holds.");
-    findings.add(at.clone(), Rule::NotChecked, message)
-}
