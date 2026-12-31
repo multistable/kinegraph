@@ -1,3 +1,267 @@
 # SPDX-License-Identifier: Apache-2.0
 # Its entries: each row of the lists of capabilities and of explanations that a change
 # closes, and what holds it. `conformance/AGENTS.md` says what the list is for.
+
+[[closed]]
+kind = "code"
+ids = ["d25373792a", "e53bd19d05"]
+test = "a_port_that_the_node_does_not_have_is_refused"
+
+[[closed]]
+kind = "code"
+ids = ["cfefc2e0d6"]
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
+
+[[closed]]
+kind = "code"
+ids = ["1de97c2eeb"]
+test = "an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it"
+
+[[closed]]
+kind = "constant"
+ids = ["4a1a36ee97", "a8de0f161c"]
+test = "a_port_that_the_node_does_not_have_is_refused"
+
+[[closed]]
+kind = "constant"
+ids = ["a4480cc940"]
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
+
+[[closed]]
+kind = "constant"
+ids = ["c60ddc508e"]
+test = "a_wait_states_one_field_and_lasts_from_1_second_to_30_days"
+
+[[closed]]
+kind = "constant"
+ids = ["b1462f6312"]
+test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
+
+[[closed]]
+kind = "constant"
+ids = ["b3d5fc4e04", "c72dd5faa0"]
+test = "the_format_names_the_ports_main_and_error"
+
+[[closed]]
+kind = "field"
+ids = ["557c91c76e"]
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
+
+[[closed]]
+kind = "field"
+ids = ["f51946becf"]
+test = "a_description_is_text_and_a_label_at_most_120_characters"
+
+[[closed]]
+kind = "field"
+ids = ["79726ec1a8"]
+test = "a_document_states_the_version_1_of_its_format"
+
+[[closed]]
+kind = "field"
+ids = ["44d6731baf", "972fdaa1e2", "b83436bb11", "ca2b9a991a"]
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
+
+[[closed]]
+kind = "field"
+ids = ["10a0115e36", "3661c6ae11", "64b32bdfa3"]
+test = "a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form"
+
+[[closed]]
+kind = "field"
+ids = ["94c2cae8fe"]
+test = "a_node_that_is_no_object_or_lacks_an_id_or_a_kind_is_refused"
+
+[[closed]]
+kind = "field"
+ids = [
+    "1058d75faf",
+    "126c49a1b6",
+    "2562e71725",
+    "4e0bf2de7c",
+    "877dda6c62",
+    "e0b304a71b",
+    "e771153abb",
+    "f29b7220e0",
+]
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
+
+[[closed]]
+kind = "field"
+ids = ["29dc5cdcd4"]
+test = "a_run_completes_with_its_output_worked_out"
+
+[[closed]]
+kind = "field"
+ids = ["7ffd296fe9", "bed51d02fd"]
+test = "a_start_that_passes_becomes_the_started_of_its_run"
+
+[[closed]]
+kind = "field"
+ids = ["285e8f2182"]
+test = "a_start_whose_input_cannot_be_worked_out_or_does_not_pass_is_refused_at_input"
+
+[[closed]]
+kind = "field"
+ids = ["345a235998", "eb3039a2b8"]
+test = "a_switch_s_cases_that_are_no_list_of_cases_each_with_a_port_are_refused"
+
+[[closed]]
+kind = "field"
+ids = ["605af78e1b", "dc866a8988"]
+test = "a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard"
+
+[[closed]]
+kind = "field"
+ids = ["0d2de72fe9", "cb00006b97"]
+test = "a_transform_emits_what_its_value_gives"
+
+[[closed]]
+kind = "field"
+ids = ["5a46609873"]
+test = "a_wait_sets_its_timer_and_holds_the_run_open"
+
+[[closed]]
+kind = "field"
+ids = ["15a62cae58", "637c02dd40", "b2bbda4fab"]
+test = "an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused"
+
+[[closed]]
+kind = "field"
+ids = ["0a942da969", "13d11f0493", "aafeb63c9c"]
+test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
+
+[[closed]]
+kind = "field"
+ids = ["31d55f6a45", "ece0df8db4"]
+test = "nodes_and_edges_that_are_no_list_and_no_node_are_refused"
+
+[[closed]]
+kind = "field"
+ids = ["53a1e18e84"]
+test = "where_no_case_holds_the_default_port_is_active_or_none_is"
+
+[[closed]]
+kind = "kind"
+ids = ["6bf178abf9"]
+test = "a_start_fires_its_trigger_and_skips_the_others"
+
+[[closed]]
+kind = "kind"
+ids = ["9850c284ff"]
+test = "a_transform_emits_its_value_as_an_object_of_one_key"
+
+[[closed]]
+kind = "kind"
+ids = ["789e9e40d3"]
+test = "a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited"
+
+[[closed]]
+kind = "kind"
+ids = ["825337b859"]
+test = "under_first_match_the_first_case_that_holds_makes_its_port_active"
+
+[[closed]]
+kind = "operator"
+ids = ["8331a37bbd"]
+test = "where_no_case_holds_the_default_port_is_active_or_none_is"
+
+[[closed]]
+kind = "option"
+ids = ["6caaa89c8e", "c6a8c474fe"]
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
+
+[[closed]]
+kind = "option"
+ids = ["43a5fd5359", "e5e41ce08e"]
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
+
+[[closed]]
+kind = "option"
+ids = ["5525eed47e"]
+test = "a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch"
+
+[[closed]]
+kind = "option"
+ids = ["2320a0622d", "36a7cbe687"]
+test = "a_join_that_is_not_satisfied_skips_its_node"
+
+[[closed]]
+kind = "option"
+ids = ["aade4cd89f"]
+test = "a_run_of_literal_transforms_completes_with_its_output"
+
+[[closed]]
+kind = "option"
+ids = ["dd7504a4b3", "f9d1f33672"]
+test = "a_run_that_ends_holds_how_it_ended_and_when"
+
+[[closed]]
+kind = "option"
+ids = ["3e0b49bb8c", "7f0e78010b"]
+test = "a_start_writes_a_pending_record_and_its_first_step_a_running_one"
+
+[[closed]]
+kind = "option"
+ids = ["35fcebc0e8", "ed58dd3a0f", "f859ede103"]
+test = "a_wait_sets_its_timer_and_holds_the_run_open"
+
+[[closed]]
+kind = "option"
+ids = ["30272720fd", "5981e83106", "6a6b8d20e1"]
+test = "an_edge_reads_a_settled_firing_by_the_port_that_it_leaves"
+
+[[closed]]
+kind = "option"
+ids = ["1ab115e6e0", "2889b3281e", "6ba0a94b2d", "9078dbe641", "cb25edcd17"]
+test = "an_expression_that_fails_fails_its_firing"
+
+[[closed]]
+kind = "option"
+ids = ["27ecbfcca1"]
+test = "an_output_that_cannot_be_worked_out_fails_the_run"
+
+[[closed]]
+kind = "option"
+ids = [
+    "31eeb61160",
+    "46a0019a09",
+    "5bdae82202",
+    "70d76f22d3",
+    "8c0ff73151",
+    "d2a42535f8",
+    "d92179c6ce",
+    "e92bd71cd4",
+    "f9491bf868",
+]
+test = "each_join_judges_the_rows_written_out_from_the_page"
+
+[[closed]]
+kind = "option"
+ids = ["604a1a6f0a"]
+test = "under_all_matches_every_case_that_holds_makes_its_port_active"
+
+[[closed]]
+kind = "option"
+ids = ["fa8968718d"]
+test = "under_first_match_the_first_case_that_holds_makes_its_port_active"
+
+[[closed]]
+kind = "port"
+ids = ["fad7e6fb95"]
+test = "a_start_fires_its_trigger_and_skips_the_others"
+
+[[closed]]
+kind = "port"
+ids = ["83ec241531"]
+test = "a_transform_emits_its_value_as_an_object_of_one_key"
+
+[[closed]]
+kind = "port"
+ids = ["ad129a8a22"]
+test = "a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited"
+
+[[closed]]
+kind = "trigger"
+ids = ["fc4687ae00"]
+test = "a_start_is_replied_to_with_its_verdict_and_its_run"
