@@ -8,7 +8,7 @@ use graphs::{KindAndVersion, KindName, KindVersion, Rule};
 use kinegraph_check::{LockFile, Manifest, ManifestFindings, check_manifest, parse};
 use serde_json::{Value, json};
 
-use super::{checked, lock_file, pick, refund};
+use super::{checked, lock_file, pack, pick, refund};
 use crate::document::{Found, changed, checked_beside, document, found};
 
 /// What refuses a manifest judged alone: its kind and version as written, and its findings,
@@ -33,11 +33,12 @@ fn written(written: &str) -> KindAndVersion {
     KindAndVersion(written.to_owned())
 }
 
-/// Returns manifests that a lock file's tests refuse: the page's effect or process, each with
-/// one change, and a manifest that is a text.
+/// Returns manifests that a lock file's tests refuse: the page's effect or process or the mounted
+/// process, each with one change, and a manifest that is a text.
 fn refused_manifests() -> Vec<Value> {
     let refused_effect = |at: &str, value: Option<Value>| changed(refund(), at, value);
     let refused_process = |at: &str, value: Option<Value>| changed(pick(), at, value);
+    let refused_mounted = |at: &str, value: Option<Value>| changed(pack(), at, value);
     let mut refused = vec![
         refused_effect("/shape", Some(json!("agent"))),
         refused_effect("/shape", None),
@@ -55,6 +56,12 @@ fn refused_manifests() -> Vec<Value> {
         refused_effect("/config/$ref", Some(json!("#/$defs/order"))),
         refused_process("/shape", Some(json!("agent"))),
         refused_process("/version", Some(json!(1))),
+        refused_mounted("/timeout_seconds", None),
+        refused_mounted("/node_ports", Some(json!({}))),
+        refused_mounted("/ports/failed", Some(json!({}))),
+        refused_mounted("/ports/packed/closes", Some(json!("yes"))),
+        refused_mounted("/messages/hurry", Some(json!({"type": 5}))),
+        refused_mounted("/examples/0/output", Some(json!({"parcel": 1}))),
     ];
     refused.push(json!("shop.refund@1"));
     refused

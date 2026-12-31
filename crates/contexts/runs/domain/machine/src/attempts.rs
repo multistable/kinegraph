@@ -57,7 +57,7 @@ pub(crate) fn first_attempt(
         }
     };
     let resolved = Value::Object(config.clone());
-    if let Some(violation) = entered(Some(effect.config_validator()), &resolved) {
+    if let Some(violation) = entered(Some(effect.manifested().config_validator()), &resolved) {
         return Begun::Failed(errors::config_violated(&violation));
     }
     let job = job_key(&state.run, &firing.node, &firing.tag);
@@ -208,7 +208,7 @@ fn run(
         version: node.version().clone(),
         config,
         secrets: Vec::new(),
-        timeout_seconds: effect.timeout_seconds(),
+        timeout_seconds: effect.manifested().timeout_seconds(),
         not_before,
     })
 }
@@ -290,12 +290,12 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
         return bound;
     }
     let error_type = &failure.error.error_type;
-    if effect.states(error_type)
+    if effect.manifested().states(error_type)
         || EngineErrorType::of(error_type).is_some_and(EngineErrorType::in_a_failure)
     {
         return details_violated(effect, &failure.error);
     }
-    let types = (effect.error_types().cloned())
+    let types = (effect.manifested().error_types().cloned())
         .chain(
             (EngineErrorType::ALL.into_iter())
                 .filter(|engine_type| engine_type.in_a_failure())
@@ -320,8 +320,8 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
 pub fn details_violated(effect: &Effect, error: &Error) -> Option<Violation> {
     let error_type = &error.error_type;
     let engine;
-    let read = if effect.states(error_type) {
-        effect.details_validator(error_type).map(Ok)
+    let read = if effect.manifested().states(error_type) {
+        effect.manifested().details_validator(error_type).map(Ok)
     } else {
         // An error of an attempt's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each such type, holds; one that it did not read is answered below as details that do not pass.
         engine = EngineErrorType::of(error_type)

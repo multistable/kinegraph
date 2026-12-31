@@ -15,6 +15,7 @@ use crate::document::{checked_beside, effect, form, found, pinged};
 /// or `{"literal": value}`.
 fn forms(effect: &Effect) -> Vec<(String, Value)> {
     effect
+        .manifested()
         .configuration()
         .iter()
         .map(|(field, formed)| (field.clone(), form(formed)))
@@ -150,7 +151,7 @@ fn an_effect_gives_the_failures_that_its_kind_states() {
         "shop.busy": {"description": "The desk is closed."}
     });
     let graph = pinged(&json!({}), &json!({"failures": failures})).unwrap();
-    let failures = effect(&graph, "ping").failures();
+    let failures = effect(&graph, "ping").manifested().failures();
     let given: Vec<(&str, &str, Option<Value>)> = (failures.iter())
         .map(|(ErrorType(error_type), failure)| {
             let details = failure.details.clone().map(Value::Object);
@@ -164,10 +165,10 @@ fn an_effect_gives_the_failures_that_its_kind_states() {
     assert_eq!(given, stated);
     let ping = effect(&graph, "ping");
     let asked: Vec<bool> = (["shop.busy", "shop.full", "shop.gone"].into_iter())
-        .map(|error_type| ping.states(&ErrorType(error_type.to_owned())))
+        .map(|error_type| ping.manifested().states(&ErrorType(error_type.to_owned())))
         .collect();
     assert_eq!(asked, [true, true, false]);
-    let types: Vec<&str> = (ping.error_types())
+    let types: Vec<&str> = (ping.manifested().error_types())
         .map(|ErrorType(error_type)| error_type.as_str())
         .collect();
     assert_eq!(types, ["shop.busy", "shop.full"]);
@@ -188,7 +189,12 @@ fn a_start_and_an_effect_of_no_configuration_check_into_a_graph() {
     let graph = pinged(&json!({}), &json!({})).unwrap();
     let triggers: Vec<&str> = graph.triggers().map(|node| node.id().0.as_str()).collect();
     assert_eq!(triggers, ["start"]);
-    assert!(effect(&graph, "ping").configuration().is_empty());
+    assert!(
+        effect(&graph, "ping")
+            .manifested()
+            .configuration()
+            .is_empty()
+    );
     let ports: Vec<&str> = graph.nodes()[1]
         .ports()
         .iter()
@@ -228,7 +234,7 @@ fn an_effect_gives_the_validators_of_its_kind_s_schemas() {
     let with = json!({"with": {"data_schema": {"type": "integer"}}});
     let graph = pinged(&with, &manifest).unwrap();
     let ping = effect(&graph, "ping");
-    let config = ping.config_validator();
+    let config = ping.manifested().config_validator();
     assert_eq!(unmet(config, &json!({"x": 1})), ["/additionalProperties"]);
     assert_eq!(unmet(config, &json!({})), [""; 0]);
     let main = ping.main_validator();
@@ -237,7 +243,9 @@ fn an_effect_gives_the_validators_of_its_kind_s_schemas() {
         ["/properties/data/type"]
     );
     assert_eq!(unmet(main, &json!({"data": 1})), [""; 0]);
-    let full = ping.details_validator(&ErrorType("shop.full".to_owned()));
+    let full = ping
+        .manifested()
+        .details_validator(&ErrorType("shop.full".to_owned()));
     assert_eq!(
         unmet(full.unwrap(), &json!({"left": "a"})),
         ["/properties/left/type"]
@@ -245,7 +253,8 @@ fn an_effect_gives_the_validators_of_its_kind_s_schemas() {
     assert_eq!(unmet(full.unwrap(), &json!({"left": 1})), [""; 0]);
     for none in ["shop.busy", "shop.none"] {
         assert!(
-            ping.details_validator(&ErrorType(none.to_owned()))
+            ping.manifested()
+                .details_validator(&ErrorType(none.to_owned()))
                 .is_none(),
             "{none}"
         );
@@ -287,14 +296,15 @@ fn the_nodes_of_one_kind_share_its_validators() {
     let graph = checked_beside(&document, &lock_file).unwrap();
     let (first, second) = (effect(&graph, "ping"), effect(&graph, "pong"));
     assert!(std::ptr::eq(
-        first.config_validator(),
-        second.config_validator()
+        first.manifested().config_validator(),
+        second.manifested().config_validator()
     ));
     assert!(std::ptr::eq(
         first.main_validator(),
         second.main_validator()
     ));
     let full = ErrorType("shop.full".to_owned());
-    let details = [first, second].map(|effect| effect.details_validator(&full).unwrap());
+    let details =
+        [first, second].map(|effect| effect.manifested().details_validator(&full).unwrap());
     assert!(std::ptr::eq(details[0], details[1]));
 }

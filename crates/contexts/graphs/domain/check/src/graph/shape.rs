@@ -89,20 +89,27 @@ pub enum DurationSeconds {
 }
 
 /// What an effect's node does, by its kind's manifest: how its work is tried, the schema of
-/// what it emits on its port `main`, its configuration by form, the schema that its
-/// configuration is held to, and the failures that its kind states (document §2, manifest §1,
-/// §2, §3, errors §4).
+/// what it emits on its port `main`, and what a node of a kind that has a manifest holds
+/// (document §2, manifest §1, §3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
     pub(crate) retry: Retry,
-    pub(crate) timeout_seconds: NonZeroU32,
     pub(crate) main_schema: Schema,
+    pub(crate) manifested: Manifested,
+}
+
+/// What a node of a kind that has a manifest holds, whatever the shape that its manifest states:
+/// how long its work may take, its configuration by form, the schema that its configuration is
+/// held to, and the failures that its kind states (document §2, manifest §1, §2, errors §4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Manifested {
+    pub(crate) timeout_seconds: NonZeroU32,
     pub(crate) configuration: BTreeMap<String, Formed>,
     pub(crate) config_schema: Schema,
     pub(crate) failures: BTreeMap<ErrorType, Failure>,
 }
 
-/// A failure that an effect's kind states, as the check holds it once: its description, and
+/// A failure that a kind states, as the check holds it once: its description, and
 /// the schema of its details with the validator that read it, where the kind states them
 /// (errors §4).
 #[derive(Debug, Clone, PartialEq)]
@@ -209,14 +216,6 @@ impl Effect {
         &self.retry
     }
 
-    /// Returns how long one attempt may take, in seconds: as the node states it, else as its
-    /// kind's manifest states it, else
-    /// [`TIMEOUT_SECONDS_LEFT_OUT`](graphs::bounds::TIMEOUT_SECONDS_LEFT_OUT) (document §2).
-    #[must_use]
-    pub fn timeout_seconds(&self) -> NonZeroU32 {
-        self.timeout_seconds
-    }
-
     /// Returns the validator of what the node emits on its port `main`, which the check read
     /// once, of its kind's manifest's schema, in which each position that the manifest leaves to the node with `x-stated-by` is the
     /// schema that the node's field of that name holds, or, where the node leaves the field
@@ -234,6 +233,22 @@ impl Effect {
     #[must_use]
     pub fn main_validator(&self) -> &Validator {
         self.main_schema.validator()
+    }
+
+    /// Returns what the node holds as a node of any kind that has a manifest does.
+    #[must_use]
+    pub fn manifested(&self) -> &Manifested {
+        &self.manifested
+    }
+}
+
+impl Manifested {
+    /// Returns how long one attempt may take, in seconds: as the node states it, else as its
+    /// kind's manifest states it, else
+    /// [`TIMEOUT_SECONDS_LEFT_OUT`](graphs::bounds::TIMEOUT_SECONDS_LEFT_OUT) (document §2).
+    #[must_use]
+    pub fn timeout_seconds(&self) -> NonZeroU32 {
+        self.timeout_seconds
     }
 
     /// Returns each field of the node's configuration, under `with`, by its form, as the check
@@ -277,14 +292,14 @@ impl Effect {
     }
 
     /// Returns whether the kind's manifest states a failure of `error_type` (errors §4), as
-    /// [`Effect::failures`] holds it, without making that map.
+    /// [`Manifested::failures`] holds it, without making that map.
     #[must_use]
     pub fn states(&self, error_type: &ErrorType) -> bool {
         self.failures.contains_key(error_type)
     }
 
     /// Returns the error types of the failures that the kind's manifest states, in their order,
-    /// as [`Effect::failures`] holds them, without making that map.
+    /// as [`Manifested::failures`] holds them, without making that map.
     pub fn error_types(&self) -> impl Iterator<Item = &ErrorType> {
         self.failures.keys()
     }

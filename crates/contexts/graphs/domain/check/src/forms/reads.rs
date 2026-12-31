@@ -198,7 +198,7 @@ fn node_reads<'d>(
         },
         Shape::Effect(effect) => {
             let reading = reading(Reader::Node);
-            for (field, value) in &effect.configuration {
+            for (field, value) in &effect.manifested.configuration {
                 let at = positions::field(place, field);
                 formed(findings, &at, value, &reading, Stands::Configuration);
             }

@@ -172,14 +172,19 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
         (retry.exhausted(), retry.hold_seconds()),
         (Exhausted::Fail, 259_200)
     );
-    assert_eq!(ping.timeout_seconds().get(), 60);
+    assert_eq!(ping.manifested().timeout_seconds().get(), 60);
     let schema = json!({"type": "object", "required": ["pong"]});
     let values = [json!({"pong": 1}), json!({}), json!(1)];
     judges_as(ping.main_validator(), "", &schema, &values);
-    assert!(ping.configuration().is_empty());
-    assert!(ping.failures().is_empty());
+    assert!(ping.manifested().configuration().is_empty());
+    assert!(ping.manifested().failures().is_empty());
     let graph = pinged(&json!({"with": {}}), &json!({})).unwrap();
-    assert!(effect(&graph, "ping").configuration().is_empty());
+    assert!(
+        effect(&graph, "ping")
+            .manifested()
+            .configuration()
+            .is_empty()
+    );
 }
 
 /// Each position of `main`'s schema that the manifest leaves to the node is the schema that the
@@ -308,7 +313,7 @@ fn each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s() {
             json!(30),
             json!(90),
             json!(60),
-            |effect| json!(effect.timeout_seconds()),
+            |effect| json!(effect.manifested().timeout_seconds()),
         ),
     ];
     for (field, node, manifest, left_out, read) in table {

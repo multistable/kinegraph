@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The lock file itself (manifest §5, §7): an object of `lock`, which is `1`, and `kinds`, a
 //! list of manifests in any order, one for each kind and version; each manifest's shape, kind
-//! and version, and a kind with a namespace; and of a process's or a trigger's manifest, those
+//! and version, and a kind with a namespace; and of the manifest of a process that takes turns or of a trigger, those
 //! three alone.
 
 use graphs::{KindName, KindVersion, Rule};
@@ -166,16 +166,16 @@ fn a_manifest_states_its_shape_and_its_kind_with_a_namespace_and_version() {
     );
 }
 
-/// Of a process's manifest and a trigger's, the shape, the kind and the version are read, and
-/// nothing else.
+/// Of the manifest of a process that takes turns, one that names no `runner`, and of a trigger's,
+/// the shape, the kind and the version are read, and nothing else.
 ///
-/// Scenario: the page's process holds a field `x` and states `manifest` 2; a trigger's
+/// Scenario: the page's process, which takes turns, holds a field `x` and states `manifest` 2; a trigger's
 /// manifest of `tickets.ticket_opened@3` holds its shape, kind and version and a field `x`.
 ///
 /// Expected behavior:
 /// - the lock file of both is taken, and gives each manifest by its kind and version.
 #[test]
-fn of_a_process_s_or_a_trigger_s_manifest_its_shape_kind_and_version_alone_are_read() {
+fn of_a_process_that_takes_turns_and_a_trigger_the_shape_kind_and_version_alone_are_read() {
     let process = changed(pick(), "/x", Some(json!(1)));
     let process = changed(process, "/manifest", Some(json!(2)));
     let trigger =

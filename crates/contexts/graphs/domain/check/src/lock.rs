@@ -3,14 +3,17 @@
 //! one manifest for each kind and version, in whatever order the list stands (manifest §5, §7).
 //!
 //! Each manifest's shape, kind and version are read, and its kind has a namespace: kinegraph's
-//! own kinds, which have none, are carried by the check (manifest §1). An effect's manifest is
-//! checked as manifest §7 refuses it, its examples held to it as `example.rs` says (item 10),
-//! but for the error types that `non_retryable_error_types` names (item 12); of a process's or
-//! a trigger's no more is read.
+//! own kinds, which have none, are carried by the check (manifest §1). An effect's manifest and
+//! that of a mounted process, a process that names a `runner`, are checked as manifest §7 refuses
+//! them, their examples held to them as `example.rs` says (item 10), but for the error types that
+//! an effect's `non_retryable_error_types` names (item 12), and with a mounted process's
+//! `node_ports` refused as not checked; of the manifest of a process that takes turns or of a
+//! trigger no more is read.
 //! Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an
 //! `anyOf` and a `oneOf` are refused as not checked, as `schemas.rs` says. Held by
-//! `of_a_process_s_or_a_trigger_s_manifest_its_shape_kind_and_version_alone_are_read`,
-//! `an_effect_s_manifest_takes_its_fields_and_states_the_required_ones` and
+//! `of_a_process_that_takes_turns_and_a_trigger_the_shape_kind_and_version_alone_are_read`,
+//! `an_effect_s_manifest_takes_its_fields_and_states_the_required_ones`,
+//! `a_mounted_process_s_manifest_takes_its_fields_and_states_the_required_ones` and
 //! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked`.
 //!
 //! A manifest is judged one way, alone or in a lock file: once its file is parsed,
@@ -22,7 +25,9 @@
 
 mod effect;
 mod example;
+mod mounted;
 pub(crate) mod schemas;
+mod stated;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -31,7 +36,7 @@ use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Ru
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use self::effect::Schemas;
+use self::stated::Schemas;
 use crate::check::list;
 use crate::digest::digest;
 use crate::findings::{Findings, Format, Object};
@@ -57,20 +62,24 @@ impl Key {
 /// The fields that a lock file takes (manifest §5).
 const LOCK_FILE: [&str; 2] = ["lock", "kinds"];
 
-/// A manifest's shapes, by name (manifest §1, providers §2).
+/// A manifest's shapes, by name (manifest §1, providers §2). Which sort a process is of, its
+/// `runner` says, and [`manifest`] reads.
 const SHAPES: [(&str, Written); 3] = [
     ("effect", Written::Effect),
     ("process", Written::Process),
     ("trigger", Written::Trigger),
 ];
 
-/// The shape that a manifest says that it is of.
+/// The shape that a manifest says that it is of, a process's as one of its two sorts (manifest §1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Written {
     /// An effect, whose manifest is checked whole.
     Effect,
-    /// A process, of whose manifest the shape, the kind and the version are read.
+    /// A process that takes turns, of whose manifest the shape, the kind and the version are read.
     Process,
+    /// A mounted process, which names a `runner`, whatever value that holds, and whose manifest is
+    /// checked whole.
+    Mounted,
     /// A trigger, of whose manifest the shape, the kind and the version are read.
     Trigger,
 }
@@ -112,12 +121,12 @@ pub struct Manifest {
     written: Map<String, Value>,
     /// The manifest's digest: the SHA-256 of its canonical form, as written (manifest §5).
     digest: Digest,
-    /// The schemas of an effect's manifest that the validator read once, by which a node's
-    /// literals are held and which its effect hands a run; none of a process's or a trigger's,
+    /// The schemas of the manifest that the validator read once, by which a node's literals are
+    /// held and which its shape hands a run; none of a process that takes turns or of a trigger,
     /// whose schemas are not read.
     schemas: Schemas,
-    /// An effect's examples, which the check held to its schemas, as the formats state one;
-    /// none of a process's or a trigger's, whose examples are not read.
+    /// The manifest's examples, which the check held to its schemas, as the formats state one;
+    /// none of a process that takes turns or of a trigger, whose examples are not read.
     examples: Vec<Example>,
 }
 
@@ -232,15 +241,15 @@ impl Manifest {
         &self.written
     }
 
-    /// Returns the schemas of an effect's manifest that the validator read once; none of
-    /// another shape's.
+    /// Returns the schemas of the manifest that the validator read once: an effect's or a mounted
+    /// process's; none of another's.
     pub(crate) fn schemas(&self) -> &Schemas {
         &self.schemas
     }
 
-    /// Returns the examples of an effect's manifest, in the order that it writes them, each
-    /// held to the manifest's schemas (manifest §4, §7 item 10); none of a process's or a
-    /// trigger's, whose examples this build does not read. Which example a rehearsal answers
+    /// Returns the examples of an effect's manifest or a mounted process's, in the order that it
+    /// writes them, each held to the manifest's schemas (manifest §4, §7 item 10); none of a
+    /// process that takes turns or of a trigger, whose examples this build does not read. Which example a rehearsal answers
     /// from is the rehearsal's to say.
     #[must_use]
     pub fn examples(&self) -> &[Example] {
@@ -254,9 +263,10 @@ impl Manifest {
 /// The check refuses a lock file that is not an object of `lock`, which is `1`, and `kinds`, a
 /// list of manifests; that holds two manifests of one kind and version, at the second; and each
 /// manifest whose shape, kind or version is not written as manifest §1 writes them, or whose
-/// kind has no namespace. Of an effect's manifest it refuses what manifest §7 refuses, but for
-/// the error types that `non_retryable_error_types` names (item 12). Of a process's and a
-/// trigger's it reads no more.
+/// kind has no namespace. Of an effect's manifest and a mounted process's it refuses what manifest
+/// §7 refuses, but for the error types that `non_retryable_error_types` names (item 12), and of a
+/// mounted process's `node_ports`, as not checked. Of the manifest of a process that takes turns
+/// and of a trigger's it reads no more.
 ///
 /// # Errors
 ///
@@ -373,6 +383,10 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
         .required(at, object, Object::Manifest, "shape")
         .ok();
     let shape = shape.and(findings.one_of(at, object, "shape", &SHAPES).ok().flatten());
+    let shape = shape.map(|shape| match shape {
+        Written::Process if object.contains_key("runner") => Written::Mounted,
+        Written::Effect | Written::Process | Written::Mounted | Written::Trigger => shape,
+    });
     let kind = findings.required(at, object, Object::Manifest, "kind").ok();
     let kind = kind.and_then(|kind| kind_name(findings, &at.key("kind"), kind));
     let version = findings
@@ -390,11 +404,10 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
         }
         kind => kind,
     };
+    let namespace = kind.as_ref().and_then(KindName::namespace);
     let schemas = match shape {
-        Some(Written::Effect) => {
-            let namespace = kind.as_ref().and_then(KindName::namespace);
-            effect::judge(findings, at, object, namespace)
-        }
+        Some(Written::Effect) => effect::judge(findings, at, object, namespace),
+        Some(Written::Mounted) => mounted::judge(findings, at, object, namespace),
         Some(Written::Process | Written::Trigger) | None => Schemas::default(),
     };
     read.key = kind
@@ -412,7 +425,7 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
             digest: digest(value),
             schemas,
             examples: match shape {
-                Written::Effect => example::examples(object),
+                Written::Effect | Written::Mounted => example::examples(object),
                 Written::Process | Written::Trigger => Vec::new(),
             },
         });
