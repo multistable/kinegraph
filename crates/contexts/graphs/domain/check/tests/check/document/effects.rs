@@ -133,8 +133,8 @@ fn a_kind_whose_manifest_the_lock_file_does_not_hold_is_refused() {
 /// as not checked.
 ///
 /// Scenario: the refund is made a node of `shop.pick@1`, the page's process, whose manifest names no
-/// runner; and, beside a lock
-/// file that holds a trigger's manifest of `shop.on_order@1`, a node of that kind.
+/// runner; and, beside a lock file that holds a trigger's manifest of `shop.on_order@1`, a node of
+/// that kind.
 ///
 /// Expected behavior:
 /// - one finding each, at the kind: "This build does not check" and the kind.

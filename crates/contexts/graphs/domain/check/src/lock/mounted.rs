@@ -83,7 +83,7 @@ pub(super) fn judge(
 }
 
 /// Judges what a process's `ports`, at `at`, holds, where the manifest states it: each by a name,
-/// none that its shape gives it, and at least one that closes, asked where every port's `closes`
+/// none `error` or `failed`, and at least one that closes, asked where every port's `closes`
 /// was read (manifest §3, §7, 8).
 fn ports(
     findings: &mut Findings,

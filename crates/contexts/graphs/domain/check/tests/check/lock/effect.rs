@@ -115,7 +115,10 @@ fn an_effect_states_main_alone_with_its_schema() {
     );
     let given = json!({"main": schema, "error": schema, "failed": schema});
     let message = |name: &str| {
-        format!("A manifest states no port named \"{name}\", which its shape gives it.")
+        format!(
+            "This port is named \"{name}\", and no port of a manifest is named \"error\" or \
+             \"failed\"."
+        )
     };
     assert_eq!(
         refused_with(at, Some(given)),
