@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `convert`, run as whoever holds files of the old format runs it: each of its examples as it is written, with the next action that its line names; its refusals `not_converted`, and `invalid_argument` of an `--out` that would be written over a file of its own; a file of this format; and a result past its line, whose whole `--out` holds.
+//! `convert`, run as whoever holds files of the old format runs it: each of its examples as it is written, with the next action that its line names; its refusals `not_converted`, whose place in a file that is no JSON is the one that `check` gives, and `invalid_argument` of an `--out` that would be written over a file of its own; a file of this format; a guard of each operator, which `check` passes once it is converted; and a result past its line, whose whole `--out` holds.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -157,6 +157,47 @@ fn a_file_that_is_not_converted_says_why() {
     assert_eq!(fs::read_dir(&at).unwrap().count(), stood);
 }
 
+/// `convert` places what keeps a file from being JSON where `check` places it: the two read a file by one rule, each in its own code.
+///
+/// Scenario: `check` and `convert` are each given a file that is no JSON, or that no document may be: with a word that is none, a comma with nothing after it, a value after the last, a text and a list that do not end, a number that opens with 0, a key named twice on a line that a carriage return ends, a list nested past the bound, and nothing at all, some of them after characters of several bytes.
+///
+/// Expected behavior:
+/// - `check` refuses each as `document_refused` with one finding, and `convert` as `not_converted`, as `not_json`;
+/// - the line and the column of the two are the same.
+#[test]
+fn check_and_convert_place_a_fault_of_json_alike() {
+    let at = fs::canonicalize(folder("converting-placed")).unwrap();
+    let deep = format!("{{\"é\":\n {}", "[".repeat(300));
+    for text in [
+        "{\n  words\n}",
+        "{\"é\": tru}",
+        "{\"é\": \"é\",}",
+        "{\n  \"name\": \"é\", 7\n}",
+        "{}\n {}",
+        "{\"name\": \"refunds",
+        "{\"nodes\":\n [1, 2}",
+        "{\"n\": 01}",
+        "{\"é\": 1,\r\n \"é\": 2}",
+        &deep,
+        "",
+    ] {
+        fs::write(at.join("fault.workflow.json"), text).unwrap();
+        let (checked, _) = ran(&["check", "fault.workflow.json"], &at, &[]);
+        let (converted, _) = ran(&["convert", "fault.workflow.json"], &at, &[]);
+        let (checked, converted) = (&checked["error"], &converted["error"]);
+        assert_eq!(checked["reason"], "document_refused", "{text}");
+        assert_eq!(checked["details"]["count"], 1, "{text}");
+        assert_eq!(converted["reason"], "not_converted", "{text}");
+        assert_eq!(converted["details"]["why"], "not_json", "{text}");
+        let place = |at: &Value| (at["line"].as_u64().unwrap(), at["column"].as_u64().unwrap());
+        assert_eq!(
+            place(&converted["details"]),
+            place(&checked["details"]["findings"][0]),
+            "{text}"
+        );
+    }
+}
+
 /// `--out` names no file that `convert` reads or writes: the leaf is refused, and each of its files is as it was.
 ///
 /// Scenario: an old document is converted with `--out` naming it, and naming the new document; and an old scenario with `--out` naming the document that it is given with.
@@ -192,6 +233,89 @@ fn the_file_of_out_is_none_that_convert_reads_or_writes() {
     for new in ["refunds.workflow.json", "late.scenario.json"] {
         assert!(!at.join(new).exists(), "{new}");
     }
+}
+
+/// An old guard of each of the 22 operators is, once it is converted, a predicate that `check` passes: the operators that `convert` writes are those that the check reads, each with the same keys beside it.
+///
+/// Scenario: an old document of a start and of 22 waits, each with a guard of another operator over the input, whose schema gives each subject a type that the operator takes, is converted, and `check` is run as the next action names it.
+///
+/// Expected behavior:
+/// - nothing is changed and nothing is left, and each wait's guard is the old one, key for key;
+/// - `check` passes the document.
+#[test]
+fn a_converted_guard_of_each_operator_passes_the_check() {
+    let at = fs::canonicalize(folder("converting-guards")).unwrap();
+    let (id, cents, note) = ("$.input.data.id", "$.input.data.cents", "$.input.data.note");
+    let test = json!({"op": "exists", "subject": id});
+    let mut guards = vec![
+        json!({"op": "and", "conditions": [test, test]}),
+        json!({"op": "or", "conditions": [test, test]}),
+        json!({"op": "not", "condition": test}),
+        json!({"op": "in", "subject": id, "value": ["a", "b"]}),
+        json!({"op": "not_in", "subject": id, "value": ["a", "b"]}),
+        json!({"op": "matches", "subject": id, "value": "^r-[0-9]+$"}),
+    ];
+    for op in [
+        "greater_than",
+        "greater_than_or_equal",
+        "less_than",
+        "less_than_or_equal",
+    ] {
+        guards.push(json!({"op": op, "subject": cents, "value": 100}));
+    }
+    for op in [
+        "equals",
+        "not_equals",
+        "contains",
+        "not_contains",
+        "starts_with",
+        "ends_with",
+    ] {
+        guards.push(json!({"op": op, "subject": id, "value": "r"}));
+    }
+    for op in [
+        "exists",
+        "not_exists",
+        "is_null",
+        "is_not_null",
+        "is_truthy",
+        "is_falsy",
+    ] {
+        guards.push(json!({"op": op, "subject": note}));
+    }
+    assert_eq!(guards.len(), 22);
+    let mut nodes =
+        vec![json!({"node_id": "start", "type": "source", "source": {"type": "direct"}})];
+    let mut edges = Vec::new();
+    for (number, guard) in guards.iter().enumerate() {
+        let id = format!("wait-{number}");
+        edges.push(json!({"source": "start", "target": id}));
+        nodes.push(json!({"node_id": id, "type": "wait", "duration_seconds": 60, "when": guard}));
+    }
+    let schema = json!({
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "cents": {"type": "integer"}, "note": {"type": ["string", "null"]}},
+        "required": ["id", "cents"],
+    });
+    let old = json!({"agent_spec_version": 4, "name": "guarded", "graph": {
+        "input_data_schema": schema, "nodes": nodes, "edges": edges,
+    }});
+    fs::write(at.join("old.json"), old.to_string()).unwrap();
+
+    let (line, exit) = ran(&["convert", "old.json"], &at, &[]);
+    assert_eq!(exit, Some(0), "{line}");
+    let counts = (
+        &line["result"]["changes_count"],
+        &line["result"]["left_count"],
+    );
+    assert_eq!(counts, (&json!(0), &json!(0)), "{line}");
+    let new = fs::read(at.join("guarded.workflow.json")).unwrap();
+    let new: Value = serde_json::from_slice(&new).unwrap();
+    let nodes = new["nodes"].as_array().unwrap().iter().skip(1);
+    let written: Vec<Value> = nodes.map(|node| node["when"].clone()).collect();
+    assert_eq!(written, guards);
+    let (line, exit) = ran_as_written(next(&line), Path::new("/"), &[]);
+    assert_eq!(exit, Some(0), "{line}");
 }
 
 /// A file of this format is answered with its path and what it is, and no next action, and nothing is written, not at `--out` either.
