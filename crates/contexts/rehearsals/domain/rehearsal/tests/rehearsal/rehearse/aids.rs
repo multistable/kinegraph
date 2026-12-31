@@ -222,8 +222,8 @@ fn expecting() -> Vec<Rehearsal> {
 fn not_carried_out() -> Vec<Rehearsal> {
     vec![
         rehearsal(
-            "a guard, a mounted process, two arrivals and a token",
-            Document::Waits(60, 60, Guarded::BesidePack),
+            "a guard, a mounted process, a receive, two arrivals and a token",
+            Document::Waits(60, 60, Guarded::BesidePackAndReceive),
             Example::None,
             json!({
                 "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
