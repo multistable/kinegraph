@@ -70,3 +70,43 @@ fn the_output_reads_nothing_that_a_receive_emitted() {
     let document = changed(nudged(), "/nodes/3", Some(told));
     assert_eq!(found_of(&changed(document, "/output", Some(output))), []);
 }
+
+/// An edge that is refused as an edge leads no node into a region, so the output reads what stands
+/// after a trigger that a receive leads to (document §7, 5; types §2.2, rule 1).
+///
+/// Scenario: a document whose output reads what `sent`, after the start, emitted, with an edge from the
+/// receive `asked` to the start.
+///
+/// Expected behavior:
+/// - it is refused at that edge's `to` alone.
+#[test]
+fn an_edge_that_is_refused_leads_no_node_into_a_region() {
+    let document = changed(nudged(), "/output", Some(expr("steps.sent.output")));
+    let document = changed(document, "/edges/2", Some(edge("asked", "start")));
+    let says = "The node \"start\" is a trigger, and no edge enters a trigger.";
+    let expected = [found("/edges/2/to", Rule::InEdgeNotTaken, says)];
+    assert_eq!(found_of(&document), expected);
+}
+
+/// That a node is a receive does not turn on the edges, so the output's read of what it emitted is
+/// refused where the document's edges are no list (types §2.2, rule 4, §3).
+///
+/// Scenario: a document whose `edges` is an object, and whose output reads what `asked` emitted.
+///
+/// Expected behavior:
+/// - it is refused at `/edges` and at the output.
+#[test]
+fn what_a_receive_emitted_is_read_by_no_output_where_edges_is_no_list() {
+    let document = changed(nudged(), "/output", Some(expr("steps.asked.output.by")));
+    let document = changed(document, "/edges", Some(json!({})));
+    let list = "This field holds a list, and this value is not one.";
+    let says = "The receive \"asked\" emits each message apart, for the nodes after it, and the \
+                output reads none of them.";
+    assert_eq!(
+        found_of(&document),
+        [
+            found("/edges", Rule::WrongForm, list),
+            found("/output", Rule::ReadNotAllowed, says)
+        ]
+    );
+}

@@ -8,7 +8,7 @@ use kinegraph_check::LockFile;
 use serde_json::{Value, json};
 
 use super::found_of;
-use crate::document::{Found, changed, checked, checked_beside, found};
+use crate::document::{Found, changed, checked_beside, found};
 use crate::lock::{pack, projects};
 use crate::reads::{expr, transform};
 
@@ -127,7 +127,7 @@ const TABLE: &[Row] = &[
 /// joining by `join` where it is given: `start` and `again` are triggers; `ask`, `tell` and `hear`
 /// receives, each named by its id; and any other a transform, which joins by `any_success` where
 /// more than one edge enters it. `start` stands in it whether or not an edge names it.
-fn of(edges: &str, join: Option<&str>) -> Value {
+pub(super) fn of(edges: &str, join: Option<&str>) -> Value {
     let edges: Vec<(&str, &str)> = (edges.split_whitespace())
         .map(|edge| edge.split_once('>').unwrap())
         .collect();
@@ -250,7 +250,7 @@ fn a_wait_a_switch_and_an_effect_stand_in_a_region() {
 
 /// Returns the document of a start, the receive `ask`, a transform `told` after it, and `pack`, a node
 /// of `shop.pack@1`, which `from` leads to.
-fn packing(from: &[&str]) -> Value {
+pub(super) fn packing(from: &[&str]) -> Value {
     let mut edges = vec![json!({"from": "ask", "to": "told"})];
     edges.extend(from.iter().map(|from| json!({"from": from, "to": "pack"})));
     let mut pack = json!({"id": "pack", "kind": "shop.pack@1", "with": {"order_id": "o1"}});
@@ -271,7 +271,7 @@ fn packing(from: &[&str]) -> Value {
 }
 
 /// Returns the finding at `at` of an edge that leads `pack` into the region of `ask`.
-fn led_in(at: &str) -> Found {
+pub(super) fn led_in(at: &str) -> Found {
     let says = "This edge leads \"pack\" into the region that the receive \"ask\" opens, and no \
                 node there emits more than once on one port, as \"pack\" may on \"boxed\".";
     found(at, Rule::InEdgeNotTaken, says)
@@ -283,11 +283,12 @@ fn led_in(at: &str) -> Found {
 ///
 /// Scenario: `pack`, a mounted process's node whose port `boxed` does not close and has a cap of 20,
 /// and is left by no edge, is entered from `told`, in the region of the receive `ask`; from `ask`
-/// itself; from the start, from `told` and from `ask`; and from the start alone. The first is checked
-/// again beside a manifest whose `boxed` states no cap, and so emits once.
+/// itself; from `ask` twice, by one port; from the start, from `told` and from `ask`; and from the start
+/// alone. The first is checked again beside a manifest whose `boxed` states no cap, and so emits once.
 ///
 /// Expected behavior:
-/// - each edge from the region into `pack` is refused at its `to`, which names the port;
+/// - each edge from the region into `pack` is refused at its `to`, which names the port, and of the two
+///   that are alike the first alone, the second being refused as the same edge;
 /// - the edge from the start is taken, beside them and alone;
 /// - beside the port of one emission, the document is taken.
 #[test]
@@ -300,6 +301,15 @@ fn a_process_that_emits_more_than_once_on_a_port_stands_in_no_region() {
     let packs = projects::lock_file(&[pack()]);
     assert_eq!(beside(&packing(&["told"]), &packs), [led_in("/edges/1/to")]);
     assert_eq!(beside(&packing(&["ask"]), &packs), [led_in("/edges/1/to")]);
+    let says = "Another edge leaves the port \"main\" of \"ask\" for \"pack\", and no two edges share \
+                all three.";
+    assert_eq!(
+        beside(&packing(&["ask", "ask"]), &packs),
+        [
+            led_in("/edges/1/to"),
+            found("/edges/2", Rule::StatedTwice, says)
+        ]
+    );
     assert_eq!(
         beside(&packing(&["start", "told", "ask"]), &packs),
         [led_in("/edges/2/to"), led_in("/edges/3/to")]
@@ -309,72 +319,4 @@ fn a_process_that_emits_more_than_once_on_a_port_stands_in_no_region() {
     let once = changed(pack(), "/ports/boxed/cap", None);
     let once = projects::lock_file(&[once]);
     assert_eq!(beside(&packing(&["told"]), &once), []);
-}
-
-/// That a node's in-edges agree under no tag is judged only where the regions were read whole, so
-/// that a fault elsewhere gives no second finding; an edge into a region that a process may not stand
-/// in is judged wherever it was read.
-///
-/// Scenario: a document in which the receives `ask` and `tell` lead to `n`, which joins by
-/// `all_success`, with one thing more at a time: a node of a kind that this build does not check; an
-/// edge whose `to` is a number; an edge into a node that the document does not hold; and an edge that
-/// leaves `pack` by a port that does not close. Then the first, with `pack` after `ask`.
-///
-/// Expected behavior:
-/// - each is refused for the thing more alone;
-/// - the last for that and for the edge into `pack`.
-#[test]
-fn an_agreement_is_judged_where_every_region_was_read() {
-    let document = of("ask>n tell>n start>a", Some("all_success"));
-    assert_eq!(checked(&document).unwrap_err().len(), 1);
-    let packs = projects::lock_file(&[pack()]);
-    let refused = |document: &Value| checked_beside(document, &packs).unwrap_err();
-
-    let map = json!({"id": "each", "kind": "map@1"});
-    let unchecked = changed(document.clone(), "/nodes/5", Some(map));
-    let unchecked = changed(
-        unchecked,
-        "/edges/3",
-        Some(json!({"from": "a", "to": "each"})),
-    );
-    let says = "This build does not check \"map@1\".";
-    let not_checked = found("/nodes/5/kind", Rule::NotChecked, says);
-    assert_eq!(refused(&unchecked), std::slice::from_ref(&not_checked));
-
-    let unread = changed(
-        document.clone(),
-        "/edges/3",
-        Some(json!({"from": "a", "to": 7})),
-    );
-    let says = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
-    assert_eq!(
-        refused(&unread),
-        [found("/edges/3/to", Rule::NotAName, says)]
-    );
-
-    let nowhere = changed(
-        document.clone(),
-        "/edges/3",
-        Some(json!({"from": "a", "to": "b"})),
-    );
-    let says = "The document holds no node \"b\".";
-    let expected = [found("/edges/3/to", Rule::UnknownReference, says)];
-    assert_eq!(refused(&nowhere), expected);
-
-    let pack = json!({"id": "pack", "kind": "shop.pack@1", "with": {"order_id": "o1"}});
-    let open = changed(document, "/nodes/5", Some(pack.clone()));
-    let open = changed(open, "/edges/3", Some(json!({"from": "a", "to": "pack"})));
-    let open = changed(open, "/nodes/6", Some(transform("box", &json!(1))));
-    let leaving = json!({"from": "pack", "port": "boxed", "to": "box"});
-    let open = changed(open, "/edges/4", Some(leaving));
-    let says = "This build does not check an edge that leaves \"boxed\", a port that does not \
-                close, and so opens a region.";
-    assert_eq!(
-        refused(&open),
-        [found("/edges/4/port", Rule::NotChecked, says)]
-    );
-
-    let both = changed(unchecked, "/nodes/6", Some(pack));
-    let both = changed(both, "/edges/4", Some(json!({"from": "ask", "to": "pack"})));
-    assert_eq!(refused(&both), [not_checked, led_in("/edges/4/to")]);
 }

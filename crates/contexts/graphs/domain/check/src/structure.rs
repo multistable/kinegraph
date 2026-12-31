@@ -38,8 +38,9 @@ use crate::kinds::{Checked, Core, Ports};
 pub(crate) use regions::Regions;
 
 /// Adds a finding of each fault of structure in `nodes` and `edges`, each where it was read as
-/// a list. Returns the regions of the document's receives, by which its output's reads are judged:
-/// of what was read, so none where either is no list.
+/// a list. Returns the regions of the document's receives, by which its output's reads are judged,
+/// of what was read: where `edges` is no list, each receive, whose region holds no node, and none
+/// where `nodes` is no list.
 pub(crate) fn judge<'d>(
     findings: &mut Findings,
     nodes: Option<&'d [ReadNode]>,
@@ -98,12 +99,12 @@ pub(crate) fn judge<'d>(
             findings.add(edge.at.clone(), Rule::StatedTwice, message);
         }
     }
-    let mut regions = Regions::default();
+    let closing = cycles(findings, nodes, edges.unwrap_or_default());
+    refused.extend(&closing);
+    let regions = Regions::read(&ids, edges.unwrap_or_default(), &refused);
     if let Some(edges) = edges {
-        refused.extend(cycles(findings, nodes, edges));
         entered(findings, nodes, edges, &refused);
-        regions = Regions::read(&ids, edges, &refused);
-        regions::judge(findings, nodes, &ids, edges, &refused, &regions);
+        regions::judge(findings, nodes, &ids, edges, &refused, &closing, &regions);
     }
     let checked = nodes.iter().all(|read| read.checked.is_some());
     // A run starts from a trigger, whatever other shape takes no in-edge: this asks which shape

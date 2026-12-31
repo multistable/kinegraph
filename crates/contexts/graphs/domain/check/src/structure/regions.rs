@@ -21,13 +21,15 @@
 //! that leave two triggers never agree, since a run starts from one and the other's firing is
 //! skipped. That is asked of the edges that leave the triggers and of no node after them: a node
 //! after the skipped trigger may fire, as one that joins by `all_done` does, and a join after it be
-//! satisfied.
+//! satisfied. It is asked of those edges alone, whatever else of the document was not read.
 //!
 //! A region is read along the edges whose two ends were read, less those that `structure.rs`
 //! refuses as edges, and one edge more could only add to it. So a node that is found in a region is
 //! in it. That in-edges agree under no tag could be untrue with an edge more, and is judged where
-//! every edge's three fields were read and its ends name nodes of the document, every node's kind is
-//! checked, and no edge leaves a port that does not close.
+//! every edge's three fields were read and its ends name nodes of the document, every node's kind
+//! is checked, no edge leaves a port that does not close, no two nodes share an id, since an edge
+//! that names it may be of either, and no edge closes a cycle of several nodes, since any edge of
+//! the cycle may be the one that is taken out.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -109,16 +111,18 @@ impl<'d> Regions<'d> {
 
 /// Adds a finding of each of `nodes` whose join its in-edges never satisfy, since they agree under
 /// no tag, and of each edge that leads a node with a port that emits more than once into one of
-/// `regions`: of the document's `edges`, those that `refused` does not name.
+/// `regions`: of the document's `edges`, those that `refused` does not name. `closing` names, of
+/// those refused, the edges that each close a cycle of several nodes.
 pub(super) fn judge(
     findings: &mut Findings,
     nodes: &[ReadNode],
     ids: &BTreeMap<&Name, &ReadNode>,
     edges: &[ReadEdge],
     refused: &BTreeSet<usize>,
+    closing: &[usize],
     regions: &Regions<'_>,
 ) {
-    let whole = whole(nodes, ids, edges);
+    let whole = closing.is_empty() && whole(nodes, ids, edges);
     for read in nodes {
         let (Some(id), Ok(Some(join))) = (&read.id, &read.join) else {
             continue;
@@ -130,11 +134,14 @@ pub(super) fn judge(
             (taken(edges, refused).filter(|edge| edge.to.as_ref() == Some(id)))
                 .filter_map(|edge| edge.from.as_ref())
         };
-        let triggers: Vec<String> = entering()
-            .filter(|from| ids.get(from).is_some_and(|read| triggers(read)))
-            .map(quoted)
-            .collect();
+        let mut triggers: Vec<&Name> = Vec::new();
+        for from in entering().filter(|from| ids.get(from).is_some_and(|read| triggered(read))) {
+            if !triggers.contains(&from) {
+                triggers.push(from);
+            }
+        }
         let why = if triggers.len() > 1 {
+            let triggers: Vec<String> = triggers.into_iter().map(quoted).collect();
             format!(
                 "Edges from the triggers {} enter this node, and a run starts from one trigger",
                 triggers.join(", ")
@@ -183,10 +190,12 @@ fn needs_agreement(join: Join) -> bool {
 }
 
 /// Returns whether nothing that was not read, or that this build does not check, could add a node to
-/// a region: whether every one of `nodes` is checked, and every one of `edges` leaves a port that
-/// opens no region but a receive's, and names two nodes of `ids`.
+/// a region: whether every one of `nodes` is checked, and is the one that `ids` holds by its id, and
+/// every one of `edges` leaves a port that opens no region but a receive's, and names two nodes of
+/// `ids`.
 fn whole(nodes: &[ReadNode], ids: &BTreeMap<&Name, &ReadNode>, edges: &[ReadEdge]) -> bool {
     let checked = nodes.iter().all(|read| read.checked.is_some());
+    let named = nodes.iter().filter(|read| read.id.is_some()).count();
     let edge = |edge: &ReadEdge| {
         let (Some(from), Some((port, _)), Some(to)) = (&edge.from, &edge.port, &edge.to) else {
             return false;
@@ -196,7 +205,7 @@ fn whole(nodes: &[ReadNode], ids: &BTreeMap<&Name, &ReadNode>, edges: &[ReadEdge
         };
         ids.contains_key(to) && ids.get(from).is_some_and(|read| !open(read))
     };
-    checked && edges.iter().all(edge)
+    checked && named == ids.len() && edges.iter().all(edge)
 }
 
 /// Returns those of `edges` that `refused` does not name by where they stand.
@@ -214,6 +223,6 @@ fn is(read: &ReadNode, kind: Checked) -> bool {
 }
 
 /// Returns whether the node `read` is a trigger.
-fn triggers(read: &ReadNode) -> bool {
+fn triggered(read: &ReadNode) -> bool {
     (read.checked.as_ref()).is_some_and(|(checked, _)| checked.trigger())
 }
