@@ -1,5 +1,5 @@
 # Written by `cargo run --package replay -- write conformance` from `lists/capabilities.jsonl` and `closed.toml`, and never by hand.
-# 996 rows: 99 closed, 897 open.
+# 996 rows: 100 closed, 896 open.
 
 [[row]]
 kind = "code"
@@ -1790,6 +1790,7 @@ name = "TaskCompletedPort.id"
 kind = "field"
 id = "4e0bf2de7c"
 name = "starts_with.subject"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
