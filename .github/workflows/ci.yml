@@ -386,15 +386,17 @@ jobs:
   # program, the command that the wheel installs, the pod that the chart starts, and
   # the page that this pod serves. The job fails unless the program and the wheel
   # print the same line, the pod answers that line's `program` byte for byte, and the
-  # page shows that `program`.
+  # page shows that `program`. Nor does it pass unless a project that `kinegraph init`
+  # writes is deployed to that pod, and a run of its workflow completes, whose work a
+  # worker on the runner does.
   cluster:
     name: cluster
     needs: program
     runs-on: ubuntu-24.04
-    # The store's proofs wait at most 19 minutes between them, each wait bounded by
-    # itself, and about two minutes of the job stand before them: the limit stands
-    # above their sum, so that a wait that fails says so itself, and the limit does
-    # not end it unsaid.
+    # The store's proofs wait at most 21 minutes between them, each wait bounded by
+    # itself, and about three minutes of the job stand before them, the run of a
+    # workflow among them: the limit stands above their sum, so that a wait that fails
+    # says so itself, and the limit does not end it unsaid.
     timeout-minutes: 25
     permissions:
       contents: read
@@ -473,10 +475,13 @@ jobs:
       - name: Load the page from the pod, in the runner's Chrome, and compare what it shows with what the program says
         id: browser
         run: charts/kinegraph/ci/cluster.sh browser
+      - name: Deploy a project that `kinegraph init` writes, start its worker on the runner, and hold that a run of its workflow completes
+        id: run
+        run: charts/kinegraph/ci/cluster.sh run
       - name: Hold that the first start made the store on its empty volume
         id: made
         run: charts/kinegraph/ci/cluster.sh made
-      - name: Start the server again by a rollout, and hold that two pods were never there at once and that it finds the same store
+      - name: Start the server again by a rollout, and hold that two pods were never there at once and that it finds the same store, with the run's record in it
         id: restart
         run: charts/kinegraph/ci/cluster.sh restart
       - name: Upgrade the release with other settings, and hold that two pods were never there at once
@@ -505,8 +510,9 @@ jobs:
           pod: Each annotation is one thing that the pod has otherwise. `charts/kinegraph/ci/pod.jq` holds them.
           answers: Its last lines name the two answers that differ, or the request that failed.
           browser: The failed test is in its log, and stands in `ui/app/browser/`.
+          run: Where the worker was started, its last lines are what the worker wrote, each after `the worker wrote:`. Above them stands the line of the program that did not pass, whose `error` and `fix` say why. A `leaf_timed_out` of `runs wait` means that the run waited for the worker, whose own lines say what kept it. A record that is not `completed` says in its `firings` what failed. Where the network failed uv, run again.
           made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `kubectl logs` found no pod or no container `migrate`: its error stands above jq's. A refused `migrate` turns the step `chart` red, not this one.
-          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or that the pod before the rollout was not deleted within 90 seconds, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or that the pod before the rollout was not deleted within 90 seconds, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store. After those stands what `runs read` gave of the run that the step `run` waited for: a refusal, whose `error` says why, or a record that is not the one that `runs wait` gave.
           upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or that the pod before the rollout was not deleted within 90 seconds, or what `migrate` printed in the new pod.
           copy: Its last lines say that `kubectl wait` timed out on the pod that the upgrade to 0 stopped, or how many pods of the release were there once the wait had returned, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           reinstall: Its last lines say that `kubectl wait` timed out on the pod that an uninstall stopped, or that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`: `kubectl get` says that the claim is not found, or the step says that it is being deleted since an instant; or how many pods of the release were there once the uninstall and the wait had returned, or what `migrate` printed after the install.

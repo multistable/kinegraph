@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Installs the chart in a cluster and holds what runs there to the chart's `README.md`:
-# the pod, what it answers, its page, and its store over a rollout, an upgrade, a stop
-# for a copy and an install again. The job `cluster` of `.github/workflows/ci.yml` runs
-# it, a phase a step, and a person can run it against a cluster of their own:
+# the pod, what it answers, its page, a project that is deployed to it and run, and its
+# store over a rollout, an upgrade, a stop for a copy and an install again. The job
+# `cluster` of `.github/workflows/ci.yml` runs it, a phase a step, and a person can run it
+# against a cluster of their own:
 #
 #     charts/kinegraph/ci/cluster.sh [<phase>]
 #
@@ -11,30 +12,39 @@
 # cluster is the one that kubectl reaches. It holds no namespace `kinegraph`: the phase
 # `chart` makes it, and the last phase removes the release and its store.
 #
-# It is told by variables, each path from the repository's root or whole:
+# It is told by variables:
 #
 # - `IMAGE` and `DIGEST`: the image's repository, and its digest, `sha256:<digest>`.
 # - `WORK`: a folder that holds nothing of an earlier run. A phase writes there what it
 #   read, and what a later one needs. Unless it is given, it is a runner's own
 #   `RUNNER_TEMP`.
 # - `ARCHIVES`: the folder of the program's archive and its wheel, for `answers` alone.
-# - `KINEGRAPH` and `KINEGRAPH_URL`: the program, and the address of the release's
-#   Service as this machine reaches it. The phase `answers` finds both.
+# - `KINEGRAPH` and `KINEGRAPH_URL`: the program, by its whole path, and the address of
+#   the release's Service as this machine reaches it, which outlives a pod, as a port that
+#   `kubectl port-forward` forwards does not. The phase `answers` finds both.
 #
-# The phases `answers` and `browser` need what the job has and another machine may not,
-# as each says above it. Where one is asked for alone and lacks it, it fails, so the job
-# passes nothing by. In a run of them all it is passed by, with a line that says why.
+# The phases `answers`, `browser` and `run` need what the job has and another machine may
+# not, as each says above it. Where one is asked for alone and lacks it, it fails, so the
+# job passes nothing by. In a run of them all it is passed by, with a line that says why.
 #
 # It needs helm, kubectl and jq, and bash 4 for `rollout.sh`. A phase ends as a step of
 # the job's does: at the first command that fails, and a pipe as its last command. So
 # where `kubectl logs` finds nothing, its error stands above jq's.
 set -eu
 
-phases=(chart pod answers browser made restart upgrade copy reinstall)
+phases=(chart pod answers browser run made restart upgrade copy reinstall)
 
 # Leaves the variable $1 with the value $2 for each phase after this one.
 leaves() {
   printf 'export %s=%q\n' "$1" "$2" >> "$WORK/left"
+}
+
+# Makes a listed credential from the system's random source, in the file of `$WORK` that
+# is named for $1, which its owner alone reads, and says its SHA-256. The credential is
+# no command's argument and is never printed.
+credential() {
+  (umask 077 && head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$WORK/$1.credential")
+  sha256sum < "$WORK/$1.credential" | cut -d' ' -f1
 }
 
 # Says what the phase $1 needs and this machine lacks, and nothing where it lacks nothing.
@@ -47,14 +57,29 @@ lacks() {
       [ -n "${KINEGRAPH:-}" ] && [ -n "${KINEGRAPH_URL:-}" ] && command -v google-chrome > /dev/null ||
         echo "the program in \`KINEGRAPH\`, the Service's address in \`KINEGRAPH_URL\`, and Chrome as \`google-chrome\`"
       ;;
+    run)
+      [ -n "${KINEGRAPH:-}" ] && [ -n "${KINEGRAPH_URL:-}" ] && command -v uv > /dev/null ||
+        echo "the program in \`KINEGRAPH\`, the Service's address in \`KINEGRAPH_URL\`, and \`uv\`"
+      ;;
   esac
 }
 
-# Kubernetes refuses a pod of the namespace that is not restricted.
+# Kubernetes refuses a pod of the namespace that is not restricted. The release lists four
+# credentials: `ci`, whose text no one knows, and the three of the phase `run`, each for
+# one space alone and with the least role that its lines need: `admin` alone deploys,
+# `operator` starts a run and reads it, and `worker` takes jobs and reads nothing.
 chart() {
   kubectl create namespace kinegraph
   kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
-  helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
+  cat > "$WORK/credentials.yaml" << VALUES
+access:
+  credentials:
+    - {name: ci, role: viewer, space: "*", sha256: "$(printf '%064d' 0)"}
+    - {name: deployer, role: admin, space: shop, sha256: "$(credential deployer)"}
+    - {name: starter, role: operator, space: shop, sha256: "$(credential starter)"}
+    - {name: worker, role: worker, space: shop, sha256: "$(credential worker)"}
+VALUES
+  helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --values "$WORK/credentials.yaml" --wait --timeout 90s
 }
 
 # Holds the running pod to what the chart's page says of it. Of this, the `restricted`
@@ -105,6 +130,32 @@ browser() {
   pnpm --dir ui --recursive run test:program
 }
 
+# Deploys a project to the release and runs its workflow to its end: the lines of the
+# chart's page under "Deploy a project and run it", with the Service's address in place of
+# a forwarded port. The library that the project's worker is written with is a wheel that
+# the release's own commands build from this checkout. It needs the program, the Service's
+# address, uv, and the three credentials that the phase `chart` made. The worker is ended
+# however the phase ends, and where it ends badly, what the worker wrote is said last.
+run() (
+  uv venv --no-config --python "$(python3 -I packaging/package.py runtime python)" "$WORK/wheel-env"
+  uv pip install --no-config --python "$WORK/wheel-env" --require-hashes --only-binary :all: -r packaging/wheel/build.txt
+  "$WORK/wheel-env/bin/python" -I packaging/package.py client --out "$WORK/wheels"
+  export UV_FIND_LINKS="$WORK/wheels" KINEGRAPH_SERVER="$KINEGRAPH_URL" KINEGRAPH_SPACE=shop
+  cd "$WORK"
+  "$KINEGRAPH" init refunds | tee initialized
+  jq --exit-status .ok initialized
+  # The words of `command` in the project's `kinegraph.toml`, in the project's folder.
+  (cd refunds && KINEGRAPH_CREDENTIAL_FILE=../worker.credential exec uv run worker.py) > worker 2>&1 &
+  worker=$!
+  trap 'ended=$?; kill "$worker" 2> /dev/null || true; wait "$worker" || true; [ "$ended" = 0 ] || sed "s/^/the worker wrote: /" worker' EXIT
+  KINEGRAPH_CREDENTIAL_FILE=deployer.credential "$KINEGRAPH" releases deploy refunds | tee deployed
+  jq --exit-status .ok deployed
+  KINEGRAPH_CREDENTIAL_FILE=starter.credential "$KINEGRAPH" runs start refunds --event @refunds/event.json | tee started
+  jq --exit-status '.result.verdict == "started"' started
+  KINEGRAPH_CREDENTIAL_FILE=starter.credential "$KINEGRAPH" runs wait "$(jq --raw-output .result.run started)" | tee waited
+  jq --exit-status '.result.run.status == "completed"' waited
+)
+
 # Holds that the first start made the store on its empty volume. The chart's store is a
 # SQLite file on its claim, which the init container `migrate` moves before the server
 # starts. The result of the line that `migrate` prints says what it found there: no
@@ -122,7 +173,8 @@ made() {
 # two pods would pass every other phase. Only the pods that Kubernetes reports while a
 # rollout runs can show it: `ci/rollout.sh` watches them, and holds that no two were there
 # at once that could run a server, each counted until it is deleted or every one of its
-# containers has ended.
+# containers has ended. Then it reads the record of the run that the phase `run` waited
+# for, where it did, and holds it to be the same. The list of credentials is the install's.
 restart() {
   charts/kinegraph/ci/rollout.sh kubectl rollout restart deployment kinegraph --namespace kinegraph
   kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$WORK/pods"
@@ -133,12 +185,20 @@ restart() {
   fi
   kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$WORK/found"
   jq --exit-status --argjson version "$STORE_VERSION" '.result.found == $version and .result.left == $version' "$WORK/found"
+  if [ -f "$WORK/waited" ]; then
+    # The Service sends calls to the new pod a moment after the pod is ready.
+    curl --fail --silent --show-error --output /dev/null --max-time 5 --retry 30 --retry-delay 1 --retry-max-time 30 --retry-connrefused "$KINEGRAPH_URL/readyz"
+    KINEGRAPH_CREDENTIAL_FILE="$WORK/starter.credential" "$KINEGRAPH" runs read "$(jq --raw-output .result.run.run "$WORK/waited")" --server "$KINEGRAPH_URL" --space shop | tee "$WORK/read"
+    jq --slurp --exit-status '.[0].result == .[1].result' "$WORK/waited" "$WORK/read"
+  fi
 }
 
 # Upgrades the release with other settings, and holds that two pods were never there at
 # once.
 upgrade() {
-  # A list given by `--set` is given whole: the first credential is given again.
+  # A list given by `--set` is given whole. This one holds `ci`'s credential again, and one
+  # of its own, so that it is another list and a new pod starts. The three of the phase
+  # `run` are left out, as no phase after `restart` presents one.
   charts/kinegraph/ci/rollout.sh helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
   kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$WORK/found"
   jq --exit-status --argjson version "$STORE_VERSION" '.result.found == $version and .result.left == $version' "$WORK/found"
@@ -157,7 +217,8 @@ copy() {
     echo "$left pods of the release were there once the server was stopped, and not 0"
     exit 1
   fi
-  # A list given by `--set` is given whole: the first credential alone again.
+  # A list given by `--set` is given whole. This one holds `ci`'s credential alone, so that
+  # it is another list than the one before.
   helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse-values --set replicas=1 --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
   kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$WORK/pods"
   jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$WORK/pods" > "$WORK/wrong"
