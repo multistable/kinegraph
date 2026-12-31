@@ -190,9 +190,8 @@ fn needs_agreement(join: Join) -> bool {
 }
 
 /// Returns whether nothing that was not read, or that this build does not check, could add a node to
-/// a region: whether every one of `nodes` is checked, and is the one that `ids` holds by its id, and
-/// every one of `edges` leaves a port that opens no region but a receive's, and names two nodes of
-/// `ids`.
+/// a region: whether every one of `nodes` is checked, no two share an id, and every one of `edges`
+/// leaves a port that opens no region but a receive's, and names two nodes of `ids`.
 fn whole(nodes: &[ReadNode], ids: &BTreeMap<&Name, &ReadNode>, edges: &[ReadEdge]) -> bool {
     let checked = nodes.iter().all(|read| read.checked.is_some());
     let named = nodes.iter().filter(|read| read.id.is_some()).count();

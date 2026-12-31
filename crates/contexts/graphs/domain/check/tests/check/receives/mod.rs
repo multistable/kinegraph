@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A receive, and the region that its port opens: what the check takes and refuses of the node and
 //! what a graph gives of it, the joins and the nodes that a region takes, what is judged of a region
-//! beside a fault of another kind, and what the output reads of one. What the tests share: a document with a receive, changed in one place.
+//! beside a fault elsewhere, and what the output reads of one. What the tests share: a document with
+//! a receive, changed in one place.
 
 mod faults;
 mod node;
