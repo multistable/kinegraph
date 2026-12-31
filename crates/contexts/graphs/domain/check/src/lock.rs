@@ -23,6 +23,7 @@
 mod effect;
 mod example;
 pub(crate) mod schemas;
+mod stated;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -31,7 +32,7 @@ use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Ru
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use self::effect::Schemas;
+use self::stated::Schemas;
 use crate::check::list;
 use crate::digest::digest;
 use crate::findings::{Findings, Format, Object};

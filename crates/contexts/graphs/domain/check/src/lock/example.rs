@@ -1,63 +1,51 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An example in an effect's manifest, held to the manifest that holds it (manifest §4, §7 item
+//! An example in a manifest that the check reads whole, held to the manifest that holds it (manifest §4, §7 item
 //! 10): its `with`, a configuration of literals, to `config`, by the validator that the lock
 //! file's check read, where nothing in `config` was refused, whose own findings else stand
 //! alone; its `port`, one of the kind's own; and its `output` to the schema of that port, where
 //! each position that `x-stated-by` leaves to a node takes the schema that the example's own
 //! `with` states there, judged as a node's is, and anything where it states none or one that is
-//! refused; by the validator that read `main` once, or that read it once with those schemas put
-//! in, as a node's is read, where nothing in it was refused, whose own findings else stand
-//! alone. It is judged in the order `with`, `port`, `output`, and its findings come in the
+//! refused; by the validator that read the port's schema once, or that read it once with those
+//! schemas put in, as a node's is read, where nothing in it was refused, whose own findings else
+//! stand alone. It is judged in the order `with`, `port`, `output`, and its findings come in the
 //! order that the file writes them, as every finding does. Held by
 //! `an_example_is_held_to_config_and_to_the_schema_of_its_port`,
 //! `an_example_names_a_port_that_the_kind_states`,
 //! `a_position_left_to_a_node_takes_what_the_example_s_with_states` and
 //! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use graphs::{Example, Literal, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
 
+use super::stated::Ports;
 use crate::findings::{Findings, Object};
 use crate::forms::takes::{self, Because, Takes};
-use crate::manifested::{HeldTo, stated_main, stated_schema, unfit};
-use crate::read::Schema;
+use crate::manifested::{HeldTo, stated_port, stated_schema, unfit};
 
 /// The fields that an example takes (manifest §4).
 const EXAMPLE: [&str; 3] = ["with", "port", "output"];
 
-/// What an effect's manifest holds an example to: the validator of its `config`, where it was
-/// read and taken; the schema of its port `main` with its validator, where it was read and
-/// taken; and the fields of `config` that `x-stated-by` names in that schema.
+/// What a manifest holds an example to: the validator of its `config`, where it was read and
+/// taken; and its ports, each with its schema and its validator, where it was read and taken, and
+/// the fields of `config` that `x-stated-by` names in those schemas.
 pub(super) struct Holding<'m> {
     /// The validator of `config`, where it was read and nothing in `config` was refused: where
     /// it was, `config`'s own findings stand alone.
     config: Option<&'m Validator>,
-    /// The schema of `main` with its validator, where it was read and nothing in it was
-    /// refused: where it was, its own findings stand alone.
-    main: Option<&'m Schema>,
-    /// The fields of `config` that hold a schema for a position of `main`.
-    stated_by: &'m BTreeSet<String>,
+    /// The manifest's ports. Of one whose schema was refused, the schema's own findings stand
+    /// alone.
+    ports: &'m Ports,
 }
 
 impl<'m> Holding<'m> {
-    /// Returns what an effect's manifest holds an example to: `config`, the validator of its
-    /// `config`, and `main`, the schema of `main` with its validator, each where it was read
-    /// and taken; and `stated_by`, the fields of `config` that `x-stated-by` names in that
-    /// schema.
-    pub(super) fn of(
-        config: Option<&'m Validator>,
-        main: Option<&'m Schema>,
-        stated_by: &'m BTreeSet<String>,
-    ) -> Self {
-        Self {
-            config,
-            main,
-            stated_by,
-        }
+    /// Returns what a manifest holds an example to: `config`, the validator of its `config`,
+    /// where it was read and taken, and `ports`, its ports as they were read.
+    pub(super) fn of(config: Option<&'m Validator>, ports: &'m Ports) -> Self {
+        Self { config, ports }
     }
 }
 
@@ -72,19 +60,27 @@ pub(super) fn judge(findings: &mut Findings, at: &Pointer, value: &Value, holdin
         .ok()
         .and_then(|with| configuration(findings, &at.key("with"), with, holding));
     let port = findings.required(at, example, Object::Example, "port");
-    let main = port.is_ok_and(|port| self::port(findings, &at.key("port"), port));
+    let port = (port.ok()).and_then(|port| self::port(findings, &at.key("port"), port, holding));
     let output = findings.required(at, example, Object::Example, "output");
-    if let Some((output, main)) = output.ok().filter(|_| main).zip(holding.main) {
+    if let Some((output, port)) = output.ok().zip(port)
+        && let Some(schema) = holding.ports.schemas.get(&port)
+    {
         let stated = stated.unwrap_or_default();
-        let Ok(main) = stated_main(findings, &at.key("with"), main, &stated) else {
+        let Ok(schema) = stated_port(findings, &at.key("with"), (&port, schema), &stated) else {
             return;
         };
-        held(findings, &at.key("output"), output, main.validator());
+        held(
+            findings,
+            &at.key("output"),
+            output,
+            &port,
+            schema.validator(),
+        );
     }
 }
 
 /// Judges an example's `with`, at `at`: an object of literals alone, held to `config` where it
-/// was read, and each field that holds a schema for a position of `main` judged as a node's
+/// was read, and each field that holds a schema for a position of a port judged as a node's
 /// is, where it is an object, which `config` takes there. Returns the schema that each such
 /// field states and that is not refused; none where `with` is no object.
 fn configuration(
@@ -108,7 +104,7 @@ fn configuration(
             findings.add(place, Rule::DoesNotPass, message);
         }
     }
-    let stated = (holding.stated_by.iter())
+    let stated = (holding.ports.stated_by.iter())
         .filter_map(|field| {
             let schema = object.get(field)?.as_object()?;
             stated_schema(findings, &at.key(field), schema).then(|| (field.clone(), schema.clone()))
@@ -117,34 +113,37 @@ fn configuration(
     Some(stated)
 }
 
-/// Judges an example's `port`, at `at`: a name, and one that the kind states. Returns whether
-/// it is `main`, the one port of an effect. A port that an example's own `with` states is a
-/// process's (manifest §3), and this build checks no process's manifest.
-fn port(findings: &mut Findings, at: &Pointer, port: &Value) -> bool {
-    let Ok(Name(name)) = findings.name(at, port) else {
-        return false;
-    };
-    if name == "main" {
-        return true;
+/// Judges an example's `port`, at `at`: a name, and, where the manifest's ports were read, one that
+/// the kind states. Returns it where the kind states it.
+fn port(
+    findings: &mut Findings,
+    at: &Pointer,
+    port: &Value,
+    holding: &Holding<'_>,
+) -> Option<Name> {
+    let port = findings.name(at, port).ok()?;
+    let named = holding.ports.named.as_ref()?;
+    if named.contains(&port) {
+        return Some(port);
     }
-    let quoted = Value::from(name);
+    let quoted = Value::from(port.0);
     let message =
         format!("An example names a port of the kind's, and the kind states no {quoted}.");
     findings.add(at.clone(), Rule::UnknownReference, message);
-    false
+    None
 }
 
-/// Adds a finding at each place in `output`, an example's at `at`, where it does not fit
-/// `main`'s schema, by `validator`, which read it with each position that `x-stated-by` leaves
-/// to a node taking the schema that the example states there, as [`stated_main`] reads it.
-fn held(findings: &mut Findings, at: &Pointer, output: &Value, validator: &Validator) {
+/// Adds a finding at each place in `output`, an example's at `at`, where it does not fit the
+/// schema of `port`, by `validator`, which read it with each position that `x-stated-by` leaves
+/// to a node taking the schema that the example states there, as [`stated_port`] reads it.
+fn held(findings: &mut Findings, at: &Pointer, output: &Value, port: &Name, validator: &Validator) {
     for unmet in validator.unmet(output) {
-        let (place, message) = unfit(at, &unmet, HeldTo::Port("main"));
+        let (place, message) = unfit(at, &unmet, HeldTo::Port(&port.0));
         findings.add(place, Rule::DoesNotPass, message);
     }
 }
 
-/// Returns the examples of an effect's manifest, `object`, as the formats state one, in the
+/// Returns the examples of a manifest, `object`, as the formats state one, in the
 /// order that it writes them: each that is of its form, which the lock file's check refuses
 /// where one is not.
 pub(super) fn examples(object: &Map<String, Value>) -> Vec<Example> {

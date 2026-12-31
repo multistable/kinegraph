@@ -94,7 +94,7 @@ fn the_thin_path_s_document_checks_beside_its_lock_file() {
     let Shape::Effect(effect) = refund.shape() else {
         panic!("the refund is no effect");
     };
-    let configuration = effect.configuration().iter();
+    let configuration = effect.manifested().configuration().iter();
     let forms: Map<String, Value> = configuration
         .map(|(at, formed)| (at.clone(), form(formed)))
         .collect();

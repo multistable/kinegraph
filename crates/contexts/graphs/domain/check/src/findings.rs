@@ -61,8 +61,8 @@ pub(crate) enum Format {
     Document,
     /// A lock file, by `lock`.
     LockFile,
-    /// An effect's manifest, by `manifest`.
-    EffectManifest,
+    /// A manifest that is read whole, as its findings name it, by `manifest`.
+    Manifest(Object),
 }
 
 impl Format {
@@ -72,7 +72,7 @@ impl Format {
         match self {
             Self::Document => ("kinegraph", Object::Document, "document"),
             Self::LockFile => ("lock", Object::LockFile, "lock file"),
-            Self::EffectManifest => ("manifest", Object::Effect, "manifest"),
+            Self::Manifest(what) => ("manifest", what, "manifest"),
         }
     }
 }

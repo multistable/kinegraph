@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A schema that the check or a run holds a value to, read by the one validator, once, and kept
 //! with its validator, so that a run holds a value to it by that validator and never reads it
-//! again: an
-//! effect's `config`, so that each literal of a node's configuration is held to it at its
-//! position (manifest §2, document §4); the schema of its port `main`, so that each example's
+//! again: a
+//! kind's `config`, so that each literal of a node's configuration is held to it at its
+//! position (manifest §2, document §4); the schema of each of its ports, so that each example's
 //! `output` is held to it (manifest §4); the `details` of each failure that it states (errors
-//! §4); a schema that a node or an example states for a position of `main`, which is refused
+//! §4); a schema that a node or an example states for a position of a port, which is refused
 //! where it is not one (manifest §3); a trigger's `event_schema` and the document's
 //! `input_schema` (document §5), which a run holds an event and an input to (types §2.5); and a
 //! transform's `value_schema` (kinds §2).
@@ -64,17 +64,17 @@ impl Schema {
 /// A schema that the check reads, as its findings name it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Reading<'s> {
-    /// An effect's `config`.
+    /// A kind's `config`.
     Config,
-    /// The schema of an effect's port `main`.
-    Main,
-    /// The `details` of the failure of this error type that an effect's kind states.
+    /// The schema of a kind's port of this name.
+    Port(&'s str),
+    /// The `details` of the failure of this error type that a kind states.
     Details(&'s str),
-    /// A schema that a node or an example states for a position of `main`.
+    /// A schema that a node or an example states for a position of a port.
     Stated,
-    /// The schema of an effect's port `main` with the schemas that a node or an example states
+    /// The schema of a kind's port of this name with the schemas that a node or an example states
     /// for its positions put in.
-    Composed,
+    Composed(&'s str),
     /// A trigger's `event_schema`.
     Event,
     /// The document's `input_schema`.
@@ -88,10 +88,13 @@ impl Reading<'_> {
     fn named(self) -> String {
         match self {
             Self::Config => "\"config\"".to_owned(),
-            Self::Main => "the schema of \"main\"".to_owned(),
+            Self::Port(port) => format!("the schema of {}", Value::from(port)),
             Self::Details(error_type) => format!("the \"details\" of {}", Value::from(error_type)),
             Self::Stated => "the stated schema".to_owned(),
-            Self::Composed => "the schema of \"main\" with the stated schemas put in".to_owned(),
+            Self::Composed(port) => format!(
+                "the schema of {} with the stated schemas put in",
+                Value::from(port)
+            ),
             Self::Event => "\"event_schema\"".to_owned(),
             Self::Input => "\"input_schema\"".to_owned(),
             Self::Value => "\"value_schema\"".to_owned(),
@@ -119,9 +122,9 @@ pub(crate) fn schema(
     reading: Reading<'_>,
 ) -> Result<Schema, Refused> {
     let located = |place: Pointer| match reading {
-        Reading::Composed => at.clone(),
+        Reading::Composed(_) => at.clone(),
         Reading::Config
-        | Reading::Main
+        | Reading::Port(_)
         | Reading::Details(_)
         | Reading::Stated
         | Reading::Event

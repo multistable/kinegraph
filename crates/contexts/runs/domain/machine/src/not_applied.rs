@@ -223,7 +223,7 @@ fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec
 
 /// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; and `exhausted: hold`.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
-    let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
+    let mut things: Vec<NotCarriedOut> = (effect.manifested().configuration().iter())
         .flat_map(|(field, formed)| {
             let at = positions::field(place, field);
             formed_things(graph, formed, &at, Reader::Node(id))

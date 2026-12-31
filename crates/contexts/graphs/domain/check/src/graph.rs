@@ -16,7 +16,7 @@ use crate::read::Schema;
 pub use formed::{Expression, Formed, Guard};
 pub(crate) use shape::Failure;
 pub use shape::{
-    Case, Choice, DurationSeconds, Effect, Mode, Retry, Shape, Transform, Trigger, Wait,
+    Case, Choice, DurationSeconds, Effect, Manifested, Mode, Retry, Shape, Transform, Trigger, Wait,
 };
 
 /// A workflow's graph: its document, checked. Only [`check`](crate::check) makes one, so what

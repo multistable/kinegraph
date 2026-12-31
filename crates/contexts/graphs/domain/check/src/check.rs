@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use crate::digest::digest;
 use crate::findings::{Findings, Format, Object, Refused};
 use crate::forms::{self, grouped, guard, optional, reads};
-use crate::graph::{Edge, Graph, Guard, Node, Shape};
+use crate::graph::{Edge, Graph, Guard, Node};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
 use crate::lock::{Key, LockFile, Manifest, Written};
 use crate::manifested;
@@ -311,14 +311,13 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
             return read;
         }
         Carried::Manifested => {
-            let Some((manifest, ports, shape)) =
-                of_effect(findings, at, object, lock_file, (&kind, &version), &written)
+            let Some((manifest, checked, judged)) =
+                of_manifest(findings, at, object, lock_file, (&kind, &version), &written)
             else {
                 return read;
             };
             read.manifest = Some(manifest);
-            let ports = Some(ports);
-            (Checked::Effect, Judged { ports, shape })
+            (checked, judged)
         }
     };
     read.node = read
@@ -342,18 +341,18 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
 }
 
 /// Judges a node, `object` at `at`, whose kind with a namespace is `kind`, written `written`,
-/// by the kind's manifest in `lock_file`, and returns the manifest, the node's ports and its
-/// shape, where every field that it holds was taken; none,
-/// with a finding at the kind, where the lock file holds no manifest of the kind, or holds a
+/// by the kind's manifest in `lock_file`, and returns the manifest, what the node was checked by,
+/// and its ports and its shape, where every field that it holds was taken; none, with a finding at
+/// the kind, where the lock file holds no manifest of the kind, or holds a
 /// process's or a trigger's, which this build does not check (document §2).
-fn of_effect(
+fn of_manifest(
     findings: &mut Findings,
     at: &Pointer,
     object: &Map<String, Value>,
     lock_file: &LockFile,
     (kind, version): (&KindName, &KindVersion),
     written: &Value,
-) -> Option<(Manifest, Ports, Option<Shape>)> {
+) -> Option<(Manifest, Checked, Judged)> {
     let Some(manifest) = lock_file.manifest(kind, version) else {
         let message = format!(
             "The lock file holds no manifest of {written}, which the check needs of a kind with a \
@@ -362,16 +361,18 @@ fn of_effect(
         findings.add(at.key("kind"), Rule::NoManifest, message);
         return None;
     };
-    match manifest.shape() {
-        Written::Effect => {}
+    let (checked, judged) = match manifest.shape() {
+        Written::Effect => (
+            Checked::Effect,
+            manifested::effect(findings, at, object, manifest, written),
+        ),
         Written::Process | Written::Trigger => {
             let message = format!("This build does not check {written}.");
             findings.add(at.key("kind"), Rule::NotChecked, message);
             return None;
         }
-    }
-    let (ports, shape) = manifested::judge(findings, at, object, manifest, written);
-    Some((manifest.clone(), ports, shape))
+    };
+    Some((manifest.clone(), checked, judged))
 }
 
 /// Judges what a node of `core`, `object` at `at`, writes beside its configuration, and its

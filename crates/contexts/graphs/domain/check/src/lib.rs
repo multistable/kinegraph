@@ -133,8 +133,8 @@ pub use digest::digest;
 pub use forms::reads::{NODE_FIELDS, RUN_FIELDS};
 pub use graph::positions;
 pub use graph::{
-    Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Mode, Node,
-    Retry, Shape, Transform, Trigger, Wait,
+    Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Manifested,
+    Mode, Node, Retry, Shape, Transform, Trigger, Wait,
 };
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};

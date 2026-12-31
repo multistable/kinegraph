@@ -17,7 +17,7 @@ pub(crate) fn resolve_configuration(
     data: &Value,
 ) -> Result<Map<String, Value>, Failed> {
     let mut resolved = Map::new();
-    for (field, formed) in effect.configuration() {
+    for (field, formed) in effect.manifested().configuration() {
         let at = positions::field(place, field);
         if let Some(value) = resolve(formed, &at, data)? {
             resolved.insert(field.clone(), value);

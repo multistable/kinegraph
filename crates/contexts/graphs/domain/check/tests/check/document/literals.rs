@@ -97,7 +97,7 @@ fn a_literal_in_a_node_s_configuration_is_held_to_config_at_its_position() {
             [found("/nodes/1/with/codes", Rule::DoesNotPass, key)]
         );
         let graph = refused(json!({"count": 2, "label": "ok"})).unwrap();
-        let configuration = effect(&graph, "ping").configuration();
+        let configuration = effect(&graph, "ping").manifested().configuration();
         let forms: Vec<Value> = configuration.values().map(form).collect();
         assert_eq!(forms, [json!({"literal": 2}), json!({"literal": "ok"})]);
     }
@@ -171,7 +171,7 @@ fn a_literal_part_beside_expressions_is_held_at_its_own_position() {
     let with = json!({"headers": {"x-order": order, "accept": "json"}, "pair": [order, 2]});
     let config = json!({"type": "object", "properties": properties, "additionalProperties": false});
     let graph = pinged(&json!({"with": with}), &json!({"config": config})).unwrap();
-    let configuration = effect(&graph, "ping").configuration();
+    let configuration = effect(&graph, "ping").manifested().configuration();
     let forms: Vec<Value> = configuration.values().map(form).collect();
     assert_eq!(
         forms,
@@ -276,7 +276,7 @@ fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
     let config = json!({"type": "object", "properties": filter, "additionalProperties": false});
     let with = json!({"filter": {"by": {"$expr": "input.by"}}});
     let graph = pinged(&json!({"with": with}), &json!({"config": config})).unwrap();
-    let configuration = effect(&graph, "ping").configuration();
+    let configuration = effect(&graph, "ping").manifested().configuration();
     let forms: Vec<Value> = configuration.values().map(form).collect();
     assert_eq!(
         forms,
