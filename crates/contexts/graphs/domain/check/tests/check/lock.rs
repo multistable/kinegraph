@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of a lock file: its own fields and its manifests, each by its kind and version;
 //! an effect's manifest and a mounted process's, each whole, its examples held to it; and the
-//! schemas in it, as far as their positions and their types are read; then a manifest judged alone, and the lock file of
-//! manifests so judged. What they share: the lock file of the page's effect and
-//! process, changed in one place, and what the check makes of it.
+//! schemas in it, as far as their positions and their types are read; then a manifest judged
+//! alone, and the lock file of manifests so judged. What they share: the lock file of the page's
+//! effect and process, changed in one place, the manifest of a mounted process, and what the check
+//! makes of a lock file.
 
 mod alone;
 mod config;

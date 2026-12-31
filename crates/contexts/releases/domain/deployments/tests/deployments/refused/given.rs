@@ -205,7 +205,7 @@ fn each_finding_of_a_refused_manifest_is_manifest_refused() {
     );
 }
 
-/// This build reads no `node_kinds`: a manifest of a kind that a node lists only in the field that its kind's manifest marks `node_kinds` is `manifest_unasked`, until the check takes a process and what a document names is read beside the manifests.
+/// This build reads no `node_kinds`: a manifest of a kind that a node lists only in the field that its kind's manifest marks `node_kinds` is `manifest_unasked`, until the check takes a process that takes turns and what a document names is read beside the manifests.
 ///
 /// Scenario: a document holds a node of the process `shop.settle_return@1`, whose manifest marks `remedies` with `node_kinds`, and lists `shop.refund@1` in its `remedies`; the manifests of both kinds are given.
 ///

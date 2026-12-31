@@ -4,14 +4,17 @@
 //! an expression, parsed as `JSONata` within the bounds of an expression (bounds §2) and refused
 //! where it writes what it may not (document §7, 10 and 12); and a guard, as `guard.rs` says.
 //! What a position takes against the form of the value written there is one table, in
-//! `takes.rs`, by which a core kind's field, an effect's and a predicate's value are judged.
+//! `takes.rs`, by which a core kind's field, that of a kind with a manifest and a predicate's value
+//! are judged.
 //!
 //! What each read names, against the sources that its reader may read, and where a secret is
-//! read, are judged in `reads.rs`, once the document's nodes and edges were read (types §2.2;
-//! document §7, 11 and 14), and what an expression takes whole in `whole.rs` (item 15). What an expression gives is not judged here: a firing fails where a
-//! value given does not fit.
+//! read, are judged in `reads.rs`, once the document's nodes and edges were read, by the edges that
+//! lead to a reader, which `links.rs` walks (types §2.2; document §7, 11 and 14), and what an
+//! expression takes whole in `whole.rs` (item 15). What an expression gives is not judged here: a
+//! firing fails where a value given does not fit.
 
 mod guard;
+mod links;
 pub(crate) mod reads;
 pub(crate) mod takes;
 mod whole;

@@ -215,8 +215,8 @@ fn field<T>(
     read(value.unwrap_or(left_out))
 }
 
-/// Returns `value` as a count of 1 or more, which the check proves of `attempts` and
-/// `timeout_seconds`.
-fn positive(value: &Value) -> Option<NonZeroU32> {
+/// Returns `value` as a count of 1 or more, which the check proves of `attempts`, of
+/// `timeout_seconds` and of a port's `cap`.
+pub(crate) fn positive(value: &Value) -> Option<NonZeroU32> {
     whole(value, 1, u32::MAX).and_then(NonZeroU32::new)
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The rows of converting §6, for a scenario beside a converted document that the check passes: its own fields, an effect's stub, a node with no stub, and what it expects. Those of a process's and a call's stub, whose kinds this build's check takes in no document, are held beside the code, in `src/scenario/tests.rs`.
+//! The rows of converting §6, for a scenario beside a converted document that the check passes: its own fields, an effect's stub, a process's, a node with no stub, and what it expects. Each row of a process's and a call's stub is held beside the code, in `src/scenario/tests.rs`, over nodes named by hand, since this build's check takes no call in a document.
 
 use std::fs;
 use std::path::Path;
@@ -7,7 +7,7 @@ use std::path::Path;
 use cli_runtime::cut_path;
 use serde_json::{Value, json};
 
-use crate::aids::{REFUND, WAIT, beside, converted, current, hold, new_of};
+use crate::aids::{PACK, REFUND, WAIT, beside, converted, current, hold, new_of};
 use crate::shared::folder;
 
 /// Returns the old scenario `late`, which holds `rest` beside its name.
@@ -193,6 +193,28 @@ fn an_effect_with_no_stub_fails_or_is_said_to_be_answered_otherwise() {
         a list of stubs, fail | "node_stubs":[],"on_unstubbed":"fail" | {"stand_ins":[],"on_unstubbed":"fail"} | | value /node_stubs, value /on_unstubbed
         a list of stubs, another word | "node_stubs":[],"on_unstubbed":"skip" | {"stand_ins":[],"on_unstubbed":"skip"} | | value /node_stubs, value /on_unstubbed
         a list of stubs, none | "node_stubs":[] | {"stand_ins":[]} | | value /node_stubs
+    "#;
+    hold(cases, &at, &document, late, rest);
+}
+
+/// A process's stub becomes the emissions of its node, the last of them its `terminal`, and a process with no stub is given what `on_unstubbed` says of it (converting §6).
+///
+/// Scenario: beside a document of the packing of an order, a mounted process, scenarios give it a stub of one emission and a `terminal` that completed, and one whose `terminal` failed; and give it no stub, under `fail`, under `park` and under `auto_complete`.
+///
+/// Expected behavior:
+/// - each stub becomes its emissions and then one on the port of its `terminal`, with nothing said;
+/// - under `fail` it closes on `failed` with `closing.missing`, and under `park` it emits nothing;
+/// - under `auto_complete` it has no stand-in, and is named as answered otherwise.
+#[test]
+fn a_process_s_stub_and_a_process_with_no_stub_become_what_their_rows_say() {
+    let at = folder("process");
+    let document = beside(&at, PACK);
+    let cases = r#"
+        completed | "node_stubs":{"pack":{"type":"process","emissions":[{"after":"PT1M","port":"boxed","payload":{"box":1}}],"terminal":{"status":"completed","payload":{"parcel":"p1"}}}} | {"stand_ins":{"pack":{"emits":[{"after_seconds":60,"port":"boxed","payload":{"box":1}},{"port":"completed","payload":{"parcel":"p1"}}]}}} | |
+        failed | "node_stubs":{"pack":{"terminal":{"status":"failed","payload":{"type":"shop.lost","message":"Lost."}}}} | {"stand_ins":{"pack":{"emits":[{"port":"failed","payload":{"type":"shop.lost","message":"Lost."}}]}}} | |
+        no stub, fail | "on_unstubbed":"fail" | {"stand_ins":{"pack":{"emits":[{"port":"failed","payload":{"type":"closing.missing","message":"The old rehearsal failed this node with an error of its own."}}]}}} | |
+        no stub, park | "on_unstubbed":"park" | {"stand_ins":{"pack":{"emits":[]}}} | |
+        no stub, auto_complete | "on_unstubbed":"auto_complete" | {} | answered_otherwise /on_unstubbed@pack |
     "#;
     hold(cases, &at, &document, late, rest);
 }

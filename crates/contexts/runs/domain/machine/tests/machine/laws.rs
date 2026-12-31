@@ -210,7 +210,8 @@ fn tally(
                 check::Shape::Trigger(_)
                 | check::Shape::Transform(_)
                 | check::Shape::Wait(_)
-                | check::Shape::Effect(_),
+                | check::Shape::Effect(_)
+                | check::Shape::Mounted(_),
             )
             | None => None,
         };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where a secret is read (document §4, §7 item 11): only as the whole of an expression in an
-//! effect's configuration, by a name written as a space's name is.
+//! Where a secret is read (document §4, §7 item 11): only as the whole of an expression in the
+//! configuration of an effect or a mounted process, by a name written as a space's name is. What
+//! a mounted process's node reads is held in `mounted/node.rs`.
 
 use graphs::Rule;
 use serde_json::{Value, json};
@@ -34,8 +35,8 @@ fn named(name: &str) -> String {
 }
 
 /// A secret is read as the whole of an expression in an effect's configuration, at a position
-/// that takes a secret or one that takes an expression, and nowhere else: not inside a longer
-/// expression, and not in a guard.
+/// that takes a secret or one that takes an expression: not inside a longer expression, and not in
+/// a guard.
 ///
 /// Scenario: a node of `shop.ping@1` whose `key` and whose `note` each read `secrets.shop_key`,
 /// whole; whose `note` joins that read to text; and whose own guard reads it.
@@ -43,7 +44,7 @@ fn named(name: &str) -> String {
 /// Expected behavior:
 /// - the first two are taken;
 /// - the third is refused at `note` and the fourth at the guard, each as a secret read
-///   elsewhere than as the whole of an expression in an effect's configuration.
+///   elsewhere than as the whole of an expression in the configuration of an effect or a process.
 #[test]
 fn a_secret_is_read_only_as_the_whole_of_an_expression_in_an_effect_s_configuration() {
     let read = expr("secrets.shop_key");

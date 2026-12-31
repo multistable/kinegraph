@@ -15,9 +15,9 @@ use super::formed::{Expression, Formed, Guard};
 use crate::read::Schema;
 
 /// How a node's work is done, which is all that the machine knows of its kind, with what the
-/// machine reads of that work: an author's kind states its shape in its manifest, one of two
-/// (manifest §1), and each of kinegraph's own has its own by the rules (foundations §5; kinds
-/// §2, §4, §7, §8).
+/// machine reads of that work: an author's kind states its shape in its manifest, an effect or a
+/// process, one that is mounted here (manifest §1), and each of kinegraph's own has its own by the
+/// rules (foundations §5; kinds §2, §4, §7, §8).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
     /// A trigger: the node that a run starts from (kinds §7).
@@ -30,6 +30,9 @@ pub enum Shape {
     Wait(Wait),
     /// Work done in attempts that settles once, by a kind's code (manifest §1, kinds §8).
     Effect(Effect),
+    /// Work that is one program of a runner's own, which is started for each firing and emits as it
+    /// goes until an emission closes the firing: a mounted process's (manifest §1).
+    Mounted(Mounted),
 }
 
 /// What a trigger of `on_start` takes: a start of the workflow by its name (kinds §7).
@@ -96,6 +99,25 @@ pub struct Effect {
     pub(crate) retry: Retry,
     pub(crate) main_schema: Schema,
     pub(crate) manifested: Manifested,
+}
+
+/// What a mounted process's node does, by its kind's manifest: the ports that its program emits on,
+/// the messages that it is handed, and what a node of a kind that has a manifest holds (manifest
+/// §1, §3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mounted {
+    pub(crate) ports: BTreeMap<Name, Port>,
+    pub(crate) messages: BTreeMap<String, Schema>,
+    pub(crate) manifested: Manifested,
+}
+
+/// A port that a process's manifest states: whether it closes, how many emissions a firing makes on
+/// it, and the schema of what it emits (manifest §3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Port {
+    pub(crate) closes: bool,
+    pub(crate) cap: NonZeroU32,
+    pub(crate) schema: Schema,
 }
 
 /// What a node of a kind that has a manifest holds, whatever the shape that its manifest states:
@@ -242,10 +264,54 @@ impl Effect {
     }
 }
 
+impl Mounted {
+    /// Returns the ports that the kind's manifest states, by name, and not in the order written:
+    /// not `failed`, which its shape gives the node, and on which it emits an error (manifest §3).
+    #[must_use]
+    pub fn ports(&self) -> &BTreeMap<Name, Port> {
+        &self.ports
+    }
+
+    /// Returns the messages that the kind takes, by name, each with the validator of its schema,
+    /// which the check read once: a run holds a message to it as it enters (manifest §3).
+    pub fn messages(&self) -> impl Iterator<Item = (&str, &Validator)> {
+        (self.messages.iter()).map(|(name, schema)| (name.as_str(), schema.validator()))
+    }
+
+    /// Returns what the node holds as a node of any kind that has a manifest does.
+    #[must_use]
+    pub fn manifested(&self) -> &Manifested {
+        &self.manifested
+    }
+}
+
+impl Port {
+    /// Returns whether an emission on the port is its firing's closing emission.
+    #[must_use]
+    pub fn closes(&self) -> bool {
+        self.closes
+    }
+
+    /// Returns the most emissions that one firing makes on the port: 1 where the manifest leaves it
+    /// out, as a port that closes does.
+    #[must_use]
+    pub fn cap(&self) -> NonZeroU32 {
+        self.cap
+    }
+
+    /// Returns the validator of what the node emits on the port, each position that the manifest
+    /// leaves to the node taking the node's schema, as [`Effect::main_validator`] gives it.
+    #[must_use]
+    pub fn validator(&self) -> &Validator {
+        self.schema.validator()
+    }
+}
+
 impl Manifested {
-    /// Returns how long one attempt may take, in seconds: as the node states it, else as its
-    /// kind's manifest states it, else
-    /// [`TIMEOUT_SECONDS_LEFT_OUT`](graphs::bounds::TIMEOUT_SECONDS_LEFT_OUT) (document §2).
+    /// Returns how long one attempt may take, in seconds, or the whole work of a mounted process:
+    /// as the node states it, else as its kind's manifest states it, which a mounted process's
+    /// always does, else [`TIMEOUT_SECONDS_LEFT_OUT`](graphs::bounds::TIMEOUT_SECONDS_LEFT_OUT)
+    /// (document §2).
     #[must_use]
     pub fn timeout_seconds(&self) -> NonZeroU32 {
         self.timeout_seconds

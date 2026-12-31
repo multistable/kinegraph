@@ -4,11 +4,11 @@
 //! again: a kind's `config`, so that each literal of a node's configuration is held to it at its
 //! position (manifest §2, document §4); the schema of each of its ports, so that each example's
 //! `output` is held to it (manifest §4); the `details` of each failure that it states (errors
-//! §4); a schema that a node or an example states for a position of a port, which is refused
-//! where it is not one (manifest §3); a trigger's `event_schema` and the document's
-//! `input_schema` (document §5), which a run holds an event and an input to (types §2.5); and a
-//! transform's `value_schema` (kinds §2). The schema of each message that a process takes
-//! (manifest §3) is read in the same way, and not kept: this build runs no process.
+//! §4); the schema of each message that a process takes (manifest §3), which a graph gives with
+//! the work of its node; a schema that a node or an example states for a position of a port,
+//! which is refused where it is not one (manifest §3); a trigger's `event_schema` and the
+//! document's `input_schema` (document §5), which a run holds an event and an input to (types
+//! §2.5); and a transform's `value_schema` (kinds §2).
 //!
 //! A reference in it leads inside it: a `$ref` or a `$dynamicRef` that names another document,
 //! once it is resolved against the base that the root's `$id` gives, as the validator resolves

@@ -69,8 +69,8 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
                             Begun::Failed(error) => Reached::Failed { error },
                         }
                     }
-                    // A trigger settles at the start.
-                    Shape::Trigger(_) => {
+                    // A trigger settles at the start, and no run starts of a graph that holds mounted work.
+                    Shape::Trigger(_) | Shape::Mounted(_) => {
                         continue;
                     }
                 },

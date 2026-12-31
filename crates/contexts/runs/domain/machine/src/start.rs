@@ -48,9 +48,11 @@ pub(crate) fn start(
             let reached = match node.shape() {
                 Shape::Trigger(_) if *node.id() == started.trigger => succeeded.clone(),
                 Shape::Trigger(_) => Reached::Skipped,
-                Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
-                    Reached::Pending
-                }
+                Shape::Transform(_)
+                | Shape::Choice(_)
+                | Shape::Wait(_)
+                | Shape::Effect(_)
+                | Shape::Mounted(_) => Reached::Pending,
             };
             (
                 Firing {

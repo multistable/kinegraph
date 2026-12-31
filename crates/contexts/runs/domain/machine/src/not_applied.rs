@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Why an occurrence was not applied, and what a graph holds that this build does not carry out yet.
 //!
-//! What a build does not carry out is refused once, at a run's start, and whole: [`apply`](crate::apply) of a `started` walks the graph and names each such thing before any state exists. A state that exists was started by the same build, so no later step meets one, and the step never takes one for something else: a guard is never read as true, nor an expression as a literal. The set is a limit of this build, not of a page: it only shrinks, and it is gone once everything is built.
+//! What a build does not carry out is refused once, at a run's start, and whole: [`apply`](crate::apply) of a `started` walks the graph and names each such thing before any state exists. A state that exists was started by the same build, so no later step meets one, and the step never takes one for something else: a guard is never read as true, nor an expression as a literal. The set is a limit of this build, not of a page: it is gone once everything is built.
 
 use std::collections::BTreeSet;
 use std::fmt;
 
-use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Shape, positions};
+use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Manifested, Shape, positions};
 use graphs::{Exhausted, Name};
 use pointer::Pointer;
 
@@ -57,12 +57,17 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. The check refuses each such read but a secret's, whole, in an effect's configuration, and each read that takes a value whole and not by the key of a source (document §4, §7 items 11, 14 and 15), so that secret's read is the one of a checked graph that this names.
+    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. The check refuses each such read but a secret's, whole, in the configuration of an effect or a mounted process, and each read that takes a value whole and not by the key of a source (document §4, §7 items 11, 14 and 15), so that secret's read is the one of a checked graph that this names.
     Source {
         /// Where the expression, or the guard that tests the path, stands: a JSON Pointer into the document.
         position: Pointer,
         /// What the read names, as a path, up to the key that names what is not given: as `secrets`, `steps.later` or `run.deep`.
         source: String,
+    },
+    /// The work of a mounted process, which a runner's own program does (manifest §1).
+    Mounted {
+        /// The node.
+        node: Name,
     },
     /// An effect whose node or kind says `exhausted: hold` (document §2): a held firing comes with the hold's own change.
     Hold {
@@ -134,6 +139,9 @@ impl fmt::Display for NotCarriedOut {
                 formatter,
                 "the expression at `{position}`, which reads `{source}`"
             ),
+            Self::Mounted { node } => {
+                write!(formatter, "the mounted work of the node `{}`", node.0)
+            }
             Self::Hold { node } => {
                 write!(formatter, "`exhausted: hold` of the node `{}`", node.0)
             }
@@ -141,7 +149,7 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`; of a mounted process, its work, then the expressions of its configuration as an effect's.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
@@ -172,6 +180,10 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
                 }),
             },
             Shape::Effect(effect) => things.extend(effect_things(graph, place, id, effect)),
+            Shape::Mounted(mounted) => {
+                things.push(NotCarriedOut::Mounted { node: id.clone() });
+                things.extend(configured_things(graph, place, id, mounted.manifested()));
+            }
             Shape::Choice(choice) => things.extend(choice_things(graph, place, id, choice)),
         }
         if node.when().is_some() {
@@ -221,19 +233,29 @@ fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec
         .collect()
 }
 
-/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; and `exhausted: hold`.
+/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: what its configuration does, as [`configured_things`] says; and `exhausted: hold`.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
-    let mut things: Vec<NotCarriedOut> = (effect.manifested().configuration().iter())
-        .flat_map(|(field, formed)| {
-            let at = positions::field(place, field);
-            formed_things(graph, formed, &at, Reader::Node(id))
-        })
-        .collect();
+    let mut things = configured_things(graph, place, id, effect.manifested());
     match effect.retry().exhausted() {
         Exhausted::Fail => {}
         Exhausted::Hold => things.push(NotCarriedOut::Hold { node: id.clone() }),
     }
     things
+}
+
+/// Returns each expression of the configuration of `manifested`, that of the node `id`, at `place` in the document's `nodes`, whose reads name what the node is given no value of, by the fields' names.
+fn configured_things(
+    graph: &Graph,
+    place: usize,
+    id: &Name,
+    manifested: &Manifested,
+) -> Vec<NotCarriedOut> {
+    (manifested.configuration().iter())
+        .flat_map(|(field, formed)| {
+            let at = positions::field(place, field);
+            formed_things(graph, formed, &at, Reader::Node(id))
+        })
+        .collect()
 }
 
 /// Returns each expression of `formed`, a value by the form that the check gave it, which stands at `at`, one of whose reads names what `reader` is given no value of: a literal has none; an expression is named at `at`, by its first such read; and each in an object or a list at its own position, an object's members by their keys, as the graph holds them, and a list's items in their order.

@@ -218,7 +218,11 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
     let node = graph.node(id)?;
     match node.shape() {
         Shape::Effect(effect) => Some((node, effect)),
-        Shape::Trigger(_) | Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) => None,
+        Shape::Trigger(_)
+        | Shape::Transform(_)
+        | Shape::Choice(_)
+        | Shape::Wait(_)
+        | Shape::Mounted(_) => None,
     }
 }
 

@@ -36,46 +36,49 @@
 //! [`LockFile`] of its own folder, or refuses the document with every finding of it. Only the
 //! check makes a graph, and a document with any finding gives none (types §1); the graph holds the
 //! manifests of the kinds that its nodes name. This build checks a node of `on_start`, `transform`,
-//! `switch` and `wait`, and of an effect by its kind's manifest: the fields of the document, of its nodes and of
-//! its edges, and their forms; its ids, edges, ports and triggers, and an edge on the port `error`
-//! (document §7, 1 to 7); that a node of more than one in-edge names its join (foundations §2.2);
-//! what kinds §9 refuses of the four; and an effect's `retry`, `timeout_seconds` and configuration,
-//! as its manifest gives them (manifest §2, §3). It refuses a kind with a namespace whose manifest
-//! the lock file does not hold. It refuses a node of any other kind, of a process or a trigger, a
-//! wait's `until`, a message edge, a call at the whole whose answer turns on an argument that
-//! this build does not type, as `forms/whole.rs` says, and of an effect's node
-//! `non_retryable_error_types` and `connection`, where the node or its kind's manifest states
-//! them, and what a template's position holds, with a finding that says "This build does not
-//! check" and what: the kind with its version, the call by its function, or the field by its
-//! name; and so a reference, a base, an anchor or `$schema` in a schema that a node states for a
-//! position of a port, and, in a port's schema that leaves a position to the node, a `$schema`
-//! that is not the one text of 2020-12, whatever draft it names; and, with a finding that says
-//! "This build does not read whether this position takes an expression" and the keyword, an
-//! expression at a position that takes a literal as far as the check reads `config`, where a
-//! keyword may give it a schema that the check does not read, whose `x-takes` may say otherwise.
-//! A position that takes a secret holds the read of one alone,
-//! as `forms/reads.rs` says, and what an expression takes whole is judged as `forms/whole.rs`
-//! says (document §7, item 15). A node's schema holds no `x-stated-by` either. A schema is
-//! kept as written, but for an effect's schema of `main`, in which each position that the node
-//! states is the node's schema. Each expression is parsed as `JSONata` within its bounds, and each
-//! guard built as an expression or a predicate within its own (bounds §2), before the graph is made
-//! (bounds §6, B2): one past a bound, not read, or that writes what document §4 refuses is a
-//! finding at it. Each position that takes an expression, and an example's `with`, refuses an
-//! object with the key `$expr` that is no expression, one with another key or whose `$expr` is not
-//! text: it is no literal either; and a position that takes an expression refuses a literal text
-//! that is a path from a source (document §4, §7, items 10 and 12). A position that takes no
-//! expression refuses an object with `$expr` at any depth of the literal written there. Each
-//! literal in an effect's configuration is held to its kind's `config` at its position by the one
-//! validator, and each literal part of an object or a list beside an expression at its own, where
-//! a schema reaches it; what stands beside such a position is the run's (manifest §2). A node's [`Shape`] holds its
-//! work: a trigger's event and input mapping, a transform's value, a choice's cases, each with its
-//! [`Guard`], default and mode, a wait's length, each value by its form, and an effect's `retry`
-//! and `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
-//! schema of its `main`, in which a position that the manifest leaves to the node is the node's
-//! schema; its configuration, each field [`Formed`] as a literal or an [`Expression`] by what its
-//! position takes, the validator of its kind's `config`, and the failures that its kind states. A
-//! document's findings stand in the order of the places that they point at, as the file writes
-//! them, and then by message as text (types §3).
+//! `switch` and `wait`, and of an effect or a mounted process by its kind's manifest: the fields of
+//! the document, of its nodes and of its edges, and their forms; its ids, edges, ports and
+//! triggers, and an edge on the port `error` (document §7, 1 to 7); that a node of more than one
+//! in-edge names its join (foundations §2.2); what kinds §9 refuses of the four; and of a node of a
+//! kind that has a manifest its `retry`, which a mounted process's takes none of,
+//! `timeout_seconds` and configuration, as the manifest gives them (manifest §2, §3). It refuses a
+//! kind with a namespace whose manifest the lock file does not hold. It refuses a node of any other
+//! kind, of a process that takes turns or of a trigger, a wait's `until`, a message edge, an edge
+//! on a port that does not close, a call at the whole whose answer turns on an argument that this
+//! build does not type, as `forms/whole.rs` says, `non_retryable_error_types` and `connection`,
+//! where the node of an effect or a mounted process or its kind's manifest states them, and what a
+//! template's position holds, with a finding that says "This build does not check" and what: the
+//! kind with its version, the port, the call by its function, or the field by its name; and so a
+//! reference, a base, an anchor or `$schema` in a schema that a node states for a position of a
+//! port, and, in a port's schema that leaves a position to the node, a `$schema` that is not the
+//! one text of 2020-12, whatever draft it names; and, with a finding that says "This build does not
+//! read whether this position takes an expression" and the keyword, an expression at a position
+//! that takes a literal as far as the check reads `config`, where a keyword may give it a schema
+//! that the check does not read, whose `x-takes` may say otherwise. A position that takes a secret
+//! holds the read of one alone, as `forms/reads.rs` says, and what an expression takes whole is
+//! judged as `forms/whole.rs` says (document §7, item 15). A node's schema holds no `x-stated-by`
+//! either. A schema is kept as written, but for a manifest's schema of a port, in which each
+//! position that the node states is the node's schema. Each expression is parsed as `JSONata`
+//! within its bounds, and each guard built as an expression or a predicate within its own (bounds
+//! §2), before the graph is made (bounds §6, B2): one past a bound, not read, or that writes what
+//! document §4 refuses is a finding at it. Each position that takes an expression, and an example's
+//! `with`, refuses an object with the key `$expr` that is no expression, one with another key or
+//! whose `$expr` is not text: it is no literal either; and a position that takes an expression
+//! refuses a literal text that is a path from a source (document §4, §7, items 10 and 12). A
+//! position that takes no expression refuses an object with `$expr` at any depth of the literal
+//! written there. Each literal in such a node's configuration is held to its kind's `config` at its
+//! position by the one validator, and each literal part of an object or a list beside an expression
+//! at its own, where a schema reaches it; what stands beside such a position is the run's (manifest
+//! §2). A node's [`Shape`] holds its work: a trigger's event and input mapping, a transform's
+//! value, a choice's cases, each with its [`Guard`], default and mode, a wait's length, each value
+//! by its form, and an effect's `retry` and `timeout_seconds`, each field the node's, else its
+//! manifest's, else document §2's, with the schema of its `main`, in which a position that the
+//! manifest leaves to the node is the node's schema; its configuration, each field [`Formed`] as a
+//! literal or an [`Expression`] by what its position takes, the validator of its kind's `config`,
+//! and the failures that its kind states. A mounted process's holds what an effect's does but
+//! `retry` and `main`: in their place each port of its manifest, with whether it closes, its cap
+//! and its schema, and the messages that it takes. A document's findings stand in the order of the
+//! places that they point at, as the file writes them, and then by message as text (types §3).
 //!
 //! [`digest`] gives the digest of a value: the SHA-256 of its canonical form, as RFC 8785
 //! writes it (document §1, deployments §1). The check makes every digest: a graph's is of its
@@ -135,7 +138,7 @@ pub use forms::reads::{NODE_FIELDS, RUN_FIELDS};
 pub use graph::positions;
 pub use graph::{
     Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Manifested,
-    Mode, Node, Retry, Shape, Transform, Trigger, Wait,
+    Mode, Mounted, Node, Port, Retry, Shape, Transform, Trigger, Wait,
 };
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};

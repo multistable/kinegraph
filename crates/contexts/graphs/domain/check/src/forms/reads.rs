@@ -10,7 +10,7 @@
 //!
 //! | Reader | Where it stands | What it reads |
 //! |---|---|---|
-//! | a node | its configuration, its guard, a case's guard | `input`, `steps.<id>` of each node from which a path of edges leads to it, `now`, `run`, `space`; a secret, in an effect's configuration alone |
+//! | a node | its configuration, its guard, a case's guard | `input`, `steps.<id>` of each node from which a path of edges leads to it, `now`, `run`, `space`; a secret, in the configuration of an effect or a mounted process alone |
 //! | an edge | its guard | as a node, where the node that it leaves is the last before it, read through the edge's port alone |
 //! | a trigger's mapping | `input_mapping` | `event` alone (document §7, 14) |
 //! | the output | `output` | `input`, and `steps.<id>` of every node (document §6) |
@@ -18,14 +18,14 @@
 //! A node is read at one of the five fields that document §4 gives it, and the run at one of its
 //! four keys. Where only the port `error` of a node leads to the reader, a read of what the node
 //! emitted is a mistake, since nothing is emitted on `error`: such a reader reads the node's error
-//! (rule 4). A secret is read only as the whole of an expression in an effect's configuration, by
-//! a name written as a space's name is (document §7, 11); [`secret`] tells that whole, and a
-//! position that takes a secret holds it alone (`takes.rs`). A read's source, and the field
-//! or the key that it names there, are judged wherever it stands; that it names a node of the
-//! document, where every node's id was read; and that a path of edges leads from that node to
-//! its reader, and whether only the port `error` does, where every edge's three fields were
-//! read too and each edge's ends name nodes of the document. So an edge that was not read, or
-//! is refused for an end, makes no read a mistake, and silences no other finding of one.
+//! (rule 4), and a mounted process has no such port. A secret is read only as the whole of an
+//! expression in such a configuration, by a name written as a space's name is (document §7, 11);
+//! [`secret`] tells that whole, and a position that takes a secret holds it alone (`takes.rs`). A
+//! read's source, and the field or the key that it names there, are judged wherever it stands; that
+//! it names a node of the document, where every node's id was read; and that a path of edges leads
+//! from that node to its reader, and whether only the port `error` does, where every edge's three
+//! fields were read too and each edge's ends name nodes of the document. So an edge that was not
+//! read, or is refused for an end, makes no read a mistake, and silences no other finding of one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,10 +36,11 @@ use pointer::Pointer;
 use serde_json::Value;
 
 use super::SOURCES;
+use super::links::Links;
 use super::whole::{self, Alone};
 use crate::check::{ReadEdge, ReadNode};
 use crate::findings::{Findings, no_node};
-use crate::graph::{DurationSeconds, Formed, Guard, Shape, leading, positions};
+use crate::graph::{DurationSeconds, Effect, Formed, Guard, Mounted, Shape, positions};
 
 /// The fields at which a node is read, in document §4's order: the one statement of their
 /// names, by which the check judges a read of a node, and the machine builds a node's record.
@@ -68,11 +69,11 @@ enum Reader {
     Output,
 }
 
-/// Where an expression stands: in an effect's configuration, where the read of a secret, whole,
-/// may stand (document §7, 11), or elsewhere.
+/// Where an expression stands: in an effect's or a mounted process's configuration, where the read
+/// of a secret, whole, may stand (document §7, 11), or elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stands {
-    /// In an effect's configuration.
+    /// In an effect's or a mounted process's configuration.
     Configuration,
     /// Anywhere else.
     Elsewhere,
@@ -87,12 +88,6 @@ struct Reading<'d> {
     nodes: Option<BTreeMap<&'d Name, bool>>,
 }
 
-/// The document's edges, where every edge's three fields were read and each edge's ends name
-/// nodes of the document: each as its `from`, its port and its `to`.
-struct Links<'d> {
-    edges: Vec<(&'d Name, &'d Name, &'d Name)>,
-}
-
 /// Adds a finding at each read of `nodes`, `edges` and `output`, read from `document`, that names
 /// what its reader may not read, or what is not there to read.
 pub(crate) fn judge(
@@ -104,7 +99,7 @@ pub(crate) fn judge(
 ) {
     let ids = ids(nodes);
     let ids = ids.as_ref();
-    let links = ids.and_then(|ids| links(ids, edges));
+    let links = ids.and_then(|ids| Links::read(ids, nodes?, edges?));
     let links = links.as_ref();
     for (place, read) in nodes.unwrap_or_default().iter().enumerate() {
         node_reads(findings, document, place, read, ids, links);
@@ -119,7 +114,7 @@ pub(crate) fn judge(
             ids,
             nodes: links
                 .zip(through)
-                .map(|(links, (from, (port, _)))| readable(links, from, Some(port))),
+                .map(|(links, (from, (port, _)))| links.readable(from, Some(port))),
         };
         guard(findings, document, &edge.at.key("when"), when, &reading);
     }
@@ -151,7 +146,7 @@ fn node_reads<'d>(
     let reading = |reader| Reading {
         reader,
         ids,
-        nodes: links.map(|links| readable(links, &node.id, None)),
+        nodes: links.map(|links| links.readable(&node.id, None)),
     };
     if let Some(when) = &node.when {
         guard(
@@ -196,9 +191,18 @@ fn node_reads<'d>(
                 self::expression(findings, &at, parsed, &reading, Stands::Elsewhere);
             }
         },
-        Shape::Effect(effect) => {
+        Shape::Effect(Effect {
+            manifested,
+            retry: _,
+            main_schema: _,
+        })
+        | Shape::Mounted(Mounted {
+            manifested,
+            ports: _,
+            messages: _,
+        }) => {
             let reading = reading(Reader::Node);
-            for (field, value) in &effect.manifested.configuration {
+            for (field, value) in &manifested.configuration {
                 let at = positions::field(place, field);
                 formed(findings, &at, value, &reading, Stands::Configuration);
             }
@@ -210,43 +214,6 @@ fn node_reads<'d>(
 /// not.
 fn ids(nodes: Option<&[ReadNode]>) -> Option<BTreeSet<&Name>> {
     nodes?.iter().map(|read| read.id.as_ref()).collect()
-}
-
-/// Returns the document's edges, where every edge's three fields were read and each edge's two
-/// ends are among `ids`, the document's nodes; none where one is not.
-fn links<'d>(ids: &BTreeSet<&Name>, edges: Option<&'d [ReadEdge]>) -> Option<Links<'d>> {
-    let edges: Vec<(&Name, &Name, &Name)> = edges?
-        .iter()
-        .map(|edge| {
-            Some((
-                edge.from.as_ref()?,
-                &edge.port.as_ref()?.0,
-                edge.to.as_ref()?,
-            ))
-        })
-        .collect::<Option<_>>()?;
-    let known = (edges.iter()).all(|(from, _, to)| ids.contains(from) && ids.contains(to));
-    known.then_some(Links { edges })
-}
-
-/// Returns the nodes that a reader at `last` may read, each with whether only its port `error`
-/// leads to the reader. Of a node's reader, `last` is the node, and `through` none: each node
-/// that [`leading`] gives. Of an edge's, `last` is the node that it leaves and
-/// `through` its port: that node, read through the port alone, and each node from which a path
-/// leads to it.
-fn readable<'d>(
-    links: &Links<'d>,
-    last: &'d Name,
-    through: Option<&'d Name>,
-) -> BTreeMap<&'d Name, bool> {
-    let error = Name::error();
-    let mut nodes: BTreeMap<&Name, bool> = (leading(&links.edges, last).into_iter())
-        .map(|(node, ports)| (node, ports.iter().all(|port| **port == error)))
-        .collect();
-    if let Some(port) = through {
-        nodes.insert(last, *port == error);
-    }
-    nodes
 }
 
 /// Adds a finding at each read of `formed`, at `at`, where it `stands`, that `reading` may not
@@ -352,8 +319,8 @@ pub(crate) fn secret(expression: &jsonata::Expression) -> Option<&str> {
 
 /// Returns the rule and the sentence of the finding of the read whose keys and indexes, from the
 /// whole of what it reads from, are `steps`, where `reading` may not make it; none where it may. `secret` is the name
-/// of the secret that the read may read, where it is the whole of an expression in an effect's
-/// configuration.
+/// of the secret that the read may read, where it is the whole of an expression in an effect's or a
+/// process's configuration.
 fn named<'s>(
     steps: impl Iterator<Item = &'s Step>,
     reading: &Reading<'_>,
@@ -435,13 +402,12 @@ fn named<'s>(
 }
 
 /// Returns the rule and the sentence of the finding of a read of the node `id` by `field`, the
-/// step that follows it, where
-/// `reading` does not give it: a node that the document does not hold, where its nodes were
-/// read, by [`no_node`], as an edge's end that names such a node is; a node that
-/// the document holds and from which no path leads to the reader, where its edges were read
-/// too, which is `not_an_ancestor`; no step, or an index, since a node is no source alone; a
-/// field that a node is not read at; and `output`, where only the node's port `error` leads to
-/// the reader. None where it gives it.
+/// step that follows it, where `reading` does not give it: a node that the document does not hold,
+/// where its nodes were read, by [`no_node`], as an edge's end that names such a node is; a node
+/// that the document holds and from which no path leads to the reader, where its edges were read
+/// too, which is `not_an_ancestor`; no step, or an index, since a node is no source alone; a field
+/// that a node is not read at; and `output`, where only the node's port `error` leads to the
+/// reader. None where it gives it.
 fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<(Rule, String)> {
     let quoted = Value::from(id);
     let name = Name(id.to_owned());

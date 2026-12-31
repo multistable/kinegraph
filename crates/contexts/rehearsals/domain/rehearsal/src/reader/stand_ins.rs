@@ -13,7 +13,7 @@ use super::{Fault, failure};
 
 /// Returns what item 4 finds of `stand_ins`, by node in the order of their ids: a node that the graph does not have; one that takes no stand-in; a stand-in of another shape than its node's; and of an effect's answers, in their order, an `output` that is past a value's bound or does not pass the schema of `main`, or an `error` that its node cannot fail with or that says of another attempt what its type's row does not.
 ///
-/// In this build the check checks triggers, transforms, switches, waits and effects alone, so a checked graph's node either takes no stand-in, the machine doing its work itself, or is an effect, whose work settles once. `emits` is a stand-in of another shape for each node that takes one, and no emission is held to its node's ports until a node that stays open is checked.
+/// A node either takes no stand-in, the machine doing its work itself; or is an effect, whose work settles once and for which `emits` is of another shape; or is a mounted process's, whose stand-in is not read here, of whatever shape: this build carries out no such work, and the rehearsal names the node as it is refused for it ([`NotCarriedOut`](machine::NotCarriedOut)).
 ///
 /// # Errors
 ///
@@ -35,6 +35,7 @@ pub(super) fn unfit(
             (Shape::Trigger(_) | Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_), _) => {
                 reasons.push(Unfit::StandInNotTaken { at });
             }
+            (Shape::Mounted(_), _) => {}
             (Shape::Effect(_), StandIn::Emits { emits: _ }) => {
                 reasons.push(Unfit::StandInOfAnotherShape { at });
             }

@@ -1,16 +1,104 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` says through the built program: where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
+//! What `check` and `test` say through the built program of a document that holds the work of a mounted process, which this build checks and does not carry out; and what `test` says where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
 
 use std::process::Command;
 
 use serde_json::json;
 
+use super::ran::ran;
 use crate::lines::line;
 use crate::logged::logged;
 use crate::shared::folder;
 
 /// A document whose run completes: a start, then a wait of a minute.
 const PLAIN: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"pause","kind":"wait@1","with":{"duration_seconds":60}}],"edges":[{"from":"start","to":"pause"}]}"#;
+
+/// A document that holds a node of a mounted process: a start, then `pack`, of `shop.pack@1`.
+const PACKING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"pack","kind":"shop.pack@1"}],"edges":[{"from":"start","to":"pack"}]}"#;
+
+/// The lock file of `shop.pack@1`, a mounted process that closes on `packed`.
+const PACKS: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.pack","version":"1","shape":"process","description":"Pack an order.","config":{"type":"object","additionalProperties":false},"ports":{"packed":{"closes":true,"schema":{"type":"object"}}},"runner":"temporal","timeout_seconds":60}]}"#;
+
+/// A document that holds a node of a mounted process is checked by its kind's manifest in the lock file beside it.
+///
+/// Scenario: from a folder that holds the lock file of `shop.pack@1`, a mounted process, and a document of a node of that kind, `check` is run; and run again once the node states a `retry`, which such a node takes none of.
+///
+/// Expected behavior:
+/// - the first passes, and exits 0;
+/// - the second is `document_refused` with the finding `field_not_taken` at the node's `retry`, and exits 6.
+#[test]
+fn a_document_of_a_mounted_process_is_checked_by_its_manifest() {
+    let at = folder("authoring-mounted-checked");
+    std::fs::write(at.join("kinds.lock.json"), PACKS).unwrap();
+    std::fs::write(at.join("d.workflow.json"), PACKING).unwrap();
+    let (passed, exit) = ran(&["check", "d.workflow.json"], &at, &[]);
+    assert_eq!(
+        (&passed["error"], exit),
+        (&json!(null), Some(0)),
+        "{passed}"
+    );
+
+    let retried = PACKING.replace(
+        r#""kind":"shop.pack@1""#,
+        r#""kind":"shop.pack@1","retry":{"attempts":2}"#,
+    );
+    std::fs::write(at.join("d.workflow.json"), retried).unwrap();
+    let (refused, exit) = ran(&["check", "d.workflow.json"], &at, &[]);
+    let error = &refused["error"];
+    assert_eq!(
+        (&error["reason"], exit),
+        (&json!("document_refused"), Some(6))
+    );
+    let findings = error["details"]["findings"].as_array().unwrap();
+    let found: Vec<_> = (findings.iter())
+        .map(|it| (&it["at"], &it["rule"]))
+        .collect();
+    let (place, rule) = (json!("/nodes/1/retry"), json!("field_not_taken"));
+    assert_eq!(found, [(&place, &rule)]);
+}
+
+/// A scenario of a document that holds a node of a mounted process is not rehearsed, and the program says so with the node named, whether the scenario has a stand-in for it or none.
+///
+/// Scenario: from a folder that holds the lock file of `shop.pack@1`, a mounted process, a document of a node `pack` of that kind, and a scenario of it with no stand-in, `test` is run; and from another, whose scenario has a stand-in that closes `pack` on `packed`.
+///
+/// Expected behavior:
+/// - each writes nothing on standard output, and on standard error one line of the log, at `error`, whose text says that the scenario is not rehearsed and names the mounted work of `pack`;
+/// - each exits 1.
+#[test]
+fn a_scenario_of_a_mounted_process_is_said_not_to_be_rehearsed() {
+    for (name, stand_ins) in [
+        ("authoring-mounted-alone", "{}"),
+        (
+            "authoring-mounted-stood-in",
+            r#"{"pack":{"emits":[{"port":"packed","payload":{}}]}}"#,
+        ),
+    ] {
+        let at = folder(name);
+        std::fs::write(at.join("kinds.lock.json"), PACKS).unwrap();
+        std::fs::write(at.join("d.workflow.json"), PACKING).unwrap();
+        let scenario = at.join("a.scenario.json");
+        let text = format!(
+            r#"{{"scenario":1,"name":"a","document":"d.workflow.json","stand_ins":{stand_ins}}}"#
+        );
+        std::fs::write(&scenario, text).unwrap();
+
+        let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+            .arg("test")
+            .env_clear()
+            .current_dir(&at)
+            .output()
+            .unwrap();
+
+        let file = std::fs::canonicalize(&scenario).unwrap();
+        let says = format!(
+            "the scenario `{}` is not rehearsed, since it holds what this build does not carry out: the mounted work of the node `pack`.",
+            file.display()
+        );
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), "", "{name}");
+        assert_eq!(logged(&ran.stderr), [("error".to_owned(), says)], "{name}");
+        assert_eq!(ran.status.code(), Some(1), "{name}");
+    }
+}
 
 /// A scenario that holds what this build does not carry out is said in one line of the log at `error`, whose text names the scenario's file, as the system resolves it, and the arrival by its pointer, with nothing on standard output, and the program exits 1.
 ///

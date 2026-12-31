@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a position takes, against the form of the value written there: one table, by which a
-//! core kind's field, a field of an effect's configuration and a predicate's value are judged
-//! alike (manifest §2, document §4).
+//! core kind's field, a field of the configuration of a kind that has a manifest and a
+//! predicate's value are judged alike (manifest §2, document §4).
 //!
 //! | What the position takes | A literal | An expression | An object with `$expr` that is none |
 //! |---|---|---|---|

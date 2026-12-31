@@ -84,7 +84,11 @@ pub fn triggered<'g>(
     let mut triggers =
         (graph.nodes().iter().enumerate()).filter_map(|(place, node)| match node.shape() {
             Shape::Trigger(trigger) => Some((place, node, trigger)),
-            Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => None,
+            Shape::Transform(_)
+            | Shape::Choice(_)
+            | Shape::Wait(_)
+            | Shape::Effect(_)
+            | Shape::Mounted(_) => None,
         });
     match named {
         Some(named) => {

@@ -124,8 +124,8 @@ pub(crate) fn current(nodes: &str, edges: &str) -> String {
     )
 }
 
-/// A lock file that holds the manifest of `shop.refund@1`, an effect whose one field takes an expression, with no example.
-pub(crate) const LOCK: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string","x-takes":"expression"}},"required":["order_id"],"additionalProperties":false},"ports":{"main":{"schema":{"type":"object","properties":{"refund_id":{"type":"string"}},"required":["refund_id"]}}},"failures":{"shop.busy":{"description":"The desk is closed."}}}]}"#;
+/// A lock file that holds the manifest of `shop.refund@1`, an effect whose one field takes an expression, and that of `shop.pack@1`, a mounted process that closes on `completed`, neither with an example.
+pub(crate) const LOCK: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string","x-takes":"expression"}},"required":["order_id"],"additionalProperties":false},"ports":{"main":{"schema":{"type":"object","properties":{"refund_id":{"type":"string"}},"required":["refund_id"]}}},"failures":{"shop.busy":{"description":"The desk is closed."}}},{"manifest":1,"kind":"shop.pack","version":"1","shape":"process","description":"Pack an order.","config":{"type":"object","additionalProperties":false},"ports":{"boxed":{"cap":20,"schema":{"type":"object"}},"completed":{"closes":true,"schema":{"type":"object"}}},"runner":"temporal","timeout_seconds":60}]}"#;
 
 /// The nodes and the edge of [`current`] after its start: a wait of a minute.
 pub(crate) const WAIT: [&str; 2] = [
@@ -137,6 +137,12 @@ pub(crate) const WAIT: [&str; 2] = [
 pub(crate) const REFUND: [&str; 2] = [
     r#",{"id":"refund","kind":"shop.refund@1","with":{"order_id":"o1"}}"#,
     r#"{"from":"start","to":"refund"}"#,
+];
+
+/// The node and the edge of [`current`] after its start: the packing of an order, a mounted process.
+pub(crate) const PACK: [&str; 2] = [
+    r#",{"id":"pack","kind":"shop.pack@1"}"#,
+    r#"{"from":"start","to":"pack"}"#,
 ];
 
 /// Writes a document of [`current`] as `refunds.workflow.json` in the folder `at`, with [`LOCK`] beside it, and returns the option that names it.
