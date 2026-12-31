@@ -2,12 +2,11 @@
 //! What each read names, judged where the document's nodes and edges were read (document §4,
 //! §5, §6, §7 item 15; types §2.2, rules 1 and 4): each read of an expression, by its keys from
 //! the whole of what it reads from, and each path that a predicate tests or a template prints the
-//! value at. A read names a source
-//! that its reader may read, and in it what the source holds. `steps` alone is no source, and
-//! neither is a node: a read names a node's id at once after `steps`, and one of its fields at
-//! once after the id, by a key and by no index. Any other index between the keys is passed over,
-//! since an index into an object reads the object as a list of one. What an expression takes
-//! whole, and not by the key of a source, is judged in `whole.rs`.
+//! value at. A read names a source that its reader may read, and in it what the source holds.
+//! `steps` alone is no source, and neither is a node: a read names a node's id at once after
+//! `steps`, and one of its fields at once after the id, by a key and by no index. Any other index
+//! between the keys is passed over, since an index into an object reads the object as a list of
+//! one. What an expression takes whole, and not by the key of a source, is judged in `whole.rs`.
 //!
 //! | Reader | Where it stands | What it reads |
 //! |---|---|---|

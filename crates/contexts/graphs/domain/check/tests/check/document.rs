@@ -22,9 +22,10 @@ mod structure;
 mod work;
 
 use graphs::{Name, Rule};
-use jsonata::Step;
+use jsonata::{Path, Step};
 use kinegraph_check::{Effect, Formed, Graph, Guard, LockFile, Shape, check, parse};
 use serde_json::{Value, json};
+use template::Part;
 use validator::Validator;
 
 /// Returns a document of the four kinds: a start, a transform, a switch of two ports, a wait on
@@ -156,12 +157,21 @@ pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one 
                                         \"$expr\", is not one.";
 
 /// Returns `formed` by its form at each position that has one: `{"literal": value}`,
-/// `{"expression": text}`, `{"object": [[key, form], ...]}` by key, or
-/// `{"list": [form, ...]}`.
+/// `{"expression": text}`, `{"template": [part, ...]}`, each part a text or `{"slot": path}` by
+/// its [`steps`], `{"object": [[key, form], ...]}` by key, or `{"list": [form, ...]}`.
 pub(crate) fn form(formed: &Formed) -> Value {
     match formed {
         Formed::Literal(value) => json!({"literal": value}),
         Formed::Expression(expression) => json!({"expression": expression.text()}),
+        Formed::Template(template) => {
+            let parts: Vec<Value> = (template.parts().iter())
+                .map(|part| match part {
+                    Part::Text(text) => json!(text),
+                    Part::Slot(path) => json!({"slot": steps(path)}),
+                })
+                .collect();
+            json!({"template": parts})
+        }
         Formed::Object(members) => {
             let members: Vec<Value> = members
                 .iter()
@@ -173,28 +183,24 @@ pub(crate) fn form(formed: &Formed) -> Value {
     }
 }
 
+/// Returns `path` by its steps, keys and `[index]`es joined by dots.
+fn steps(path: &Path) -> String {
+    let steps: Vec<String> = (path.steps().iter())
+        .map(|step| match step {
+            Step::Key(key) => key.clone(),
+            Step::Index(index) => format!("[{index}]"),
+        })
+        .collect();
+    steps.join(".")
+}
+
 /// Returns `guard` by its form: `{"expression": text}`, or `{"predicate": subjects}`, the paths
-/// that the predicate tests, each by its steps, keys and `[index]`es joined by dots, in the
-/// order written.
+/// that the predicate tests, each by its [`steps`], in the order written.
 pub(crate) fn guarded(guard: &Guard) -> Value {
     match guard {
         Guard::Expression(expression) => json!({"expression": expression.text()}),
         Guard::Predicate(predicate) => {
-            let subjects: Vec<String> = predicate
-                .subjects()
-                .iter()
-                .map(|path| {
-                    let steps: Vec<String> = path
-                        .steps()
-                        .iter()
-                        .map(|step| match step {
-                            Step::Key(key) => key.clone(),
-                            Step::Index(index) => format!("[{index}]"),
-                        })
-                        .collect();
-                    steps.join(".")
-                })
-                .collect();
+            let subjects: Vec<String> = predicate.subjects().into_iter().map(steps).collect();
             json!({"predicate": subjects})
         }
     }

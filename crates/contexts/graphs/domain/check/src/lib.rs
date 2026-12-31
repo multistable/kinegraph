@@ -45,9 +45,9 @@
 //! kind with a namespace whose manifest the lock file does not hold. It refuses a node of any other
 //! kind, of a process that takes turns or of a trigger, a wait's `until`, a message edge, an edge
 //! on a port that does not close, a call at the whole whose answer turns on an argument that this
-//! build does not type, as `forms/whole.rs` says, `non_retryable_error_types` and `connection`,
-//! where the node of an effect or a mounted process or its kind's manifest states them, and what a
-//! template's position holds, with a finding that says "This build does not check" and what: the
+//! build does not type, as `forms/whole.rs` says, and `non_retryable_error_types` and `connection`,
+//! where the node of an effect or a mounted process or its kind's manifest states them, with a
+//! finding that says "This build does not check" and what: the
 //! kind with its version, the port, the call by its function, or the field by its name; and so a
 //! reference, a base, an anchor or `$schema` in a schema that a node states for a position of a
 //! port, and, in a port's schema that leaves a position to the node, a `$schema` that is not the
@@ -61,20 +61,24 @@
 //! position that the node states is the node's schema. Each expression is parsed as `JSONata`
 //! within its bounds, and each guard built as an expression or a predicate within its own (bounds
 //! §2), before the graph is made (bounds §6, B2): one past a bound, not read, or that writes what
-//! document §4 refuses is a finding at it. Each position that takes an expression, and an example's
+//! document §4 refuses is a finding at it. Each slot of a template, a text with a slot at a
+//! position that takes one, is parsed as a path within the bounds of an expression, before the
+//! graph is made too, as `forms/template.rs` says. Each position that takes an expression or a template, and an example's
 //! `with`, refuses an object with the key `$expr` that is no expression, one with another key or
-//! whose `$expr` is not text: it is no literal either; and a position that takes an expression
+//! whose `$expr` is not text: it is no literal either; and a position that takes either
 //! refuses a literal text that is a path from a source (document §4, §7, items 10 and 12). A
 //! position that takes no expression refuses an object with `$expr` at any depth of the literal
 //! written there. Each literal in such a node's configuration is held to its kind's `config` at its
 //! position by the one validator, and each literal part of an object or a list beside an expression
-//! at its own, where a schema reaches it; what stands beside such a position is the run's (manifest
+//! or a template at its own, where a schema reaches it; what stands beside such a position is the
+//! run's (manifest
 //! §2). A node's [`Shape`] holds its work: a trigger's event and input mapping, a transform's
 //! value, a choice's cases, each with its [`Guard`], default and mode, a wait's length, each value
 //! by its form, and an effect's `retry` and `timeout_seconds`, each field the node's, else its
 //! manifest's, else document §2's, with the schema of its `main`, in which a position that the
 //! manifest leaves to the node is the node's schema; its configuration, each field [`Formed`] as a
-//! literal or an [`Expression`] by what its position takes, the validator of its kind's `config`,
+//! literal, an [`Expression`] or a [`Template`] by what its position takes, the validator of its
+//! kind's `config`,
 //! and the failures that its kind states. A mounted process's holds what an effect's does but
 //! `retry` and `main`: in their place each port of its manifest, with whether it closes, its cap
 //! and its schema, and the messages that it takes. A document's findings stand in the order of the

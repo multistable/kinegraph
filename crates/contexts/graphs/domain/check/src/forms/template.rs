@@ -52,15 +52,10 @@ pub(super) fn template(
 fn path(findings: &mut Findings, at: &Pointer, slot: &str) -> Result<Path, Refused> {
     Path::parse(slot, bounds()).map_err(|refusal| {
         let (rule, why) = refused(&refusal, slot);
-        let why = match refusal {
-            Refusal::NoPath => "it is an expression that is more than keys and indexes.".to_owned(),
-            Refusal::Long { characters: _ }
-            | Refusal::Deep
-            | Refusal::Unread(_)
-            | Refusal::WritesFunction
-            | Refusal::AppliesInPart
-            | Refusal::NamesFunction { name: _ }
-            | Refusal::WritesOperator { operator: _ } => why,
+        let why = if refusal == Refusal::NoPath {
+            "it is an expression that is more than keys and indexes.".to_owned()
+        } else {
+            why
         };
         let quoted = Value::from(slot);
         let message = format!("A slot holds a path, and the slot {quoted} holds none: {why}");

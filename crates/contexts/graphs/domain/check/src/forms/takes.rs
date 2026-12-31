@@ -15,10 +15,10 @@
 //!
 //! A position inside takes what the one that holds it takes, unless it says otherwise with its
 //! own `x-takes`, where a schema reaches it (manifest §2). A text with `{{` is a template only at a
-//! position that takes one, and at any other it is plain text (document §4). So a field that `x-stated-by` names,
-//! which takes no expression (manifest §7, 7), holds a schema in which no position holds an
-//! object with `$expr` at any depth: such an object is refused where it stands, where it once
-//! passed inside one literal and a run handed it on, never evaluated. Held by
+//! position that takes one, and at any other it is plain text (document §4). So a field that
+//! `x-stated-by` names, which takes no expression (manifest §7, 7), holds a schema in which no
+//! position holds an object with `$expr` at any depth: such an object is refused where it stands,
+//! where it once passed inside one literal and a run handed it on, never evaluated. Held by
 //! `a_field_that_takes_no_expression_holds_none_at_any_depth`.
 //!
 //! A schema reaches a position inside the one that holds it by `properties`,
