@@ -11,7 +11,7 @@ use kinegraph_check::{Formed, Graph};
 use pointer::Pointer;
 use serde_json::{Value, json};
 
-use crate::document::{Found, NO_EXPRESSION, effect, form, found, pinged};
+use crate::document::{Found, NO_EXPRESSION, changed, effect, form, found, pinged};
 use crate::reads::expr;
 
 /// Returns the graph, or the findings, of a start and the effect `ping` whose field `field` holds
@@ -214,4 +214,64 @@ fn a_graph_gives_each_template_of_a_value_at_its_position() {
         .collect();
     assert_eq!(expressions, [("/letter/of/1".to_owned(), "now")]);
     assert_eq!(letter.written(), value);
+}
+
+/// A text with `{{`, where a keyword that the walk of `config` does not reach may give the position
+/// a schema that takes a template, is refused as what this build does not read, naming the keyword
+/// and what to write, as an expression there is; and it is plain text where every schema of the
+/// position is read, and none takes a template.
+///
+/// Scenario: `note` holds `{"a": "{{ input.x }}"}`, where an `allOf` may give `a` a schema that
+/// takes a template: with nothing more; where `note` takes an expression; and where `a` has a schema
+/// of its own that takes an expression. In place of the `allOf`, `patternProperties` may give `a`
+/// one, and `dependencies` lists keys alone, which gives none. Beside the `allOf`, `a` holds a text
+/// whose slot is never closed, and one with no `{{`; and `note` takes a template.
+///
+/// Expected behavior:
+/// - under `allOf`, whether `note` takes nothing or an expression, and under `patternProperties`,
+///   the text is refused at `a` as not checked, with the keyword, and so is the slot never closed;
+/// - where `a` says what it takes of its own, where `dependencies` lists keys, and where the text
+///   holds no `{{`, the text is a literal;
+/// - where `note` takes a template, the text is one.
+#[test]
+fn a_text_with_a_slot_where_this_build_does_not_read_x_takes_is_refused_as_such() {
+    let slotted = "{{ input.x }}";
+    let formed = |note: Value, text: &str| {
+        let config =
+            json!({"type": "object", "additionalProperties": false, "properties": {"note": note}});
+        let with = json!({"with": {"note": {"a": text}}});
+        pinged(&with, &json!({"config": config})).map(|graph| form(told(&graph, "note")))
+    };
+    let refused = |way: &str| {
+        let message = format!(
+            "This build does not read whether this position takes a template, where {way} may \
+             give it a schema, and this text holds \"{{{{\", which opens a slot in one: write the \
+             position's schema in the kind's manifest without {way}."
+        );
+        Err(vec![found(
+            "/nodes/1/with/note/a",
+            Rule::NotChecked,
+            &message,
+        )])
+    };
+    let literal = |text: &str| Ok(json!({"literal": {"a": text}}));
+    let all = json!([{"properties": {"a": {"x-takes": "template"}}}]);
+    let joined = |own: Value| changed(own, "/allOf", Some(all.clone()));
+    let own = json!({"properties": {"a": {"x-takes": "expression"}}});
+    let patterned = json!({"patternProperties": {"^a": {"x-takes": "template"}}});
+    let keys = json!({"properties": {"a": {}}, "dependencies": {"b": ["a"]}});
+    let all_of = "\"allOf\"";
+    assert_eq!(formed(joined(json!({})), slotted), refused(all_of));
+    let expressed = joined(json!({"x-takes": "expression"}));
+    assert_eq!(formed(expressed, slotted), refused(all_of));
+    assert_eq!(formed(joined(json!({})), "{{ input.x"), refused(all_of));
+    assert_eq!(formed(patterned, slotted), refused("\"patternProperties\""));
+    assert_eq!(formed(joined(own), slotted), literal(slotted));
+    assert_eq!(formed(keys, slotted), literal(slotted));
+    assert_eq!(formed(joined(json!({})), "}} x"), literal("}} x"));
+    let template = json!({"object": [["a", {"template": [{"slot": "input.x"}]}]]});
+    assert_eq!(
+        formed(joined(json!({"x-takes": "template"})), slotted),
+        Ok(template)
+    );
 }
