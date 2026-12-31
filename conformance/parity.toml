@@ -1,5 +1,5 @@
 # Written by `cargo run --package replay -- write conformance` from `lists/capabilities.jsonl` and `closed.toml`, and never by hand.
-# 996 rows: 100 closed, 896 open.
+# 996 rows: 94 closed, 902 open.
 
 [[row]]
 kind = "code"
@@ -1816,7 +1816,6 @@ name = "message_edge.receive"
 kind = "field"
 id = "525707815e"
 name = "starts_with.value"
-test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -2018,7 +2017,6 @@ name = "workflow_call.arguments"
 kind = "field"
 id = "74b805db64"
 name = "less_than.value"
-test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -2177,7 +2175,6 @@ name = "SubjectFieldMap.source_system_id"
 kind = "field"
 id = "93cf7fb720"
 name = "node.description"
-test = "a_description_is_text_and_a_label_at_most_120_characters"
 
 [[row]]
 kind = "field"
@@ -2245,7 +2242,6 @@ name = "trigger_condition.value"
 kind = "field"
 id = "9ea41e4e81"
 name = "greater_than.value"
-test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[row]]
 kind = "field"
@@ -2327,7 +2323,6 @@ name = "is_falsy.subject"
 kind = "field"
 id = "af692f5d5b"
 name = "or.conditions"
-test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -3899,7 +3894,7 @@ name = "NodeErrorType.RUN_CANCELLED"
 kind = "option"
 id = "43a5fd5359"
 name = "OperatorValueKind.SCALAR_LIST"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "option"
@@ -3964,7 +3959,6 @@ name = "WorkingHours.days.wednesday"
 kind = "option"
 id = "5f23507d76"
 name = "OperatorValueKind.NONE"
-test = "a_predicate_with_a_field_that_it_does_not_take_is_refused"
 
 [[row]]
 kind = "option"
@@ -4038,7 +4032,7 @@ name = "TriggerCondition.operator.matches_regex"
 kind = "option"
 id = "6caaa89c8e"
 name = "OperatorValueKind.NUMBER"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "option"
@@ -4334,7 +4328,7 @@ name = "OnUnstubbed.FAIL"
 kind = "option"
 id = "c6a8c474fe"
 name = "OperatorValueKind.SCALAR"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[row]]
 kind = "option"
@@ -4444,7 +4438,7 @@ name = "DynamicSource.remote_response"
 kind = "option"
 id = "e5e41ce08e"
 name = "OperatorValueKind.STRING"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "option"

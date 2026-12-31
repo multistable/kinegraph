@@ -44,12 +44,12 @@ test = "the_format_names_the_ports_main_and_error"
 
 [[closed]]
 kind = "field"
-ids = ["557c91c76e", "9ea41e4e81"]
+ids = ["557c91c76e"]
 test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[closed]]
 kind = "field"
-ids = ["93cf7fb720", "f51946becf"]
+ids = ["f51946becf"]
 test = "a_description_is_text_and_a_label_at_most_120_characters"
 
 [[closed]]
@@ -79,10 +79,7 @@ ids = [
     "126c49a1b6",
     "2562e71725",
     "4e0bf2de7c",
-    "525707815e",
-    "74b805db64",
     "877dda6c62",
-    "af692f5d5b",
     "e0b304a71b",
     "e771153abb",
     "f29b7220e0",
@@ -171,6 +168,16 @@ test = "where_no_case_holds_the_default_port_is_active_or_none_is"
 
 [[closed]]
 kind = "option"
+ids = ["c6a8c474fe"]
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
+
+[[closed]]
+kind = "option"
+ids = ["43a5fd5359", "6caaa89c8e", "e5e41ce08e"]
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
+
+[[closed]]
+kind = "option"
 ids = ["5525eed47e"]
 test = "a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch"
 
@@ -178,11 +185,6 @@ test = "a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch"
 kind = "option"
 ids = ["2320a0622d", "36a7cbe687"]
 test = "a_join_that_is_not_satisfied_skips_its_node"
-
-[[closed]]
-kind = "option"
-ids = ["5f23507d76"]
-test = "a_predicate_with_a_field_that_it_does_not_take_is_refused"
 
 [[closed]]
 kind = "option"
@@ -233,11 +235,6 @@ ids = [
     "f9491bf868",
 ]
 test = "each_join_judges_the_rows_written_out_from_the_page"
-
-[[closed]]
-kind = "option"
-ids = ["43a5fd5359", "6caaa89c8e", "c6a8c474fe", "e5e41ce08e"]
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[closed]]
 kind = "option"
