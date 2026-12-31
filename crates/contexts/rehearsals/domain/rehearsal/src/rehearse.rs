@@ -37,7 +37,7 @@ const AT_LEFT_OUT: &str = "2000-01-01T00:00:00Z";
 /// Why a scenario that fits its document is not rehearsed: what this build does not carry out, which the rehearsal answers in place of what a rehearsal gives, or a fault of the program's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotRehearsed {
-    /// The scenario, or its graph, holds what this build does not carry out, and its start is not refused: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order. It is answered once the start is judged, and nothing after the start is applied. It is this build's limit and the rehearsal's own answer, which nothing published says, and the set of scenarios that it is given for only shrinks.
+    /// The scenario, or its graph, holds what this build does not carry out, and its start is not refused: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order. It is answered once the start is judged, and nothing after the start is applied. It is this build's limit and the rehearsal's own answer, which nothing published says.
     NotCarriedOut(Vec<Uncarried>),
     /// The program met a fault of its own, which the scenario's author cannot mend.
     Fault(Fault),

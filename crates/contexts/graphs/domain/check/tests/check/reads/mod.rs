@@ -93,8 +93,8 @@ pub(crate) const EVENT_ELSEWHERE: &str = "\"event\" is read only where a trigger
                                           event, in its \"input_mapping\" or its \"key\", and \
                                           this read stands elsewhere.";
 
-/// The finding of a read of a secret elsewhere than as the whole of an expression in an
-/// effect's configuration.
+/// The finding of a read of a secret elsewhere than as the whole of an expression in the
+/// configuration of an effect or a mounted process.
 pub(crate) const SECRET_ELSEWHERE: &str = "A secret is read only as the whole of an expression \
                                            in the configuration of an effect or a process, and \
                                            this read is not one.";

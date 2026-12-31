@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Why an occurrence was not applied, and what a graph holds that this build does not carry out yet.
 //!
-//! What a build does not carry out is refused once, at a run's start, and whole: [`apply`](crate::apply) of a `started` walks the graph and names each such thing before any state exists. A state that exists was started by the same build, so no later step meets one, and the step never takes one for something else: a guard is never read as true, nor an expression as a literal. The set is a limit of this build, not of a page: it only shrinks, and it is gone once everything is built.
+//! What a build does not carry out is refused once, at a run's start, and whole: [`apply`](crate::apply) of a `started` walks the graph and names each such thing before any state exists. A state that exists was started by the same build, so no later step meets one, and the step never takes one for something else: a guard is never read as true, nor an expression as a literal. The set is a limit of this build, not of a page: it is gone once everything is built.
 
 use std::collections::BTreeSet;
 use std::fmt;
