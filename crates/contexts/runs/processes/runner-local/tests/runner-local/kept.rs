@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A wrapper of runs' tables, in SQLite in memory or in the schema of a Postgres database (`kept/tables.rs`), which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names (`plants.rs`), ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep but a beat, which names no run, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it. Its calls of the port that keeps the runs are `kept/records.rs`'s, and those of the port that keeps the live runs `kept/live.rs`'s. Which of the two a case's servers have, `kept/over.rs` says.
+//! A wrapper of runs' tables, in SQLite in memory or in the schema of a Postgres database (`kept/tables.rs`), which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names (`plants.rs`), ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep but a beat, which names no run, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it. Its calls of the port that keeps the runs are `kept/records.rs`'s, and those of the port that keeps the live runs `kept/live.rs`'s. Which of the two a case's servers have, `kept/over.rs` says. How many times a run of each of the runners' suite's cases calls each method, `kept/calls.rs` holds.
 
 use std::collections::BTreeMap;
 use std::future::{Future, pending};
@@ -11,11 +11,13 @@ use tokio::sync::Notify;
 
 use crate::plants::{Ending, Method, Plant, Written};
 
+mod calls;
 mod live;
 mod over;
 mod records;
 mod tables;
 
+pub(crate) use self::calls::calls_as_the_table_says;
 pub(crate) use self::over::Over;
 use self::tables::Tables;
 
