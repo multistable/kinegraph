@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two sentences of each of the program's own reasons: its message, which says what happened, and its fix, which says what to do next, as an instruction.
 //!
-//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons, and the three longest of the command line's, stand apart, as constants, which keeps the match of every fix within a function's length.
+//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message. The fixes of project §7's reasons and of converting §5's, and the three longest of the command line's, stand apart, as constants, which keeps the match of every fix within a function's length.
 
 use crate::ProgramReason;
 
@@ -12,7 +12,8 @@ const CREDENTIAL_UNUSABLE: &str = "Mend what `source` names as `why` says: the v
 const STORE_REFUSED: &str = "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `other_runner`, set `runner.kind` to the runner that has served the store, or give `store.data` another file, or `store.schema` another name; for `not_verified`, let the database at `host` offer encryption, with a certificate for that host, and give `store.ca` the file of certificates that vouch for it where the system's own do not; for `not_a_store`, where `path` is given, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there, and where `schema` is given, give `store.schema` another name, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, where `path` is given, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does, and where `sqlstate` is given, make the database that `store.url` names where it is not there, or give `store.url` another database where that one takes no connections, and let the user that it names into it, by the password that `store.password_file` holds, and where `sqlstate` or `schema` is given, let that user make and use the schema that `store.schema` names, or give `store.schema` another name where the database keeps that one for itself.";
 
 /// The fix of `path_taken` (project §7).
-const PATH_TAKEN: &str = "Give a name at which nothing stands, or move what stands at `path` away.";
+const PATH_TAKEN: &str =
+    "Give a name or a folder at which nothing stands, or move what stands at `path` away.";
 
 /// The fix of `project_refused` (project §7).
 const PROJECT_REFUSED: &str = "Mend the project file at `path` where `violation` points, to what `violation` says was expected there.";
@@ -28,6 +29,9 @@ const NOT_PASSED: &str = "Read each scenario's differences, and mend the documen
 
 /// The fix of `no_kind` (project §7).
 const NO_KIND: &str = "Ask for a kind and version that `kinds list` of the folder names, or give its program's manifest to the lock file with `kinds lock`.";
+
+/// The fix of `not_converted` (converting §5).
+const NOT_CONVERTED: &str = "Do what `why` asks: for `not_json`, mend the file where `line` and `column` point; for `not_old`, name a document of the old format, or, since a scenario is converted with `--document`, an old scenario beside the converted document that it rehearses; for `input_by_mapping`, write the scenario's `event` by hand, the one from which the mapping of the trigger that `trigger` names makes the run's input.";
 
 impl ProgramReason {
     /// Returns the reason's message: one sentence that says what happened.
@@ -80,7 +84,9 @@ impl ProgramReason {
             Self::ScenarioRefused => "A scenario does not fit its document, so none is rehearsed.",
             Self::NotPassed => "A scenario that was rehearsed does not pass.",
             Self::WriteRefused => "The system refuses a write that the leaf was asked to make.",
-            Self::PathTaken => "Something stands where the leaf would make a new folder.",
+            Self::PathTaken => {
+                "Something stands where the leaf would make a new folder or write a new file."
+            }
             Self::ProjectRefused => {
                 "The project file is TOML, and is not what the project page states of it."
             }
@@ -90,6 +96,9 @@ impl ProgramReason {
             Self::LockStale => "The lock file is not what the workers' programs give.",
             Self::NoKind => {
                 "Neither the build nor the folder's lock file holds a manifest of the kind."
+            }
+            Self::NotConverted => {
+                "The file is text, and cannot be converted, for the reason that `why` names."
             }
         }
     }
@@ -173,6 +182,7 @@ impl ProgramReason {
             Self::ManifestsNotGiven => MANIFESTS_NOT_GIVEN,
             Self::LockStale => LOCK_STALE,
             Self::NoKind => NO_KIND,
+            Self::NotConverted => NOT_CONVERTED,
         }
     }
 }

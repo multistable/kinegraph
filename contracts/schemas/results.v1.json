@@ -1,5 +1,5 @@
 {
-  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Tested`, what `test` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); `ReadResult`, what `runs read` and `runs wait` give, the reply of `read` whole or the record cut to what fits a line (command line §8, §10); `LockedKinds`, `ListedKinds` and `ShownKind`, what `kinds lock`, `kinds list` and `kinds show` give (project §4); `PlanResult`, `DeployResult` and `DeploymentResult`, what `releases plan`, `releases deploy` and `releases deployment` give, the reply of their call whole or cut to what fits a line (command line §8, §10); and `WrittenProject`, what `init` gives (project §3). A result is judged by the definition of its own; any of them passes this one.",
+  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); `Checked`, what `check` gives (command line §8); `Tested`, what `test` gives (command line §8); `Migrated`, what `migrate` gives (versions §3); `ReadResult`, what `runs read` and `runs wait` give, the reply of `read` whole or the record cut to what fits a line (command line §8, §10); `LockedKinds`, `ListedKinds` and `ShownKind`, what `kinds lock`, `kinds list` and `kinds show` give (project §4); `PlanResult`, `DeployResult` and `DeploymentResult`, what `releases plan`, `releases deploy` and `releases deployment` give, the reply of their call whole or cut to what fits a line (command line §8, §10); `WrittenProject`, what `init` gives (project §3); and `Converted`, what `convert` gives (converting §2). A result is judged by the definition of its own; any of them passes this one.",
   "anyOf": [
     {
       "$ref": "#/$defs/Version"
@@ -39,6 +39,9 @@
     },
     {
       "$ref": "#/$defs/WrittenProject"
+    },
+    {
+      "$ref": "#/$defs/Converted"
     }
   ],
   "title": "Results",
@@ -1659,6 +1662,203 @@
         "files"
       ],
       "description": "What `init` gives: the new project's folder, and the files that it wrote there (project §3)."
+    },
+    "Converted": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "The file that was read, as the system resolves it, carried as a line carries a path (command line §10 item 3)."
+        },
+        "what": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "const": "document",
+                  "description": "A document (document §1)."
+                },
+                {
+                  "type": "string",
+                  "const": "scenario",
+                  "description": "A scenario (scenario §1)."
+                }
+              ]
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "What that file is."
+        },
+        "to": {
+          "type": "string",
+          "description": "The new file, as the system resolves it, carried as a line carries a path (command line §10 item 3); left out where the file that was read is of this format, as every member below is."
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "description": "A thing that may mean something else in the new file than it meant in the old (converting §4).",
+            "type": "object",
+            "properties": {
+              "change": {
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "description": "A field that this format has none for, and whose row says that it goes.",
+                        "type": "string",
+                        "const": "dropped"
+                      },
+                      {
+                        "description": "An `if_else` node, which became a `switch`.",
+                        "type": "string",
+                        "const": "choice_rewritten"
+                      },
+                      {
+                        "description": "A path's index written `[0]`, which the old engine read as a key, and which reads the item here.",
+                        "type": "string",
+                        "const": "index_reads"
+                      },
+                      {
+                        "description": "A value written as a text that is nothing but a `$.` path, which became the expression that reads it.",
+                        "type": "string",
+                        "const": "text_read"
+                      },
+                      {
+                        "description": "A template in a field that takes an expression and no template, which became an expression that joins its texts and its reads.",
+                        "type": "string",
+                        "const": "template_joined"
+                      },
+                      {
+                        "description": "A template in a field of which converting does not know what it takes, whose text stands.",
+                        "type": "string",
+                        "const": "template_kept"
+                      },
+                      {
+                        "description": "Of a scenario, a node with no stub under an `on_unstubbed` whose meaning for it this format does not keep, or a process's stub that closes on `completed` with no payload.",
+                        "type": "string",
+                        "const": "answered_otherwise"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                  }
+                ],
+                "description": "The word of the change, of the first table of converting §4."
+              },
+              "line": {
+                "description": "The line of the old file at which the thing stands, counted from 1; left out where the old file holds nothing of it.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              "pointer": {
+                "description": "Where the thing stands in the old file; left out where the old file holds nothing of it.",
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$"
+              },
+              "node": {
+                "description": "The id of the node that the old scenario gives no stub, where the item is about one (converting §6).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "change"
+            ]
+          },
+          "description": "What may mean something else in the new file than it meant in the old (converting §4), in the order of the old file, as many items as fit the line."
+        },
+        "changes_count": {
+          "type": "integer",
+          "description": "How many changes there are, in all.",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "left": {
+          "type": "array",
+          "items": {
+            "description": "A thing of the old file that was left as it stood (converting §1).",
+            "type": "object",
+            "properties": {
+              "line": {
+                "description": "The line of the old file at which the thing stands, counted from 1.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              "pointer": {
+                "description": "Where the thing stands in the old file.",
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$"
+              },
+              "what": {
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "description": "A node or a trigger to whose type converting §3 gives no kind.",
+                        "type": "string",
+                        "const": "kind"
+                      },
+                      {
+                        "description": "A guard written as a text.",
+                        "type": "string",
+                        "const": "guard"
+                      },
+                      {
+                        "description": "A field that the object which holds it does not have in this format.",
+                        "type": "string",
+                        "const": "field"
+                      },
+                      {
+                        "description": "A value in a form that this format does not have for its place.",
+                        "type": "string",
+                        "const": "value"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                  }
+                ],
+                "description": "What was left."
+              }
+            },
+            "required": [
+              "line",
+              "pointer",
+              "what"
+            ]
+          },
+          "description": "What was left as it stood (converting §1), in the order of the old file, as many items as fit the line."
+        },
+        "left_count": {
+          "type": "integer",
+          "description": "How many things were left, in all.",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "description": "For each line of the new file, in their order, the line of the old file that it came from, and 0 for a line that came from none: with `--out` alone."
+        }
+      },
+      "required": [
+        "from",
+        "what"
+      ],
+      "description": "What `convert` gives (converting §2): the file that it read, what that file is, and, where the file is of the old format, the new file with what may mean something else in it and what was left as it stood. A file of this format is converted no further: its result holds `from` and `what` alone, and nothing was written."
     }
   }
 }

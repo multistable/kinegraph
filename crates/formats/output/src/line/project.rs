@@ -11,7 +11,7 @@ use serde::Serialize;
 /// The details of `path_taken`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct PathTaken {
-    /// What stands where the new folder would be made, as the system resolves it.
+    /// What stands where the new folder would be made or the new file written, as the system resolves it.
     pub path: String,
 }
 

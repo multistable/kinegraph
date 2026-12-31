@@ -1779,6 +1779,34 @@
           "if": {
             "properties": {
               "reason": {
+                "const": "not_converted"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "answers": {
+                "const": "caller"
+              },
+              "details": {
+                "$ref": "#/$defs/NotConverted"
+              }
+            },
+            "required": [
+              "answers"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
                 "const": "unauthenticated"
               }
             },
@@ -4114,7 +4142,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "What stands where the new folder would be made, as the system resolves it."
+          "description": "What stands where the new folder would be made or the new file written, as the system resolves it."
         }
       },
       "required": [
@@ -4345,6 +4373,100 @@
         "kind"
       ],
       "description": "The details of `no_kind`."
+    },
+    "NotConverted": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The file that `convert` is given, as the system resolves it."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "description": "The details of `not_converted`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "not_json"
+            },
+            "line": {
+              "type": "integer",
+              "description": "The line where it stops being such a file, counted from 1.",
+              "minimum": 1,
+              "maximum": 4294967295
+            },
+            "column": {
+              "type": "integer",
+              "description": "The column of that place, counted from 1 in code points (types §3).",
+              "minimum": 1,
+              "maximum": 4294967295
+            }
+          },
+          "required": [
+            "why",
+            "line",
+            "column"
+          ],
+          "description": "It is not JSON, names a key twice, or nests deeper than a file may (document §7)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "not_old"
+            }
+          },
+          "required": [
+            "why"
+          ],
+          "description": "It is JSON, is not of this format, and is none that the invocation converts: given without `--document`, it is no document of the old format, and given with it, no old scenario."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "const": "input_by_mapping"
+            },
+            "trigger": {
+              "type": "string",
+              "description": "The trigger's id."
+            }
+          },
+          "required": [
+            "why",
+            "trigger"
+          ],
+          "description": "It is a scenario whose trigger makes the run's input from its event by a mapping (converting §6)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "not_json",
+                  "not_old",
+                  "input_by_mapping"
+                ]
+              },
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
+            }
+          },
+          "required": [
+            "why"
+          ],
+          "title": "NotConvertedLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
+        }
+      ]
     },
     "CredentialRefusedDetails": {
       "type": "object",

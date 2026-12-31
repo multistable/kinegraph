@@ -104,7 +104,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `init`, `check`, `test`, `dev`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `init`, `convert`, `check`, `test`, `dev`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -130,6 +130,7 @@ fn describe_prints_its_line_with_the_programs_description() {
         commands(&line),
         [
             "kinegraph describe init",
+            "kinegraph describe convert",
             "kinegraph describe check",
             "kinegraph describe test",
             "kinegraph describe dev",
@@ -203,13 +204,13 @@ fn each_reason_that_a_leaf_lists_is_described_by_its_name() {
 
 /// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
 ///
-/// Scenario: the program is run with `describe init`, `init --help`, `describe check`, `check --help`, `describe test`, `test --help`, `describe` and `--help` of each leaf of `kinds`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
+/// Scenario: the program is run with `describe init`, `init --help`, `describe convert`, `convert --help`, `describe check`, `check --help`, `describe test`, `test --help`, `describe` and `--help` of each leaf of `kinds`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
-/// - `init` writes, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/WrittenProject` as its result; `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `dev` writes, stays, states `untrusted`, and writes `ready`, `heartbeat`, its own six and `end`; `kinds lock` writes, finishes within 600 seconds, and states `LockedKinds`; `kinds list` and `kinds show` read within 60, stating `ListedKinds` and `ShownKind`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
-/// - `init`'s examples are `kinegraph init refunds`, and the same with `--rust`; `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `dev`'s `kinegraph dev`, and of a folder; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
-/// - `init`'s reasons are those of its words, `path_taken` and `write_refused`; `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `dev`'s those of its words, its settings, its folder and project file, its store and address, `kinds lock`'s, `check`'s and its calls', its runner's, then those that its server answers; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order, with `invalid_variable`, of `KINEGRAPH_LOG`, after `unknown_option`;
+/// - `init` writes, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/WrittenProject` as its result; `convert` the same, with `results.v1.json#/$defs/Converted`; `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `dev` writes, stays, states `untrusted`, and writes `ready`, `heartbeat`, its own six and `end`; `kinds lock` writes, finishes within 600 seconds, and states `LockedKinds`; `kinds list` and `kinds show` read within 60, stating `ListedKinds` and `ShownKind`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
+/// - `init`'s examples are `kinegraph init refunds`, and the same with `--rust`; `convert`'s are of a document, of one with a kind named, and of a scenario with its document; `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `dev`'s `kinegraph dev`, and of a folder; each leaf of `kinds`' of the folder in which the program was started, of a folder, and with an option; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
+/// - `init`'s reasons are those of its words, `path_taken` and `write_refused`; `convert`'s those of its words, of its files, `not_converted`, `document_refused`, `path_taken` and `write_refused`; `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `dev`'s those of its words, its settings, its folder and project file, its store and address, `kinds lock`'s, `check`'s and its calls', its runner's, then those that its server answers; `kinds lock`'s those of its words, of its files, `project_refused`, `manifests_not_given`, `leaf_timed_out`, `lock_stale` and `write_refused`; `kinds list`'s those of its words, of its files and `document_refused`; `kinds show`'s the same, then `no_kind` and `write_refused`; `serve`'s are those of its words, its settings, its store, its address and its runner; `migrate`'s the same but its address and its runner; `describe`'s those of its words and of a name of none of the six kinds; each in that order, with `invalid_variable`, of `KINEGRAPH_LOG`, after `unknown_option`;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
@@ -345,7 +346,7 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph`, its `args` `{}`, and it exits 0;
-/// - its result holds four groups: `init`, `check`, `test`, `dev` and `kinds`, of an author in a folder, `kinds` with the description of its first word; `runs` and `releases`, of whoever asks a server, each with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
+/// - its result holds four groups: `init`, `convert`, `check`, `test`, `dev` and `kinds`, of an author in a folder, `kinds` with the description of its first word; `runs` and `releases`, of whoever asks a server, each with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
 /// - its next actions describe `init`, the first item, then the program;
 /// - the two lines are the same.
 #[test]
@@ -366,6 +367,7 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
         json!({"groups": [
             {"first_words": [
                 word("init"),
+                word("convert"),
                 word("check"),
                 word("test"),
                 word("dev"),

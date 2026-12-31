@@ -121,7 +121,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `not_ready` | `generic` | `caller` | a check of `doctor` failed (§8) | `count`, how many checks there are, and `checks`, each as §8 says |
 | `unchanged_retry` | `refused` | `caller` | the program refuses the same invocation of a session as `usage` a third time, with the same refusal (§12) | `reason` and `fix`, those of the refusal that repeated |
 | `reply_unread` | `generic` | `server` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status`, where the reply's status was read |
-| `document_refused` | `invalid_input` | `caller` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
+| `document_refused` | `invalid_input` | `caller` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below), and where the check refuses the document that `convert` is given a scenario with ([converting](converting.md) §2). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
 | `scenario_refused` | `invalid_input` | `caller` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its file's path as the system resolves it, its name where one was read, and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
 | `not_passed` | `generic` | `caller` | a scenario that was rehearsed does not pass (scenario §6) | `passed` and `not_passed`, two counts, and `scenarios`, as many of those that did not pass as fit, each with its file's path as the system resolves it, its name, how its rehearsal stopped, and its differences |
 | `write_refused` | `refused` | `caller` | the system refuses a write that the leaf was asked to make, such as that of `--out` (§10) | `path`, as the system resolves it, and `why` |
@@ -262,6 +262,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | Leaf | What it does | What it works on | Effect |
 |---|---|---|---|
 | `init <name>` | writes a new project, which passes as it stands | [project](project.md) §3 | w |
+| `convert <file>` | writes the file of this format that a document or a scenario of the old format becomes | [converting](converting.md) | w |
 | `check [<path>...]` | checks each document that it is given, where it is | [document](document.md) §7 | r |
 | `test [<path>...]` | rehearses each scenario that it is given, where it is, against the document that it names | [scenario](scenario.md) | r |
 | `dev [<folder>]` | serves a project on this machine, and brings the server to what the folder states when a file of it changes | project §5 | w, stays |
