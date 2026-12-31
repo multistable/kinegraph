@@ -170,14 +170,16 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
     !unread
 }
 
-/// Returns whether `name`, a port's at `at`, is one that a manifest states of none, since a kind's
-/// shape gives it, with a finding that it is (manifest §3, §7, 8).
+/// Returns whether `name`, a port's at `at`, is one that no port of a manifest has, whatever its
+/// shape, with a finding that it is (manifest §3, §7, 8).
 pub(super) fn reserved(findings: &mut Findings, at: &Pointer, name: &str) -> bool {
     let reserved = name == "error" || name == "failed";
     if reserved {
         let quoted = Value::from(name);
-        let message =
-            format!("A manifest states no port named {quoted}, which its shape gives it.");
+        let message = format!(
+            "This port is named {quoted}, and no port of a manifest is named \"error\" or \
+             \"failed\"."
+        );
         findings.add(at.clone(), Rule::PortReserved, message);
     }
     reserved

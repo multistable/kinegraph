@@ -187,8 +187,12 @@ fn a_mounted_process_holds_none_of_the_fields_of_one_that_takes_turns() {
 #[test]
 fn a_mounted_process_states_each_port_by_its_name_and_of_its_form() {
     let schema = json!({"schema": {"type": "object"}});
-    let reserved =
-        |name| format!("A manifest states no port named \"{name}\", which its shape gives it.");
+    let reserved = |name| {
+        format!(
+            "This port is named \"{name}\", and no port of a manifest is named \"error\" or \
+             \"failed\"."
+        )
+    };
     let cap = "\"cap\" is a whole number from 1 to 4,294,967,295, and this value is not one.";
     each_is_refused_where_it_stands(&[
         (
