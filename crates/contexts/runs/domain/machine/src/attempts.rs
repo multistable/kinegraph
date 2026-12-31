@@ -343,13 +343,8 @@ fn failure_violation(manifested: &Manifested, failure: &Failure) -> Option<Viola
     stated_violation(manifested, &failure.error, EngineErrorType::in_a_failure)
 }
 
-/// Returns nothing where `payload`, which a node that holds `manifested` emits on its port `failed`, is an error that passes, or the violation that describes it, counted from the payload (types §2.5, errors §4): a value's bound, asked first (bounds §1); the form of an error, an exact object (errors §1); and then its error type and its `details`, as `stated_violation` says of the types that the kind states and of those of the engine's that `also` takes. The machine takes none of the engine's, since an error that the work of a mounted process closes with is one of its kind's; a rehearsal holds a stand-in's entry on `failed` here too, and says which it takes.
-#[must_use]
-pub fn error_violated(
-    manifested: &Manifested,
-    payload: &Value,
-    also: fn(EngineErrorType) -> bool,
-) -> Option<Violation> {
+/// Returns nothing where `payload`, which a node that holds `manifested` emits on its port `failed`, is an error that passes, or the violation that describes it, counted from the payload (types §2.5, errors §4): a value's bound, asked first (bounds §1); the form of an error, an exact object (errors §1); and then its error type and its `details`, as [`stated_violation`] says of the types that the kind states and of none of the engine's, since an error that the work of a mounted process closes with is one of its kind's.
+pub(crate) fn error_violated(manifested: &Manifested, payload: &Value) -> Option<Violation> {
     let form = Validator::new(&Error::schema()).ok();
     if let Some(violation) = entered(form.as_ref(), payload) {
         return Some(violation);
@@ -362,7 +357,7 @@ pub fn error_violated(
             found: Found::of(payload),
         });
     };
-    stated_violation(manifested, &error, also)
+    stated_violation(manifested, &error, |_| false)
 }
 
 /// Returns nothing where the type of `error` is one that the kind of `manifested` states, or one of the engine's that `also` takes, and its `details` pass [`details_violated`]; or the violation that describes it, counted from the error (errors §4): at `/type`, with the types that would have passed, or of its details.

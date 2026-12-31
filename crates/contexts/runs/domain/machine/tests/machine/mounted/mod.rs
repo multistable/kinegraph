@@ -270,7 +270,7 @@ fn an_open_firing_alone_takes_what_its_work_does() {
 
 /// Each refusal of law 5 that a run of a mounted process can meet leaves the emission untaken, and is asked before its payload is judged: an emission whose payload does not pass, which would close an open firing on `failed`, changes nothing where another refusal applies too.
 ///
-/// Scenario: an emission of `pack` with a payload that passes, and one with a payload that does not, each: once the run has ended; once `pack`'s firing is closed, while the run goes on; of a node that the run does not have, of `sent`, which is no mounted process, and of `pack` under a tag that no firing has; on a port that the kind does not state; and, with `pack` open again in another run, with an id that an emission of another mounted process took.
+/// Scenario: an emission of `pack` with a payload that passes, and one with a payload that does not, each: once the run has ended; once `pack`'s firing is closed, while the run goes on; of a node that the run does not have, of `w`, a wait, which is no mounted process, and of `pack` under a tag that no firing has; on a port that the kind does not state; and, with `pack` open again in another run, with an id that an emission of another mounted process took.
 ///
 /// Expected behavior:
 /// - none changes anything, and none asks for a command.

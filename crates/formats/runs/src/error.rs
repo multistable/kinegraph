@@ -29,7 +29,7 @@ pub struct Error {
 }
 
 impl Error {
-    /// Returns the schema of an error's form (errors §1), as JSON: an exact object of `type` and `message`, each a text, and of `details`, an object, where it holds any. Which types an error may name, and which details each states, is no part of its form (errors §3, §4).
+    /// Returns the schema of an error's form (errors §1), as JSON: an exact object of `type` and `message`, each a text, and of `details`, an object, where it holds any. Which types an error may name, and which details each states, is no part of its form (errors §3, §4). It is stated here, and not derived from the type as a violation's is, since the form is exact, and the type is read past a member that it does not know, which its derived schema would admit.
     ///
     /// # Examples
     ///
