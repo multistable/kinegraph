@@ -276,3 +276,25 @@ fn each_failure_past_a_limit_is_the_engine_s_of_its_error_type() {
     }
     assert_eq!(LOST_AFTER, Duration::from_secs(90));
 }
+
+/// The failure with which a runner settles an attempt that nothing of it runs is the engine's, of `attempt.no_runner`, which allows no other attempt (errors §3.1).
+///
+/// Scenario: the failure that [`Made::no_runner`] gives, and the same failure written here by hand, built by [`Made::new`].
+///
+/// Expected behavior:
+/// - it is of `attempt.no_runner`, with its message, no details, `retryable` false and no wait;
+/// - [`Made::new`] takes it as it stands.
+#[test]
+fn the_failure_of_no_runner_is_the_engine_s() {
+    let expected = Failure {
+        error: Error {
+            error_type: ErrorType("attempt.no_runner".to_owned()),
+            message: "The server's runner mounts no program of the kind.".to_owned(),
+            details: None,
+        },
+        retryable: false,
+        retry_after_seconds: None,
+    };
+    assert_eq!(Made::no_runner().failure(), &expected);
+    assert_eq!(Made::new(expected), Ok(Made::no_runner()));
+}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A failure that the engine made of an attempt (machine §2): one of the six errors of errors §3.1 with which the engine or a runner fails an attempt, with what its row says of another attempt, and the violation that it holds where its row states one.
 //!
-//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker was handed it in its `timeout_seconds` (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); the Temporal runner settles as failed, with `attempt.no_worker`, an attempt that a worker which does not carry its kind and version was handed, and that Temporal's library failed (Temporal runner §5); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built by [`Made::new`], and by [`LimitFailure::made`] of the three that [`Made::new`] takes as they stand, and read only through [`Made::new`]; its violation is read by [`Made::violation`] alone.
+//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker was handed it in its `timeout_seconds` (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); the Temporal runner settles as failed, with `attempt.no_worker`, an attempt that a worker which does not carry its kind and version was handed, and that Temporal's library failed (Temporal runner §5); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built by [`Made::new`], and by [`LimitFailure::made`] and [`Made::no_runner`] of the four that [`Made::new`] takes as they stand, and read only through [`Made::new`]; its violation is read by [`Made::violation`] alone.
 //!
 //! The three that the engine makes of an attempt past one of its limits are [`LimitFailure`]'s, each written once with its message: `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`; and [`LOST_AFTER`] is the 90 seconds with no beat after which an attempt is lost, which the message of `attempt.lost` reads.
 
@@ -129,6 +129,22 @@ impl Made {
             return Err(NotMade::NotWhatItsRowSays);
         }
         Ok(Self(failure))
+    }
+
+    /// Returns the failure with which a runner settles the attempt at the work of a process that is mounted under another (local runner §3, errors §3.1): `attempt.no_runner`, with a message with no value in it, no details, and no other attempt, as the type's row says.
+    ///
+    /// It is made here and not through [`Made::new`], which takes it as it stands: held by `the_failure_of_no_runner_is_the_engine_s`.
+    #[must_use]
+    pub fn no_runner() -> Self {
+        Self(Failure {
+            error: Error {
+                error_type: EngineErrorType::AttemptNoRunner.error_type(),
+                message: "The server's runner mounts no program of the kind.".to_owned(),
+                details: None,
+            },
+            retryable: false,
+            retry_after_seconds: None,
+        })
     }
 
     /// Returns the failure.

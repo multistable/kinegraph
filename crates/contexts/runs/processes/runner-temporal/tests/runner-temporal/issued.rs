@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the runner issues for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument; a timer for a `set_timer`; the program's end for a `finish`; and the trace that the program writes of its draw.
+//! What the runner issues for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument, and the attempt's settlement for one of a mounted process's work; a timer for a `set_timer`; the program's end for a `finish`; and the trace that the program writes of its draw.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use access::Space;
-use graphs::KindName;
+use graphs::{KindName, Name};
 use kinegraph_runner_temporal::{Activity, ActivityId, Issued, Queues, issued, trace_of_draw};
 use runs::{
-    Attempt, AttemptKey, Command, Ended, FinishKey, Job, JobKey, LOST_AFTER, TimerKey, Work,
+    Attempt, AttemptKey, Command, Ended, FinishKey, Job, JobKey, LOST_AFTER, Made, Occurrence,
+    Settled, TimerKey, Work,
 };
 use serde_json::Value;
 
+use crate::carried::mounted::packed;
 use crate::{attempt_of, instant, run, shop};
 
 /// A trace as the Trace Context writes one.
@@ -31,27 +33,31 @@ fn queues() -> Queues {
     Queues::new("kinegraph".to_owned(), of_namespace)
 }
 
-/// Returns what is issued for `command`, a command of the run of the space `shop`.
+/// Returns what is issued for `command`, a command of the run of the space `shop`, of a graph that holds an effect at `refund` and a mounted process at `pack`.
 fn issued_of(command: &Command) -> Issued {
-    issued(command, &shop(), &run(), &queues())
+    issued(command, &packed(), &shop(), &run(), &queues())
 }
 
 /// Returns the name of the row of temporal §4 that `issued` is of.
 fn row_of(issued: &Issued) -> &'static str {
     match issued {
         Issued::Activity(_) => "an activity",
+        Issued::Settled(_) => "the attempt's settlement",
         Issued::Timer { key: _, at: _ } => "a timer",
+        Issued::Nothing => "nothing",
         Issued::End => "the end of the program",
     }
 }
 
-/// Each command is issued as its row of temporal §4 says: a `run` as an activity, a `set_timer` as a timer until its instant, and a `finish` as the program's end.
+/// Each command is issued as its row of temporal §4 says: a `run` as an activity, but for the work of a mounted process, whose attempt is settled; a `set_timer` as a timer until its instant, and a `finish` as the program's end.
 ///
-/// Scenario: what is issued is made of an attempt at the refund, of a timer of the wait `pause`, and of the run's end.
+/// Scenario: what is issued is made of an attempt at the refund, of one at `pack`, of a mounted process, of a timer of the wait `pause`, of a `cancel` of the job at `pack`, and of the run's end.
 ///
 /// Expected behavior:
 /// - the attempt is issued as an activity, which names its attempt's key;
+/// - the attempt at `pack` is issued as its settlement, as failed with `attempt.no_runner`, and nothing of Temporal's;
 /// - the timer is issued as a timer with its key and its instant;
+/// - nothing is issued for the `cancel`;
 /// - the end is issued as the program's end.
 #[test]
 fn each_command_is_issued_as_its_row_says() {
@@ -63,10 +69,25 @@ fn each_command_is_issued_as_its_row_says() {
         key: FinishKey("finish".to_owned()),
         ended: Ended::Cancelled,
     };
+    let pack = Attempt {
+        key: AttemptKey("pack/main/1".to_owned()),
+        job: JobKey("pack/main".to_owned()),
+        node: Name("pack".to_owned()),
+        ..attempt_of("shop.pack")
+    };
+    let cancel = Command::Cancel {
+        key: pack.job.clone(),
+    };
+    let settled = Issued::Settled(Box::new(Occurrence::AttemptSettled {
+        key: pack.key.clone(),
+        settlement: Settled::Made(Made::no_runner()),
+    }));
     let rows = [
         (Command::Run(attempt_of("shop.refund")), "an activity"),
         (timer, "a timer"),
         (finish, "the end of the program"),
+        (Command::Run(pack), "the attempt's settlement"),
+        (cancel, "nothing"),
     ];
     for (command, row) in &rows {
         assert_eq!(row_of(&issued_of(command)), *row, "{command:?}");
@@ -82,6 +103,7 @@ fn each_command_is_issued_as_its_row_says() {
     };
     assert_eq!(issued_of(&rows[1].0), set);
     assert_eq!(issued_of(&rows[2].0), Issued::End);
+    assert_eq!(issued_of(&rows[3].0), settled);
 }
 
 /// An activity has its attempt's options: its id from the attempt's key, its type the kind as a node writes it, its queue that of its kind's namespace, both of its limits the attempt's `timeout_seconds`, the instant before which it must not start, a heartbeat at most 90 seconds apart, and one attempt of Temporal's as its constant.

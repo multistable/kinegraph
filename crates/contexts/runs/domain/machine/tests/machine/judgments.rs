@@ -202,7 +202,7 @@ fn an_attempt_error_s_details_are_held_to_those_that_errors_3_1_states_for_its_t
     };
     let violation_of = |error: Value| {
         let error: runs::Error = serde_json::from_value(error).unwrap();
-        kinegraph_machine::details_violated(effect, &error)
+        kinegraph_machine::details_violated(effect.manifested(), &error)
             .map(|violation| serde_json::to_value(violation).unwrap())
     };
     assert_eq!(

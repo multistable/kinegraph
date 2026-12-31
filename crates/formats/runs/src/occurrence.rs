@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What happened to a run, as the machine takes it in (machine §2): of the ten kinds of occurrence, the three that are here so far: its start, an attempt that settled, and a timer whose time came. Each other comes with the step that takes it, and a start's caller comes with calls.
+//! What happened to a run, as the machine takes it in (machine §2): of the ten kinds of occurrence, the four that are here so far: its start, an attempt that settled, a timer whose time came, and an emission that a firing's work made outside a turn. Each other comes with the step that takes it, and a start's caller comes with calls.
 //!
-//! An occurrence is written as an object whose member `occurrence` names its kind, beside what names it and what it carries. Its id is made from these (machine §2): the run's id for a start, and the occurrence's kind and the key that it names for the other two. The runner keeps it with the instant at which it recorded it, so that applying the occurrences again gives the same state (machine §1).
+//! An occurrence is written as an object whose member `occurrence` names its kind, beside what names it and what it carries. Its id is made from these (machine §2): the run's id for a start, the occurrence's kind and the key that it names for an attempt and a timer, and the word `arrival` and the id that its emitter gave for an emission. The runner keeps it with the instant at which it recorded it, so that applying the occurrences again gives the same state (machine §1).
 
+use serde::de::{Error as _, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use access::Space;
 use graphs::Name;
 
-use crate::{AttemptKey, Failure, Made, RunId, Settlement, TimerKey};
+use crate::{ArrivalId, AttemptKey, Failure, Firing, Made, RunId, Settlement, TimerKey};
 
 /// A run's start: what its first occurrence holds (machine §5.1). It holds no caller yet: a run that a call started, and the caller that the start then carries (machine §2), come with calls.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -26,6 +27,20 @@ pub struct Started {
     pub space: Space,
 }
 
+/// An emission that a firing's work made outside a turn, as the work of a mounted process makes every one of its own (machine §2, §5.4). The machine judges it by law 5.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Emitted {
+    /// The emission's id, which its emitter gave.
+    pub id: ArrivalId,
+    /// The firing whose work emitted it.
+    #[serde(flatten)]
+    pub firing: Firing,
+    /// The port that it was emitted on.
+    pub port: Name,
+    /// What was emitted.
+    pub payload: Value,
+}
+
 /// One thing that happened to a run.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "occurrence", rename_all = "snake_case")]
@@ -36,7 +51,7 @@ pub enum Occurrence {
     AttemptSettled {
         /// The attempt's key, the key of the `run` that asked for the attempt.
         key: AttemptKey,
-        /// How the attempt ended: its result or its failure, as a worker or the program of a mounted process gave it, or a failure that the engine made.
+        /// How the attempt ended: its result or its failure, as a worker or the program of a mounted process gave it, a failure that the engine made, or nothing.
         settlement: Settled,
     },
     /// A timer's time came (machine §5.5).
@@ -44,17 +59,21 @@ pub enum Occurrence {
         /// The timer's key, the key of the `set_timer` that set it.
         key: TimerKey,
     },
+    /// A firing that stays open emitted, outside a turn (machine §5.4).
+    Emitted(Emitted),
 }
 
-/// How an attempt ended, as `attempt_settled` carries it (machine §2): what a worker or the program of a mounted process gave, which the machine judges (machine §5.3, errors §4), or a failure that the engine made, which it takes as it stands.
+/// How an attempt ended, as `attempt_settled` carries it (machine §2): what a worker or the program of a mounted process gave, which the machine judges (machine §5.3, errors §4); a failure that the engine made, which it takes as it stands; or nothing, as the program of a mounted process that ended without a failure settles.
 ///
-/// It is written as an object of exactly one member: `result` or `failure`, as a [`Settlement`] is, or `made`, which holds the failure that the engine made. It is told apart by that one member, so it is not read past a second one, known or not.
+/// It is written as an object of exactly one member: `result` or `failure`, as a [`Settlement`] is; `made`, which holds the failure that the engine made; or `nothing`, which holds null. It is told apart by that one member, so it is not read past a second one, known or not.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Settled {
     /// What a worker or the program of a mounted process gave.
     Given(Settlement),
     /// A failure that the engine made of the attempt (machine §2).
     Made(Made),
+    /// The attempt at the work of a mounted process ended, and gave nothing: the program has no result to give, since all that it makes it emits (machine §2, §5.3).
+    Nothing,
 }
 
 /// A settlement as it is written: one member, which names what it holds.
@@ -67,6 +86,16 @@ enum WrittenSettled {
     Failure(Failure),
     /// A failure that the engine made.
     Made(Made),
+    /// Nothing, written as null.
+    Nothing(#[serde(deserialize_with = "null")] ()),
+}
+
+/// Reads null, and nothing else: the unit that serde derives a reader of is read from an empty object too, where the value stands inside an occurrence.
+fn null<'de, D: Deserializer<'de>>(deserializer: D) -> Result<(), D::Error> {
+    match Option::<IgnoredAny>::deserialize(deserializer)? {
+        None => Ok(()),
+        Some(IgnoredAny) => Err(D::Error::custom("expected null")),
+    }
 }
 
 impl Serialize for Settled {
@@ -74,6 +103,7 @@ impl Serialize for Settled {
         match self {
             Self::Given(settlement) => settlement.serialize(serializer),
             Self::Made(made) => serializer.serialize_newtype_variant("Settled", 2, "made", made),
+            Self::Nothing => serializer.serialize_newtype_variant("Settled", 3, "nothing", &()),
         }
     }
 }
@@ -85,6 +115,7 @@ impl<'de> Deserialize<'de> for Settled {
             WrittenSettled::Result(result) => Self::Given(Settlement::Result(result)),
             WrittenSettled::Failure(failure) => Self::Given(Settlement::Failure(failure)),
             WrittenSettled::Made(made) => Self::Made(made),
+            WrittenSettled::Nothing(()) => Self::Nothing,
         })
     }
 }

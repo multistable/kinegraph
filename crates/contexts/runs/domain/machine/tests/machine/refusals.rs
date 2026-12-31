@@ -6,7 +6,7 @@ use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, apply};
 use runs::{AttemptKey, Occurrence, Settled, Settlement, TimerKey};
 use serde_json::{Value, json};
 
-use crate::{document, graph, graph_beside, now, started, step};
+use crate::{document, emitted, graph, graph_beside, now, started, step};
 
 /// Returns a node's id.
 fn name(id: &str) -> Name {
@@ -134,16 +134,18 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     );
 }
 
-/// A start is refused where its graph holds a node of a mounted process, whose work this build does not carry out, before any state exists, with each expression of its configuration that reads what the node is given no value of.
+/// A start is refused where its graph holds a node of a mounted process one of whose ports does not close, before any state exists, with each expression of its configuration that reads what the node is given no value of.
 ///
-/// Scenario: a run is started of a document of a start and `pack`, a node of the mounted process `shop.pack@1`, whose `order_id` is a literal; and of one whose `order_id` reads `secrets.k`.
+/// Scenario: a run is started of a document of a start and `pack`, a node of the mounted process `shop.pack@1`, which closes on `packed` and emits on `box` and `aisle` as it goes, and whose `order_id` is a literal; of one whose `order_id` reads `secrets.k`; and of one whose `order_id` reads it and whose every port closes.
 ///
 /// Expected behavior:
-/// - the first start is refused with the mounted work of `pack` alone, and says so in one sentence;
-/// - the second with that work and then the read, at `/nodes/1/with/order_id`.
+/// - the first start is refused with the mounted work of `pack`, once for each port that does not close, by their names, and says so in one sentence;
+/// - the second with those and then the read, at `/nodes/1/with/order_id`;
+/// - the third with the read alone.
 #[test]
-fn a_start_is_refused_with_the_mounted_work_of_a_node() {
-    let pack = json!({
+fn a_start_is_refused_with_the_mounted_work_of_a_port_that_does_not_close() {
+    let stays = json!({"schema": {"type": "object"}});
+    let mut pack = json!({
         "manifest": 1,
         "kind": "shop.pack",
         "version": "1",
@@ -154,30 +156,50 @@ fn a_start_is_refused_with_the_mounted_work_of_a_node() {
             "properties": {"order_id": {"type": "string", "x-takes": "expression"}},
             "additionalProperties": false
         },
-        "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
+        "ports": {
+            "packed": {"closes": true, "schema": {"type": "object"}},
+            "box": stays,
+            "aisle": stays
+        },
         "runner": "temporal",
         "timeout_seconds": 60
     });
-    let refused = |order_id: Value| {
+    let refused = |pack: &Value, order_id: Value| {
         let node = json!({"id": "pack", "kind": "shop.pack@1", "with": {"order_id": order_id}});
-        let graph = graph_beside(&after_a_start(&[node], None), std::slice::from_ref(&pack));
+        let graph = graph_beside(&after_a_start(&[node], None), std::slice::from_ref(pack));
         step(&graph, None, &started("start", json!({}))).unwrap_err()
     };
-    let work = NotCarriedOut::Mounted { node: name("pack") };
-    let alone = refused(json!("o1"));
-    assert_eq!(alone, NotApplied::NotCarriedOut(vec![work.clone()]));
+    let [aisle, box_] = ["aisle", "box"].map(|port| NotCarriedOut::Mounted {
+        node: name("pack"),
+        port: name(port),
+    });
+    let alone = refused(&pack, json!("o1"));
+    assert_eq!(
+        alone,
+        NotApplied::NotCarriedOut(vec![aisle.clone(), box_.clone()])
+    );
     assert_eq!(
         alone.to_string(),
         "The run is not started, since its graph holds what this build does not carry out: \
-         the mounted work of the node `pack`."
+         the mounted work of the node `pack`, whose port `aisle` does not close; \
+         the mounted work of the node `pack`, whose port `box` does not close."
     );
     let read = NotCarriedOut::Source {
         position: "/nodes/1/with/order_id".parse().unwrap(),
         source: "secrets".to_owned(),
     };
+    let secret = json!({"$expr": "secrets.k"});
     assert_eq!(
-        refused(json!({"$expr": "secrets.k"})),
-        NotApplied::NotCarriedOut(vec![work, read])
+        refused(&pack, secret.clone()),
+        NotApplied::NotCarriedOut(vec![aisle, box_, read.clone()])
+    );
+    pack["ports"]
+        .as_object_mut()
+        .unwrap()
+        .retain(|port, _| port == "packed");
+    assert_eq!(
+        refused(&pack, secret),
+        NotApplied::NotCarriedOut(vec![read])
     );
 }
 
@@ -204,7 +226,7 @@ fn a_refusal_names_each_thing_in_one_sentence() {
 
 /// An occurrence that is not a start, with no run started, is not applied.
 ///
-/// Scenario: a timer that fired and an attempt that settled are each applied with no state.
+/// Scenario: a timer that fired, an attempt that settled and an emission are each applied with no state.
 ///
 /// Expected behavior:
 /// - each is refused as having no run.
@@ -218,7 +240,7 @@ fn an_occurrence_with_no_run_is_refused() {
         key: AttemptKey("[]".to_owned()),
         settlement: Settled::Given(Settlement::Result(json!({}))),
     };
-    for occurrence in [fired, settled] {
+    for occurrence in [fired, settled, emitted("pack", "e-1", "packed", json!({}))] {
         assert_eq!(
             step(&graph, None, &occurrence).err(),
             Some(NotApplied::NoRun),

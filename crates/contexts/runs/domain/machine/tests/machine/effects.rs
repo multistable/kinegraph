@@ -73,7 +73,9 @@ pub(crate) fn runs(step: &Step) -> Vec<&Attempt> {
     (step.commands.iter())
         .filter_map(|command| match command {
             Command::Run(attempt) => Some(attempt),
-            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
+            Command::Cancel { key: _ }
+            | Command::SetTimer { key: _, at: _ }
+            | Command::Finish { key: _, ended: _ } => None,
         })
         .collect()
 }
@@ -366,6 +368,7 @@ fn an_effect_s_run_comes_in_the_document_s_order() {
     let asked: Vec<String> = (stepped.commands.iter())
         .map(|command| match command {
             Command::Run(attempt) => format!("run {}", attempt.node.0),
+            Command::Cancel { key: _ } => "cancel".to_owned(),
             Command::SetTimer { key: _, at: _ } => "set_timer".to_owned(),
             Command::Finish { key: _, ended: _ } => "finish".to_owned(),
         })

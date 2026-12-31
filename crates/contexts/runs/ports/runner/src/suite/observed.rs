@@ -101,6 +101,11 @@ pub enum CommandSeen {
         /// Its key.
         key: String,
     },
+    /// `cancel`: that a job still at work be told to stop.
+    Cancel {
+        /// Its key.
+        key: String,
+    },
     /// `set_timer`.
     SetTimer {
         /// Its key.
@@ -203,6 +208,9 @@ fn seen(command: &Command, run: &RunId) -> CommandSeen {
     match command {
         Command::Run(attempt) => CommandSeen::Run {
             key: ordinal(&attempt.key.0, run),
+        },
+        Command::Cancel { key } => CommandSeen::Cancel {
+            key: ordinal(&key.0, run),
         },
         Command::SetTimer { key, at: _ } => CommandSeen::SetTimer {
             key: ordinal(&key.0, run),

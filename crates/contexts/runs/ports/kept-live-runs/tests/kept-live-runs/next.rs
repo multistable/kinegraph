@@ -6,10 +6,14 @@ use std::time::Duration;
 
 use check::Graph;
 use kept_runs::NextWrite;
+use kinegraph_kept_live_runs::walking::{Kit, Walk};
 use kinegraph_kept_live_runs::{FirstLimit, HandOut, StepWrite, Write};
 use machine::{Step, apply, attempt_key, finish_key, record_after, record_handed_out};
 use runs::record::{Firing, Open, Record, Worker};
-use runs::{Attempt, AttemptKey, Command, Ended, Instant, Occurrence, RunId, TimerKey, TimerName};
+use runs::{
+    Attempt, AttemptKey, Command, Ended, Instant, Made, Occurrence, RunId, Settled, TimerKey,
+    TimerName,
+};
 
 use crate::stepped::{FirstStep, at, completed, first_step, numbered, seen, thin};
 
@@ -50,7 +54,9 @@ fn asked(step: &Step) -> Attempt {
     (step.commands.iter())
         .find_map(|command| match command {
             Command::Run(attempt) => Some(attempt.clone()),
-            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
+            Command::Cancel { key: _ }
+            | Command::SetTimer { key: _, at: _ }
+            | Command::Finish { key: _, ended: _ } => None,
         })
         .unwrap()
 }
@@ -133,7 +139,87 @@ fn a_step_writes_what_its_commands_ask_for_open() {
     assert_eq!(again.unwrap().writes(), &[retried][..]);
 }
 
-/// A step is not made where its record's write is not the next, where it asks `finish` and does not end the run with it alone, as the record ends it, or ends the run with no `finish`, or where an attempt that it writes is not of its record's run or is not open in the record after it as it asks for it.
+/// A `cancel` writes nothing, beside another command and beside `finish`, and is refused where the record after the step still holds its job open.
+///
+/// Scenario: steps of the thin run `r1` that take occurrence 1, from its first record: with a `cancel` of its attempt's job and then `finish`, completed, to the record after its first step completed with nothing open; and with the step's commands after a `cancel` of that job, to the record after that step, which holds the job open; and with those commands after a `cancel` of a job that the run does not hold open.
+///
+/// Expected behavior:
+/// - the first is made, and writes nothing;
+/// - the second is not made;
+/// - the third is made, and writes the step's attempt alone.
+#[test]
+fn a_cancel_writes_nothing_and_leaves_its_job_closed() {
+    let graph = thin();
+    let run = first_step(&graph, "r1");
+    let ours = asked(&run.step);
+    let mut ended = completed(&run.after);
+    ended.run.open.clear();
+    let of_ours = Command::Cancel {
+        key: ours.job.clone(),
+    };
+    let of_another = Command::Cancel {
+        key: asked(&first_step(&graph, "r2").step).job,
+    };
+    let step = |first: &Command, rest: &[Command], after: &Record| {
+        let commands = [std::slice::from_ref(first), rest].concat();
+        StepWrite::new(NonZeroU64::MIN, &commands, &run.before, after)
+    };
+
+    let closing = step(&of_ours, &[finish("r1", None)], &ended).unwrap();
+    let open = step(&of_ours, &run.step.commands, &run.after);
+    let beside = step(&of_another, &run.step.commands, &run.after).unwrap();
+
+    assert_eq!(closing.writes(), &[][..]);
+    assert_eq!(open, None);
+    assert_eq!(beside.writes(), &[Write::Attempt(Box::new(ours))][..]);
+}
+
+/// With no runner, a step writes that the attempt at the work of a mounted process settles as failed with `attempt.no_runner`, at the instant given, in place of the attempt, and every other write as it was.
+///
+/// Scenario: two steps of the suite's document of two mounted processes after a wait, read in the step's writes as the suite's walk makes them: the first, which asks for a refund and sets the wait's timer; and the one that takes the timer's firing, recorded 30 seconds in, which asks for the work of `pack` and of `label`. The first is asked again for its writes with no runner.
+///
+/// Expected behavior:
+/// - the first writes the refund's attempt and the timer, and the same again;
+/// - the second writes two things, that the attempt at `pack` has no runner and then that the one at `label` has none, each at a second after the firing;
+/// - the occurrence of each is its attempt settled with the failure that [`Made::no_runner`] gives, which the engine made.
+#[test]
+fn a_mounted_attempt_is_settled_in_place_of_being_opened() {
+    let kit = Kit::new().unwrap();
+    let space = "shop".parse().unwrap();
+    let mut walk = Walk::start(&kit.packing, &space, "r1", kit.at(0, 0)).unwrap();
+
+    let (first, stepped) = walk.next_step().unwrap();
+    walk.stepped(stepped);
+    let fired = Occurrence::TimerFired {
+        key: walk.timer("pause"),
+    };
+    walk.recorded(fired, kit.at(0, 30));
+    let (second, stepped) = walk.next_step().unwrap();
+    walk.stepped(stepped);
+
+    let refund = Write::Attempt(Box::new(walk.attempt("refund").unwrap().clone()));
+    let pause = Write::Timer {
+        key: walk.timer("pause"),
+        at: kit.at(0, 30),
+    };
+    assert_eq!(first.writes(), &[refund, pause][..]);
+    let [Write::NoRunner(pack), Write::NoRunner(label)] = second.writes() else {
+        panic!("{:?}", second.writes());
+    };
+    for (node, none) in [("pack", pack), ("label", label)] {
+        assert_eq!(none.at(), kit.at(0, 31), "{node}");
+        assert_eq!(
+            none.occurrence(),
+            Occurrence::AttemptSettled {
+                key: walk.attempt(node).unwrap().key.clone(),
+                settlement: Settled::Made(Made::no_runner()),
+            },
+            "{node}"
+        );
+    }
+}
+
+/// A step is not made where its record's write is not the next, where it asks `finish` and does not end the run with it and no other write, as the record ends it, or ends the run with no `finish`, or where an attempt that it writes is not of its record's run or is not open in the record after it as it asks for it.
 ///
 /// Scenario: steps of the thin run `r1` that take occurrence 1, made from its first record: to the record after the first step of the run `r2`, with that step's commands; to `r1`'s first step's record numbered 3, with the step's commands; to that record completed, with the step's attempt and `finish`, completed, beside it; to that record completed with nothing open: with `finish` cancelled, with `finish` of `r2`, and with no command; to `r1`'s first step's record, with the step's attempt and `finish` beside it; from that record to the one after its attempt is handed out, with `finish` alone; and to `r1`'s first step's record, asking for the attempt that the step asked for and, beside it: the one that `r2`'s first step asked for; `r1`'s with the job of `r2`'s; `r1`'s with the key of `r2`'s; `r1`'s numbered 2, its key made again; and `r1`'s ready a second early.
 ///

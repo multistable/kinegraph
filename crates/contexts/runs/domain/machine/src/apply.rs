@@ -6,6 +6,7 @@ use graphs::Digest;
 use runs::{Command, Instant, Occurrence, Started, State};
 
 use crate::attempts::attempt_settled;
+use crate::attempts::mounted::emitted;
 use crate::not_applied::carried_out;
 use crate::start::start;
 use crate::timer::timer_fired;
@@ -24,14 +25,14 @@ pub struct Step {
 ///
 /// A `started` starts a run where none has started: its trigger fires (machine §5.1), every node that becomes ready fires, and a run that is then quiet ends (machine §5.10). A run that waits or whose effect is at work stays open past that step, with its timers and its jobs open.
 ///
-/// Where a state is given, three rules hold of the three occurrences that this build takes:
-/// - a `timer_fired` of a timer that is open, and an `attempt_settled` of the newest attempt of a job that is open, are taken: the key is taken, the timer closes or the settlement is judged and the job asks for another attempt or closes, its firing settles where it ends, every node that becomes ready fires, and a run that is then quiet ends (machine §5.3, §5.5);
-/// - an occurrence whose id was taken changes nothing: a `started`, since a runner hands a step the state of the run that an occurrence names, a `timer_fired` of a timer that has fired, and an `attempt_settled` of an attempt that settled (law L4);
-/// - an occurrence that names something of the run that is not open changes nothing, and records no taken id: a `timer_fired` of a key that the run never set or whose firing is closed (machine §5.5), and an `attempt_settled` of an attempt that the run never asked for or after which it asked for another. After a run's end nothing is open, so every occurrence changes nothing (machine §5.10).
+/// Where a state is given, three rules hold of the four occurrences that this build takes:
+/// - a `timer_fired` of a timer that is open, and an `attempt_settled` of the newest attempt of a job that is open, are taken: the key is taken, the timer closes or the settlement is judged and the job asks for another attempt or closes, its firing settles where it ends, every node that becomes ready fires, and a run that is then quiet ends (machine §5.3, §5.5). An `emitted` that law 5 does not refuse is taken too: its id is taken, its token ends its firing, and the step asks `cancel` for the firing's job first (machine §5.4);
+/// - an occurrence whose id was taken changes nothing: a `started`, since a runner hands a step the state of the run that an occurrence names, a `timer_fired` of a timer that has fired, an `attempt_settled` of an attempt that settled, and an `emitted` whose id an arrival that was taken had (law L4);
+/// - an occurrence that names something of the run that is not open changes nothing, and records no taken id: a `timer_fired` of a key that the run never set or whose firing is closed (machine §5.5), an `attempt_settled` of an attempt that the run never asked for, after which it asked for another or whose firing closed (machine §5.9), and an `emitted` of a firing that is closed or that the run does not have, or on a port that its node does not have (law L5). After a run's end nothing is open, so every occurrence changes nothing (machine §5.10).
 ///
 /// An `attempt_settled` holds what a worker gave, which is judged as errors §4 judges a worker's settlement, or a failure that the engine made of the attempt, as with `attempt.lost` or `attempt.timed_out`, which is taken as it stands (machine §2). A runner judges a worker's settlement before it records it, by [`settled`](crate::settled), which judges as the step does.
 ///
-/// A stop and a message are not occurrences of this build: each comes with its own change.
+/// A stop and a message are no occurrences of this build: each comes with its own change.
 ///
 /// The function reads nothing but its arguments: no clock, no random source and no network (law L1).
 ///
@@ -58,7 +59,8 @@ pub fn apply(
                 key: _,
                 settlement: _,
             }
-            | Occurrence::TimerFired { key: _ } => Err(NotApplied::NoRun),
+            | Occurrence::TimerFired { key: _ }
+            | Occurrence::Emitted(_) => Err(NotApplied::NoRun),
         };
     };
     if state.revision != *revision {
@@ -69,6 +71,7 @@ pub fn apply(
         Occurrence::AttemptSettled { key, settlement } => {
             attempt_settled(graph, state, key, settlement, now)
         }
+        Occurrence::Emitted(emission) => emitted(graph, state, emission, now),
         Occurrence::Started(Started {
             run: _,
             trigger: _,

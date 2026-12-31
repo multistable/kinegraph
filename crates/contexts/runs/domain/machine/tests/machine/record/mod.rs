@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record against `docs/spec/record.md` §1 and §2, worked out after each step from the record before it: here, the number of the write that last changed each part; in [`run`], the run's own fields and what it waits for; in [`firings`], each firing with its instants, its work and its attempts; in [`hand_out`], the record after an attempt is handed out; in [`tokens`], each token; and, in [`laws`], what every record of a generated run holds.
+//! A run's record against `docs/spec/record.md` §1 and §2, worked out after each step from the record before it: here, the number of the write that last changed each part; in [`run`], the run's own fields and what it waits for; in [`firings`], each firing with its instants, its work and its attempts; in [`hand_out`], the record after an attempt is handed out; in [`mounted`], the firing of a mounted process, whose attempt an emission ends; in [`tokens`], each token; and, in [`laws`], what every record of a generated run holds.
 
 #[cfg(test)]
 mod firings;
@@ -7,6 +7,8 @@ mod firings;
 mod hand_out;
 #[cfg(test)]
 mod laws;
+#[cfg(test)]
+mod mounted;
 #[cfg(test)]
 mod run;
 #[cfg(test)]

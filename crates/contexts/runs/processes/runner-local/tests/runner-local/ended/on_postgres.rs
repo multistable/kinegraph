@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runner's cases over a store in Postgres, each the case over SQLite that has its name but for `_over_postgres`, whose body is written once, beside that one: J1 and J2 of local §8, the runners' suite, and two runs that go on in turn. A server has the store through a pool of its own over the schema, and a server that starts again through another. A call of the store waits for the database there, so the test and the runtime's other tasks go on while the runner's task awaits one.
+//! The runner's cases over a store in Postgres, each the case over SQLite that has its name but for `_over_postgres`, whose body is written once, beside that one: J1 and J2 of local §8, the runners' suite, two runs that go on in turn, and a run whose mounted work no runner does. A server has the store through a pool of its own over the schema, and a server that starts again through another. A call of the store waits for the database there, so the test and the runtime's other tasks go on while the runner's task awaits one.
 //!
 //! Each case has a schema of its own, in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and says at its end what the schema holds, which a case whose servers had another store would not find there. The sessions of a server that is ended by force stay open, with no transaction in them, for as long as the server after it runs: so no case turns on when the database finds that a client is gone.
 
@@ -12,6 +12,7 @@ use super::{
     calls_of_a_task_that_has_ended, ended_at_a_failure, ended_at_each_write,
     limits_that_came_while_none_ran,
 };
+use crate::ended::mounted::ends_with_no_runner;
 use crate::kept::Over;
 use crate::order::two_runs_go_on_in_turn;
 use crate::place::{Place, database, moving, row, run};
@@ -131,6 +132,22 @@ fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran_ove
     };
     limits_that_came_while_none_ran(&Over::Postgres(&place));
     assert_eq!(kept(&place), (3, 3));
+}
+
+/// A run that asks for the work of a mounted process fails, over a store in Postgres, with that attempt failed as `attempt.no_runner`, recorded by the step that asked for it, however its server is ended (local §3, errors §3.1; J1, J2).
+///
+/// Scenario: a run of a start and `pack`, of the mounted process `shop.pack@1`, is driven to its end with no server ended, and once for each write that the store keeps of it and each of the two endings: its first server ended by force at that write, before the store keeps it or after it kept it and before it is answered, and a second server over the same schema, through a pool of its own, with the first's clock. The runs go on one after another in one schema.
+///
+/// Expected behavior:
+/// - each run is as the case over SQLite that has this one's name but for `_over_postgres` says;
+/// - the schema keeps the six runs that were started, each ended.
+#[test]
+fn a_run_whose_mounted_work_no_runner_does_fails_however_its_server_is_ended_over_postgres() {
+    let Some(place) = made("runner_mounted") else {
+        return;
+    };
+    let started = ends_with_no_runner(&Over::Postgres(&place));
+    assert_eq!((started, kept(&place)), (6, (6, 0)));
 }
 
 /// A worker's `take`, `beat` and `settle` of a server over a store in Postgres whose task has ended are each answered unavailable, and so are a `beat` and a `settle` asked before it ended that it did not answer: no task answers them, and a server that starts may.

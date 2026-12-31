@@ -32,7 +32,7 @@
 //! | [`KeptRuns::start`] with no key | 1: the run, its `started`, its parts and the commit |
 //! | [`KeptRuns::start`] with a key | 2: the key and the run that it names, then the rest with its commit, or the rollback of one whose key names a run |
 //! | [`KeptRuns::write`] | 2: the run's row, locked and read, then the parts, the number and, where the write ends the run, its end, with the commit, or the rollback of one that writes nothing |
-//! | [`KeptLiveRuns::step`] | 2: the run's row, locked and read, and its progress, then each attempt and each timer that the step opens, the progress, and what a write of the record writes, with the commit, or the rollback of one that is refused |
+//! | [`KeptLiveRuns::step`] | 2: the run's row, locked and read, and its progress, then each attempt and each timer that the step opens, each settlement that it records for want of a runner, the progress, and what a write of the record writes, with the commit, or the rollback of one that is refused |
 //! | [`KeptLiveRuns::hand_out`] | 2: the run's row, locked and read, and the attempt's marks, then what a write of the record writes, and the attempt's hand-out with its first limit, with the commit, or the rollback |
 //! | [`KeptLiveRuns::record_settled`] | 2: the run's row, locked and read, the attempt's marks and the run's progress, then the occurrence, the progress and the attempt's end, with the commit, or the rollback |
 //! | [`KeptLiveRuns::record_fired`] | 2: the run's row, locked and read, the timer and the run's progress, then the timer's removal, the occurrence and the progress, with the commit, or the rollback |

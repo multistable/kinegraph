@@ -3,7 +3,7 @@
 //!
 //! The run's start is judged as any start is; a start that is refused makes no run. The run then takes, one at a time, what is due soonest, each as the occurrence that the machine is given with that instant as `now`, and stops where it ends, or where the machine asks for the work of a node that has neither a stand-in nor an example. The run's record is written first as the start is, numbered 1, and worked out after each step from the one before it, as a runner writes and works it out, and no job of it is handed out, since a rehearsal has no worker. A rehearsal whose run ends reads its expectations against the record: `status`, and `tokens` in order ([`expect`]).
 //!
-//! The start is judged first, and a start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared. Otherwise what this build does not carry out is answered once and whole, before anything after the start is applied: what the graph holds that the machine refuses at the start, and every arrival, since the machine takes none yet.
+//! The start is judged first, and a start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared. Otherwise what this build does not carry out is answered once and whole, before anything after the start is applied: what the graph holds that the machine refuses at the start, the work of each mounted process that the machine takes, which no stand-in answers here, and every arrival, since the machine takes none yet.
 
 mod answer;
 mod due;
@@ -11,6 +11,8 @@ mod expect;
 mod steps;
 
 use access::Space;
+use check::{Port, Shape};
+use graphs::Name;
 use machine::{
     NotApplied, NotCarriedOut, Seen, Step, apply, judge_start, record_after, record_at_start,
 };
@@ -37,7 +39,7 @@ const AT_LEFT_OUT: &str = "2000-01-01T00:00:00Z";
 /// Why a scenario that fits its document is not rehearsed: what this build does not carry out, which the rehearsal answers in place of what a rehearsal gives, or a fault of the program's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotRehearsed {
-    /// The scenario, or its graph, holds what this build does not carry out, and its start is not refused: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order. It is answered once the start is judged, and nothing after the start is applied. It is this build's limit and the rehearsal's own answer, which nothing published says.
+    /// The scenario, or its graph, holds what this build does not carry out, and its start is not refused: each such thing, the graph's first, as the machine's start names them, then the work of each mounted process that the machine takes, in the document's order, and then each arrival in the list's order. It is answered once the start is judged, and nothing after the start is applied. It is this build's limit and the rehearsal's own answer, which nothing published says.
     NotCarriedOut(Vec<Uncarried>),
     /// The program met a fault of its own, which the scenario's author cannot mend.
     Fault(Fault),
@@ -48,6 +50,11 @@ pub enum NotRehearsed {
 pub enum Uncarried {
     /// What the graph holds that the machine refuses at the run's start ([`NotApplied::NotCarriedOut`]).
     Graph(NotCarriedOut),
+    /// The work of a mounted process whose every port closes, which the machine carries out and the rehearsal reads no stand-in for (scenario §2).
+    Mounted {
+        /// The node.
+        node: Name,
+    },
     /// An arrival (scenario §3), which the machine takes none of yet: each of the three comes with the change that gives the machine its occurrence.
     Arrival {
         /// The arrival, under `/arrivals`.
@@ -150,7 +157,7 @@ fn left_out(scenario: &Scenario) -> Result<(Space, Instant), Fault> {
     Ok((space, GivenInstant::instant(at)))
 }
 
-/// Returns the step that the run's start makes, or what this build does not carry out: what the machine refuses of the graph at the start, and each arrival, all together.
+/// Returns the step that the run's start makes, or what this build does not carry out: what the machine refuses of the graph at the start, the work of each mounted process that the machine takes, and each arrival, all together.
 fn first_step(fitted: &Fitted, started: &Occurrence, at: Instant) -> Result<Step, NotRehearsed> {
     let step = apply(
         fitted.revision.graph(),
@@ -166,6 +173,18 @@ fn first_step(fitted: &Fitted, started: &Occurrence, at: Instant) -> Result<Step
         }
         Err(not) => return Err(NotRehearsed::Fault(Fault::NotApplied(not))),
     };
+    let nodes = fitted.revision.graph().nodes().iter();
+    let mounted = nodes.filter(|node| match node.shape() {
+        Shape::Mounted(mounted) => mounted.ports().values().all(Port::closes),
+        Shape::Trigger(_)
+        | Shape::Transform(_)
+        | Shape::Choice(_)
+        | Shape::Wait(_)
+        | Shape::Effect(_) => false,
+    });
+    uncarried.extend(mounted.map(|node| Uncarried::Mounted {
+        node: node.id().clone(),
+    }));
     let arrivals = (fitted.scenario.arrivals.iter().flatten()).enumerate();
     uncarried.extend(arrivals.map(|(index, _)| Uncarried::Arrival {
         at: Pointer::root().key("arrivals").index(index),
@@ -221,7 +240,7 @@ fn owe(
             Command::SetTimer { key, at } => {
                 due.owe(*at, Occurrence::TimerFired { key: key.clone() });
             }
-            Command::Finish { key: _, ended: _ } => {}
+            Command::Cancel { key: _ } | Command::Finish { key: _, ended: _ } => {}
         }
     }
     Ok(None)

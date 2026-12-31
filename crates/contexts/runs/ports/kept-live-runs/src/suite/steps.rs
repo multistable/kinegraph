@@ -74,7 +74,7 @@ pub(super) async fn other_record<A: KeptRuns + KeptLiveRuns>(
     let above = built(walk.raised_step(), clause)?;
     let retry = (below.writes().iter()).find_map(|write| match write {
         Write::Attempt(attempt) => Some(attempt.key.clone()),
-        Write::Timer { key: _, at: _ } => None,
+        Write::NoRunner(_) | Write::Timer { key: _, at: _ } => None,
     });
     let retry = built(retry, clause)?;
     for wrong in [below, above] {

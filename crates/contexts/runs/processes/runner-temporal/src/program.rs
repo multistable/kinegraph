@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, and ends once its last write is answered, or once a write is answered as not made, of a run that the store keeps no more as live (Temporal runner §8).
 
+use std::future::ready;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::time::Duration;
@@ -274,9 +275,13 @@ impl Carried {
         let mut ends = false;
         let mut told = (self.watcher.as_ref()).map(|_| Vec::with_capacity(step.commands.len()));
         for command in &step.commands {
-            match issued(command, &self.space, &self.run, &self.queues) {
+            match issued(command, &self.graph, &self.space, &self.run, &self.queues) {
                 Issued::Activity(activity) => {
                     self.job(&activity, command, at_issue);
+                    kept_told(&mut told, command);
+                }
+                Issued::Settled(settled) => {
+                    (self.open).push(Box::pin(ready(Arrived::Occurrence(settled))));
                     kept_told(&mut told, command);
                 }
                 Issued::Timer { key, at } => {
@@ -291,6 +296,7 @@ impl Carried {
                     }));
                     kept_told(&mut told, command);
                 }
+                Issued::Nothing => kept_told(&mut told, command),
                 Issued::End => {
                     ends = true;
                     kept_told(&mut told, command);
@@ -380,7 +386,7 @@ impl Carried {
             };
             let settlement = match taken(&outcome) {
                 runs::Settled::Given(given) => machine::settled(&graph, &attempt, given),
-                made @ runs::Settled::Made(_) => made,
+                other @ (runs::Settled::Made(_) | runs::Settled::Nothing) => other,
             };
             let key = attempt.key.clone();
             Arrived::Occurrence(Box::new(Occurrence::AttemptSettled { key, settlement }))

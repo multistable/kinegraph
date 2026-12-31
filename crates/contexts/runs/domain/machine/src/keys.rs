@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use canonical::{list, text, whole};
 use graphs::Name;
 use runs::record::TokenId;
-use runs::{AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey, TimerName};
+use runs::{ArrivalId, AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey, TimerName};
 
 /// Returns the root tag, which has no parts: `[]`.
 ///
@@ -106,6 +106,11 @@ pub fn finish_key(run: &RunId) -> FinishKey {
 #[must_use]
 pub fn token_id(node: &Name, tag: &Tag, port: &Name) -> TokenId {
     TokenId(list([firing(node, tag).as_str(), text(&port.0).as_str()]))
+}
+
+/// Returns the id of the token that the arrival whose id is `id` made: the arrival's id, which is written with the word `arrival` first (machine §2, §4). It is the id that a record writes of the token (record §2.4).
+pub(crate) fn arrival_token_id(id: &ArrivalId) -> TokenId {
+    TokenId(list([text("arrival").as_str(), text(&id.0).as_str()]))
 }
 
 /// Returns a firing as a part of a key: the list of its node's id and its tag.

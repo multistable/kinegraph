@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the runner issues for each command of a step (Temporal runner §4, §5), as the runner's own plain values: an activity for a `run`, a timer for a `set_timer`, and the program's end for a `finish`; and the trace that the program writes of its draw for a job's argument.
+//! What the runner issues for each command of a step (Temporal runner §4, §5), as the runner's own plain values: an activity for a `run`, but for the work of a mounted process, whose attempt it settles, a timer for a `set_timer`, nothing for a `cancel`, and the program's end for a `finish`; and the trace that the program writes of its draw for a job's argument.
 
 use std::collections::BTreeMap;
 use std::num::{NonZeroU64, NonZeroU128};
 use std::time::Duration;
 
 use access::Space;
+use check::Graph;
 use graphs::{KindAndVersion, KindName};
-use runs::{Attempt, AttemptKey, Command, Instant, Job, LOST_AFTER, RunId, TimerKey, trace_of};
+use machine::is_mounted;
+use runs::{
+    Attempt, AttemptKey, Command, Instant, Job, LOST_AFTER, Made, Occurrence, RunId, Settled,
+    TimerKey, trace_of,
+};
 use serde_json::Value;
 
 use crate::ActivityId;
@@ -15,8 +20,10 @@ use crate::ActivityId;
 /// What the runner issues for one command of a step (Temporal runner §4).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Issued {
-    /// An activity, for a `run`.
+    /// An activity, for a `run` of an effect's work.
     Activity(Box<Activity>),
+    /// Nothing of Temporal's, for a `run` of a mounted process's work, since this build mounts no program under it: the occurrence that the attempt settled as failed with `attempt.no_runner` (errors §3.1), which the program takes as it takes an activity's end. What it is for one that is mounted, Temporal runner §6 says.
+    Settled(Box<Occurrence>),
     /// A timer of Temporal's until an instant, for a `set_timer`. Temporal takes no id for it: the key is the program's own, which names the `timer_fired` that the timer's end gives.
     Timer {
         /// The timer's key.
@@ -24,6 +31,8 @@ pub enum Issued {
         /// The instant at which the timer ends.
         at: Instant,
     },
+    /// Nothing, for a `cancel`: the machine asks it for the work of a mounted process alone, and this build mounts no program under Temporal. What it is for one that is mounted, Temporal runner §6 says.
+    Nothing,
     /// The end of the program, for a `finish`, once its last write of the record is answered (Temporal runner §8). The record holds how the run ended.
     End,
 }
@@ -153,10 +162,22 @@ impl Queues {
     }
 }
 
-/// Returns what the runner issues for `command`, a command of a step of the run `run` of `space`, whose jobs go to `queues` (Temporal runner §4, §5).
+/// Returns what the runner issues for `command`, a command of a step of the run `run` of `graph` in `space`, whose jobs go to `queues` (Temporal runner §4, §5).
 #[must_use]
-pub fn issued(command: &Command, space: &Space, run: &RunId, queues: &Queues) -> Issued {
+pub fn issued(
+    command: &Command,
+    graph: &Graph,
+    space: &Space,
+    run: &RunId,
+    queues: &Queues,
+) -> Issued {
     match command {
+        Command::Run(attempt) if is_mounted(graph, attempt) => {
+            Issued::Settled(Box::new(Occurrence::AttemptSettled {
+                key: attempt.key.clone(),
+                settlement: Settled::Made(Made::no_runner()),
+            }))
+        }
         Command::Run(attempt) => Issued::Activity(Box::new(Activity {
             attempt: attempt.clone(),
             space: space.clone(),
@@ -167,6 +188,7 @@ pub fn issued(command: &Command, space: &Space, run: &RunId, queues: &Queues) ->
             key: key.clone(),
             at: *at,
         },
+        Command::Cancel { key: _ } => Issued::Nothing,
         Command::Finish { key: _, ended: _ } => Issued::End,
     }
 }

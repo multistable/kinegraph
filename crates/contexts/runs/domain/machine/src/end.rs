@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The end (machine §5.10, foundations §2.3): a run that is quiet ends, with the first final status that applies, and the step asks `finish`.
 
-use check::{Graph, positions};
+use check::{Graph, Node, Shape, positions};
 use graphs::{Name, OnError};
 use runs::{Command, Ended, Phase, Reached, State, Status};
 use serde_json::{Map, Value};
 
+use crate::attempts::mounted::failed_port;
 use crate::phase::advance;
 use crate::values::reading::output_sources;
 use crate::values::resolve;
@@ -16,7 +17,7 @@ use crate::{errors, finish_key};
 ///
 /// It is given a state as a step leaves it once it has fired all that is ready, so nothing in it is ready, and quiet is then that nothing is open (machine §5.10). Given a state with a firing still ready, it would read that firing as stalled. It is public so that the status that a step stores can be worked out again from a state (law L11).
 ///
-/// The ending is the first of foundations §2.3's list that applies. A run that has a firing not settled has stalled, and fails with `run.stalled`. One in which a firing failed whose node does not say `on_error: continue` fails with `run.unanswered_failure`: a node that says so answers for its own. Each names its nodes in the document's order. Otherwise the output is worked out, over the run's input and its nodes (document §6): where it gives a value within a value's bound, the run completes with it, or with an empty object where the document leaves the output out; where it gives one past the bound, which cannot be worked out (bounds §1), the run fails with `run.no_output`, at the output; and where an expression of it fails as it runs, or it is an expression that gives no value, with `run.no_output`, at the expression's position. The first ending of the list, a stop, comes with what makes it.
+/// The ending is the first of foundations §2.3's list that applies. A run that has a firing not settled has stalled, and fails with `run.stalled`. One in which a node's work failed and nothing answered for it, as `unanswered` says, fails with `run.unanswered_failure`. Each names its nodes in the document's order. Otherwise the output is worked out, over the run's input and its nodes (document §6): where it gives a value within a value's bound, the run completes with it, or with an empty object where the document leaves the output out; where it gives one past the bound, which cannot be worked out (bounds §1), the run fails with `run.no_output`, at the output; and where an expression of it fails as it runs, or it is an expression that gives no value, with `run.no_output`, at the expression's position. The first ending of the list, a stop, comes with what makes it.
 #[must_use]
 pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
     if !(state.jobs.is_empty() && state.timers.is_empty()) {
@@ -41,9 +42,7 @@ pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
             error: errors::stalled(&unsettled),
         });
     }
-    let unanswered = holding(&|node, reached| {
-        reached.phase() == Phase::Failed && node.on_error() == OnError::FailRun
-    });
+    let unanswered = holding(&|node, reached| unanswered(graph, node, reached));
     if !unanswered.is_empty() {
         return Some(Ended::Failed {
             error: errors::unanswered(&unanswered),
@@ -65,6 +64,30 @@ pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
             },
         },
     )
+}
+
+/// Returns whether the work of `node` failed in a firing that has reached `reached`, and nothing answered for it (foundations §2.3): its firing failed; or it is a mounted process, whose firing closed on `failed`, and no edge leaves that port. A node that says `on_error: continue` answers for its own.
+fn unanswered(graph: &Graph, node: &Node, reached: &Reached) -> bool {
+    let failed = match reached {
+        Reached::Failed { error: _ } => true,
+        Reached::Succeeded { ports } => match node.shape() {
+            Shape::Mounted(_) => {
+                let port = failed_port();
+                ports.contains(&port) && graph.out_edges(node.id(), &port).next().is_none()
+            }
+            Shape::Trigger(_)
+            | Shape::Transform(_)
+            | Shape::Choice(_)
+            | Shape::Wait(_)
+            | Shape::Effect(_) => false,
+        },
+        Reached::Pending
+        | Reached::Running
+        | Reached::Skipped
+        | Reached::UpstreamFailed
+        | Reached::Cancelled => false,
+    };
+    failed && node.on_error() == OnError::FailRun
 }
 
 /// Ends the run of `state` where it is quiet, and returns the step's `finish`; or nothing where it is not quiet.

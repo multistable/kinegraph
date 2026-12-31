@@ -99,6 +99,8 @@ where
             Settled::Made(made) => {
                 SettleReply::Violated(made.violation().ok_or(NotAnswered::Unreadable)?)
             }
+            // No worker settles with nothing, and the machine makes no such settlement of one that a worker gave.
+            Settled::Nothing => return Err(NotAnswered::Unreadable),
         };
         match (self.store)
             .record_settled(space, &run.1, &key, &settled, now)

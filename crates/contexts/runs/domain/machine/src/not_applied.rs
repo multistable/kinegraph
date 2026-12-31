@@ -64,10 +64,12 @@ pub enum NotCarriedOut {
         /// What the read names, as a path, up to the key that names what is not given: as `secrets`, `steps.later` or `run.deep`.
         source: String,
     },
-    /// The work of a mounted process, which a runner's own program does (manifest §1).
+    /// The work of a mounted process one of whose ports does not close (manifest §3): this build carries such work out where each port of its kind closes, so that its first emission ends its firing.
     Mounted {
         /// The node.
         node: Name,
+        /// The port that does not close.
+        port: Name,
     },
     /// An effect whose node or kind says `exhausted: hold` (document §2): a held firing comes with the hold's own change.
     Hold {
@@ -139,9 +141,11 @@ impl fmt::Display for NotCarriedOut {
                 formatter,
                 "the expression at `{position}`, which reads `{source}`"
             ),
-            Self::Mounted { node } => {
-                write!(formatter, "the mounted work of the node `{}`", node.0)
-            }
+            Self::Mounted { node, port } => write!(
+                formatter,
+                "the mounted work of the node `{}`, whose port `{}` does not close",
+                node.0, port.0
+            ),
             Self::Hold { node } => {
                 write!(formatter, "`exhausted: hold` of the node `{}`", node.0)
             }
@@ -149,7 +153,7 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions and the templates of its configuration by their fields' names, for the same reason, and within a field the expressions and then the templates, each in the order of a mapping's expressions, then `exhausted: hold`; of a mounted process, its work, then the expressions and the templates of its configuration as an effect's.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions and the templates of its configuration by their fields' names, for the same reason, and within a field the expressions and then the templates, each in the order of a mapping's expressions, then `exhausted: hold`; of a mounted process, its work, for each port that does not close, by the ports' names, then the expressions and the templates of its configuration as an effect's.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
@@ -181,7 +185,14 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
             },
             Shape::Effect(effect) => things.extend(effect_things(graph, place, id, effect)),
             Shape::Mounted(mounted) => {
-                things.push(NotCarriedOut::Mounted { node: id.clone() });
+                things.extend(
+                    (mounted.ports().iter())
+                        .filter(|(_, port)| !port.closes())
+                        .map(|(port, _)| NotCarriedOut::Mounted {
+                            node: id.clone(),
+                            port: port.clone(),
+                        }),
+                );
                 things.extend(configured_things(graph, place, id, mounted.manifested()));
             }
             Shape::Choice(choice) => things.extend(choice_things(graph, place, id, choice)),

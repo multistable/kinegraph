@@ -9,9 +9,10 @@ use std::time::Duration;
 use graphs::{EngineErrorType, ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::state::TokenId;
 use kinegraph_runs::{
-    Attempt, AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Found,
-    Instant, JobKey, Made, Occurrence, OpenJob, OpenTimer, Pointer, Reached, RunId, SecretRead,
-    Settled, Settlement, Started, State, Status, Tag, Taken, TimerKey, TimerName, Token, Violation,
+    ArrivalId, Attempt, AttemptKey, Command, Edition, Emitted, Ended, Error, Failure, FinishKey,
+    Firing, Found, Instant, JobKey, Made, Occurrence, OpenJob, OpenTimer, Pointer, Reached, RunId,
+    SecretRead, Settled, Settlement, Started, State, Status, Tag, Taken, TimerKey, TimerName,
+    Token, Violation,
 };
 use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option::of;
@@ -133,7 +134,7 @@ fn errors() -> impl Strategy<Value = Error> {
     })
 }
 
-/// Returns occurrences of the three kinds.
+/// Returns occurrences of the four kinds.
 fn occurrences() -> impl Strategy<Value = Occurrence> {
     let started = (
         texts(),
@@ -155,13 +156,23 @@ fn occurrences() -> impl Strategy<Value = Occurrence> {
         values().prop_map(|result| Settled::Given(Settlement::Result(result))),
         failures().prop_map(|failure| Settled::Given(Settlement::Failure(failure))),
         made().prop_map(Settled::Made),
+        Just(Settled::Nothing),
     ];
     let settled = (texts(), settlements).prop_map(|(key, settlement)| Occurrence::AttemptSettled {
         key: AttemptKey(key),
         settlement,
     });
     let fired = texts().prop_map(|key| Occurrence::TimerFired { key: TimerKey(key) });
-    prop_oneof![started, settled, fired]
+    let emitted =
+        (texts(), firings(), names(), values()).prop_map(|(id, firing, port, payload)| {
+            Occurrence::Emitted(Emitted {
+                id: ArrivalId(id),
+                firing,
+                port,
+                payload,
+            })
+        });
+    prop_oneof![started, settled, fired, emitted]
 }
 
 /// Returns reads of a secret, each at a key of the configuration.
@@ -207,7 +218,7 @@ fn attempts() -> impl Strategy<Value = Attempt> {
     )
 }
 
-/// Returns commands of the three kinds, and a run's end of each of its three statuses.
+/// Returns commands of the four kinds, and a run's end of each of its three statuses.
 fn commands() -> impl Strategy<Value = Command> {
     let timer = (texts(), instants()).prop_map(|(key, at)| Command::SetTimer {
         key: TimerKey(key),
@@ -223,12 +234,13 @@ fn commands() -> impl Strategy<Value = Command> {
         key: FinishKey(key),
         ended,
     });
-    prop_oneof![attempts().prop_map(Command::Run), timer, finish]
+    let cancel = texts().prop_map(|key| Command::Cancel { key: JobKey(key) });
+    prop_oneof![attempts().prop_map(Command::Run), cancel, timer, finish]
 }
 
 /// Each occurrence is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated occurrences of the three kinds, with texts of any characters, values of every kind, and failures with and without details and a wait, are written as JSON and read back.
+/// Scenario: 256 generated occurrences of the four kinds, with texts of any characters, values of every kind, and failures with and without details and a wait, are written as JSON and read back.
 ///
 /// Expected behavior:
 /// - each reads back as the occurrence that was written.
@@ -244,7 +256,7 @@ fn each_occurrence_reads_back_as_it_was_written() {
 
 /// Each command is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated commands of the three kinds, with instants from the year 0 to 9999 to the nanosecond, and a run's end of each of its three statuses, are written as JSON and read back.
+/// Scenario: 256 generated commands of the four kinds, with instants from the year 0 to 9999 to the nanosecond, and a run's end of each of its three statuses, are written as JSON and read back.
 ///
 /// Expected behavior:
 /// - each reads back as the command that was written.
@@ -300,8 +312,12 @@ fn states() -> impl Strategy<Value = State> {
         names(),
         values(),
     );
-    let token = (firings(), names(), values()).prop_map(|(firing, port, payload)| Token {
-        id: TokenId::Firing,
+    let id = prop_oneof![
+        Just(TokenId::Firing),
+        texts().prop_map(|id| TokenId::Arrival(ArrivalId(id))),
+    ];
+    let token = (id, firings(), names(), values()).prop_map(|(id, firing, port, payload)| Token {
+        id,
         node: firing.node,
         port,
         tag: firing.tag,
@@ -312,6 +328,7 @@ fn states() -> impl Strategy<Value = State> {
             key: AttemptKey(key)
         }),
         texts().prop_map(|key| Taken::TimerFired { key: TimerKey(key) }),
+        texts().prop_map(|id| Taken::Arrival { id: ArrivalId(id) }),
     ];
     let job = (
         firings(),
@@ -371,7 +388,7 @@ fn states() -> impl Strategy<Value = State> {
 
 /// Each state is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, taken ids, open jobs and open timers, keys of any characters; and one of the four statuses that a state holds.
+/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, with a firing's id or an arrival's, taken ids, open jobs and open timers, keys of any characters; and one of the four statuses that a state holds.
 ///
 /// Expected behavior:
 /// - each is read back from its text, which the exact reader takes, as the state that was written.
