@@ -230,7 +230,7 @@ fn program_ran(
 /// # Panics
 ///
 /// Where it ends otherwise than with success, with what it said.
-fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
+pub(crate) fn manifests(project: &Path, variables: &[(OsString, OsString)]) -> Vec<u8> {
     let (ran, what) = program_ran(project, &["--manifests"], variables);
     let fix = "the worker's program is built and started with the language's own tools";
     succeeded(&what, &ran, fix);
