@@ -32,8 +32,9 @@
 //! takes one. So is a text with `{{` there, whatever the position that holds it takes, since the
 //! schema there may say that it takes a template, and may say that it takes none: a run would hand
 //! on a slot with its braces, or print a text that is plain. The cost is that a template there is
-//! refused too, until the position says `x-takes` of its own. The keywords asked of are those of
-//! the schema that holds the position, and none of its own but a `$ref` in Draft 7.
+//! refused too, until the position is declared beside that keyword with an `x-takes` of its own.
+//! The keywords asked of are those of the schema that holds the position, and none of its own but
+//! a `$ref` in Draft 7.
 use std::collections::BTreeMap;
 
 use graphs::Rule;
@@ -284,17 +285,18 @@ impl<'s> Position<'s> {
         }
     }
 
-    /// Returns this position, unread where it holds a `$ref` in Draft 7, whose target the
-    /// check does not read.
+    /// Returns this position, unread by its own `$ref` where it holds one in Draft 7, whose target
+    /// the check does not read, and by it alone where a keyword of its holder may give it a schema
+    /// too: beside the `$ref` no `x-takes` of its own is read.
     fn referred(self) -> Self {
         let holds = (self.schema.and_then(Value::as_object))
             .is_some_and(|schema| schema.contains_key("$ref"));
-        match (self.draft, holds, &self.unread) {
-            (Draft::V7, true, None) => Self {
+        match (self.draft, holds) {
+            (Draft::V7, true) => Self {
                 unread: Some(REFERRED.to_owned()),
                 ..self
             },
-            (Draft::V7 | Draft::V202012, _, _) => self,
+            (Draft::V7, false) | (Draft::V202012, _) => self,
         }
     }
 }
@@ -458,18 +460,21 @@ fn unread_expression(way: &str) -> String {
 }
 
 /// Returns the finding of a text with `{{` at a position to which `way` may give a schema as
-/// [`unread_expression`] says, with the two ways to write one that is read: with an `x-takes` of
-/// its own, but where the draft would ignore it, and without `way`.
+/// [`unread_expression`] says, with the two ways to have what it takes read: declared beside `way`
+/// with an `x-takes` of its own, but where `way` is a `$ref` in Draft 7, beside which none is read;
+/// and written without `way`.
 fn unread_template(way: &str) -> String {
-    let own = if way == REFERRED {
-        ""
+    let mend = if way == REFERRED {
+        format!("write the position's schema in the kind's manifest without {way}.")
     } else {
-        "with an \"x-takes\" of its own, or "
+        format!(
+            "in the kind's manifest, declare the position beside {way} with an \"x-takes\" of \
+             its own, or write its schema without {way}."
+        )
     };
     format!(
         "This build does not read whether this position takes a template, where {way} may give \
-         it a schema, and this text holds \"{{{{\", which opens a slot in one: write the \
-         position's schema in the kind's manifest {own}without {way}."
+         it a schema, and this text holds \"{{{{\", which opens a slot in one: {mend}"
     )
 }
 
