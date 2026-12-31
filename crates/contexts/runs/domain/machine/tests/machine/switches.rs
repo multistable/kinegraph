@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A switch, against kinds §2, document §4, foundations §2.2 and §2.3 and errors §3.1: the ports that its cases' guards make active under each mode, its default port, what it emits and what the nodes after it read, and a guard that cannot be evaluated.
+//! A switch, against kinds §2, document §4, foundations §2.2 and §2.3 and errors §3.1: the ports that its cases' guards make active under each mode, its default port, what it emits and what the nodes after it read, and a guard that cannot be evaluated; and, in `operators`, the answers by which each operator of a predicate is told.
 
 use std::collections::BTreeSet;
 
@@ -10,6 +10,8 @@ use runs::{Ended, Reached, State, Status, Token};
 use serde_json::{Value, json};
 
 use crate::{document, ended, graph, reached, started, step, succeeded};
+
+mod operators;
 
 /// Returns the tokens that `node` emitted in the run of `state`, in the log's order.
 fn tokens<'s>(state: &'s State, node: &str) -> Vec<&'s Token> {

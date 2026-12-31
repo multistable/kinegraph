@@ -14,6 +14,11 @@ test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[closed]]
 kind = "code"
+ids = ["03d7258bf6"]
+test = "a_predicate_whose_subject_is_an_empty_text_is_refused_at_it"
+
+[[closed]]
+kind = "code"
 ids = ["1de97c2eeb"]
 test = "an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it"
 
@@ -26,6 +31,11 @@ test = "a_port_that_the_node_does_not_have_is_refused"
 kind = "constant"
 ids = ["a4480cc940"]
 test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
+
+[[closed]]
+kind = "constant"
+ids = ["5c613f0b60"]
+test = "a_predicate_whose_subject_is_an_empty_text_is_refused_at_it"
 
 [[closed]]
 kind = "constant"
@@ -133,6 +143,33 @@ test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
 
 [[closed]]
 kind = "field"
+ids = [
+    "29624c364d",
+    "4a6ff40f53",
+    "525707815e",
+    "63a019203b",
+    "66cd454d97",
+    "6b0c30a8be",
+    "74b805db64",
+    "85f87f65dc",
+    "8acd8a0d66",
+    "8d882c6f92",
+    "9436e6542b",
+    "9ea41e4e81",
+    "ad352f2a6f",
+    "af692f5d5b",
+    "b11be27a66",
+    "b8977ab966",
+    "c191c068cd",
+    "c222337011",
+    "ceb7026f8f",
+    "dc88c99d24",
+    "de4941453a",
+]
+test = "each_operator_that_a_document_names_gives_its_own_answers"
+
+[[closed]]
+kind = "field"
 ids = ["31d55f6a45", "ece0df8db4"]
 test = "nodes_and_edges_that_are_no_list_and_no_node_are_refused"
 
@@ -160,6 +197,33 @@ test = "a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_wait
 kind = "kind"
 ids = ["825337b859"]
 test = "under_first_match_the_first_case_that_holds_makes_its_port_active"
+
+[[closed]]
+kind = "operator"
+ids = [
+    "08e9e09d81",
+    "12907fee3b",
+    "26285b5d17",
+    "360fa28c4f",
+    "36159d68d0",
+    "3ab2581140",
+    "3be4862183",
+    "6f9055d90b",
+    "788cf8c862",
+    "7abb9f4f5a",
+    "7e8a9ccecd",
+    "7f308a430e",
+    "81a3a55737",
+    "8fd1fc6e25",
+    "a0e1f40d03",
+    "a822b32a27",
+    "b0de9db8a2",
+    "bee4dfa44c",
+    "bfabc6da14",
+    "c2abf45599",
+    "e0746d49b4",
+]
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[closed]]
 kind = "operator"
@@ -200,6 +264,11 @@ test = "a_run_that_ends_holds_how_it_ended_and_when"
 kind = "option"
 ids = ["3e0b49bb8c", "7f0e78010b"]
 test = "a_start_writes_a_pending_record_and_its_first_step_a_running_one"
+
+[[closed]]
+kind = "option"
+ids = ["5f23507d76"]
+test = "a_value_beside_an_operator_that_takes_none_is_refused_at_it"
 
 [[closed]]
 kind = "option"

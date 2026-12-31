@@ -1,5 +1,5 @@
 # Written by `cargo run --package replay -- write conformance` from `lists/capabilities.jsonl` and `closed.toml`, and never by hand.
-# 996 rows: 94 closed, 902 open.
+# 996 rows: 139 closed, 857 open.
 
 [[row]]
 kind = "code"
@@ -10,6 +10,7 @@ name = "scenario.port.unknown"
 kind = "code"
 id = "03d7258bf6"
 name = "guard_subject_empty"
+test = "a_predicate_whose_subject_is_an_empty_text_is_refused_at_it"
 
 [[row]]
 kind = "code"
@@ -1020,6 +1021,7 @@ name = "STRUCTURED_OUTPUT_PROPERTY"
 kind = "constant"
 id = "5c613f0b60"
 name = "GUARD_SUBJECT_EMPTY"
+test = "a_predicate_whose_subject_is_an_empty_text_is_refused_at_it"
 
 [[row]]
 kind = "constant"
@@ -1630,6 +1632,7 @@ name = "ApprovedPort.id"
 kind = "field"
 id = "29624c364d"
 name = "contains.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1775,6 +1778,7 @@ name = "workflow_call.ports"
 kind = "field"
 id = "4a6ff40f53"
 name = "less_than_or_equal.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1816,6 +1820,7 @@ name = "message_edge.receive"
 kind = "field"
 id = "525707815e"
 name = "starts_with.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1931,6 +1936,7 @@ test = "an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_re
 kind = "field"
 id = "63a019203b"
 name = "not_in.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1947,6 +1953,7 @@ name = "SubjectBinding.kind"
 kind = "field"
 id = "66cd454d97"
 name = "contains.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1972,6 +1979,7 @@ name = "SubjectBinding.id"
 kind = "field"
 id = "6b0c30a8be"
 name = "ends_with.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2017,6 +2025,7 @@ name = "workflow_call.arguments"
 kind = "field"
 id = "74b805db64"
 name = "less_than.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2089,6 +2098,7 @@ name = "ApprovedPort.type"
 kind = "field"
 id = "85f87f65dc"
 name = "not_contains.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2125,6 +2135,7 @@ name = "chat_widget.endpoint_ref"
 kind = "field"
 id = "8acd8a0d66"
 name = "not_equals.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2145,6 +2156,7 @@ name = "OutcomePort.data_schema"
 kind = "field"
 id = "8d882c6f92"
 name = "less_than_or_equal.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2180,6 +2192,7 @@ name = "node.description"
 kind = "field"
 id = "9436e6542b"
 name = "not_equals.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2242,6 +2255,7 @@ name = "trigger_condition.value"
 kind = "field"
 id = "9ea41e4e81"
 name = "greater_than.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2318,16 +2332,19 @@ name = "SubscribedPort.cardinality"
 kind = "field"
 id = "ad352f2a6f"
 name = "is_falsy.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "af692f5d5b"
 name = "or.conditions"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "b11be27a66"
 name = "is_not_null.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2360,6 +2377,7 @@ name = "SubscribedPort.id"
 kind = "field"
 id = "b8977ab966"
 name = "greater_than_or_equal.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2401,6 +2419,7 @@ test = "a_start_that_passes_becomes_the_started_of_its_run"
 kind = "field"
 id = "c191c068cd"
 name = "is_null.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2411,6 +2430,7 @@ name = "source.updated_at"
 kind = "field"
 id = "c222337011"
 name = "ends_with.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2498,6 +2518,7 @@ name = "Ref.name"
 kind = "field"
 id = "ceb7026f8f"
 name = "not_in.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2564,6 +2585,7 @@ test = "a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard"
 kind = "field"
 id = "dc88c99d24"
 name = "not_contains.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2579,6 +2601,7 @@ name = "EmitDecl.name"
 kind = "field"
 id = "de4941453a"
 name = "greater_than_or_equal.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -3504,66 +3527,79 @@ id = "fe68f029be"
 kind = "operator"
 id = "08e9e09d81"
 name = "less_than"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "12907fee3b"
 name = "is_not_null"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "26285b5d17"
 name = "not_in"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "360fa28c4f"
 name = "starts_with"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "36159d68d0"
 name = "greater_than"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "3ab2581140"
 name = "matches"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "3be4862183"
 name = "not_contains"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "6f9055d90b"
 name = "in"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "788cf8c862"
 name = "contains"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "7abb9f4f5a"
 name = "not_equals"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "7e8a9ccecd"
 name = "greater_than_or_equal"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "7f308a430e"
 name = "not"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "81a3a55737"
 name = "less_than_or_equal"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
@@ -3575,41 +3611,49 @@ test = "where_no_case_holds_the_default_port_is_active_or_none_is"
 kind = "operator"
 id = "8fd1fc6e25"
 name = "and"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "a0e1f40d03"
 name = "not_exists"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "a822b32a27"
 name = "is_null"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "b0de9db8a2"
 name = "exists"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "bee4dfa44c"
 name = "or"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "bfabc6da14"
 name = "is_truthy"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "c2abf45599"
 name = "ends_with"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "e0746d49b4"
 name = "is_falsy"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "option"
@@ -3959,6 +4003,7 @@ name = "WorkingHours.days.wednesday"
 kind = "option"
 id = "5f23507d76"
 name = "OperatorValueKind.NONE"
+test = "a_value_beside_an_operator_that_takes_none_is_refused_at_it"
 
 [[row]]
 kind = "option"
