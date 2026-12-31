@@ -68,11 +68,11 @@ fn a_mounted_process_s_stand_in_is_a_list_of_emissions() {
 
 /// Each emission names a port that its node has, and holds what the port takes: a payload that is left out is held as the empty object that it is, and one on a port that the node does not have to a value's bound alone (scenario §2, §6 item 4, bounds §1).
 ///
-/// Scenario: `pack` emits, in this order: `{"boxes": 2}` on `packed`; on `none`, which its kind does not state; `{"boxes": "two"}` on `packed`; on `packed` with no payload; on `lost`, which takes any object, with no payload; a list on `lost`; an object past a value's bound on `lost`; and the same on `none`.
+/// Scenario: `pack` emits, in this order: `{"boxes": 2}` on `packed`; on `none`, which its kind does not state; `{"boxes": "two"}` on `packed`; on `packed` with no payload; on `lost`, which takes any object, with no payload; a list on `lost`; an object past a value's bound on `lost`; the same on `none`; and the payload `null` on `lost`.
 ///
 /// Expected behavior:
-/// - the second and the last are refused with `unknown_port` at their `port`;
-/// - the third, the fourth, the sixth, the seventh and the last are refused with `payload_refused` at their `payload`: for `/boxes`, a text; for `/boxes`, which is missing; for the whole, a list; and for the whole, in the words that `machine::past_the_bound` gives of the same value;
+/// - the second and the eighth are refused with `unknown_port` at their `port`;
+/// - the third, the fourth and the last four are refused with `payload_refused` at their `payload`: for `/boxes`, a text; for `/boxes`, which is missing; for the whole, a list; twice for the whole, in the words that `machine::past_the_bound` gives of the same value; and for the whole, the null, which is not the empty object that the fifth's payload is;
 /// - everything comes in the entries' order, a `port` before its `payload`, and the first and the fifth are taken.
 #[test]
 fn each_emission_names_a_port_of_its_node_and_holds_what_the_port_takes() {
@@ -90,7 +90,8 @@ fn each_emission_names_a_port_of_its_node_and_holds_what_the_port_takes() {
             {"port": "lost", "after_seconds": 5},
             {"port": "lost", "payload": []},
             {"port": "lost", "payload": large},
-            {"port": "none", "payload": large}
+            {"port": "none", "payload": large},
+            {"port": "lost", "payload": null}
         ]})),
         [
             unknown(1),
@@ -100,6 +101,7 @@ fn each_emission_names_a_port_of_its_node_and_holds_what_the_port_takes() {
             refused(6, "", &bound, Found::Object),
             unknown(7),
             refused(7, "", &bound, Found::Object),
+            refused(8, "", "an object", Found::Null),
         ]
     );
 }
