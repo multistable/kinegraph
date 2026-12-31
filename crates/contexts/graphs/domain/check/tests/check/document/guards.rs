@@ -211,6 +211,52 @@ fn a_predicate_not_of_its_form_is_refused_at_each_fault() {
     );
 }
 
+/// A predicate's subject is a path, and an empty text is none: it is refused as a text in which no
+/// expression is read.
+///
+/// Scenario: the last transform's guard is the predicate `exists` of the subject `""`.
+///
+/// Expected behavior:
+/// - it is refused with one finding, at the subject.
+#[test]
+fn a_predicate_whose_subject_is_an_empty_text_is_refused_at_it() {
+    let message = "JSONata reads no expression in this text (S0207).";
+    assert_eq!(
+        refused_with(WHEN, Some(json!({"op": "exists", "subject": ""}))),
+        [found(&format!("{WHEN}/subject"), Rule::NotParsed, message)]
+    );
+}
+
+/// An operator that tests its subject against nothing takes no value: one beside it is refused.
+///
+/// Scenario: the last transform's guard is `and` of a test of `input.a` by each of the six
+/// operators `exists`, `not_exists`, `is_null`, `is_not_null`, `is_truthy` and `is_falsy`, each
+/// with the `value` `true` beside its subject.
+///
+/// Expected behavior:
+/// - one finding for each, at its `value`, as a field that a predicate does not take.
+#[test]
+fn a_value_beside_an_operator_that_takes_none_is_refused_at_it() {
+    let operators = [
+        "exists",
+        "not_exists",
+        "is_null",
+        "is_not_null",
+        "is_truthy",
+        "is_falsy",
+    ];
+    let conditions = operators.map(|op| json!({"op": op, "subject": "input.a", "value": true}));
+    let message = "A predicate takes no field \"value\".";
+    let expected: Vec<_> = (0..operators.len())
+        .map(|index| format!("{WHEN}/conditions/{index}/value"))
+        .map(|at| found(&at, Rule::FieldNotTaken, message))
+        .collect();
+    assert_eq!(
+        refused_with(WHEN, Some(json!({"op": "and", "conditions": conditions}))),
+        expected
+    );
+}
+
 /// A predicate's value is a literal at every position inside it: an expression nested in it is
 /// refused where it stands.
 ///
