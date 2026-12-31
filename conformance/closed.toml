@@ -59,22 +59,6 @@ test = "a_document_states_the_version_1_of_its_format"
 
 [[closed]]
 kind = "field"
-ids = [
-    "85f87f65dc",
-    "877dda6c62",
-    "8acd8a0d66",
-    "8d882c6f92",
-    "ad352f2a6f",
-    "b11be27a66",
-    "b8977ab966",
-    "c191c068cd",
-    "c222337011",
-    "ceb7026f8f",
-]
-test = "a_guard_in_each_form_passes"
-
-[[closed]]
-kind = "field"
 ids = ["44d6731baf", "972fdaa1e2", "b83436bb11", "ca2b9a991a"]
 test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
@@ -96,17 +80,13 @@ ids = [
     "2562e71725",
     "525707815e",
     "74b805db64",
+    "877dda6c62",
     "af692f5d5b",
     "e0b304a71b",
     "e771153abb",
     "f29b7220e0",
 ]
 test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
-
-[[closed]]
-kind = "field"
-ids = ["29624c364d", "4e0bf2de7c"]
-test = "a_predicate_whose_subject_is_no_text_is_refused"
 
 [[closed]]
 kind = "field"
@@ -155,19 +135,6 @@ test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
 
 [[closed]]
 kind = "field"
-ids = [
-    "4a6ff40f53",
-    "63a019203b",
-    "66cd454d97",
-    "6b0c30a8be",
-    "9436e6542b",
-    "dc88c99d24",
-    "de4941453a",
-]
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
-
-[[closed]]
-kind = "field"
 ids = ["31d55f6a45", "ece0df8db4"]
 test = "nodes_and_edges_that_are_no_list_and_no_node_are_refused"
 
@@ -198,16 +165,6 @@ test = "under_first_match_the_first_case_that_holds_makes_its_port_active"
 
 [[closed]]
 kind = "operator"
-ids = ["7f308a430e"]
-test = "a_subject_that_reads_no_value_is_missing"
-
-[[closed]]
-kind = "operator"
-ids = ["3ab2581140"]
-test = "the_tests_of_a_text_hold_of_a_text_alone"
-
-[[closed]]
-kind = "operator"
 ids = ["8331a37bbd"]
 test = "where_no_case_holds_the_default_port_is_active_or_none_is"
 
@@ -229,7 +186,7 @@ test = "a_predicate_with_a_field_that_it_does_not_take_is_refused"
 [[closed]]
 kind = "option"
 ids = ["aade4cd89f"]
-test = "a_quiet_run_with_every_firing_settled_completes"
+test = "a_run_of_literal_transforms_completes_with_its_output"
 
 [[closed]]
 kind = "option"
@@ -253,8 +210,13 @@ test = "an_edge_reads_a_settled_firing_by_the_port_that_it_leaves"
 
 [[closed]]
 kind = "option"
-ids = ["1ab115e6e0", "27ecbfcca1", "2889b3281e", "6ba0a94b2d", "9078dbe641", "cb25edcd17"]
+ids = ["1ab115e6e0", "2889b3281e", "6ba0a94b2d", "9078dbe641", "cb25edcd17"]
 test = "an_expression_that_fails_fails_its_firing"
+
+[[closed]]
+kind = "option"
+ids = ["27ecbfcca1"]
+test = "an_output_that_cannot_be_worked_out_fails_the_run"
 
 [[closed]]
 kind = "option"

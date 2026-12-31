@@ -1,5 +1,5 @@
 # Written by `cargo run --package replay -- write conformance` from `lists/capabilities.jsonl` and `closed.toml`, and never by hand.
-# 996 rows: 119 closed, 877 open.
+# 996 rows: 99 closed, 897 open.
 
 [[row]]
 kind = "code"
@@ -1630,7 +1630,6 @@ name = "ApprovedPort.id"
 kind = "field"
 id = "29624c364d"
 name = "contains.subject"
-test = "a_predicate_whose_subject_is_no_text_is_refused"
 
 [[row]]
 kind = "field"
@@ -1776,7 +1775,6 @@ name = "workflow_call.ports"
 kind = "field"
 id = "4a6ff40f53"
 name = "less_than_or_equal.value"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[row]]
 kind = "field"
@@ -1792,7 +1790,6 @@ name = "TaskCompletedPort.id"
 kind = "field"
 id = "4e0bf2de7c"
 name = "starts_with.subject"
-test = "a_predicate_whose_subject_is_no_text_is_refused"
 
 [[row]]
 kind = "field"
@@ -1934,7 +1931,6 @@ test = "an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_re
 kind = "field"
 id = "63a019203b"
 name = "not_in.value"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[row]]
 kind = "field"
@@ -1951,7 +1947,6 @@ name = "SubjectBinding.kind"
 kind = "field"
 id = "66cd454d97"
 name = "contains.value"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[row]]
 kind = "field"
@@ -1977,7 +1972,6 @@ name = "SubjectBinding.id"
 kind = "field"
 id = "6b0c30a8be"
 name = "ends_with.value"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[row]]
 kind = "field"
@@ -2096,13 +2090,12 @@ name = "ApprovedPort.type"
 kind = "field"
 id = "85f87f65dc"
 name = "not_contains.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
 id = "877dda6c62"
 name = "less_than.subject"
-test = "a_guard_in_each_form_passes"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -2133,7 +2126,6 @@ name = "chat_widget.endpoint_ref"
 kind = "field"
 id = "8acd8a0d66"
 name = "not_equals.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2154,7 +2146,6 @@ name = "OutcomePort.data_schema"
 kind = "field"
 id = "8d882c6f92"
 name = "less_than_or_equal.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2191,7 +2182,6 @@ test = "a_description_is_text_and_a_label_at_most_120_characters"
 kind = "field"
 id = "9436e6542b"
 name = "not_equals.value"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[row]]
 kind = "field"
@@ -2331,7 +2321,6 @@ name = "SubscribedPort.cardinality"
 kind = "field"
 id = "ad352f2a6f"
 name = "is_falsy.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2343,7 +2332,6 @@ test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 kind = "field"
 id = "b11be27a66"
 name = "is_not_null.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2376,7 +2364,6 @@ name = "SubscribedPort.id"
 kind = "field"
 id = "b8977ab966"
 name = "greater_than_or_equal.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2418,7 +2405,6 @@ test = "a_start_that_passes_becomes_the_started_of_its_run"
 kind = "field"
 id = "c191c068cd"
 name = "is_null.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2429,7 +2415,6 @@ name = "source.updated_at"
 kind = "field"
 id = "c222337011"
 name = "ends_with.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2517,7 +2502,6 @@ name = "Ref.name"
 kind = "field"
 id = "ceb7026f8f"
 name = "not_in.subject"
-test = "a_guard_in_each_form_passes"
 
 [[row]]
 kind = "field"
@@ -2584,7 +2568,6 @@ test = "a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard"
 kind = "field"
 id = "dc88c99d24"
 name = "not_contains.value"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[row]]
 kind = "field"
@@ -2600,7 +2583,6 @@ name = "EmitDecl.name"
 kind = "field"
 id = "de4941453a"
 name = "greater_than_or_equal.value"
-test = "each_operator_takes_a_value_of_each_form_its_page_gives"
 
 [[row]]
 kind = "field"
@@ -3551,7 +3533,6 @@ name = "greater_than"
 kind = "operator"
 id = "3ab2581140"
 name = "matches"
-test = "the_tests_of_a_text_hold_of_a_text_alone"
 
 [[row]]
 kind = "operator"
@@ -3582,7 +3563,6 @@ name = "greater_than_or_equal"
 kind = "operator"
 id = "7f308a430e"
 name = "not"
-test = "a_subject_that_reads_no_value_is_missing"
 
 [[row]]
 kind = "operator"
@@ -3771,7 +3751,7 @@ name = "DynamicSource.callee_interface"
 kind = "option"
 id = "27ecbfcca1"
 name = "GraphPhase.FAILED"
-test = "an_expression_that_fails_fails_its_firing"
+test = "an_output_that_cannot_be_worked_out_fails_the_run"
 
 [[row]]
 kind = "option"
@@ -4277,7 +4257,7 @@ name = "NodeCategory.trigger"
 kind = "option"
 id = "aade4cd89f"
 name = "GraphPhase.SUCCEEDED"
-test = "a_quiet_run_with_every_firing_settled_completes"
+test = "a_run_of_literal_transforms_completes_with_its_output"
 
 [[row]]
 kind = "option"
