@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::document::{
     Found, NO_EXPRESSION, changed, checked, checked_beside, document, form, found,
 };
-use crate::lock::{lock_file, pick, projects, refund};
+use crate::lock::{lock_file, pack, projects, refund};
 use crate::reads::SECRET_POSITION;
 
 /// Returns the name of a node or a port.
@@ -129,10 +129,12 @@ fn a_kind_whose_manifest_the_lock_file_does_not_hold_is_refused() {
     assert_eq!(hold, no_manifest("shop.hold@v2.1-beta_1"));
 }
 
-/// A node of a kind whose manifest is a process's or a trigger's is refused as not checked.
+/// A node of a kind whose manifest is a process's, of either sort, or a trigger's is refused as not
+/// checked.
 ///
-/// Scenario: the refund is made a node of `shop.pick@1`, the page's process; and, beside a lock
-/// file that holds a trigger's manifest of `shop.on_order@1`, a node of that kind.
+/// Scenario: the refund is made a node of `shop.pick@1`, the page's process, which takes turns; and,
+/// beside a lock file that holds the manifest of a mounted process, `shop.pack@1`, and a trigger's
+/// of `shop.on_order@1`, a node of each of those two kinds.
 ///
 /// Expected behavior:
 /// - one finding each, at the kind: "This build does not check" and the kind.
@@ -142,13 +144,15 @@ fn a_node_of_a_process_or_a_trigger_is_refused_as_not_checked() {
     let says = "This build does not check \"shop.pick@1\".";
     assert_eq!(process, [found("/nodes/4/kind", Rule::NotChecked, says)]);
     let trigger = json!({"shape": "trigger", "kind": "shop.on_order", "version": "1"});
-    let lock_file = projects::lock_file(&[refund(), pick(), trigger]);
-    let document = changed(refunds(), "/nodes/4/kind", Some(json!("shop.on_order@1")));
-    let says = "This build does not check \"shop.on_order@1\".";
-    assert_eq!(
-        checked_beside(&document, &lock_file).unwrap_err(),
-        [found("/nodes/4/kind", Rule::NotChecked, says)]
-    );
+    let lock_file = projects::lock_file(&[refund(), pack(), trigger]);
+    for kind in ["shop.pack@1", "shop.on_order@1"] {
+        let document = changed(refunds(), "/nodes/4/kind", Some(json!(kind)));
+        let says = format!("This build does not check \"{kind}\".");
+        assert_eq!(
+            checked_beside(&document, &lock_file).unwrap_err(),
+            [found("/nodes/4/kind", Rule::NotChecked, &says)]
+        );
+    }
 }
 
 /// A node of an effect takes `retry` and `timeout_seconds`, each of its form (document §2).
