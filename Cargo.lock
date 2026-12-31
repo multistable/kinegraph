@@ -2116,6 +2116,7 @@ dependencies = [
  "kinegraph-validator",
  "log",
  "lru",
+ "proptest",
  "serde_json",
  "sha2",
  "tokio",

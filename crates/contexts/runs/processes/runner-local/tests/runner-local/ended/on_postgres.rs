@@ -6,6 +6,8 @@
 use postgres::{Database, Pool};
 use runs_postgres::{make_runner_table, make_tables};
 
+use super::after_a_hand_out::ended_after_each_hand_out;
+use super::at_random::ended_at_drawn_writes;
 use super::{
     calls_of_a_task_that_has_ended, ended_at_a_failure, ended_at_each_write,
     limits_that_came_while_none_ran,
@@ -45,7 +47,7 @@ fn kept(database: &Database) -> (i64, i64) {
 
 /// A step is whole or not there, and every occurrence recorded is taken once, in its order, however the server is ended (J1, J2), over a store in Postgres, where each server that starts finds the ended runs of the servers before it beside its own.
 ///
-/// Scenario: of each of the runners' suite's five cases, a run is driven to its end once for each write that the store keeps of it and for each of the two endings: its first server ended by force at that write, before the store keeps it or after it kept it and before it is answered; and a second server, over the same schema through a pool of its own, with the first's clock, drives it on, its worker settling first each job whose settlement was not answered. The runs of all the cases go on one after another in one schema. One ending is left out: a server ended after the store kept a hand-out, before it is answered. No worker then holds the attempt, which the engine settles as failed at its deadline, so the run asks for an attempt that the case does not.
+/// Scenario: of each of the runners' suite's five cases, a run is driven to its end once for each write that the store keeps of it and for each of the two endings: its first server ended by force at that write, before the store keeps it or after it kept it and before it is answered; and a second server, over the same schema through a pool of its own, with the first's clock, drives it on, its worker settling first each job whose settlement was not answered. The runs of all the cases go on one after another in one schema. One ending is left out: a server ended after the store kept a hand-out, before it is answered. No worker then holds the attempt, which the engine settles as failed at its first limit and not as the case says; `a_server_ended_after_a_kept_hand_out_loses_that_attempt_once_and_nothing_else_over_postgres` holds that ending.
 ///
 /// Expected behavior:
 /// - each run gives the observations and the commands, in their order, that the case says, each command once;
@@ -57,6 +59,43 @@ fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice_over_postgr
         return;
     };
     let started = ended_at_each_write(&Over::Postgres(&place));
+    assert_eq!(kept(&place), (started, 0));
+}
+
+/// A server that is ended after a store in Postgres kept a hand-out, before it is answered, loses that attempt, once, and nothing else: the server that starts hands it to nobody, settles it as lost 90 seconds after its hand-out, and takes the run to its end (J1, J2; worker §4).
+///
+/// Scenario: of each of the runners' suite's five cases, the refund taking 300 seconds, a run is driven to its end once for each of the hand-outs that the store keeps of it, one of the first case and three each of the two whose refund fails: its first server is ended by force after the store kept that hand-out, before it is answered; a second server starts over the same schema, through a pool of its own, with the first's clock, a worker takes with no wait, and the clock is moved to the instant at which the task next wakes; then the second server drives the run on, its worker settling each attempt after that one as the case says of its number. The runs go on one after another in one schema.
+///
+/// Expected behavior:
+/// - no worker holds the attempt as the first server is ended, the second server hands nothing to the worker that takes, and its task next wakes 90 seconds after the hand-out;
+/// - the ended run's record holds the attempt with the worker and the instant of its hand-out, as the store kept them, and as failed with `attempt.lost` 90 seconds after that instant;
+/// - the run asks for its attempts 1, 2 and on, each once: for two where the case asks for one, since another follows the lost one, and for three where the case asks for three, since the lost one counts among the three that the refund's manifest allows;
+/// - the store keeps one hand-out and one settlement for each attempt, and its steps take the run's occurrences 1, 2, 3 and on, each once and in that order: the start, and the settlement of each attempt;
+/// - the run ends as the case says, with the firings and the tokens that it says; but where the third attempt is the one lost, no other follows, and the run ends as that of the case whose refund fails three times, its refund failed with `attempt.lost`;
+/// - the schema keeps the twelve runs that were started, each ended: one of each case, for the writes that the store keeps of it, and one for each of the seven hand-outs.
+#[test]
+fn a_server_ended_after_a_kept_hand_out_loses_that_attempt_once_and_nothing_else_over_postgres() {
+    let Some(place) = made("runner_hand_out") else {
+        return;
+    };
+    let started = ended_after_each_hand_out(&Over::Postgres(&place));
+    assert_eq!((started, kept(&place)), (12, (12, 0)));
+}
+
+/// However often a run's server is ended over a store in Postgres, and at whatever writes, every occurrence recorded is taken once, in the order of its number, and the run's record is what it is with no server ended (J1, J2).
+///
+/// Scenario: of four cases that record four occurrences or five, the runners' suite's two whose refund fails and is tried again, its two waits, and two waits whose timers fire at one instant, so that two occurrences are recorded before either is taken, twelve runs each are driven to their end, one after another in one schema. The servers of each run are ended by force two to five times, each at a drawn write of it: before the store keeps the write, where two may be ended at one write, or after the store kept it and before it is answered; a new server starts each time over the schema, through a pool of its own, with the clock of the one before it, and a last one drives the run to its end, its worker settling first each job whose settlement was not answered. No server is ended after the store kept a hand-out, whose attempt would be lost. A failing draw is made smaller by leaving endings out, and prints the endings that are left.
+///
+/// Expected behavior:
+/// - of a run that no server's end stops, and of each of the drawn ones, the steps that the store keeps take the occurrences 1, 2, 3 and on, each once and in that order, and each drawn run takes as many as that one;
+/// - the record of each drawn run is, whole, that of the run that no server's end stops, its number and each of its instants with it, but for the run's own id; and so are its commands, in their order;
+/// - the schema keeps every run that was started, each ended: those drawn, and two of each case that nothing ends.
+#[test]
+fn a_server_ended_at_drawn_writes_takes_each_occurrence_once_and_in_its_order_over_postgres() {
+    let Some(place) = made("runner_drawn") else {
+        return;
+    };
+    let started = ended_at_drawn_writes(&Over::Postgres(&place));
     assert_eq!(kept(&place), (started, 0));
 }
 
