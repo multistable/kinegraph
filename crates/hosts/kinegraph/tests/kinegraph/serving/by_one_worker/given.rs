@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of the one worker give: a server of either runner, with what its workers are told, a worker that serves on a thread of its own, the kinds of the shop that it carries, and the workflows that call them.
+//! What the tests of the one worker give, and those of `once_on_temporal.rs` beside them: a server of either runner, with what its workers are told, a worker that serves on a thread of its own, the kinds of the shop that it carries, and the workflows that call them.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -25,7 +25,7 @@ pub(super) const LONG: u64 = 3600;
 
 /// The runners, of each of which a test starts a server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Told {
+pub(in crate::serving) enum Told {
     /// The local runner, by a worker told no runner.
     Local,
     /// The Temporal runner.
@@ -33,20 +33,20 @@ pub(super) enum Told {
 }
 
 /// A server of one runner, with what a worker of it is told, and the Temporal that it stands over, where it does.
-pub(super) struct Served {
+pub(in crate::serving) struct Served {
     /// The server.
     _running: Running,
     /// Where it is reached.
     pub(super) address: SocketAddr,
     /// The variables of its workers.
-    pub(super) variables: Vec<(&'static str, String)>,
+    pub(in crate::serving) variables: Vec<(&'static str, String)>,
     /// Temporal's development server.
-    pub(super) temporal: Option<DevProcess>,
+    pub(in crate::serving) temporal: Option<DevProcess>,
 }
 
 impl Served {
     /// Starts a server of the runner `told` in the folder `at`.
-    pub(super) fn by(told: Told, at: &Path) -> Self {
+    pub(in crate::serving) fn by(told: Told, at: &Path) -> Self {
         match told {
             Told::Local => {
                 let (running, address) = Running::ready_in(at, &DEVELOPMENT);
@@ -77,12 +77,12 @@ impl Served {
     }
 
     /// Starts `worker` as this server's workers are told.
-    pub(super) fn worked(&self, worker: Worker) -> Working {
+    pub(in crate::serving) fn worked(&self, worker: Worker) -> Working {
         Working::told(worker, &self.variables)
     }
 
     /// Deploys the workflows of `documents` in `shop` with the manifests of the kinds that `worker` carries.
-    pub(super) fn deployed(&self, documents: &[Value], worker: &Worker) {
+    pub(in crate::serving) fn deployed(&self, documents: &[Value], worker: &Worker) {
         let lock: Value = serde_json::from_str(&worker.lock_file().unwrap()).unwrap();
         self.deployed_with(documents, &lock);
     }
@@ -102,7 +102,7 @@ impl Served {
     }
 
     /// Starts a run of the workflow `name` of an order, and returns its id.
-    pub(super) fn started(&self, name: &str) -> Value {
+    pub(in crate::serving) fn started(&self, name: &str) -> Value {
         let start = json!({"workflow": name, "event": {"order_id": "o1"}}).to_string();
         let started = posted(self.address, "runs/start", "", start.as_bytes()).json();
         assert_eq!(started["verdict"], "started", "{started}");
@@ -110,7 +110,7 @@ impl Served {
     }
 
     /// Returns the record of `run` once its status is `status`; fails where it is not within the tests' patience.
-    pub(super) fn come_to(&self, run: &Value, status: &str) -> Value {
+    pub(in crate::serving) fn come_to(&self, run: &Value, status: &str) -> Value {
         let mut record = Value::Null;
         let came = within(PATIENCE, || {
             record = read(self.address, &json!({"run": run})).1;
@@ -121,8 +121,15 @@ impl Served {
     }
 }
 
+/// Returns `variables` as a worker takes them.
+pub(in crate::serving) fn told(variables: &[(&str, String)]) -> HashMap<OsString, OsString> {
+    (variables.iter())
+        .map(|(name, value)| (OsString::from(name), OsString::from(value)))
+        .collect()
+}
+
 /// A worker that serves on a thread of its own.
-pub(super) struct Working {
+pub(in crate::serving) struct Working {
     /// Its thread, which gives what its `serve` gave.
     thread: JoinHandle<Result<(), NotRun>>,
     /// What stops it.
@@ -132,18 +139,15 @@ pub(super) struct Working {
 impl Working {
     /// Starts `worker`, told by `variables`.
     pub(super) fn told(worker: Worker, variables: &[(&str, String)]) -> Self {
-        let told = (variables.iter())
-            .map(|(name, value)| (OsString::from(name), OsString::from(value)))
-            .collect::<HashMap<_, _>>();
         let halt = Arc::new(AtomicBool::new(false));
         Self {
-            thread: working(worker, told, Arc::clone(&halt)),
+            thread: working(worker, told(variables), Arc::clone(&halt)),
             halt,
         }
     }
 
     /// Stops the worker, and returns what its `serve` gave; fails where it does not end within the tests' patience.
-    pub(super) fn stopped(self) -> Result<(), NotRun> {
+    pub(in crate::serving) fn stopped(self) -> Result<(), NotRun> {
         self.halt.store(true, Ordering::Relaxed);
         self.ended()
     }
@@ -161,7 +165,7 @@ impl Working {
 /// What a call to the desk takes: an order.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Order {
+pub(in crate::serving) struct Order {
     /// The order.
     #[schemars(transform = kinegraph_sdk::takes::expression)]
     order_id: String,
@@ -178,9 +182,9 @@ pub(super) struct Keyed {
 
 /// What the desk says.
 #[derive(Serialize, JsonSchema)]
-pub(super) struct Said {
+pub(in crate::serving) struct Said {
     /// Its words.
-    words: String,
+    pub(in crate::serving) words: String,
 }
 
 /// When the desk opens again.
@@ -195,7 +199,7 @@ const CLOSED: StatedFailure<Window> =
     StatedFailure::new("shop.closed", "The desk is closed until it opens again.");
 
 /// Returns the kind `name`, whose handler is `handler`, with one example.
-fn kind<F, W>(name: &str, handler: F) -> Effect<Order, Said>
+pub(in crate::serving) fn kind<F, W>(name: &str, handler: F) -> Effect<Order, Said>
 where
     F: Fn(Job, Order) -> W + Send + Sync + 'static,
     W: Future<Output = Result<Said, Failed>> + Send + 'static,
