@@ -49,7 +49,7 @@ fn ended(name: &OsStr, ending: &str) -> OsString {
     name
 }
 
-/// Returns the path at which a file written at `path`, an absolute path, comes to stand once the folders of it that are missing are made, as the system then resolves it: each link in it followed, one that leads to nothing yet written too.
+/// Returns the path at which a file written at `path`, an absolute path, comes to stand once the folders of it that are missing are made, as the system then resolves it: each link in it is followed, one that leads to where nothing stands too.
 pub(crate) fn standing(path: &Path) -> PathBuf {
     followed(path, LINKS)
 }
