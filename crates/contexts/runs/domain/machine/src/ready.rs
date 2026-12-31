@@ -13,7 +13,7 @@ use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName
 use serde_json::{Map, Value, json};
 
 use crate::attempts::first_attempt;
-use crate::mounted::closed_on_failed;
+use crate::attempts::mounted::closed_on_failed;
 use crate::phase::advance;
 use crate::values::guard::holds;
 use crate::values::reading::node_sources;

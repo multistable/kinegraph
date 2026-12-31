@@ -70,8 +70,6 @@ mod limits;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
-mod mounted;
-#[cfg(test)]
 #[path = "../../../../ports/runner/tests/runner/moved.rs"]
 mod moved;
 #[cfg(test)]

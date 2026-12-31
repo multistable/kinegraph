@@ -6,7 +6,7 @@ use graphs::{Name, OnError};
 use runs::{Command, Ended, Phase, Reached, State, Status};
 use serde_json::{Map, Value};
 
-use crate::mounted::failed_port;
+use crate::attempts::mounted::failed_port;
 use crate::phase::advance;
 use crate::values::reading::output_sources;
 use crate::values::resolve;
@@ -17,7 +17,7 @@ use crate::{errors, finish_key};
 ///
 /// It is given a state as a step leaves it once it has fired all that is ready, so nothing in it is ready, and quiet is then that nothing is open (machine §5.10). Given a state with a firing still ready, it would read that firing as stalled. It is public so that the status that a step stores can be worked out again from a state (law L11).
 ///
-/// The ending is the first of foundations §2.3's list that applies. A run that has a firing not settled has stalled, and fails with `run.stalled`. One in which a node's work failed and nothing answered for it, as [`unanswered`] says, fails with `run.unanswered_failure`. Each names its nodes in the document's order. Otherwise the output is worked out, over the run's input and its nodes (document §6): where it gives a value within a value's bound, the run completes with it, or with an empty object where the document leaves the output out; where it gives one past the bound, which cannot be worked out (bounds §1), the run fails with `run.no_output`, at the output; and where an expression of it fails as it runs, or it is an expression that gives no value, with `run.no_output`, at the expression's position. The first ending of the list, a stop, comes with what makes it.
+/// The ending is the first of foundations §2.3's list that applies. A run that has a firing not settled has stalled, and fails with `run.stalled`. One in which a node's work failed and nothing answered for it, as `unanswered` says, fails with `run.unanswered_failure`. Each names its nodes in the document's order. Otherwise the output is worked out, over the run's input and its nodes (document §6): where it gives a value within a value's bound, the run completes with it, or with an empty object where the document leaves the output out; where it gives one past the bound, which cannot be worked out (bounds §1), the run fails with `run.no_output`, at the output; and where an expression of it fails as it runs, or it is an expression that gives no value, with `run.no_output`, at the expression's position. The first ending of the list, a stop, comes with what makes it.
 #[must_use]
 pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
     if !(state.jobs.is_empty() && state.timers.is_empty()) {

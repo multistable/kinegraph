@@ -6,7 +6,7 @@ use graphs::Digest;
 use runs::{Command, Instant, Occurrence, Started, State};
 
 use crate::attempts::attempt_settled;
-use crate::mounted::emitted;
+use crate::attempts::mounted::emitted;
 use crate::not_applied::carried_out;
 use crate::start::start;
 use crate::timer::timer_fired;

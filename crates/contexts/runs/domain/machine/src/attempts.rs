@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Work that is done outside the machine, in attempts (machine §5.2, §5.3): the first attempt that a firing asks for, an effect's or a mounted process's, and each settlement judged as it arrives. After a failed attempt at an effect's work comes another attempt or the firing's end; the work of a mounted process is tried once, and how its firing closes is `mounted.rs`'s.
 
+pub(crate) mod mounted;
+
 use std::num::NonZeroU32;
 use std::time::Duration;
 
@@ -16,7 +18,7 @@ use runs::{
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
 
-use crate::mounted::{closed_on_failed, failed};
+use crate::attempts::mounted::{closed_on_failed, failed};
 use crate::phase::advance;
 use crate::values::configuration::resolve_configuration;
 use crate::values::reading::node_sources;
@@ -341,7 +343,7 @@ fn failure_violation(manifested: &Manifested, failure: &Failure) -> Option<Viola
     stated_violation(manifested, &failure.error, EngineErrorType::in_a_failure)
 }
 
-/// Returns nothing where `payload`, which a node that holds `manifested` emits on its port `failed`, is an error that passes, or the violation that describes it, counted from the payload (types §2.5, errors §4): a value's bound, asked first (bounds §1); the form of an error, an exact object (errors §1); and then its error type and its `details`, as [`stated_violation`] says of the types that the kind states and of those of the engine's that `also` takes. The machine takes none of the engine's, since an error that the work of a mounted process closes with is one of its kind's; a rehearsal holds a stand-in's entry on `failed` here too, and says which it takes.
+/// Returns nothing where `payload`, which a node that holds `manifested` emits on its port `failed`, is an error that passes, or the violation that describes it, counted from the payload (types §2.5, errors §4): a value's bound, asked first (bounds §1); the form of an error, an exact object (errors §1); and then its error type and its `details`, as `stated_violation` says of the types that the kind states and of those of the engine's that `also` takes. The machine takes none of the engine's, since an error that the work of a mounted process closes with is one of its kind's; a rehearsal holds a stand-in's entry on `failed` here too, and says which it takes.
 #[must_use]
 pub fn error_violated(
     manifested: &Manifested,

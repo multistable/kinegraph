@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! J1 and J2 of local §8, each case written once and run over SQLite in memory here and, in `on_postgres`, over a store in Postgres: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6). `after_a_hand_out` holds the one ending that takes an attempt from its run, after the store kept a hand-out and before it is answered, and `at_random` a run whose servers are ended several times, at writes that are drawn. A server ended between the read of the limits and the write of a failure that the engine makes records that failure once: the next server reads the limit again, and an attempt settled once is not settled again. A worker's call of a task that has ended is unavailable, and so is one that it was asked before it ended and did not answer.
+//! J1 and J2 of local §8, each case written once and run over SQLite in memory here and, in `on_postgres`, over a store in Postgres: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6). `after_a_hand_out` holds the one ending that takes an attempt from its run, after the store kept a hand-out and before it is answered, `at_random` a run whose servers are ended several times, at writes that are drawn, and `mounted` a run whose step settles an attempt that no runner mounts. A server ended between the read of the limits and the write of a failure that the engine makes records that failure once: the next server reads the limit again, and an attempt settled once is not settled again. A worker's call of a task that has ended is unavailable, and so is one that it was asked before it ended and did not answer.
 
 mod after_a_hand_out;
 mod at_random;
+mod mounted;
 mod on_postgres;
 
 use std::mem::replace;
