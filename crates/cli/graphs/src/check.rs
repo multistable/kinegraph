@@ -6,7 +6,7 @@
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use check::{Graph, LockFile, Manifest, Parsed, check, check_lock_file, parse};
+use check::{Graph, LockFile, Manifest, Parsed, Shape, check, check_lock_file, parse};
 use cli_project::{DOCUMENT_ENDING, Lock, lock_beside};
 use cli_runtime::{Expected, NotText, cut_path, file_text, path_judged, read_taken, same_file};
 use graphs::Finding;
@@ -106,6 +106,24 @@ pub struct CheckedFolder {
     pub started: Option<String>,
 }
 
+/// What a scenario says of a node of a document that the check passes, by the node's kind (scenario §2): what a run that starts from it takes for its input, where it is a trigger, or whose stand-in it takes, where it takes one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NodeWork {
+    /// A trigger, from which a run starts.
+    Trigger {
+        /// Whether it makes the run's input from its event by an `input_mapping`; where it does not, the event is the input (document §5).
+        maps: bool,
+    },
+    /// An effect, whose stand-in is an answer for its attempts.
+    Effect,
+    /// A process, whose stand-in is what its firing emits. This build's check takes no kind of a process, and so gives this of no node.
+    Process,
+    /// A call, whose stand-in is what the called run emits. This build's check takes no `call`, and so gives this of no node.
+    Call,
+    /// Work that the machine does itself, which takes no stand-in.
+    Own,
+}
+
 /// What the check of some paths made, none of which it refused.
 struct Checks {
     /// Each document as the check parsed it, with its graph, in the order read.
@@ -184,6 +202,27 @@ pub fn checked_folder(folder: &Path) -> Result<CheckedFolder, ProgramRefusal> {
             })
             .map(|graph| graph.name().as_str().to_owned()),
     })
+}
+
+/// Returns the nodes of the document at `path`, a file, in the document's order, each by its id with what a scenario says of it, as `check` given that file alone reads and judges it, beside its own folder's lock file.
+///
+/// # Errors
+///
+/// What `check` of the file would be refused as: what it met as it read, then `document_refused`, with every finding of the document and of the lock file beside it.
+pub fn checked_nodes(path: &Path) -> Result<Vec<(String, NodeWork)>, ProgramRefusal> {
+    let Checks { graphs, locks: _ } = checked(&[path.to_owned()], &|| None)?;
+    let nodes = graphs.iter().flat_map(|(_, graph)| graph.nodes());
+    let nodes = nodes.map(|node| {
+        let work = match node.shape() {
+            Shape::Trigger(trigger) => NodeWork::Trigger {
+                maps: trigger.input_mapping().is_some(),
+            },
+            Shape::Effect(_) => NodeWork::Effect,
+            Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) => NodeWork::Own,
+        };
+        (node.id().0.clone(), work)
+    });
+    Ok(nodes.collect())
 }
 
 /// Returns each document of `paths`, a relative path read from the folder that `folder` gives, as the check parsed it, with its graph, in the order read, none of which the check refused; and each lock file that the check read and took, with its folder as the system resolves it.
