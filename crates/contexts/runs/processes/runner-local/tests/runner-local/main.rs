@@ -39,6 +39,8 @@ mod kept_texts;
 #[cfg(test)]
 mod limits;
 #[cfg(test)]
+mod mounted;
+#[cfg(test)]
 #[path = "../../../../ports/runner/tests/runner/moved.rs"]
 mod moved;
 #[cfg(test)]

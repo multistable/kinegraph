@@ -30,7 +30,7 @@ fn server_of(over: &Over<'_>, case: &Case) -> Server {
 }
 
 /// Returns the methods of the writes that the store that `over` gives keeps of a run of `case` that no server's end stops, in their order.
-fn writes_of(over: &Over<'_>, case: &Case) -> Vec<Method> {
+pub(crate) fn writes_of(over: &Over<'_>, case: &Case) -> Vec<Method> {
     let server = server_of(over, case);
     over.run(async {
         let (runner, _task) = server.going();
@@ -60,7 +60,11 @@ async fn go_on_until_ended(
 }
 
 /// Returns what was seen of a run of `case` whose servers, one after another over the store that `over` gives, are ended by force at `endings`, in that order, and which a last server drives to its end; with the number of each occurrence that a kept step took, in the order kept. An ending is the number of a write, counted from 1 over the writes that these servers make and the store keeps, whichever of them makes it, and whether the server is ended before the store keeps that write or after it kept it and before it is answered. Those writes are of that run alone: over SQLite its store is its own, and over Postgres no run before it in the schema is live, since a case starts none after one that failed. Panics where a server is not ended at its write.
-fn ended_at(over: &Over<'_>, case: &Case, endings: &[(u32, Ending)]) -> (Ran, Vec<NonZeroU64>) {
+pub(crate) fn ended_at(
+    over: &Over<'_>,
+    case: &Case,
+    endings: &[(u32, Ending)],
+) -> (Ran, Vec<NonZeroU64>) {
     let mut server = server_of(over, case);
     over.run(async {
         // Each server that was ended is held until the run has ended, and its connections to a database with it.
@@ -98,7 +102,7 @@ fn taken_of(server: &Server, run: &RunId) -> Vec<NonZeroU64> {
 }
 
 /// Returns the numbers 1, 2, 3 and on, as many as `count`.
-fn up_to(count: usize) -> Vec<NonZeroU64> {
+pub(crate) fn up_to(count: usize) -> Vec<NonZeroU64> {
     let count = u64::try_from(count).unwrap();
     (1..=count).filter_map(NonZeroU64::new).collect()
 }
