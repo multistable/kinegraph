@@ -7,14 +7,15 @@
 //! |---|---|---|---|
 //! | a literal | taken, and refused where any position inside it holds an object with `$expr` | refused, with why it takes none | refused |
 //! | an expression | taken; each position inside it takes what it says, and a text that is a path from a source is refused, with the expression meant | parsed | refused |
-//! | a template | refused as not checked | refused as not checked | refused as not checked |
+//! | a template | taken as at a position that takes an expression, but for a text with a slot, which is a template (`template.rs`) | parsed | refused |
 //! | a secret | refused | taken where it is the read of a secret, whole (`reads.rs`), and else refused | refused |
 //!
 //! A predicate's value and an example's configuration take a literal, as a schema does, each
 //! with its own reason.
 //!
 //! A position inside takes what the one that holds it takes, unless it says otherwise with its
-//! own `x-takes`, where a schema reaches it (manifest §2). So a field that `x-stated-by` names,
+//! own `x-takes`, where a schema reaches it (manifest §2). A text with `{{` is a template only at a
+//! position that takes one, and at any other it is plain text (document §4). So a field that `x-stated-by` names,
 //! which takes no expression (manifest §7, 7), holds a schema in which no position holds an
 //! object with `$expr` at any depth: such an object is refused where it stands, where it once
 //! passed inside one literal and a run handed it on, never evaluated. Held by
@@ -37,7 +38,7 @@ use pointer::Pointer;
 use serde_json::Value;
 use validator::Draft;
 
-use super::{Form, expressed, form, no_expression, path_text, reads};
+use super::{Form, expressed, form, no_expression, path_text, reads, template};
 use crate::findings::{Findings, Refused};
 use crate::graph::Formed;
 
@@ -49,7 +50,7 @@ pub(crate) enum Takes {
     Literal(Because),
     /// A literal or an expression, at it and at each position inside it.
     Expression,
-    /// A literal, a template or an expression.
+    /// A literal, a template or an expression, at it and at each position inside it.
     Template,
     /// The read of a secret, alone.
     Secret,
@@ -298,7 +299,6 @@ pub(crate) fn formed(
         .and_then(|position| position.unread.as_deref());
     let takes = own.unwrap_or(takes);
     match (takes, form(value)) {
-        (Takes::Template, _) => Err(unchecked(findings, at, "\"template\"")),
         (Takes::Secret, Form::Expression) => {
             let expression = expressed(findings, at, value)?;
             if reads::secret(expression.parsed()).is_some() {
@@ -310,27 +310,28 @@ pub(crate) fn formed(
         (Takes::Secret, Form::Literal) => {
             Err(findings.add(at.clone(), Rule::WrongForm, SECRET.to_owned()))
         }
-        (Takes::Literal(_) | Takes::Expression | Takes::Secret, Form::NoExpression) => {
-            Err(no_expression(findings, at))
-        }
+        (
+            Takes::Literal(_) | Takes::Expression | Takes::Template | Takes::Secret,
+            Form::NoExpression,
+        ) => Err(no_expression(findings, at)),
         (Takes::Literal(because), Form::Expression) => Err(if let Some(way) = unread {
             findings.add(at.clone(), Rule::NotChecked, unread_takes(way))
         } else {
             let message = because.finding().to_owned();
             findings.add(at.clone(), Rule::ExpressionNotTaken, message)
         }),
-        (Takes::Expression, Form::Expression) => {
+        (Takes::Expression | Takes::Template, Form::Expression) => {
             expressed(findings, at, value).map(Formed::Expression)
         }
-        (Takes::Literal(_) | Takes::Expression, Form::Literal) => {
+        (Takes::Literal(_) | Takes::Expression | Takes::Template, Form::Literal) => {
             inside(findings, at, value, takes, position)
         }
     }
 }
 
 /// Returns `value`, at `at`, a literal at a position that takes `takes`, each member or item
-/// [`formed`] at its own position: a literal whole where none inside holds an expression, and
-/// else by each member's or item's form.
+/// [`formed`] at its own position: a literal whole where none inside holds an expression or a
+/// template, and else by each member's or item's form; and a text as [`text`] judges it.
 fn inside(
     findings: &mut Findings,
     at: &Pointer,
@@ -373,11 +374,33 @@ fn inside(
                 Formed::List(items)
             })
         }
-        Value::String(text) => match path_text(text).filter(|_| takes == Takes::Expression) {
-            Some(meant) => Err(findings.add(at.clone(), Rule::PathAsText, meant)),
-            None => Ok(Formed::Literal(value.clone())),
-        },
+        Value::String(text) => self::text(findings, at, text, takes),
         Value::Null | Value::Bool(_) | Value::Number(_) => Ok(Formed::Literal(value.clone())),
+    }
+}
+
+/// Returns the text `text`, at `at`, a position that takes `takes`, by its form: a template
+/// where the position takes one and the text has a slot, and else a literal. Refused where the
+/// position takes an expression, as one that takes a template does, and the literal is a path
+/// from a source, with the expression meant.
+fn text(
+    findings: &mut Findings,
+    at: &Pointer,
+    text: &str,
+    takes: Takes,
+) -> Result<Formed, Refused> {
+    if takes == Takes::Template
+        && let Some(template) = template::template(findings, at, text)?
+    {
+        return Ok(Formed::Template(template));
+    }
+    let meant = match takes {
+        Takes::Expression | Takes::Template => path_text(text),
+        Takes::Literal(_) | Takes::Secret => None,
+    };
+    match meant {
+        Some(meant) => Err(findings.add(at.clone(), Rule::PathAsText, meant)),
+        None => Ok(Formed::Literal(Value::from(text))),
     }
 }
 
@@ -410,10 +433,3 @@ fn unread_takes(way: &str) -> String {
 /// The finding of a value at a position that takes a secret, which is not the read of one.
 const SECRET: &str = "A position that takes a secret holds the read of one alone, written \
                       {\"$expr\": \"secrets.<name>\"}, and this value is not one.";
-
-/// Adds the finding, at `at`, of what a position that takes `what`, a template, holds: this
-/// build does not check it.
-fn unchecked(findings: &mut Findings, at: &Pointer, what: &str) -> Refused {
-    let message = format!("This build does not check what a position that takes a {what} holds.");
-    findings.add(at.clone(), Rule::NotChecked, message)
-}

@@ -1502,6 +1502,7 @@ dependencies = [
  "kinegraph-number",
  "kinegraph-pointer",
  "kinegraph-predicate",
+ "kinegraph-template",
  "kinegraph-validator",
  "proptest",
  "serde_json",

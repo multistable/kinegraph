@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What each read names, judged where the document's nodes and edges were read (document §4,
 //! §5, §6, §7 item 15; types §2.2, rules 1 and 4): each read of an expression, by its keys from
-//! the whole of what it reads from, and each path that a predicate tests. A read names a source
+//! the whole of what it reads from, and each path that a predicate tests or a template prints the
+//! value at. A read names a source
 //! that its reader may read, and in it what the source holds. `steps` alone is no source, and
 //! neither is a node: a read names a node's id at once after `steps`, and one of its fields at
 //! once after the id, by a key and by no index. Any other index between the keys is passed over,
@@ -217,7 +218,8 @@ fn ids(nodes: Option<&[ReadNode]>) -> Option<BTreeSet<&Name>> {
 }
 
 /// Adds a finding at each read of `formed`, at `at`, where it `stands`, that `reading` may not
-/// make: of each expression in it, at its own position.
+/// make: of each expression in it, and of each slot of each template in it, at its own position. No
+/// slot reads a secret, wherever its template stands, since the machine prints it (document §4).
 fn formed(
     findings: &mut Findings,
     at: &Pointer,
@@ -227,6 +229,13 @@ fn formed(
 ) {
     for (at, expression) in formed.expressions(at) {
         self::expression(findings, &at, expression.parsed(), reading, stands);
+    }
+    for (at, template) in formed.templates(at) {
+        for path in template.slots() {
+            if let Some((rule, message)) = named(path.steps().iter(), reading, None) {
+                findings.add(at.clone(), rule, message);
+            }
+        }
     }
 }
 

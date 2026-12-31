@@ -13,7 +13,7 @@ use validator::Validator;
 use crate::lock::Manifest;
 use crate::read::Schema;
 
-pub use formed::{Expression, Formed, Guard};
+pub use formed::{Expression, Formed, Guard, Template};
 pub(crate) use shape::Failure;
 pub use shape::{
     Case, Choice, DurationSeconds, Effect, Manifested, Mode, Mounted, Port, Retry, Shape,

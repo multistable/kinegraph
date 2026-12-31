@@ -2,7 +2,8 @@
 //! The forms in which a document writes a value (document §4), judged where they stand, each
 //! judgment giving what it judged: a value at a position that takes an expression, by its form;
 //! an expression, parsed as `JSONata` within the bounds of an expression (bounds §2) and refused
-//! where it writes what it may not (document §7, 10 and 12); and a guard, as `guard.rs` says.
+//! where it writes what it may not (document §7, 10 and 12); a template, as `template.rs` says; and
+//! a guard, as `guard.rs` says.
 //! What a position takes against the form of the value written there is one table, in
 //! `takes.rs`, by which a core kind's field, that of a kind with a manifest and a predicate's value
 //! are judged.
@@ -17,6 +18,7 @@ mod guard;
 mod links;
 pub(crate) mod reads;
 pub(crate) mod takes;
+mod template;
 mod whole;
 
 use std::fmt::Display;
@@ -143,8 +145,8 @@ fn no_expression(findings: &mut Findings, at: &Pointer) -> Refused {
     findings.add(at.clone(), Rule::WrongForm, NO_EXPRESSION.to_owned())
 }
 
-/// Returns the finding of `text`, a literal text at a position that takes an expression, where
-/// it opens with `$.` and is nothing but a path from a source: a text is never read as an
+/// Returns the finding of `text`, a literal text at a position that takes an expression, as one
+/// that takes a template does, where it opens with `$.` and is nothing but a path from a source: a text is never read as an
 /// expression, and the finding writes the one meant (document §4). None of any other text.
 pub(crate) fn path_text(text: &str) -> Option<String> {
     let path = text.strip_prefix("$.")?.trim();

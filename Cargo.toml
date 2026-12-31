@@ -161,6 +161,7 @@ settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
 starting = { package = "kinegraph-starting", path = "crates/contexts/runs/application/starting" }
 store = { package = "kinegraph-store", path = "crates/cli/store" }
+template = { package = "kinegraph-template", path = "crates/mechanisms/template" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 validator = { package = "kinegraph-validator", path = "crates/mechanisms/validator" }
 whoami = { package = "kinegraph-whoami", path = "crates/contexts/access/application/whoami" }
