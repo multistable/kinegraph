@@ -3,9 +3,10 @@
 
 use graphs::ErrorType;
 use kinegraph_runner::{Case, Observed, PhaseSeen, cases, observed};
+use runs::record::Worker;
 
 use super::{go_on_until_ended, taken_of, up_to, writes_of};
-use crate::driver::{asked, go_on, handed, ran_read};
+use crate::driver::{asked, go_on, handed, ran_read, take_of};
 use crate::kept::Over;
 use crate::limits::{after, make_live};
 use crate::plants::{Ending, Method};
@@ -23,7 +24,7 @@ const ATTEMPTS: u32 = 3;
 ///
 /// Expected behavior:
 /// - no worker holds the attempt as the first server is ended, the second server hands nothing to the worker that takes, and its task next wakes 90 seconds after the hand-out;
-/// - the ended run's record holds the attempt with the worker and the instant of its hand-out, as the store kept them, and as failed with `attempt.lost` 90 seconds after that instant;
+/// - the ended run's record holds the attempt with the worker, by its name and its build, and the instant of its hand-out, as the store kept them, and as failed with `attempt.lost` 90 seconds after that instant;
 /// - the run asks for its attempts 1, 2 and on, each once: for two where the case asks for one, since another follows the lost one, and for three where the case asks for three, since the lost one counts among the three that the refund's manifest allows;
 /// - the store keeps one hand-out and one settlement for each attempt, and its steps take the run's occurrences 1, 2, 3 and on, each once and in that order: the start, and the settlement of each attempt;
 /// - the run ends as the case says, with the firings and the tokens that it says; but where the third attempt is the one lost, no other follows, and the run ends as that of the case whose refund fails three times, its refund failed with `attempt.lost`;
@@ -85,8 +86,12 @@ fn ended_after_a_hand_out(over: &Over<'_>, case: &Case, at: u32, (lost, attempts
         let kept = (tried.iter())
             .find(|attempt| attempt.attempt.get() == lost)
             .unwrap();
-        let worker = kept.worker.as_ref().map(|worker| worker.name.as_str());
-        assert_eq!(worker, Some("refunds-1"), "{said}");
+        let taking = take_of(None, 1);
+        let worker = Worker {
+            name: taking.name,
+            build: taking.build,
+        };
+        assert_eq!(kept.worker, Some(worker), "{said}");
         assert_eq!(kept.handed_out_at, Some(handed_out), "{said}");
         assert_eq!(kept.ended_at, Some(limit), "{said}");
         let failure = (kept.failure.as_ref()).map(|failure| failure.error.error_type.0.as_str());
