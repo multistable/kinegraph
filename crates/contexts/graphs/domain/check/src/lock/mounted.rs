@@ -2,9 +2,11 @@
 //! The check of the manifest of a mounted process, a process whose manifest names a `runner`
 //! (manifest §1): what manifest §7 refuses of it, its examples held to it as `example.rs` says
 //! (item 10). What a manifest states whatever its shape is judged in `stated.rs`, and here what a
-//! mounted process's alone does: that it states `runner` and `timeout_seconds`, and holds nothing
-//! of a process that takes turns and no `retry`; its ports, one at least of which closes; and its
-//! messages. Its `node_ports` are refused as not checked, and nothing inside them is read.
+//! mounted process's alone does: that its `runner` is one that the format names, that it states
+//! `timeout_seconds`, and that it holds nothing of a process that takes turns and no `retry`; its
+//! ports, one at least of which closes; and its messages. Its `node_ports` are refused as not
+//! checked, and nothing inside them is read, so no example is refused for the port that it names
+//! where they stand.
 
 use std::collections::BTreeSet;
 
@@ -63,7 +65,8 @@ pub(super) fn judge(
     namespace: Option<&str>,
 ) -> Schemas {
     stated::holds_none(findings, at, object, "A mounted process", &NONE_OF);
-    if object.contains_key("node_ports") {
+    let node_ports = object.contains_key("node_ports");
+    if node_ports {
         let message = "This build does not check \"node_ports\".";
         findings.add(at.key("node_ports"), Rule::NotChecked, message.to_owned());
     }
@@ -75,7 +78,20 @@ pub(super) fn judge(
         self::messages(findings, &at.key("messages"), messages);
     }
     let fields = (Object::Mounted, &MOUNTED[..]);
-    stated::judge(findings, at, object, fields, namespace, ports)
+    stated::judge(
+        findings,
+        at,
+        object,
+        fields,
+        namespace,
+        |findings, at, stated, config| {
+            let read = ports(findings, at, stated, config);
+            Ports {
+                named: read.named.filter(|_| !node_ports),
+                ..read
+            }
+        },
+    )
 }
 
 /// Judges what a process's `ports`, at `at`, holds, where the manifest states it: each by a name,

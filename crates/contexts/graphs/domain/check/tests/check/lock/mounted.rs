@@ -63,7 +63,8 @@ fn a_mounted_process_s_manifest_is_taken_whole() {
 }
 
 /// The manifest of a mounted process takes its fields and no other, each of its form, and states
-/// the required ones, `runner` and `timeout_seconds` among them.
+/// the required ones, `timeout_seconds` among them; its `runner` is one of the names that manifest
+/// §1 gives.
 ///
 /// Scenario: the manifest holds a field `x`; its `manifest` is 2; its description is a number; its
 /// `runner` is `local`, a number and null; its `timeout_seconds` is 0; its `connection` is `always`;
@@ -432,4 +433,36 @@ fn each_example_of_a_mounted_process_is_held_to_its_own_port() {
              required here.",
         ),
     ]);
+}
+
+/// Where `node_ports` leaves ports to a node, an example may name one that its own `with` states,
+/// so none is refused for the port that it names; one on a port of the manifest's is held to that
+/// port's schema.
+///
+/// Scenario: `node_ports` names `outcomes`, a list in `config`, and the second example states
+/// `restock` there and is on it; and then is on `boxed`, with an output that `boxed` does not take.
+///
+/// Expected behavior:
+/// - `node_ports` is refused as not checked, alone, and then beside the output.
+#[test]
+fn no_example_is_refused_for_its_port_beside_node_ports() {
+    let node_ports = json!({"stated_by": "outcomes", "schema": {"type": "object"}});
+    let named =
+        json!({"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]});
+    let outcomes = json!({"type": "array", "items": named});
+    let manifest = changed(pack(), "/node_ports", Some(node_ports));
+    let manifest = changed(manifest, "/config/properties/outcomes", Some(outcomes));
+    let of = |port: &str| {
+        let with = json!({"order_id": "o3", "outcomes": [{"name": "restock"}]});
+        let example = json!({"with": with, "port": port, "output": {}});
+        let manifest = changed(manifest.clone(), "/examples/1", Some(example));
+        refused(&json!({"lock": 1, "kinds": [manifest]}))
+    };
+    let says = "This build does not check \"node_ports\".";
+    let not_checked = at("/node_ports", Rule::NotChecked, says);
+    assert_eq!(of("restock"), std::slice::from_ref(&not_checked));
+    let says = "This object does not hold \"box\", and the schema of \"boxed\" takes this key, which is \
+                required here.";
+    let output = at("/examples/1/output", Rule::DoesNotPass, says);
+    assert_eq!(of("boxed"), [output, not_checked]);
 }

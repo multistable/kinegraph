@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A schema that the check or a run holds a value to, read by the one validator, once, and kept
 //! with its validator, so that a run holds a value to it by that validator and never reads it
-//! again: a
-//! kind's `config`, so that each literal of a node's configuration is held to it at its
+//! again: a kind's `config`, so that each literal of a node's configuration is held to it at its
 //! position (manifest §2, document §4); the schema of each of its ports, so that each example's
 //! `output` is held to it (manifest §4); the `details` of each failure that it states (errors
-//! §4); the schema of each message that a process takes (manifest §3); a schema that a node or an example states for a position of a port, which is refused
+//! §4); a schema that a node or an example states for a position of a port, which is refused
 //! where it is not one (manifest §3); a trigger's `event_schema` and the document's
 //! `input_schema` (document §5), which a run holds an event and an input to (types §2.5); and a
-//! transform's `value_schema` (kinds §2).
+//! transform's `value_schema` (kinds §2). The schema of each message that a process takes
+//! (manifest §3) is read in the same way, and not kept: this build runs no process.
 //!
 //! A reference in it leads inside it: a `$ref` or a `$dynamicRef` that names another document,
 //! once it is resolved against the base that the root's `$id` gives, as the validator resolves
 //! it, or whose text before `#` is not empty where the root states none, is refused, so that no
-//! draft's own schema, which the validator holds, is reached from a manifest or a document. What the validator does not read is refused, each case in a sentence of ours that names the schema.
+//! draft's own schema, which the validator holds, is reached from a manifest or a document. What
+//! the validator does not read is refused, each case in a sentence of ours that names the schema.
 //! Held by `config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told`,
 //! `the_schema_of_main_is_read_by_the_validator_and_each_case_it_does_not_read_is_told`,
 //! `the_details_of_a_failure_are_read_by_the_validator_and_each_case_it_does_not_read_is_told`,
 //! `a_root_s_id_is_told_as_no_uri_reference_or_as_refused_by_its_draft`,
+//! `each_port_s_schema_is_read_and_may_leave_positions_to_the_node`,
+//! `each_message_of_a_mounted_process_has_a_schema_that_is_read`,
 //! `a_schema_that_the_validator_does_not_read_is_refused_where_a_node_states_it` and
 //! `a_document_s_schema_that_the_validator_does_not_read_is_refused`.
 
