@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` and `test` say through the built program of a document that holds the work of a mounted process, checked by its kind's manifest and rehearsed from its stand-in; what `test` says where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
+//! What `check` and `test` say through the built program of a document that holds the work of a mounted process, checked by its kind's manifest and rehearsed from its stand-in; what `test` says where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); what both say of a project whose effect takes a template (document §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
 
 use std::process::Command;
 
@@ -316,4 +316,75 @@ fn a_place_whose_key_holds_a_line_feed_is_said_on_one_line() {
     assert_eq!(logged.len(), 1, "{err}");
     assert!(logged[0].1.contains("/nodes/1/with/headers/x\ny"), "{err}");
     assert_eq!(ran.status.code(), Some(1));
+}
+
+/// The lock file of `shop.tell@1`, an effect whose `note` takes a template and holds the one text that [`TELLING`] prints of Ann's two parcels, so that a run of any other text fails there.
+const TELLS: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.tell","version":"1","shape":"effect","description":"Tell a customer.","config":{"type":"object","properties":{"note":{"type":"string","enum":["Dear Ann, 2 parcels wait: [{\"at\":\"desk\",\"id\":\"p1\"}]."],"x-takes":"template"}},"required":["note"],"additionalProperties":false},"ports":{"main":{"schema":{"type":"object"}}}}]}"#;
+
+/// A document whose effect `tell`, of `shop.tell@1`, is given a template of four slots, the last of which finds nothing.
+const TELLING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"tell","kind":"shop.tell@1","with":{"note":"Dear {{ input.name }}, {{ input.count }} parcels wait: {{ input.parcels }}{{ input.gone }}."}}],"edges":[{"from":"start","to":"tell"}]}"#;
+
+/// A project whose effect takes a template is checked, and its scenario rehearsed, with each slot's value printed in the text that the effect is given.
+///
+/// Scenario: a folder holds the lock file of `shop.tell@1`, whose `note` takes a template and holds one text alone, a document that writes `note` as a template, and a scenario of it whose event holds a name, a count written `2.0` and a list of a parcel, and which expects `tell` to emit what its stand-in gives. `check` and `test` are run; then `test`, once the event holds another name; and `check`, once a slot holds an expression.
+///
+/// Expected behavior:
+/// - `check` passes, and so does the scenario: `tell` was given the one text that its `note` holds;
+/// - with the other name the scenario does not pass, for two differences: the run failed, and no token was found where `tell`'s is expected;
+/// - the slot of an expression is `document_refused` with one finding at `note`, `wrong_form`, whose message names the slot.
+#[test]
+fn a_project_whose_effect_takes_a_template_is_checked_and_rehearsed() {
+    let at = folder("authoring-template");
+    std::fs::write(at.join("kinds.lock.json"), TELLS).unwrap();
+    std::fs::write(at.join("d.workflow.json"), TELLING).unwrap();
+    let scenario = |name: &str| {
+        let text = json!({
+            "scenario": 1,
+            "name": "a",
+            "document": "d.workflow.json",
+            "event": {"name": name, "count": 2.0, "parcels": [{"id": "p1", "at": "desk"}]},
+            "stand_ins": {"tell": {"output": {"told": true}}},
+            "expect": {"status": "completed", "tokens": [{"node": "tell", "holds": {"/told": true}}]}
+        });
+        std::fs::write(at.join("a.scenario.json"), text.to_string()).unwrap();
+    };
+    scenario("Ann");
+    let (checked, exit) = ran(&["check"], &at, &[]);
+    assert_eq!(
+        (&checked["result"], exit),
+        (&json!({"documents": 1}), Some(0))
+    );
+    let (passed, exit) = ran(&["test"], &at, &[]);
+    assert_eq!((&passed["result"], exit), (&json!({"passed": 1}), Some(0)));
+
+    scenario("Bob");
+    let (other, exit) = ran(&["test"], &at, &[]);
+    assert_eq!(
+        (&other["error"]["reason"], exit),
+        (&json!("not_passed"), Some(1))
+    );
+    assert_eq!(
+        other["error"]["details"]["scenarios"][0]["differences"],
+        json!([
+            {"at": "/expect/status", "expected": "completed", "found": "failed"},
+            {"at": "/expect/tokens/0", "expected": {"node": "tell", "holds": {"/told": true}}}
+        ])
+    );
+
+    let faulty = TELLING.replace("input.count", "input.count + 1");
+    std::fs::write(at.join("d.workflow.json"), faulty).unwrap();
+    let (refused, exit) = ran(&["check"], &at, &[]);
+    let error = &refused["error"];
+    assert_eq!(
+        (&error["reason"], exit),
+        (&json!("document_refused"), Some(6))
+    );
+    let findings = error["details"]["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{refused}");
+    assert_eq!(
+        (&findings[0]["at"], &findings[0]["rule"]),
+        (&json!("/nodes/1/with/note"), &json!("wrong_form"))
+    );
+    let message = findings[0]["message"].as_str().unwrap();
+    assert!(message.contains("\"input.count + 1\""), "{message}");
 }

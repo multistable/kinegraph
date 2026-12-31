@@ -38,3 +38,5 @@ mod round_trip;
 mod rules;
 #[cfg(test)]
 mod strict;
+#[cfg(test)]
+mod templates;

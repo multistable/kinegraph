@@ -298,9 +298,9 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 }
 
 /// Each field of an effect's configuration holds a form that its position takes (manifest §2,
-/// document §4), and what this build does not check of it is refused as not checked.
+/// document §4).
 ///
-/// Scenario: of `shop.refund@1`, the template `note` holds text, and an expression; `order_id`,
+/// Scenario: of `shop.refund@1`, the field `note`, which takes a template, holds text, and an expression; `order_id`,
 /// which takes an expression, holds a literal, and each of three objects with the key `$expr`
 /// that are no expression: one whose `$expr` is a number, one with another key, and one that
 /// names its language with `lang`. Of `shop.label@1`, whose `size` says nothing of what it takes, whose
@@ -310,8 +310,7 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 /// takes an expression at every position: `tag` holds one.
 ///
 /// Expected behavior:
-/// - what a position that takes a template holds is refused as not checked, at the field,
-///   whatever it holds;
+/// - text with no slot, and an expression, are taken where a template may stand;
 /// - a position that takes a secret refuses text at the field, with what it holds;
 /// - a literal where an expression may stand, and a literal where none may, are taken where
 ///   they fit their positions;
@@ -323,9 +322,6 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 /// - an expression under a `config` that takes one at every position is taken.
 #[test]
 fn each_field_holds_a_form_that_its_position_takes() {
-    let not = |what: &str| {
-        format!("This build does not check what a position that takes a {what} holds.")
-    };
     let none = "This position takes no expression, as the kind's manifest leaves it without \
                 \"x-takes\", and this value is one: write a literal.";
     let schema = "This field holds a schema, which is an object, and this value is not one.";
@@ -339,9 +335,8 @@ fn each_field_holds_a_form_that_its_position_takes() {
     };
     let at = |field: &str| format!("/nodes/4/with/{field}");
     let untaken = |field: &str| [found(&at(field), Rule::ExpressionNotTaken, none)];
-    let unchecked = [found(&at("note"), Rule::NotChecked, &not("\"template\""))];
-    assert_eq!(refund("note", &json!("hi")), unchecked);
-    assert_eq!(refund("note", &expression), unchecked);
+    assert_eq!(refund("note", &json!("hi")), []);
+    assert_eq!(refund("note", &expression), []);
     assert_eq!(refund("order_id", &json!("o1")), []);
     for value in [
         json!({"$expr": 5}),

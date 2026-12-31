@@ -138,6 +138,53 @@ fn a_mounted_process_starts_with_one_attempt_at_its_work() {
     assert_eq!(begun.state.jobs[&job].config, config);
 }
 
+/// A template in the configuration of a mounted process is printed as its firing starts, as in an effect's, and what it prints is held to the kind's `config` before any work is asked for (document §4, machine §5.2, types §2.5).
+///
+/// Scenario: a start and `pack`, whose kind takes at `order_id` a template of a text of 8 characters at most, and whose node writes `no. {{ input.order }}` there; a run is started with the order `o12`, and one with `o1234`.
+///
+/// Expected behavior:
+/// - the first asks `run` once, given `{"order_id": "no. o12"}`, and the job that it opens keeps the same configuration;
+/// - the second asks for no work: `pack` closes on `failed` with `config.violated`, whose `details` say that `/order_id` is a text of 8 characters at most.
+#[test]
+fn a_mounted_process_s_template_is_printed_and_held_to_its_configuration() {
+    let mut manifest = pack();
+    manifest["config"]["properties"]["order_id"] =
+        json!({"type": "string", "maxLength": 8, "x-takes": "template"});
+    let document = json!({
+        "kinegraph": 1,
+        "name": "packing",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "pack", "kind": "shop.pack@1", "with": {"order_id": "no. {{ input.order }}"}}
+        ],
+        "edges": [{"from": "start", "to": "pack"}]
+    });
+    let graph = graph_beside(&document, &[manifest]);
+    let begun = |order: &str| step(&graph, None, &started("start", json!({"order": order})));
+
+    let passed = begun("o12").unwrap();
+    let printed = json!({"order_id": "no. o12"});
+    let given: Vec<_> = (asked(&passed).into_iter())
+        .map(|attempt| json!(attempt.config))
+        .collect();
+    let kept: Vec<_> = (passed.state.jobs.values())
+        .map(|job| json!(job.config))
+        .collect();
+    assert_eq!((given, kept), (vec![printed.clone()], vec![printed]));
+
+    let refused = begun("o1234").unwrap();
+    assert_eq!(asked(&refused), Vec::<&Attempt>::new());
+    assert_eq!(reached(&refused.state, "pack"), &succeeded(&["failed"]));
+    let error = &refused.state.tokens[1].payload;
+    assert_eq!(
+        (&error["type"], &error["details"]),
+        (
+            &json!("config.violated"),
+            &json!({"at": "/order_id", "expected": "text of at most 8 characters", "found": "string"})
+        )
+    );
+}
+
 /// Returns the state of a run in which the firing of `pack` has reached `phase`, with its graph, beside a wait `w` that keeps the run open: `pack` after `w` for a pending one, after a port of a switch that is not made active for a skipped one, after a transform that fails for an upstream-failed one, and after the start for a running one, which `packed` closed on `packed`, or a failure of its attempt on `failed`, where `phase` says so.
 fn at_phase(phase: &str) -> (check::Graph, State) {
     let wait = json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": 60}});

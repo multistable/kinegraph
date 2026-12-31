@@ -10,14 +10,14 @@
 //! file's check read, each keyword that it does not meet a finding in our words. What this build
 //! does not check is refused, never tried: a node of a kind whose manifest states
 //! `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types` and
-//! `connection`; what a position that takes a template holds; and, in a schema that
-//! a field named by `x-stated-by` holds, a reference, a base, an anchor, which would be resolved
-//! against the port's whole schema, or `$schema`, since the draft of such a schema is not the
-//! schema's to name. Such a schema holds no `x-stated-by` either: that
-//! keyword marks a position of a manifest's port. It is read by the validator, as `config` is,
+//! `connection`; and, in a schema that a field named by `x-stated-by` holds, a reference, a base,
+//! an anchor, which would be resolved against the port's whole schema, or `$schema`, since the
+//! draft of such a schema is not the schema's to name. Such a schema holds no `x-stated-by` either:
+//! that keyword marks a position of a manifest's port. It is read by the validator, as `config` is,
 //! and what the validator does not read in it is refused (manifest §3). A position that takes a
-//! secret holds the read of one alone, as `forms/reads.rs` says. An expression stands where its position takes
-//! one, parsed within its bounds (bounds §2), and the judgment of each field gives it by its form.
+//! secret holds the read of one alone, as `forms/reads.rs` says. An expression or a template stands
+//! where its position takes one, parsed within its bounds (bounds §2), and the judgment of each
+//! field gives it by its form.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -217,7 +217,8 @@ fn configuration(
 /// Adds a finding at each place in `formed`, a node's field at `at` judged at `position`, where
 /// a literal part does not fit `config` at its own position, as `validator` reads it: the whole
 /// field where it is a literal, and else each largest literal part inside it where a schema
-/// reaches its position. What stands beside such a position is the run's to judge (types §2.5).
+/// reaches its position. What an expression or a template gives is the run's to judge, and so is
+/// what stands beside such a position (types §2.5).
 fn held(
     findings: &mut Findings,
     at: &Pointer,
@@ -235,7 +236,7 @@ fn held(
                 findings.add(place, Rule::DoesNotPass, message);
             }
         }
-        Formed::Expression(_) => {}
+        Formed::Expression(_) | Formed::Template(_) => {}
         Formed::Object(members) => {
             for (key, member) in members {
                 held(

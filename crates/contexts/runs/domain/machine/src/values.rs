@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A value by the form that the check gave it (document §4): a literal; an expression, parsed; or an object or a list with an expression at a position inside it, member by member or item by item; and what the value gives once each of its expressions is evaluated over what its reader reads (types §2.6). The machine neither looks for `$expr` nor parses a text: the graph gives each expression parsed, within its bounds.
+//! A value by the form that the check gave it (document §4): a literal; an expression, parsed; a template, taken apart; or an object or a list with an expression or a template at a position inside it, member by member or item by item; and what the value gives once each of its expressions is evaluated, and each of its templates printed, over what its reader reads (types §2.6). The machine neither looks for `$expr` or `{{` nor parses a text: the graph gives each expression, and each slot's path, parsed, within its bounds.
 
 pub(crate) mod configuration;
 pub(crate) mod guard;
 pub(crate) mod reading;
+mod template;
 pub(crate) mod violation;
 
 use check::Formed;
@@ -17,7 +18,7 @@ pub(crate) struct Failed {
     pub(crate) position: Pointer,
 }
 
-/// Returns what `formed`, which stands at `at`, gives over `data`, what its reader reads: a literal gives itself; an expression the value that it gives, or none where it gives none; and an object or a list the same members or items, each worked out at its own position, where a member or an item that gives no value is left out (types §2.6). So a value gives none only where it is an expression that gives none.
+/// Returns what `formed`, which stands at `at`, gives over `data`, what its reader reads: a literal gives itself; an expression the value that it gives, or none where it gives none; a template the text that it prints, as `template.rs` says, and always one; and an object or a list the same members or items, each worked out at its own position, where a member or an item that gives no value is left out (types §2.6). So a value gives none only where it is an expression that gives none.
 ///
 /// # Errors
 ///
@@ -34,6 +35,7 @@ pub(crate) fn resolve(
                 position: at.clone(),
             });
         }
+        Formed::Template(template) => Value::String(template::printed(template, data)),
         Formed::Object(members) => {
             let mut worked_out = Map::new();
             for (key, member) in members {
