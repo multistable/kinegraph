@@ -41,7 +41,8 @@ pub(crate) struct Schemas {
 #[derive(Debug, Default)]
 pub(super) struct Ports {
     /// The names of the ports that the kind states, whatever is refused inside each; none where
-    /// they were not read, so that no example is judged by them.
+    /// they were not all read, `ports` being of no form, or `node_ports`, which is not read, giving
+    /// a node more of them (manifest §3): then no example is refused for the port that it names.
     pub(super) named: Option<BTreeSet<Name>>,
     /// The schema of each port with its validator, where it was read: none where a finding stands
     /// at or inside it.

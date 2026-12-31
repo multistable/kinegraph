@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An example in a manifest that the check reads whole, held to the manifest that holds it (manifest §4, §7 item
-//! 10): its `with`, a configuration of literals, to `config`, by the validator that the lock
-//! file's check read, where nothing in `config` was refused, whose own findings else stand
-//! alone; its `port`, one of the kind's own; and its `output` to the schema of that port, where
-//! each position that `x-stated-by` leaves to a node takes the schema that the example's own
-//! `with` states there, judged as a node's is, and anything where it states none or one that is
-//! refused; by the validator that read the port's schema once, or that read it once with those
-//! schemas put in, as a node's is read, where nothing in it was refused, whose own findings else
-//! stand alone. It is judged in the order `with`, `port`, `output`, and its findings come in the
-//! order that the file writes them, as every finding does. Held by
+//! An example in a manifest that the check reads whole, held to the manifest that holds it
+//! (manifest §4, §7 item 10): its `with`, a configuration of literals, to `config`, by the
+//! validator that the lock file's check read, where nothing in `config` was refused, whose own
+//! findings else stand alone; its `port`, one of the kind's own, where the names of all of them
+//! were read; and its `output` to the schema of that port, where each position that `x-stated-by`
+//! leaves to a node takes the schema that the example's own `with` states there, judged as a
+//! node's is, and anything where it states none or one that is refused; by the validator that
+//! read the port's schema once, or that read it once with those schemas put in, as a node's is
+//! read, where nothing in it was refused, whose own findings else stand alone. It is judged in
+//! the order `with`, `port`, `output`, and its findings come in the order that the file writes
+//! them, as every finding does. Held by
 //! `an_example_is_held_to_config_and_to_the_schema_of_its_port`,
 //! `an_example_names_a_port_that_the_kind_states`,
+//! `each_example_of_a_mounted_process_is_held_to_its_own_port`,
+//! `no_example_is_refused_for_its_port_beside_node_ports`,
 //! `a_position_left_to_a_node_takes_what_the_example_s_with_states` and
 //! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked`.
 
@@ -113,8 +116,8 @@ fn configuration(
     Some(stated)
 }
 
-/// Judges an example's `port`, at `at`: a name, and, where the manifest's ports were read, one that
-/// the kind states. Returns it where the kind states it.
+/// Judges an example's `port`, at `at`: a name, and, where the names of the kind's ports were all
+/// read, one of them. Returns it where it was not refused.
 fn port(
     findings: &mut Findings,
     at: &Pointer,
@@ -122,8 +125,8 @@ fn port(
     holding: &Holding<'_>,
 ) -> Option<Name> {
     let port = findings.name(at, port).ok()?;
-    let named = holding.ports.named.as_ref()?;
-    if named.contains(&port) {
+    let named = holding.ports.named.as_ref();
+    if named.is_none_or(|named| named.contains(&port)) {
         return Some(port);
     }
     let quoted = Value::from(port.0);

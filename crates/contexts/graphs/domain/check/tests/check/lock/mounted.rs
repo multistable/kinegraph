@@ -63,7 +63,8 @@ fn a_mounted_process_s_manifest_is_taken_whole() {
 }
 
 /// The manifest of a mounted process takes its fields and no other, each of its form, and states
-/// the required ones, `runner` and `timeout_seconds` among them.
+/// the required ones, `timeout_seconds` among them; its `runner` is one of the names that manifest
+/// §1 gives.
 ///
 /// Scenario: the manifest holds a field `x`; its `manifest` is 2; its description is a number; its
 /// `runner` is `local`, a number and null; its `timeout_seconds` is 0; its `connection` is `always`;
@@ -179,8 +180,8 @@ fn a_mounted_process_holds_none_of_the_fields_of_one_that_takes_turns() {
 /// schema; whether a port closes is a boolean, and one that does not may state a `cap`.
 ///
 /// Scenario: a port is named `error`, `failed` or `no port`; a fourth port is a list, or leaves out
-/// its schema; `boxed` holds a field `x`, says `closes: "no"`, or has a `cap` of 0, 1.5 or
-/// 4,294,967,296; and `packed`, which closes, has a `cap` of 1.
+/// its schema; `boxed`, which an example names, is a list, holds a field `x`, says `closes: "no"`,
+/// or has a `cap` of 0, 1.5 or 4,294,967,296; and `packed`, which closes, has a `cap` of 1.
 ///
 /// Expected behavior:
 /// - each is refused with its one finding, at the port or at its field.
@@ -226,6 +227,12 @@ fn a_mounted_process_states_each_port_by_its_name_and_of_its_form() {
             "A port of a process states \"schema\", and this one does not.",
         ),
         (
+            "/ports/boxed",
+            json!([]),
+            Rule::WrongForm,
+            "A port of a process is an object, and this value is not one.",
+        ),
+        (
             "/ports/boxed/x",
             json!(1),
             Rule::FieldNotTaken,
@@ -257,13 +264,15 @@ fn a_mounted_process_states_each_port_by_its_name_and_of_its_form() {
 /// A mounted process states at least one port that closes, which is asked where every port says
 /// whether it closes.
 ///
-/// Scenario: the manifest, of no example, has a list for its ports; none; `boxed` alone, which does
-/// not close; and `boxed` beside a port that says `closes: 1`.
+/// Scenario: the manifest, of no example, has a list for its ports; none; `boxed` alone, which
+/// does not close; `boxed` beside a port that says `closes: 1`, and beside one that is a list; and
+/// a port that closes and is named `failed`, alone.
 ///
 /// Expected behavior:
 /// - one finding, at the ports, that they are no object, and one that none closes, of none and of
 ///   `boxed` alone;
-/// - of the last, one alone, at its `closes`, which is of no form.
+/// - of each of the last three, one alone: at its `closes`, which is of no form; at the port that
+///   is no object; and at the port whose name no port of a manifest has.
 #[test]
 fn a_mounted_process_states_at_least_one_port_that_closes() {
     let schema = json!({"schema": {"type": "object"}});
@@ -279,13 +288,33 @@ fn a_mounted_process_states_at_least_one_port_that_closes() {
     for ports in [json!({}), json!({"boxed": schema})] {
         assert_eq!(of(ports), [at("/ports", Rule::FieldNotStated, none)]);
     }
+    let closing = |closes: Value| json!({"closes": closes, "schema": {"type": "object"}});
     let neither = "\"closes\" is true or false, and this value is neither.";
-    let unread = json!({"boxed": schema, "spare": {"closes": 1, "schema": {"type": "object"}}});
-    let refused = of(unread);
-    assert_eq!(
-        refused,
-        [at("/ports/spare/closes", Rule::WrongForm, neither)]
-    );
+    let no_object = "A port of a process is an object, and this value is not one.";
+    let reserved = "This port is named \"failed\", and no port of a manifest is named \"error\" or \
+                    \"failed\".";
+    for (ports, place, rule, message) in [
+        (
+            json!({"boxed": schema, "spare": closing(json!(1))}),
+            "/ports/spare/closes",
+            Rule::WrongForm,
+            neither,
+        ),
+        (
+            json!({"boxed": schema, "spare": []}),
+            "/ports/spare",
+            Rule::WrongForm,
+            no_object,
+        ),
+        (
+            json!({"failed": closing(json!(true))}),
+            "/ports/failed",
+            Rule::PortReserved,
+            reserved,
+        ),
+    ] {
+        assert_eq!(of(ports), [at(place, rule, message)]);
+    }
 }
 
 /// A position that any port's schema leaves to the node holds `x-stated-by` alone, which names a
@@ -432,4 +461,36 @@ fn each_example_of_a_mounted_process_is_held_to_its_own_port() {
              required here.",
         ),
     ]);
+}
+
+/// Where `node_ports` leaves ports to a node, an example may name one that its own `with` states,
+/// so none is refused for the port that it names; one on a port of the manifest's is held to that
+/// port's schema.
+///
+/// Scenario: `node_ports` names `outcomes`, a list in `config`, and the second example states
+/// `restock` there and is on it; and then is on `boxed`, with an output that `boxed` does not take.
+///
+/// Expected behavior:
+/// - `node_ports` is refused as not checked, alone, and then beside the output.
+#[test]
+fn no_example_is_refused_for_its_port_beside_node_ports() {
+    let node_ports = json!({"stated_by": "outcomes", "schema": {"type": "object"}});
+    let named =
+        json!({"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]});
+    let outcomes = json!({"type": "array", "items": named});
+    let manifest = changed(pack(), "/node_ports", Some(node_ports));
+    let manifest = changed(manifest, "/config/properties/outcomes", Some(outcomes));
+    let of = |port: &str| {
+        let with = json!({"order_id": "o3", "outcomes": [{"name": "restock"}]});
+        let example = json!({"with": with, "port": port, "output": {}});
+        let manifest = changed(manifest.clone(), "/examples/1", Some(example));
+        refused(&json!({"lock": 1, "kinds": [manifest]}))
+    };
+    let says = "This build does not check \"node_ports\".";
+    let not_checked = at("/node_ports", Rule::NotChecked, says);
+    assert_eq!(of("restock"), std::slice::from_ref(&not_checked));
+    let says = "This object does not hold \"box\", and the schema of \"boxed\" takes this key, which is \
+                required here.";
+    let output = at("/examples/1/output", Rule::DoesNotPass, says);
+    assert_eq!(of("boxed"), [output, not_checked]);
 }
