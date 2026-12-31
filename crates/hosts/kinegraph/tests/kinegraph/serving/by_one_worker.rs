@@ -3,7 +3,7 @@
 //!
 //! Each server is in development, in a folder of the test's own, and a server of the Temporal runner stands over a development server of Temporal's that the test starts. Each worker but the program's runs on a runtime of its own, on a thread of its own, told by variables that the test gives.
 
-mod given;
+pub(super) mod given;
 
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use crate::shared::folder;
 use given::{LONG, Served, Told, Working, calling, close, echo, failures, tell, wait};
 
 /// The pinned `temporal`, as `cargo xtask doctor --install` puts it in `target/tools`.
-const TEMPORAL: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/../tools/bin/temporal");
+pub(super) const TEMPORAL: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/../tools/bin/temporal");
 
 /// A worker's program, killed where its test ends first.
 struct Program(Child);
