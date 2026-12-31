@@ -38,7 +38,7 @@ pub(super) fn refused(
             violation: None,
         }));
     }
-    if let Some(violation) = details_violated(effect, &failure.error) {
+    if let Some(violation) = details_violated(effect.manifested(), &failure.error) {
         return Ok(Some(Unfit::ErrorRefused {
             at,
             violation: Some(violation),

@@ -249,12 +249,13 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     assert_eq!((refusal.step, differences.len()), (StartStep::Input, 0));
 }
 
-/// A scenario whose document holds a node of a mounted process fits its document and is not rehearsed, since this build does not carry out the node's work: it is answered with the node named, whether the scenario has a stand-in for the node or none, and whatever that stand-in is.
+/// A scenario whose document holds a node of a mounted process fits its document and is not rehearsed, since this build's rehearsal does not carry out the node's work: it is answered with the node named, whether the scenario has a stand-in for the node or none, and whatever that stand-in is; and once, where the machine refuses the node for a port that does not close.
 ///
-/// Scenario: a document of a start and `pack`, a node of the mounted process `shop.pack@1`, is rehearsed with no stand-in; with one of `emits`, on a port of the kind's; with one whose emission names a port that the kind does not state; and with an effect's answer.
+/// Scenario: a document of a start and `pack`, a node of the mounted process `shop.pack@1`, is rehearsed with no stand-in; with one of `emits`, on a port of the kind's; with one whose emission names a port that the kind does not state; and with an effect's answer. Then, with no stand-in, beside a kind whose port `packed` does not close.
 ///
 /// Expected behavior:
-/// - each is not carried out, for the mounted work of `pack`, and for nothing more.
+/// - each of the first four is not carried out, for the mounted work of `pack`, and for nothing more;
+/// - the last is not carried out for the port `packed` of `pack`, as the machine refuses it, and for nothing more.
 #[test]
 fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() {
     let document = json!({
@@ -267,23 +268,37 @@ fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() 
         "edges": [{"from": "start", "to": "pack"}]
     })
     .to_string();
-    let lock_file = json!({"lock": 1, "kinds": [{
-        "manifest": 1,
-        "kind": "shop.pack",
-        "version": "1",
-        "shape": "process",
-        "description": "Pack an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
-        "runner": "temporal",
-        "timeout_seconds": 60
-    }]})
-    .to_string();
-    for stand_ins in [
-        json!({}),
-        json!({"pack": {"emits": [{"port": "packed", "payload": {}}]}}),
-        json!({"pack": {"emits": [{"port": "lost"}]}}),
-        json!({"pack": {"output": {}}}),
+    let lock_file = |closes: bool| {
+        json!({"lock": 1, "kinds": [{
+            "manifest": 1,
+            "kind": "shop.pack",
+            "version": "1",
+            "shape": "process",
+            "description": "Pack an order.",
+            "config": {"type": "object", "additionalProperties": false},
+            "ports": {
+                "lost": {"closes": true, "schema": {"type": "object"}},
+                "packed": {"closes": closes, "schema": {"type": "object"}}
+            },
+            "runner": "temporal",
+            "timeout_seconds": 60
+        }]})
+        .to_string()
+    };
+    let work = || Uncarried::Mounted {
+        node: Name("pack".to_owned()),
+    };
+    let open = Uncarried::Graph(NotCarriedOut::Mounted {
+        node: Name("pack".to_owned()),
+        port: Name("packed".to_owned()),
+    });
+    let emits = json!({"pack": {"emits": [{"port": "packed", "payload": {}}]}});
+    for (stand_ins, closes, uncarried) in [
+        (json!({}), true, work()),
+        (emits, true, work()),
+        (json!({"pack": {"emits": [{"port": "none"}]}}), true, work()),
+        (json!({"pack": {"output": {}}}), true, work()),
+        (json!({}), false, open),
     ] {
         let scenario = json!({
             "scenario": 1,
@@ -293,15 +308,12 @@ fn a_scenario_of_mounted_work_is_not_rehearsed_with_a_stand_in_or_without_one() 
         });
         let beside = Beside {
             document: Some(&document),
-            lock_file: Some(&lock_file),
+            lock_file: Some(&lock_file(closes)),
         };
         let fitted = fit(read(&scenario.to_string()).unwrap(), beside).unwrap();
         let Err(NotRehearsed::NotCarriedOut(things)) = rehearse(&fitted) else {
             panic!("rehearsed with {stand_ins}");
         };
-        let work = NotCarriedOut::Mounted {
-            node: Name("pack".to_owned()),
-        };
-        assert_eq!(things, [Uncarried::Graph(work)], "{stand_ins}");
+        assert_eq!(things, [uncarried], "{stand_ins}");
     }
 }

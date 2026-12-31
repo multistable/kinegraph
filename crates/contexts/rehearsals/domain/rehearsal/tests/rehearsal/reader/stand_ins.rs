@@ -265,7 +265,7 @@ fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
         .clone();
     let effect = refund_in(&graph);
     let violations = (answers.iter())
-        .map(|answer| details_violated(effect, &failure_of(answer).error))
+        .map(|answer| details_violated(effect.manifested(), &failure_of(answer).error))
         .collect::<Vec<_>>();
     assert_eq!(
         violations.iter().map(Option::is_some).collect::<Vec<_>>(),
@@ -422,7 +422,7 @@ fn the_machine_and_a_made_failure_agree_on_its_details() {
                 None,
             ));
             assert_eq!(
-                details_violated(effect, &failure.error).is_none(),
+                details_violated(effect.manifested(), &failure.error).is_none(),
                 Made::new(failure) != Err(NotMade::NotItsDetails),
                 "{engine_type} {details:?}"
             );
