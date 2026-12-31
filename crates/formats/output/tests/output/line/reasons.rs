@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's own reasons against the command line's table and the project page's, and beside the API's.
+//! The program's own reasons against the command line's table, the project page's and the converting page's, and beside the API's.
 
-use kinegraph_output::{Answers, CredentialSource, ListenWhy, NotGivenWhy, ProgramReason, Reason};
+use kinegraph_output::{
+    Answers, CredentialSource, ListenWhy, NotConvertedWhy, NotGivenWhy, ProgramReason, Reason,
+};
 
 use crate::tables::{quoted, table};
 
@@ -11,19 +13,26 @@ const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 /// The page that states the reasons of the leaves that work on a project, as the repository holds it.
 const PROJECT: &str = include_str!("../../../../../../docs/spec/project.md");
 
-/// Returns the texts that a reason's cell of keys quotes as values, or as other words, and not as keys, each beside its reason, as the types name them: where `credential_unusable`'s `source` is, the cases of `listen_refused`'s `why` and of `manifests_not_given`'s, and the leaf `dev` and the field `details`, which that cell names. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
+/// The page that states the reason of `convert`, as the repository holds it.
+const CONVERTING: &str = include_str!("../../../../../../docs/spec/converting.md");
+
+/// Returns the texts that a reason's cell of keys quotes as values, or as other words, and not as keys, each beside its reason, as the types name them: where `credential_unusable`'s `source` is, the cases of the `why` of `listen_refused`, of `manifests_not_given` and of `not_converted`, the leaf `dev` and the field `details`, which `manifests_not_given`'s cell names, and the option `--document` and the field `agent_spec_version`, which `not_converted`'s does. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
 fn values() -> Vec<(&'static str, &'static str)> {
     let sources = CredentialSource::ALL.map(|source| ("credential_unusable", source.name()));
     let whys = ListenWhy::ALL.map(|why| ("listen_refused", why.name()));
     let not_given = NotGivenWhy::WHYS.map(|why| ("manifests_not_given", why));
+    let not_converted = NotConvertedWhy::WHYS.map(|why| ("not_converted", why));
     let named = [
         ("manifests_not_given", "dev"),
         ("manifests_not_given", "details"),
+        ("not_converted", "--document"),
+        ("not_converted", "agent_spec_version"),
     ];
     [
         sources.as_slice(),
         whys.as_slice(),
         not_given.as_slice(),
+        not_converted.as_slice(),
         named.as_slice(),
     ]
     .concat()
@@ -79,27 +88,27 @@ fn typed() -> Vec<Stated> {
         .collect()
 }
 
-/// Returns the rows of the two tables of the program's reasons, the command line's and then the project page's, each as the reason it states, or none where a row has another form.
-fn both(cli: &str, project: &str) -> Option<Vec<Stated>> {
-    Some([tabled(cli)?, tabled(project)?].concat())
+/// Returns the rows of the three tables of the program's reasons, the command line's, then the project page's and then the converting page's, each as the reason it states, or none where a row has another form.
+fn every(cli: &str, project: &str, converting: &str) -> Option<Vec<Stated>> {
+    Some([tabled(cli)?, tabled(project)?, tabled(converting)?].concat())
 }
 
-/// The program's reasons are those of the command line's table and then of the project page's, in their order, each with its code, who answers it and the keys of its details.
+/// The program's reasons are those of the command line's table, then of the project page's and then of the converting page's, in their order, each with its code, who answers it and the keys of its details.
 ///
-/// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5 and that of the reasons of `docs/spec/project.md` §7 are read, and compared with every reason that the type lists.
+/// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5, that of the reasons of `docs/spec/project.md` §7 and that of the reason of `docs/spec/converting.md` §5 are read, and compared with every reason that the type lists.
 ///
 /// Expected behavior:
-/// - there are twenty-six in the first and five in the second;
+/// - there are twenty-six in the first, five in the second and one in the third;
 /// - each has the name, the code, who answers it and the keys of details that its row gives, in the row's order.
 #[test]
 fn the_programs_reasons_are_section_5s_table() {
-    let (cli, project) = (tabled(CLI).unwrap(), tabled(PROJECT).unwrap());
+    let counts = [CLI, PROJECT, CONVERTING].map(|page| tabled(page).unwrap().len());
 
-    assert_eq!((cli.len(), project.len()), (26, 5));
-    assert_eq!(Some(typed()), both(CLI, PROJECT));
+    assert_eq!(counts, [26, 5, 1]);
+    assert_eq!(Some(typed()), every(CLI, PROJECT, CONVERTING));
 }
 
-/// A row that the type does not state is found: another code, a key more, `server` for a reason that answers `caller` and the reverse, and a reason more, named as one of the API's; and of the project page's table, another code and a key more.
+/// A row that the type does not state is found: another code, a key more, `server` for a reason that answers `caller` and the reverse, and a reason more, named as one of the API's; of the project page's table, another code and a key more; and of the converting page's, another code and a key more.
 ///
 /// Scenario: each page's table is planted with one change at a time, and the two are compared with the type.
 ///
@@ -133,7 +142,11 @@ fn a_planted_table_of_the_programs_reasons_differs() {
     for (row, with) in plants {
         let planted = CLI.replacen(row, with, 1);
         assert_ne!(planted, CLI, "{row} is no longer on the page");
-        assert_ne!(both(&planted, PROJECT), Some(typed()), "{with}");
+        assert_ne!(
+            every(&planted, PROJECT, CONVERTING),
+            Some(typed()),
+            "{with}"
+        );
     }
     let plants = [
         (
@@ -148,7 +161,22 @@ fn a_planted_table_of_the_programs_reasons_differs() {
     for (row, with) in plants {
         let planted = PROJECT.replacen(row, with, 1);
         assert_ne!(planted, PROJECT, "{row} is no longer on the page");
-        assert_ne!(both(CLI, &planted), Some(typed()), "{with}");
+        assert_ne!(every(CLI, &planted, CONVERTING), Some(typed()), "{with}");
+    }
+    let plants = [
+        (
+            "| `not_converted` | `invalid_input` |",
+            "| `not_converted` | `refused` |",
+        ),
+        (
+            "with `trigger`, the trigger's id |",
+            "with `trigger` and `node`, the trigger's id |",
+        ),
+    ];
+    for (row, with) in plants {
+        let planted = CONVERTING.replacen(row, with, 1);
+        assert_ne!(planted, CONVERTING, "{row} is no longer on the page");
+        assert_ne!(every(CLI, PROJECT, &planted), Some(typed()), "{with}");
     }
 }
 

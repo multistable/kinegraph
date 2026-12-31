@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What fits a line of a leaf that works on a project: the lists of `lock_stale` and the lines of `manifests_not_given` (project §7), a page of a list, a result that may be past its line (command line §10), and the longest start of a text that keeps an event within its bound.
 
-use kinegraph_cli_runtime::{fitting_start, kept_line, page_line, refusal_line};
+use kinegraph_cli_runtime::{fitting_start, kept_line, page_line, parted_line, refusal_line};
 use output::{
     KindFrom, LeafDescription, Line, ListedKind, ListedKinds, LockStale, ManifestsNotGiven,
-    Migrated, NextAction, NotGivenWhy, ProgramRefusal, Version,
+    Migrated, NextAction, NotGivenWhy, ProgramRefusal, Version, WrittenProject,
 };
 use serde_json::{Map, Value, json};
 
@@ -226,6 +226,47 @@ fn a_result_past_its_line_stands_as_its_cut() {
             &json!("kinegraph describe")
         ]
     );
+}
+
+/// A result that is given in part holds as many of its first items as fit, with `result_cut`, and is followed by the leaf's own next actions, whole or in part.
+///
+/// Scenario: the planted `check` gives files, each of 100 characters, 3 of them and then 200, with a next action of its own.
+///
+/// Expected behavior:
+/// - the line of 3 holds all three, and no `result_cut`;
+/// - the line of 200 is no longer than 8,192 bytes, holds the first of them, and one more would make it longer, with `result_cut` true;
+/// - each is followed by that next action, and by no other.
+#[test]
+fn a_result_given_in_part_holds_the_most_items_that_fit() {
+    let file = |number: usize| format!("{number:03}{}", "f".repeat(97));
+    let part = |kept: usize| WrittenProject {
+        folder: "/work/refunds".to_owned(),
+        files: (0..kept).map(file).collect(),
+    };
+    let next = NextAction {
+        command: "kinegraph check /work/refunds".to_owned(),
+        description: "Check the new files.".to_owned(),
+    };
+    let line = |count: usize| {
+        let next = std::slice::from_ref(&next);
+        parted_line(planted("check"), &Map::new(), count, part, next).unwrap()
+    };
+    let said = |line: &Line| -> Value { serde_json::from_str(&line.text().unwrap()).unwrap() };
+
+    let (few, many) = (line(3), line(200));
+
+    assert_eq!(said(&few)["result"], json!(part(3)));
+    assert_eq!(said(&few).get("result_cut"), None);
+    let text = many.text().unwrap();
+    let kept = said(&many)["result"]["files"].as_array().unwrap().len();
+    assert!(kept < 200 && text.len() <= 8192, "{kept} {}", text.len());
+    let more = serde_json::to_string(&file(kept)).unwrap();
+    assert!(text.len() + 1 + more.len() > 8192, "{}", text.len());
+    assert_eq!(said(&many)["result"], json!(part(kept)));
+    assert_eq!(said(&many)["result_cut"], true);
+    for line in [&few, &many] {
+        assert_eq!(said(line)["next_actions"], json!([&next]));
+    }
 }
 
 /// A text whose whole fits is kept whole.

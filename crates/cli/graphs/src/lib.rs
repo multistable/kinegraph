@@ -3,7 +3,7 @@
 //!
 //! Of `check`, a path names a file or a folder: a file is a document whatever its name, and of a folder the leaf takes the files in it whose names end in `.workflow.json`, none of a folder beneath it, in the order of their names, byte by byte; given no path, the folder in which the program was started (command line §8). `args` holds the paths as `path`, a list of texts, and an empty path is refused as `invalid_argument` as its word is read. Every path is read before anything is judged, in the order given: of each, its documents, each followed, where it is the first of its folder, by that folder's lock file; the first that is refused, in that order, refuses the invocation (command line §5, §8). Then each document is checked beside the lock file of its own folder, `kinds.lock.json`, or beside none where that folder holds none (manifest §5), and the result is how many documents it checked; any finding, of a document or of a lock file, makes the invocation `document_refused`, with every finding in the check's order (types §3).
 //!
-//! [`checked_folder`] does what `check` of one folder does, and gives a leaf that deploys the folder each document as the check read it and the manifests of the kinds that the documents name, each once, as the folder's lock file holds it (command line §8), and the workflow of the first document that a run is started of by name alone, which `dev`'s `ready` names (project §5).
+//! [`checked_folder`] does what `check` of one folder does, and gives a leaf that deploys the folder each document as the check read it and the manifests of the kinds that the documents name, each once, as the folder's lock file holds it (command line §8), and the workflow of the first document that a run is started of by name alone, which `dev`'s `ready` names (project §5). [`checked_nodes`] does what `check` of one file does, and gives `convert`, which writes a scenario of the document, each node's id with what a scenario says of the node (converting §6).
 //!
 //! A folder's lock file is read as text in one place, `cli_project::lock_text`, which `check` and the leaves of `kinds` share, and `check` reads that of a document's own folder once for each folder, through `cli_project::lock_beside`, as `test` does; [`locked`] is `kinds lock` run within the time that it is given, as the leaf runs it with its own, 600 seconds; and [`made`] is `dev`'s making of the lock file, within a [`patience`] of that time that `dev` may give up (project §5).
 //!
@@ -12,7 +12,7 @@
 mod check;
 mod kinds;
 
-pub use check::{CheckedFolder, checked_folder};
+pub use check::{CheckedFolder, NodeWork, checked_folder, checked_nodes};
 
 use std::path::PathBuf;
 

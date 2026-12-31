@@ -16,6 +16,9 @@ mod built;
 #[path = "authoring/changing.rs"]
 mod changing;
 #[cfg(test)]
+#[path = "authoring/converting.rs"]
+mod converting;
+#[cfg(test)]
 mod describing;
 #[cfg(test)]
 #[path = "../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/dev/process.rs"]

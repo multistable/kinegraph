@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a leaf gives as its `result`, and the name of the schema that states it (command line §6, §7); and what the program gives where no leaf runs: its version, and the listing (command line §5, §7).
 //!
-//! A leaf that makes one call gives the call's reply as its result, member for member, so a reply's type is a leaf's result. [`LeafResult`] is implemented here alone, for the program's own results and for each reply type that a leaf gives: this crate already imports each context's crate of the published language, so an implementation in that crate would close a cycle. A reply type stays where it is, and this crate names it as a leaf's result; where a leaf gives a reply in part, the part's type is here, beside the either-or of the two that the leaf names. Each name is a reference as a schema's `$ref` writes one: the file among the published schemas, and after it `#/$defs/<Name>` where the result is a definition in that file. That each names a published schema that the type's value passes is held by `each_leaf_result_names_a_published_schema`.
+//! A leaf that makes one call gives the call's reply as its result, member for member, so a reply's type is a leaf's result. [`LeafResult`] is implemented here alone, for the program's own results and for each reply type that a leaf gives: this crate already imports each context's crate of the published language, so an implementation in that crate would close a cycle. A reply type stays where it is, and this crate names it as a leaf's result; where a leaf gives a reply in part, the part's type is here, beside the either-or of the two that the leaf names. Each name is a reference as a schema's `$ref` writes one: the file among the published schemas, and after it `#/$defs/<Name>` where the result is a definition in that file. What `convert` gives stands in `converted`. That each names a published schema that the type's value passes is held by `each_leaf_result_names_a_published_schema`.
+
+mod converted;
+
+pub use converted::{
+    ChangeWord, Converted, ConvertedChange, ConvertedLeft, ConvertedWhat, LeftWhat, NewFile,
+};
 
 use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
