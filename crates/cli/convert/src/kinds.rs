@@ -239,16 +239,21 @@ mod tests {
 
     /// Each type has the kind that its row gives it, whatever `--kind` names; a type of a context has the context for its namespace; and a type that no row names has the kind that `--kind` names, or none.
     ///
-    /// Scenario: each type of the table; types of a context, one with a second `_`, and names that open as one does and give no kind's name; `source`; and `agent_task` and `http_request`, with a kind named for the first alone.
+    /// Scenario: each type of the table; types of a context, one with a second `_`, and names that open as one does and give no kind's name, one with a kind named for it; `source`; and `agent_task` and `http_request`, with a kind named for the first alone.
     ///
     /// Expected behavior:
     /// - each of the table is its row, and each kind of a row is of the version `1`;
-    /// - `ctx_shop_refund` is `shop.refund@1`, `ctx_shop_refund_order` is `shop.refund_order@1`, and `ctx_shop`, `ctx__refund` and `ctx_Shop_refund` are left;
+    /// - `ctx_shop_refund` is `shop.refund@1`, `ctx_shop_refund_order` is `shop.refund_order@1`, `ctx_shop`, `ctx__refund` and `ctx_Shop_refund` are left, and `ctx_Shop_tell` is the kind named;
     /// - `source` is a trigger;
     /// - `agent_task` is the kind named, and `http_request` is left.
     #[test]
     fn a_type_has_the_kind_of_its_row() {
-        let named = BTreeMap::from([("agent_task".to_owned(), "shop.agent@2".to_owned())]);
+        let named = [
+            ("agent_task", "shop.agent@2"),
+            ("ctx_Shop_tell", "shop.tell@1"),
+        ];
+        let named = named.map(|(old, kind)| (old.to_owned(), kind.to_owned()));
+        let named = BTreeMap::from(named);
         let of = |old: &str| becomes(old, &named);
 
         for row in ROWS {
@@ -261,6 +266,7 @@ mod tests {
         for left in ["ctx_shop", "ctx__refund", "ctx_Shop_refund", "http_request"] {
             assert_eq!(of(left), Becomes::Left, "{left}");
         }
+        assert_eq!(of("ctx_Shop_tell"), kind("shop.tell@1"));
         assert_eq!(of("source"), Becomes::Trigger);
         assert_eq!(of("agent_task"), kind("shop.agent@2"));
     }

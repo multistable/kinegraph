@@ -8,7 +8,7 @@ use proptest::sample::select;
 use serde_json::{Value, json};
 
 use super::values::{Takes, guards, valued};
-use super::{Field, Object, Part, list, optional, required, unnamed};
+use super::{Field, Object, Part, left, list, must, optional, required, unnamed};
 
 /// The type for whose nodes the property names a kind, by `--kind`.
 pub(crate) const NAMED: &str = "agent_task";
@@ -67,51 +67,56 @@ fn raw() -> impl Strategy<Value = Part> {
     values().prop_map(Part::stands)
 }
 
-/// Returns what `cardinality` and `max_firings` say of a node: once, any number of times or a most, each as a word with `max_firings` beside it and as an object that holds both; and a word that is neither.
+/// Returns what an old node states of how often a name is sent or taken: its `cardinality`, an object of a `mode` and of a most, each stated, as `null` or left out; one of another form, a most beside `once`, a key of no such name and the word alone among them, which is left; and a `max_firings` of the node's own, which no row names.
 fn cardinality() -> BoxedStrategy<Vec<Field>> {
-    let field = |from: &str, part| Field {
-        from: from.to_owned(),
-        to: "with/cap".to_owned(),
-        part,
-    };
-    let no_most = || optional("max_firings", "", Just(Part::goes(Value::Null)));
-    let word = move |word: &'static str, part: fn(Value) -> Part| {
-        no_most()
-            .prop_map(move |most| [vec![field("cardinality", part(json!(word)))], most].concat())
-    };
-    let object = |most: Part| {
-        let old = json!({"type": "repeatable", "max_firings": most.old});
-        Part { old, ..most }
-    };
-    prop_oneof![
-        no_most(),
-        word("once", |old| Part::becomes(old, json!(1))),
-        Just(vec![field(
-            "cardinality",
-            Part::becomes(json!({"type": "once"}), json!(1))
-        )]),
-        word("repeatable", Part::goes),
-        count().prop_map(move |most| {
-            vec![
-                field("cardinality", Part::goes(json!("repeatable"))),
-                field("max_firings", most),
-            ]
-        }),
-        count().prop_map(move |most| vec![field("cardinality", object(most))]),
-        word("twice", |old| Part::stands(old).said("value", "")),
-    ]
-    .boxed()
+    let once = select(vec![
+        json!({"mode": "once"}),
+        json!({"mode": "once", "max_firings": null}),
+        json!({"mode": null}),
+        json!({}),
+    ]);
+    let repeatable = select(vec![
+        json!({"mode": "repeatable"}),
+        json!({"mode": "repeatable", "max_firings": null}),
+    ]);
+    let most = (1..500_u32).prop_map(|most| {
+        Part::becomes(
+            json!({"mode": "repeatable", "max_firings": most}),
+            json!(most),
+        )
+    });
+    let other = select(vec![
+        json!({"mode": "once", "max_firings": 2}),
+        json!({"max_firings": 2}),
+        json!({"mode": "repeatable", "max_firings": 0}),
+        json!({"mode": "repeatable", "max_firings": 1.5}),
+        json!({"mode": "twice"}),
+        json!({"mode": "once", "unnamed": null}),
+        json!({"type": "once"}),
+        json!("once"),
+        json!("repeatable"),
+    ]);
+    let stated = prop_oneof![
+        2 => once.prop_map(|old| Part::becomes(old, json!(1))),
+        2 => repeatable.prop_map(Part::goes),
+        2 => most,
+        3 => other.prop_map(|old| Part::stands(old).said("value", "")),
+    ];
+    fields(vec![
+        optional("cardinality", "with/cap", stated),
+        required("max_firings", "with/max_firings", left()),
+    ])
 }
 
 /// Returns the cases of an old `switch`.
 fn cases() -> impl Strategy<Value = Part> {
     let case = fields(vec![
-        required(
+        must(
             "port",
             "port",
             words(vec![("large", "large"), ("small", "small")]),
         ),
-        required("condition", "when", guards()),
+        must("condition", "when", guards()),
         unnamed("", ""),
     ]);
     vec(case.prop_map(|fields| Object::of(fields).part()), 0..3).prop_map(list)
@@ -137,14 +142,14 @@ fn choosing_rows() -> Vec<Row> {
         (
             "transform",
             "transform@1",
-            vec![required("expression", "with/value", expression)],
+            vec![must("expression", "with/value", expression)],
             vec![],
         ),
         (
             "switch",
             "switch@1",
             vec![
-                required("cases", "with/cases", cases()),
+                must("cases", "with/cases", cases()),
                 optional(
                     "default_port",
                     "with/default_port",
@@ -167,7 +172,7 @@ fn choosing_rows() -> Vec<Row> {
             vec![required(
                 "condition",
                 "with/cases",
-                guards().prop_map(one_case),
+                prop_oneof![1 => odd(Value::Null), 8 => guards()].prop_map(one_case),
             )],
             vec![("with/cases", json!([{"port": "true"}]))],
         ),
@@ -175,7 +180,7 @@ fn choosing_rows() -> Vec<Row> {
             "map",
             "map@1",
             vec![
-                required(
+                must(
                     "over",
                     "with/over",
                     valued(Takes::Expression).prop_filter(NULL, is_stated),
@@ -211,7 +216,7 @@ fn waiting_rows() -> Vec<Row> {
             "human_approval",
             "approval@1",
             vec![
-                required(
+                must(
                     "title",
                     "with/title",
                     valued(Takes::Template).prop_filter(NULL, is_stated),
@@ -230,7 +235,7 @@ fn waiting_rows() -> Vec<Row> {
             "llm@1",
             vec![
                 optional("model", "with/model", words(vec![("small", "small")])),
-                required(
+                must(
                     "prompt",
                     "with/prompt",
                     valued(Takes::Template).prop_filter(NULL, is_stated),
@@ -286,8 +291,8 @@ fn sending_rows() -> Vec<Row> {
             "emit",
             "emit@1",
             vec![
-                required("emit", "with/name", words(vec![("found", "found")])),
-                required(
+                must("emit", "with/name", words(vec![("found", "found")])),
+                optional(
                     "payload",
                     "with/payload",
                     valued(Takes::Expression).prop_filter(NULL, is_stated),
@@ -301,7 +306,7 @@ fn sending_rows() -> Vec<Row> {
             "receive",
             "receive@1",
             vec![
-                required("receive", "with/name", words(vec![("note", "note")])),
+                must("receive", "with/name", words(vec![("note", "note")])),
                 optional("data_schema", "with/data_schema", schema()),
                 cardinality(),
             ],
@@ -311,7 +316,7 @@ fn sending_rows() -> Vec<Row> {
             "workflow_call",
             "call@1",
             vec![
-                required(
+                must(
                     "workflow",
                     "with/workflow",
                     words(vec![("payouts", "payouts")]),
@@ -403,6 +408,7 @@ fn retry() -> impl Strategy<Value = Part> {
             Just(Part::stands(json!(["shop.gone"]))),
         ),
         optional("maximum_interval_seconds", "maximum_interval_seconds", most),
+        unnamed("", ""),
     ]);
     fields.prop_map(|fields| Object::of(fields).part())
 }

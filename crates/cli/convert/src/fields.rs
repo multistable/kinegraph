@@ -35,6 +35,12 @@ impl<'o> Fields<'o> {
         self.required(key).filter(|old| old.json != Json::Null)
     }
 
+    /// Takes the field `key` where the object states it as `null`, which states nothing.
+    pub(crate) fn take_null(&mut self, key: &str) {
+        self.rest
+            .retain(|(name, old)| *name != key || old.json != Json::Null);
+    }
+
     /// Takes the field `key`, which goes, and says so where the object states it.
     pub(crate) fn dropped(&mut self, key: &str, said: &mut Said) {
         if let Some(old) = self.take(key) {
@@ -64,6 +70,16 @@ impl Made {
     /// Adds the field `name` with the value of `old` as it stands, where there is one.
     pub(crate) fn stand(&mut self, name: &str, old: Option<&Old>) {
         if let Some(old) = old {
+            self.put(name, New::stood(old));
+        }
+    }
+
+    /// Adds the field `name`, one that the old format required, with the value of `old` as it stands, where there is one; a `null` is no field left out, and is said to be left.
+    pub(crate) fn stand_required(&mut self, name: &str, old: Option<&Old>, said: &mut Said) {
+        if let Some(old) = old {
+            if old.json == Json::Null {
+                said.left(old, LeftWhat::Value);
+            }
             self.put(name, New::stood(old));
         }
     }

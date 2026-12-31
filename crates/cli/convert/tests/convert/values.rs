@@ -20,28 +20,28 @@ fn a_value_where_an_expression_stands_becomes_what_its_row_says() {
     let at = folder("values");
     let within = |value: &str| {
         format!(
-            r#"{{"agent_spec_version":4,"name":"refunds","graph":{{"nodes":[],"edges":[]}},"output":{{"v":{value}}}}}"#
+            r#"{{"agent_spec_version":4,"name":"refunds","graph":{{"nodes":[],"edges":[],"output":{{"v":{value}}}}}}}"#
         )
     };
     let cases = r#"
         a read | {"$path":"$.input.data.id"} | {"$expr":"$.input.data.id"} | |
         an expression | {"$expr":"$.workflow.id & now"} | {"$expr":"$.workflow.id & now"} | |
-        a text that is a path | "$.input.data.id" | {"$expr":"$.input.data.id"} | text_read /output/v |
+        a text that is a path | "$.input.data.id" | {"$expr":"$.input.data.id"} | text_read /graph/output/v |
         a path in a sentence | "read $.input.data.id" | "read $.input.data.id" | |
         a text | "refund" | "refund" | |
-        a key with a space | "$.input.data.First Name" | "$.input.data.First Name" | | value /output/v
-        a key with a quote | "$.input.data[\"id\"]" | "$.input.data[\"id\"]" | | value /output/v
-        every item | "$.input.data.rows[*].id" | "$.input.data.rows[*].id" | | value /output/v
-        a key with parentheses | "$.input.data.total(eur)" | "$.input.data.total(eur)" | | value /output/v
-        a template | "Order {{ $.input.data.id }}, {{ $.org_name }}" | {"$expr":"\"Order \" & $.input.data.id & \", \" & $.space"} | template_joined /output/v |
-        one read alone | "{{ $.input.data.id }}" | {"$expr":"\"\" & $.input.data.id"} | template_joined /output/v |
-        a read, then a text | "{{ $.input.data.id }}!" | {"$expr":"$.input.data.id & \"!\""} | template_joined /output/v |
-        marks to escape | "a \"b\"\n\\ {{ $.input.data.id }}" | {"$expr":"\"a \\\"b\\\"\\n\\\\ \" & $.input.data.id"} | template_joined /output/v |
+        a key with a space | "$.input.data.First Name" | "$.input.data.First Name" | | value /graph/output/v
+        a key with a quote | "$.input.data[\"id\"]" | "$.input.data[\"id\"]" | | value /graph/output/v
+        every item | "$.input.data.rows[*].id" | "$.input.data.rows[*].id" | | value /graph/output/v
+        a key with parentheses | "$.input.data.total(eur)" | "$.input.data.total(eur)" | | value /graph/output/v
+        a template | "Order {{ $.input.data.id }}, {{ $.org_name }}" | {"$expr":"\"Order \" & $.input.data.id & \", \" & $.space"} | template_joined /graph/output/v |
+        one read alone | "{{ $.input.data.id }}" | {"$expr":"\"\" & $.input.data.id"} | template_joined /graph/output/v |
+        a read, then a text | "{{ $.input.data.id }}!" | {"$expr":"$.input.data.id & \"!\""} | template_joined /graph/output/v |
+        marks to escape | "a \"b\"\n\\ {{ $.input.data.id }}" | {"$expr":"\"a \\\"b\\\"\\n\\\\ \" & $.input.data.id"} | template_joined /graph/output/v |
         null | null | null | |
         a number | 1.50 | 1.50 | |
-        a list | [null,"$.input.data.id",{"a":{"$path":"$.input.data.id"}}] | [null,{"$expr":"$.input.data.id"},{"a":{"$expr":"$.input.data.id"}}] | text_read /output/v/1 |
-        a read with a key beside it | {"$path":"$.input.data.id","or":1} | {"$path":"$.input.data.id","or":1} | | value /output/v
-        a read of no path | {"$path":"id"} | {"$path":"id"} | | value /output/v
+        a list | [null,"$.input.data.id",{"a":{"$path":"$.input.data.id"}}] | [null,{"$expr":"$.input.data.id"},{"a":{"$expr":"$.input.data.id"}}] | text_read /graph/output/v/1 |
+        a read with a key beside it | {"$path":"$.input.data.id","or":1} | {"$path":"$.input.data.id","or":1} | | value /graph/output/v
+        a read of no path | {"$path":"id"} | {"$path":"id"} | | value /graph/output/v
     "#;
     hold(cases, &at, &json!({}), within, |new| {
         new["output"]["v"].clone()
@@ -114,7 +114,7 @@ fn braces_that_open_no_slot_leave_the_text_in_every_field() {
 
 /// A path is written as this format writes one: a key that is no plain name between backticks, an index between brackets, and each source under its name here.
 ///
-/// Scenario: a read of a path with a hyphen in a key; of indexes after a point, from the start and from the end; of an index between brackets; of each of the old format's sources; and of the two keys that have no source here.
+/// Scenario: a read of a path with a hyphen in a key; of a node whose id is digits; of indexes after a point, from the start and from the end; of an index between brackets; of each of the old format's sources; and of the two keys that have no source here.
 ///
 /// Expected behavior:
 /// - each key and each index is written in this format's way, and an index that stood between brackets is said to read;
@@ -125,15 +125,16 @@ fn a_path_is_written_as_this_format_writes_one() {
     let at = folder("paths");
     let within = |path: &str| {
         format!(
-            r#"{{"agent_spec_version":4,"name":"refunds","graph":{{"nodes":[],"edges":[]}},"output":{{"v":{{"$path":{path}}}}}}}"#
+            r#"{{"agent_spec_version":4,"name":"refunds","graph":{{"nodes":[],"edges":[],"output":{{"v":{{"$path":{path}}}}}}}}}"#
         )
     };
     let cases = r#"
         a node's id | "$.steps.fetch-order.output" | "$.steps.`fetch-order`.output" | |
+        a node's id of digits | "$.steps.2.output" | "$.steps.`2`.output" | |
         a key that opens with a digit | "$.input.data.2nd" | "$.input.data.`2nd`" | |
         an index | "$.input.data.rows.0.id" | "$.input.data.rows[0].id" | |
         an index from the end | "$.input.data.rows.-1" | "$.input.data.rows[-1]" | |
-        an index between brackets | "$.input.data.rows[0].id" | "$.input.data.rows[0].id" | index_reads /output/v/$path |
+        an index between brackets | "$.input.data.rows[0].id" | "$.input.data.rows[0].id" | index_reads /graph/output/v/$path |
         the run's id | "$.workflow.id" | "$.run.id" | |
         its document | "$.workflow.spec_id" | "$.run.revision" | |
         its start | "$.workflow.started_at" | "$.run.started_at" | |

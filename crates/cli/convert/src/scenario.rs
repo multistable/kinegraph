@@ -51,7 +51,7 @@ pub(crate) fn converted(old: &Old, document: &str, nodes: &[Node], said: &mut Sa
     let mut top = Fields::of(old).unwrap_or_default();
     let mut made = Made::default();
     made.put("scenario", New::bare("1".to_owned(), Origin::NOTHING));
-    made.stand("name", top.required("name"));
+    made.stand_required("name", top.required("name"), said);
     made.stand("description", top.take("description"));
     made.put("document", New::text(document, Origin::NOTHING));
     made.stand("at", top.take("virtual_start_at"));
@@ -107,7 +107,7 @@ fn arrival(old: &Old, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
         after(fields, made, said);
         let mut message = Made::default();
-        message.stand("receive", fields.required("receive"));
+        message.stand_required("receive", fields.required("receive"), said);
         message.put(
             "payload",
             fields

@@ -9,7 +9,7 @@ use proptest::sample::select;
 use serde_json::{Value, json};
 
 use super::nodes::{NULL, fields, is_stated, odd, text, words};
-use super::{Field, Object, Part, list, optional, required, unnamed};
+use super::{Field, Object, Part, left, list, must, optional, required, unnamed};
 
 /// The path of the document that the generated scenarios are converted beside, from their folder.
 pub(crate) const DOCUMENT: &str = "refunds.workflow.json";
@@ -60,8 +60,8 @@ fn error(work: NodeWork) -> Value {
 /// Returns stubs of an effect.
 fn answers() -> BoxedStrategy<Part> {
     let error = fields(vec![
-        required("type", "type", words(vec![("shop.busy", "shop.busy")])),
-        required("message", "message", text()),
+        must("type", "type", words(vec![("shop.busy", "shop.busy")])),
+        must("message", "message", text()),
         unnamed("", ""),
     ]);
     let error = error.prop_map(|fields| {
@@ -97,7 +97,7 @@ fn answers() -> BoxedStrategy<Part> {
     stub.boxed()
 }
 
-/// Returns the ends of a stub of a node of `work`, a process's or a call's: each becomes an entry, or, of a stub that hangs, goes.
+/// Returns the ends of a stub of a node of `work`, a process's or a call's: each becomes an entry, or, of a stub that hangs, an object of what no row names in it, which is empty where there is nothing of the kind.
 fn terminals(work: NodeWork) -> BoxedStrategy<Part> {
     let otherwise = move |part: Part| {
         if work == NodeWork::Process {
@@ -134,6 +134,12 @@ fn terminals(work: NodeWork) -> BoxedStrategy<Part> {
         }])
         .boxed(),
         optional("after", "", spans().prop_map(|part| Part::goes(part.old))),
+        optional(
+            "payload",
+            "payload",
+            stated().prop_map(|part| part.said("field", "")),
+        ),
+        unnamed("", ""),
     ]);
     prop_oneof![
         ended("completed", "completed", vec![payload()]).prop_map(move |entry| {
@@ -144,8 +150,8 @@ fn terminals(work: NodeWork) -> BoxedStrategy<Part> {
             }
         }),
         ended("failed", "failed", vec![payload()]).prop_map(failed),
-        ended("crash", "failed", vec![]).prop_map(failed),
-        hung.prop_map(|fields| Part::goes(Object::of(fields).part().old)),
+        ended("crash", "failed", vec![optional("payload", "", gone())]).prop_map(failed),
+        hung.prop_map(|fields| Object::of(fields).part()),
     ]
     .boxed()
 }
@@ -154,7 +160,7 @@ fn terminals(work: NodeWork) -> BoxedStrategy<Part> {
 fn emissions(work: NodeWork) -> BoxedStrategy<Part> {
     let emission = fields(vec![
         optional("after", "after_seconds", spans()),
-        required("port", "port", words(vec![("found", "found")])),
+        must("port", "port", words(vec![("found", "found")])),
         optional("payload", "payload", stated()),
         required("port_id", "", Just(Part::goes(json!("p1")))),
         unnamed("", ""),
@@ -183,15 +189,16 @@ fn emissions(work: NodeWork) -> BoxedStrategy<Part> {
                 part: Part { new: None, ..part },
             });
         }
-        if let Some(terminal) = terminal {
-            entries.extend(terminal.new.clone());
+        if let Some(mut terminal) = terminal {
+            if terminal.old["status"] == "hang" {
+                terminal.new = terminal.new.filter(|kept| *kept != json!({}));
+            } else {
+                entries.extend(terminal.new.take());
+            }
             stub.add(Field {
                 from: "terminal".to_owned(),
-                to: String::new(),
-                part: Part {
-                    new: None,
-                    ..terminal
-                },
+                to: "terminal".to_owned(),
+                part: terminal,
             });
         } else {
             entries.push(json!({"port": "completed"}));
@@ -205,7 +212,7 @@ fn emissions(work: NodeWork) -> BoxedStrategy<Part> {
     stub.boxed()
 }
 
-/// Returns the stubs of `nodes`, of some of them: a stub by its node's work, or `null`, which is none.
+/// Returns the stubs of `nodes`, of some of them, a stub by its node's work, or `null`, which is none; and one of a node that the document does not have, of any form.
 fn stubs(nodes: &[Of]) -> BoxedStrategy<Part> {
     let stubs = nodes.iter().map(|(id, work)| {
         let stub = match work {
@@ -217,7 +224,8 @@ fn stubs(nodes: &[Of]) -> BoxedStrategy<Part> {
         };
         optional(id, id, stub)
     });
-    fields(stubs.collect())
+    let ghost = required("ghost", "ghost", left());
+    fields(stubs.chain([ghost]).collect())
         .prop_map(|fields| Object::of(fields).part())
         .boxed()
 }
@@ -231,7 +239,7 @@ fn expectations() -> impl Strategy<Value = Part> {
         select(vec!["PENDING", "TERMINATED", "TIMED_OUT"]).prop_flat_map(|word| odd(json!(word)));
     let node = || words(vec![("refund", "refund"), ("start", "start")]);
     let firing = fields(vec![
-        required("node", "node", node()),
+        must("node", "node", node()),
         optional("port", "port", words(vec![("main", "main")])),
         optional(
             "payload_matcher",
@@ -243,6 +251,7 @@ fn expectations() -> impl Strategy<Value = Part> {
     let firing = firing.prop_map(|fields| Object::of(fields).part());
     let receipts = [
         (json!({"delivered": true}), "sent"),
+        (json!({"delivered": true, "verdict": null}), "sent"),
         (json!({"verdict": "guard_false"}), "guard_false"),
         (
             json!({"delivered": false, "verdict": "render_failed"}),
@@ -256,12 +265,29 @@ fn expectations() -> impl Strategy<Value = Part> {
         (json!({"delivered": false}), ""),
         (json!({}), ""),
     ];
-    let send = select(receipts.to_vec()).prop_map(|(mut send, receipt)| {
-        send["edge"] = json!("m");
+    let edge = must("edge", "edge", words(vec![("m", "m")]));
+    let verdict = required("verdict", "verdict", left().prop_filter(NULL, is_stated));
+    let named = (select(receipts.to_vec()), edge, verdict, unnamed("", ""));
+    let send = named.prop_map(|((stated, receipt), edge, verdict, more)| {
+        let mut send = Object::of([edge, more].concat());
+        for (name, value) in stated.as_object().into_iter().flatten() {
+            send.add(Field {
+                from: name.clone(),
+                to: String::new(),
+                part: Part::goes(value.clone()),
+            });
+        }
+        send.fill("receipt", json!(receipt));
+        if stated == json!({"delivered": true}) {
+            for field in verdict {
+                send.add(field);
+            }
+        }
+        let send = send.part();
         if receipt.is_empty() {
-            Part::dropped(send)
+            Part::dropped(send.old)
         } else {
-            Part::becomes(send, json!({"edge": "m", "receipt": receipt}))
+            send
         }
     });
     let all = fields(vec![
@@ -278,7 +304,7 @@ fn expectations() -> impl Strategy<Value = Part> {
 fn deliveries() -> impl Strategy<Value = Part> {
     let delivery = fields(vec![
         optional("after", "after_seconds", spans()),
-        required("receive", "message/receive", words(vec![("note", "note")])),
+        must("receive", "message/receive", words(vec![("note", "note")])),
         optional("payload", "message/payload", stated()),
         unnamed("", ""),
     ]);
@@ -319,7 +345,7 @@ fn top(nodes: &[Of], starts: &[&'static str]) -> BoxedStrategy<Vec<Field>> {
     ];
     let starts = starts.iter().map(|id| (*id, *id)).collect();
     fields(vec![
-        required("name", "name", text()),
+        must("name", "name", text()),
         optional("description", "description", text()),
         optional(
             "virtual_start_at",
@@ -328,7 +354,11 @@ fn top(nodes: &[Of], starts: &[&'static str]) -> BoxedStrategy<Vec<Field>> {
         ),
         optional("source", "trigger", words(starts)),
         optional("input", "event", input),
-        optional("node_stubs", "stand_ins", stubs(nodes)),
+        optional(
+            "node_stubs",
+            "stand_ins",
+            prop_oneof![1 => odd(json!([])), 9 => stubs(nodes)],
+        ),
         optional("on_unstubbed", "on_unstubbed", unstubbed),
         optional("deliveries", "arrivals", deliveries()),
         optional("timer_policy", "timer_policy", policy),
@@ -358,11 +388,19 @@ pub(crate) fn scenarios(nodes: &'static [Of]) -> impl Strategy<Value = Part> {
         .iter()
         .filter(|(_, work)| matches!(work, NodeWork::Trigger { maps: _ }));
     let starts: Vec<&'static str> = starts.map(|(id, _)| *id).collect();
-    top(nodes, &starts).prop_map(move |fields| {
+    top(nodes, &starts).prop_map(move |mut fields| {
+        let unread =
+            (fields.iter()).any(|field| field.from == "node_stubs" && field.part.old == json!([]));
         let stated = fields
-            .iter()
+            .iter_mut()
             .find(|field| field.from == "on_unstubbed" && is_stated(&field.part));
-        let rule = stated.map(|field| field.part.old.clone());
+        let rule = stated.map(|field| {
+            if unread {
+                // No rule is applied where the stubs are not known.
+                field.part = Part::stands(field.part.old.clone()).said("value", "");
+            }
+            field.part.old.clone()
+        });
         let mut scenario = Object::of(fields);
         scenario.fill("scenario", json!(1));
         scenario.fill("document", json!(DOCUMENT));
@@ -374,7 +412,7 @@ pub(crate) fn scenarios(nodes: &'static [Of]) -> impl Strategy<Value = Part> {
         let takes = |work| matches!(work, NodeWork::Effect | NodeWork::Process | NodeWork::Call);
         for (id, work) in nodes.iter().filter(|(_, work)| takes(*work)) {
             let at = format!("stand_ins/{id}");
-            if rule == "skip" || scenario.has(&at) {
+            if unread || rule == "skip" || scenario.has(&at) {
                 continue;
             }
             match unstubbed(*work, rule.as_str().unwrap()) {

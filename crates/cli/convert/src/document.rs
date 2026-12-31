@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A document of the old format, field by field (converting §3): its top, its nodes, its edges and its message edges, each in the order of the old file, and the fields of each in the order of the document page's tables.
 //!
-//! What no row names stands where it stood, and is said to be left: a field of the top at the top, and one of `graph` in a `graph` that holds such fields alone. A part that is of no form that the old format had, a node that is no object or a list that is none, stands as it stood in its place, and is said to be left, as a value.
+//! The old format held the document's name, its description and the fields that go at the top, and all else under `graph`; a field that stands at the other of the two places is one that no row names. What no row names stands where it stood, and is said to be left: a field of the top at the top, and one of `graph` in a `graph` that holds such fields alone. A part that is of no form that the old format had, a node that is no object or a list that is none, stands as it stood in its place, and is said to be left, as a value.
 
 mod edges;
 mod node;
@@ -111,12 +111,10 @@ pub(crate) fn converted(old: &Old, kinds: &BTreeMap<String, String>, said: &mut 
         }
     }
     made.stand("description", top.take("description"));
-    input_schema(top.take("input_data_schema"), &mut made, said);
     let graph = top.required("graph");
     let mut inside = graph.and_then(Fields::of).unwrap_or_default();
     let _version_of_the_file = inside.take("schema_version");
-    let messages = inside.take("message_edges");
-    let messages = messages.or_else(|| top.take("message_edges"));
+    input_schema(inside.take("input_data_schema"), &mut made, said);
     let (nodes, edges) = (inside.required("nodes"), inside.take("edges"));
     let around = Around {
         name: text(old, "name"),
@@ -127,8 +125,9 @@ pub(crate) fn converted(old: &Old, kinds: &BTreeMap<String, String>, said: &mut 
         node(old, &around, said)
     });
     each("edges", edges, &mut made, said, edge);
+    let messages = inside.take("message_edges");
     each("messages", messages, &mut made, said, message);
-    if let Some(output) = top.take("output") {
+    if let Some(output) = inside.take("output") {
         made.put("output", value(output, Takes::Expression, said));
     }
     if let Some(graph) = graph {

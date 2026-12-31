@@ -70,12 +70,19 @@ pub(super) fn stand_ins(
         if let Some(stubs) = stubs {
             made.leave("stand_ins", stubs, LeftWhat::Value, said);
         }
+        // Which nodes have no stub is not known, so no rule says what stands for one.
+        if let Some(unstubbed) = unstubbed {
+            made.leave("on_unstubbed", unstubbed, LeftWhat::Value, said);
+        }
         return;
     };
     let mut stand_ins = Made::default();
-    for (id, stub) in stated.rest().filter(|(_, stub)| stub.json != Json::Null) {
-        let work = nodes.iter().find(|(node, _)| node == id).and_then(Work::of);
-        match work {
+    for (id, stub) in stated.rest() {
+        let node = nodes.iter().find(|(node, _)| node == id);
+        if node.is_some() && stub.json == Json::Null {
+            continue;
+        }
+        match node.and_then(Work::of) {
             Some(Work::Effect) => stand_ins.put(id, answer(stub, said)),
             Some(work @ (Work::Process | Work::Call)) => stand_ins.put(id, emits(stub, work, said)),
             None => stand_ins.leave(id, stub, LeftWhat::Field, said),
@@ -171,9 +178,9 @@ fn answer(old: &Old, said: &mut Said) -> New {
 
 /// Returns the failure that `old`, the error of an effect's stub, becomes: one that no further attempt follows, since the old stub failed its node in one.
 fn failure(old: &Old, said: &mut Said) -> New {
-    object(old, said, |fields, made, _| {
-        made.stand("type", fields.required("type"));
-        made.stand("message", fields.required("message"));
+    object(old, said, |fields, made, said| {
+        made.stand_required("type", fields.required("type"), said);
+        made.stand_required("message", fields.required("message"), said);
         made.put("retryable", New::bare("false".to_owned(), Origin::NOTHING));
     })
 }
@@ -217,7 +224,7 @@ fn emits(old: &Old, work: Work, said: &mut Said) -> New {
 fn emission(old: &Old, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
         after(fields, made, said);
-        made.stand("port", fields.required("port"));
+        made.stand_required("port", fields.required("port"), said);
         made.stand("payload", fields.take("payload"));
         let _stamped = fields.take("port_id");
     })
@@ -240,6 +247,7 @@ fn closing(old: &Old, work: Work, said: &mut Said) -> Closing {
         Some("hang") => {
             let mut fields = Fields::of(old).unwrap_or_default();
             let _read_by_no_rehearsal = (fields.take("status"), fields.take("after"));
+            fields.take_null("payload");
             let mut rest = Made::default();
             rest.leave_rest(fields, said);
             let rest = (!rest.is_empty()).then(|| rest.object(Origin::of(old)));
@@ -257,6 +265,7 @@ fn closing(old: &Old, work: Work, said: &mut Said) -> Closing {
         let from = fields.take("status").map_or(Origin::NOTHING, Origin::of);
         made.put("port", New::text(port, from));
         let payload = if crashed {
+            fields.take_null("payload");
             None
         } else {
             fields.take("payload")

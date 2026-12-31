@@ -13,8 +13,8 @@ use crate::shared::folder;
 const OLD: &str = r#"{
   "agent_spec_version": 4,
   "name": "refunds",
-  "input_data_schema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
   "graph": {
+    "input_data_schema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
     "nodes": [
       {"node_id": "start", "type": "source", "source": {"type": "direct"}},
       {"node_id": "greet", "type": "agent_task", "name": {"$path": "$.input.data.name"}}

@@ -38,8 +38,8 @@ pub(super) fn expect(old: &Old, said: &mut Said) -> New {
 
 /// Returns the token that `old`, a firing that the old scenario expects, becomes.
 fn token(old: &Old, said: &mut Said) -> New {
-    object(old, said, |fields, made, _| {
-        made.stand("node", fields.required("node"));
+    object(old, said, |fields, made, said| {
+        made.stand_required("node", fields.required("node"), said);
         made.stand("port", fields.take("port"));
         made.stand("holds", fields.take("payload_matcher"));
     })
@@ -71,13 +71,15 @@ fn receipt(old: &Old, said: &mut Said) -> Option<New> {
         return None;
     }
     Some(object(old, said, |fields, made, said| {
-        made.stand("edge", fields.required("edge"));
-        let delivered = fields.take("delivered");
+        made.stand_required("edge", fields.required("edge"), said);
+        let (delivered, verdict) = (fields.take("delivered"), fields.take("verdict"));
         if let Some(delivered) = delivered.filter(|delivered| delivered.json == Json::Bool(true)) {
             made.put("receipt", New::text("sent", Origin::of(delivered)));
+            if let Some(verdict) = verdict {
+                made.leave("verdict", verdict, LeftWhat::Field, said);
+            }
             return;
         }
-        let verdict = fields.take("verdict");
         let named = verdict.and_then(Old::text).and_then(|verdict| {
             let row = VERDICTS.iter().find(|(old, _)| *old == verdict);
             row.map(|(_, receipt)| *receipt)

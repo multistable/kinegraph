@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A trigger of the old format, a node of the type `source` (converting §3): its kind by the type that its `source` holds, and its own fields, which it states in `source` or beside it.
+//! A trigger of the old format, a node of the type `source` (converting §3): its kind by the type that its `source` holds; its own fields, which stand in `source` beside that type; and its `input_mapping`, which stands on the node. One of these that stands at the other of the two places is a field that no row names.
 //!
 //! What the old format stamped on it goes without a word, but a stamp of its id that does not repeat the node's. A `source` to whose type the page gives no kind is left, whole, under `with`, whatever `--kind` names.
 
@@ -17,6 +17,9 @@ use crate::value::{Takes, value};
 /// The methods of a request that a webhook's trigger takes (starts §4.1).
 const METHODS: [&str; 3] = ["POST", "PUT", "PATCH"];
 
+/// The `content_type` of a body that is read as one is here.
+const JSON: &str = "application/json";
+
 /// The fields of an old proof by a signature that this format has under the same names (starts §4.2).
 const SIGNATURE: [&str; 6] = [
     "algorithm",
@@ -26,21 +29,6 @@ const SIGNATURE: [&str; 6] = [
     "timestamp_header",
     "timestamp_tolerance_seconds",
 ];
-
-/// The fields of an old trigger, those of its `source` and those that the node states beside it.
-struct Own<'o> {
-    /// Those of `source`.
-    source: Fields<'o>,
-    /// Those beside it.
-    beside: Fields<'o>,
-}
-
-impl<'o> Own<'o> {
-    /// Takes the field `key`, of `source` where it states it, and otherwise of the node.
-    fn take(&mut self, key: &str) -> Option<&'o Old> {
-        self.source.take(key).or_else(|| self.beside.take(key))
-    }
-}
 
 /// Adds to `with` the own fields of the trigger whose fields that are not taken are `fields`, and which stands at `node`, whose id is `id` and which has `around` it, gives `description` the trigger's own where the node states none, and returns its kind.
 pub(super) fn trigger<'o>(
@@ -65,36 +53,27 @@ pub(super) fn trigger<'o>(
             return Kind::Left(stated.or(source).unwrap_or(node));
         }
     };
-    let mut own = Own {
-        source: inside,
-        beside: fields,
-    };
     for stamp in ["_id", "id"] {
-        for fields in [&mut own.source, &mut own.beside] {
-            let repeats = |old: &&Old| id.is_some() && old.text() == id;
-            if let Some(old) = fields.take(stamp).filter(|old| !repeats(old)) {
-                said.changed(old, ChangeWord::Dropped);
-            }
+        let repeats = |old: &&Old| id.is_some() && old.text() == id;
+        if let Some(old) = inside.take(stamp).filter(|old| !repeats(old)) {
+            said.changed(old, ChangeWord::Dropped);
         }
     }
-    for stamp in ["created_at", "updated_at"] {
-        for fields in [&mut own.source, &mut own.beside] {
-            let _written_by_no_author = fields.take(stamp);
-        }
-    }
+    let _written_by_no_author = (inside.take("created_at"), inside.take("updated_at"));
     if kind == "on_webhook@1" {
-        webhook(&mut own, description, around, with, said);
+        let mapping = fields.take("input_mapping");
+        webhook((&mut inside, mapping), description, around, with, said);
     } else {
-        with.leave_named("input_mapping", &mut own.source, said);
+        with.leave_named("input_mapping", &mut fields, said);
     }
-    with.leave_rest(own.source, said);
-    with.leave_rest(own.beside, said);
+    with.leave_rest(inside, said);
+    with.leave_rest(fields, said);
     Kind::Is(kind.to_owned())
 }
 
-/// Adds to `with` the own fields of a webhook's trigger, `own`, and gives `description` the trigger's own where the node states none.
+/// Adds to `with` the own fields of a webhook's trigger, those of `own`, its `source`, and `mapping`, its node's `input_mapping`, and gives `description` the trigger's own where the node states none.
 fn webhook<'o>(
-    own: &mut Own<'o>,
+    (own, mapping): (&mut Fields<'o>, Option<&Old>),
     description: &mut Option<&'o Old>,
     around: &Around<'_>,
     with: &mut Made,
@@ -126,7 +105,6 @@ fn webhook<'o>(
     if let Some(auth) = own.take("auth") {
         with.put("auth", proof(auth, said));
     }
-    let mapping = own.take("input_mapping");
     let mut input = Made::default();
     if let Some(mapping) = mapping {
         input.put("data", value(mapping, Takes::Expression, said));
@@ -134,24 +112,17 @@ fn webhook<'o>(
     let from = mapping.map_or(Origin::NOTHING, Origin::of);
     with.put("input_mapping", input.object(from));
     if let Some(content_type) = own.take("content_type")
-        && !content_type.text().is_some_and(is_json)
+        && content_type.text() != Some(JSON)
     {
         with.leave("content_type", content_type, LeftWhat::Field, said);
     }
-    if let Some(stated) = own.source.take("description") {
+    if let Some(stated) = own.take("description") {
         if description.is_some() {
             said.changed(stated, ChangeWord::Dropped);
         } else {
             *description = Some(stated);
         }
     }
-}
-
-/// Returns whether `text`, the type of a body, says JSON, whatever its parameters: `application/json`, one that ends in `+json`, or the word alone.
-fn is_json(text: &str) -> bool {
-    let named = text.split(';').next().unwrap_or_default().trim();
-    let named = named.to_ascii_lowercase();
-    named == "json" || named == "application/json" || named.ends_with("+json")
 }
 
 /// Returns the proof of the sender that `old`, an old `auth`, becomes, where it names its secret by a key; or `old` as it stood, said to be left, where it asks for no proof, holds the credential itself, or is of a form that no row names.

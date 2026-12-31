@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A guard of the old format (converting §3): a text, written in CEL, is left as it stood, since this format has no CEL; a predicate tree becomes a predicate, key for key, each subject written as a path of this format is.
 //!
-//! The two formats write the same 22 operators, each with the same keys beside it (document §4). A key that its operator does not take is left where it holds a value, and goes where it is `null`, which says that nothing was stated; a `null` that an operator is to compare with is a value, and stays.
+//! The two formats write the same 22 operators, each with the same keys beside it (document §4). One of these keys that its operator does not take is left where it holds a value, and goes where it is `null`, which says that nothing was stated; a `null` that an operator is to compare with is a value, and stays. A key of any other name is left, whatever it holds.
 
 use output::{ChangeWord, LeftWhat};
 
@@ -83,7 +83,7 @@ fn predicate(old: &Old, members: &[(String, Old)], takes: &[&str], said: &mut Sa
                 None => made.leave(key, held, LeftWhat::Value, said),
             },
             "value" if named => made.put(key, New::stood(held)),
-            _ if held.json == Json::Null => {}
+            "conditions" | "condition" | "subject" | "value" if held.json == Json::Null => {}
             _ => made.leave(key, held, LeftWhat::Field, said),
         }
     }

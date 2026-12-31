@@ -10,10 +10,10 @@ use serde_json::{Value, json};
 use super::nodes::{NULL, Node, fields, is_stated, nodes, odd, text, words};
 use super::triggers::triggers;
 use super::values::{Takes, guards, valued};
-use super::{Field, Object, Part, list, optional, required, unnamed};
+use super::{Field, Object, Part, left, list, must, optional, required, unnamed};
 
 /// The ids of the nodes, the trigger's first.
-const IDS: [&str; 5] = ["start", "one", "two", "three", "four-b"];
+const IDS: [&str; 5] = ["start", "one", "2", "three", "four-b"];
 
 /// An edge: the nodes that it leaves and enters, its port, and its other fields.
 type Edge = (&'static str, &'static str, Option<&'static str>, Vec<Field>);
@@ -35,12 +35,12 @@ fn messages() -> impl Strategy<Value = Part> {
     let ends = || words(IDS.map(name).to_vec());
     let payload = valued(Takes::Expression).prop_filter(NULL, is_stated);
     let message = fields(vec![
-        required("id", "id", text()),
-        required("source", "from", ends()),
-        required("target", "to", ends()),
+        must("id", "id", text()),
+        must("source", "from", ends()),
+        must("target", "to", ends()),
         optional("source_port", "port", words(vec![name("main")])),
         optional("condition", "when", guards()),
-        required("receive", "receive", words(vec![name("note")])),
+        must("receive", "receive", words(vec![name("note")])),
         optional("payload", "payload", payload),
         unnamed("", ""),
     ]);
@@ -69,7 +69,7 @@ fn input_schema(data: Value) -> Value {
     schema
 }
 
-/// Returns what a document states of the schema of its input's `data`: one that requires a key and one that requires none, each written into that of the input; and one that a schema's root alone may be, which is left.
+/// Returns what a document states of the schema of its input's `data`: one that requires a key and one that requires none, each written into that of the input; one that a schema's root alone may be, which is left; and one that stands at the document's top, where no row names it.
 fn data_schema() -> BoxedStrategy<Vec<Field>> {
     let moved = values().prop_filter(
         "a key that opens with `$` is a form of its own",
@@ -82,37 +82,36 @@ fn data_schema() -> BoxedStrategy<Vec<Field>> {
         select(vec![requiring, loose])
     });
     let moved = moved.prop_map(|schema| Part::becomes(schema.clone(), input_schema(schema)));
-    let left = select(vec!["$schema", "$id", "$ref", "$dynamicRef"]).prop_map(|key| {
+    let rooted = select(vec!["$schema", "$id", "$ref", "$dynamicRef"]).prop_map(|key| {
         Part::stands(json!({"type": "object", "properties": {"id": {key: "#a"}}})).said("field", "")
     });
     prop_oneof![
-        3 => optional("input_data_schema", "input_schema", moved),
-        1 => required("input_data_schema", "input_data_schema", left),
+        6 => optional("graph/input_data_schema", "input_schema", moved),
+        2 => required("graph/input_data_schema", "input_data_schema", rooted),
+        1 => required("input_data_schema", "input_data_schema", left()),
     ]
     .boxed()
 }
 
-/// Returns what stands at a document's top beside its version, its nodes and its edges.
+/// Returns what a document states beside its version, its nodes and its edges: at its top, and under `graph`.
 fn top() -> BoxedStrategy<Vec<Field>> {
     let name = prop_oneof![
         4 => Just(Part::stands(json!("refunds"))),
         1 => odd(json!("Order-Refunds")),
     ];
+    let output = valued(Takes::Expression).prop_filter(NULL, is_stated);
     let mut top = vec![
-        required("name", "name", name),
+        must("name", "name", name),
         optional("description", "description", text()),
-        optional(
-            "output",
-            "output",
-            valued(Takes::Expression).prop_filter(NULL, is_stated),
-        ),
-        data_schema(),
-        required("graph/schema_version", "", Just(Part::goes(json!("4.1")))),
         prop_oneof![
-            required("graph/message_edges", "messages", messages()),
-            required("message_edges", "messages", messages()),
+            4 => optional("graph/output", "output", output),
+            1 => required("output", "output", left()),
         ]
         .boxed(),
+        data_schema(),
+        required("graph/schema_version", "", Just(Part::goes(json!("4.1")))),
+        required("graph/message_edges", "messages", messages()),
+        required("message_edges", "message_edges", left()),
         unnamed("", ""),
         unnamed("graph/", "graph/"),
     ];
@@ -187,6 +186,9 @@ fn joined((from, to, port, more): Edge) -> Part {
 pub(crate) fn documents() -> impl Strategy<Value = Part> {
     let nodes = (triggers(), vec(nodes(), 0..5));
     (nodes, edges(), top()).prop_map(|((trigger, nodes), edges, top)| {
+        let rooted = (top.iter()).any(|field| {
+            field.from == "graph/input_data_schema" && field.to == "input_data_schema"
+        });
         let named = top.iter().find(|field| field.from == "name");
         let name = named.and_then(|field| field.part.old.as_str().map(str::to_owned));
         let nodes = [vec![trigger], nodes].concat().into_iter().zip(IDS);
@@ -209,7 +211,7 @@ pub(crate) fn documents() -> impl Strategy<Value = Part> {
                 part,
             });
         }
-        if !document.has("input_data_schema") {
+        if !rooted {
             document.fill("input_schema", input_schema(json!({"type": "object"})));
         }
         document.part()

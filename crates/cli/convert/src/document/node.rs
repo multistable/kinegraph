@@ -88,7 +88,7 @@ pub(super) fn node(old: &Old, around: &Around<'_>, said: &mut Said) -> New {
         }
     };
     let mut made = Made::default();
-    made.stand("id", id);
+    made.stand_required("id", id, said);
     let kind = match kind {
         Kind::Is(kind) => {
             let from = stated.map_or(Origin::NOTHING, Origin::of);

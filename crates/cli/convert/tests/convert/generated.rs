@@ -166,6 +166,16 @@ pub(crate) fn required(
     prop_oneof![1 => Just(Vec::new()), 4 => stated].boxed()
 }
 
+/// Returns a field at `from`, which becomes what stands at `to`, that the old format required a value of: left out, stated as `null`, which is no field left out and is left as a value, or of one of `forms`.
+pub(crate) fn must(
+    from: &str,
+    to: &str,
+    forms: impl Strategy<Value = Part> + 'static,
+) -> BoxedStrategy<Vec<Field>> {
+    let null = Just(Part::stands(Value::Null).said("value", ""));
+    required(from, to, prop_oneof![1 => null, 8 => forms])
+}
+
 /// Returns a field at `from`, which becomes what stands at `to`, that the old format did not require: left out, stated as `null`, which goes without a word, or of one of `forms`.
 pub(crate) fn optional(
     from: &str,
@@ -179,8 +189,12 @@ pub(crate) fn optional(
 /// Returns a field that no row names, or none: one under `from`, which stands under its old name under `to` and is left.
 pub(crate) fn unnamed(from: &str, to: &str) -> BoxedStrategy<Vec<Field>> {
     let (from, to) = (format!("{from}unnamed"), format!("{to}unnamed"));
-    let left = json_strategies::values().prop_map(|value| Part::stands(value).said("field", ""));
-    required(&from, &to, left)
+    required(&from, &to, left())
+}
+
+/// Returns values of any form, `null` among them, of a field that no row names, each of which stands and is left.
+pub(crate) fn left() -> impl Strategy<Value = Part> {
+    json_strategies::values().prop_map(|value| Part::stands(value).said("field", ""))
 }
 
 /// An object as it is put together, and what becomes of it.

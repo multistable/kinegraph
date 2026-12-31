@@ -24,20 +24,28 @@ fn beside(new: &Value, kept: &[&str]) -> Value {
     Value::Object(top)
 }
 
-/// Each field of an old document's top becomes what its row says, and a field that no row names stands where it stood and is left.
+/// Returns an old document of the workflow `refunds` with no node, whose `graph` holds `more` beside its lists.
+fn of_graph(more: &str) -> String {
+    format!(
+        r#"{{"agent_spec_version":4,"name":"refunds","graph":{{"nodes":[],"edges":[],{more}}}}}"#
+    )
+}
+
+/// Each field of an old document, at its top and under `graph`, becomes what its row says, and a field that no row names there stands where it stood and is left.
 ///
-/// Scenario: documents whose top holds, one after another, a description, one stated as `null`, an output, each of the five fields that go, one of them as `null`, a field that no row names, and message edges; and whose `graph` holds its version, a field that no row names, or no object.
+/// Scenario: documents whose top holds, one after another, a description, one stated as `null`, each of the five fields that go, one of them as `null`, a field that no row names, the three fields that the old format held under `graph`, and one whose name the new document's own field has; and whose `graph` holds an output, its version, a field that no row names and one that the old format held at the top, or lists and a node of another form, or is no object.
 ///
 /// Expected behavior:
 /// - each stands under its name here, goes and is said to be dropped, or stands under its old name and is said to be left, as its row says;
-/// - a field stated as `null`, and the version that `graph` states, go without a word.
+/// - an `output`, `message_edges` and an `input_data_schema` at the top are left as fields, as a `description` under `graph` is, in a `graph` of such fields alone;
+/// - a field whose name is taken goes, and is said to be dropped, and the new document's own stands;
+/// - a field stated as `null`, and the version that `graph` states, go without a word, but for `graph` and its `nodes`, which are left as values.
 #[test]
-fn each_field_of_a_documents_top_becomes_what_its_row_says() {
+fn each_field_of_a_document_becomes_what_its_row_says() {
     let at = folder("top");
     let cases = r#"
         description | "description":"Refund an order." | {"description":"Refund an order."} |  |
         a null description | "description":null | {} |  |
-        output | "output":{"id":{"$path":"$.steps.refund.output.id"}} | {"output":{"id":{"$expr":"$.steps.refund.output.id"}}} |  |
         display_name | "display_name":"Refunds" | {} | dropped /display_name |
         language | "language":"en" | {} | dropped /language |
         priority | "priority":3 | {} | dropped /priority |
@@ -46,14 +54,26 @@ fn each_field_of_a_documents_top_becomes_what_its_row_says() {
         a null field that goes | "language":null | {} |  |
         a field that no row names | "colour":["red"] | {"colour":["red"]} |  | field /colour
         a field whose name a field here has | "kinds":1,"messages":[] | {"kinds":1,"messages":[]} |  | field /kinds, field /messages
+        an output at the top | "output":{"id":{"$path":"$.input.data.id"}} | {"output":{"id":{"$path":"$.input.data.id"}}} |  | field /output
+        message edges at the top | "message_edges":[{"id":"m"}] | {"message_edges":[{"id":"m"}]} |  | field /message_edges
+        a schema at the top | "input_data_schema":{"type":"object"} | {"input_data_schema":{"type":"object"}} |  | field /input_data_schema
     "#;
     hold(cases, &at, &json!({}), of_top, |new| beside(new, &[]));
+    let taken = r#"
+        a field whose name is taken | "nodes":[7] | {"nodes":[]} | dropped /nodes |
+    "#;
+    hold(taken, &at, &json!({}), of_top, |new| {
+        beside(new, &["nodes"])
+    });
 
     let graphs = r#"
+        output | {"nodes":[],"output":{"id":{"$path":"$.steps.refund.output.id"}}} | {"nodes":[],"output":{"id":{"$expr":"$.steps.refund.output.id"}}} |  |
         the version of the file | {"schema_version":"4.1","nodes":[],"edges":[]} | {"nodes":[],"edges":[]} |  |
-        a field of the graph that no row names | {"nodes":[],"colour":"red"} | {"nodes":[],"graph":{"colour":"red"}} |  | field /graph/colour
+        a field of the graph that no row names | {"nodes":[],"colour":"red","description":"Refund."} | {"nodes":[],"graph":{"colour":"red","description":"Refund."}} |  | field /graph/colour, field /graph/description
         nodes that are no list | {"nodes":{}} | {"nodes":{}} |  | value /graph/nodes
+        null nodes | {"nodes":null,"edges":null} | {"nodes":null} |  | value /graph/nodes
         a graph that is no object | [1] | {"graph":[1]} |  | value /graph
+        a null graph | null | {"graph":null} |  | value /graph
         a node that is no object | {"nodes":[7]} | {"nodes":[7]} |  | value /graph/nodes/0
     "#;
     let within =
@@ -113,7 +133,7 @@ fn the_schema_of_the_data_becomes_that_of_the_input() {
     let stated = |schema: &str| format!(r#""input_data_schema":{schema}"#);
     let written = [
         (
-            r#""description":null"#.to_owned(),
+            r#""schema_version":"4.1""#.to_owned(),
             whole(r#"{"type":"object"}"#, ""),
         ),
         (stated("null"), whole(r#"{"type":"object"}"#, "")),
@@ -128,7 +148,7 @@ fn the_schema_of_the_data_becomes_that_of_the_input() {
             &format!("{old} | {old} | {new} | |"),
             &at,
             &json!({}),
-            of_top,
+            of_graph,
             |new| beside(new, &["input_schema"]),
         );
     }
@@ -139,8 +159,8 @@ fn the_schema_of_the_data_becomes_that_of_the_input() {
         r##"{"type":"object","allOf":[{"$dynamicRef":"#a"}]}"##,
     ] {
         let old = stated(schema);
-        let case = format!("{schema} | {old} | {{{old}}} | | field /input_data_schema");
-        hold(&case, &at, &json!({}), of_top, |new| {
+        let case = format!("{schema} | {old} | {{{old}}} | | field /graph/input_data_schema");
+        hold(&case, &at, &json!({}), of_graph, |new| {
             beside(new, &["input_schema"])
         });
     }
@@ -153,7 +173,7 @@ fn the_schema_of_the_data_becomes_that_of_the_input() {
 /// Expected behavior:
 /// - each stands under its name here with its value, `fail_graph` as `fail_run`;
 /// - a word that this format does not have, and a `retry` that is no object, stand at their place and are left as values;
-/// - what a `retry` does not have here stands under its old name, and is left as a field.
+/// - what a `retry` does not have here stands under its old name, and is left as a field, a `null` of a field that no row names too.
 #[test]
 fn each_field_that_every_node_has_becomes_what_its_row_says() {
     let at = folder("common");
@@ -175,7 +195,7 @@ fn each_field_that_every_node_has_becomes_what_its_row_says() {
         a guard | "when":{"op":"exists","subject":"$.input.data"} | {"when":{"op":"exists","subject":"$.input.data"}} |  |
         retry | "retry":{"maximum_attempts":5,"initial_interval_seconds":2,"backoff_coefficient":1.5,"non_retryable_error_types":["shop.gone"]} | {"retry":{"attempts":5,"first_seconds":2,"factor":1.5,"non_retryable_error_types":["shop.gone"]}} |  |
         a retry with a most | "retry":{"maximum_attempts":5,"maximum_interval_seconds":60,"colour":1} | {"retry":{"attempts":5,"maximum_interval_seconds":60,"colour":1}} |  | field /graph/nodes/0/retry/maximum_interval_seconds, field /graph/nodes/0/retry/colour
-        a retry of nulls | "retry":{"maximum_attempts":null,"maximum_interval_seconds":null} | {"retry":{}} | |
+        a retry of nulls | "retry":{"maximum_attempts":null,"maximum_interval_seconds":null,"colour":null} | {"retry":{"colour":null}} | | field /graph/nodes/0/retry/colour
         a retry that is no object | "retry":3 | {"retry":3} |  | value /graph/nodes/0/retry
     "#;
     let within = |fields: &str| of_node(&format!(r#"{{"node_id":"hold","type":"wait",{fields}}}"#));
@@ -226,7 +246,7 @@ fn a_node_that_several_edges_enter_names_its_join() {
 
 /// Each field of an edge and of a message edge becomes what its row says.
 ///
-/// Scenario: an edge of its two ends; one with an id, a port and a guard; one with a port stated as `null`; one with a field that no row names; and one that is no object; then message edges with no payload, with a payload stated as `null`, and with each field, under `graph` and at the top.
+/// Scenario: an edge of its two ends; one with an id, a port and a guard; one with a port stated as `null`; one with a field that no row names; and one that is no object; then message edges with no payload, with a payload stated as `null`, and with each field.
 ///
 /// Expected behavior:
 /// - each field stands under its name here, and an edge's id goes, which is said;
@@ -254,34 +274,52 @@ fn each_field_of_an_edge_becomes_what_its_row_says() {
     let messages = r#"
         no payload | {"id":"m","source":"a","target":"b","receive":"note"} | {"id":"m","from":"a","to":"b","receive":"note","payload":{}} |  |
         a null payload | {"id":"m","source":"a","target":"b","receive":"note","payload":null} | {"id":"m","from":"a","to":"b","receive":"note","payload":{}} |  |
-        each field | {"id":"m","source":"a","target":"b","source_port":"main","receive":"note","payload":{"n":{"$path":"$.input.data.n"},"none":null},"condition":"n > 1"} | {"id":"m","from":"a","port":"main","to":"b","receive":"note","payload":{"n":{"$expr":"$.input.data.n"},"none":null},"when":"n > 1"} |  | guard MESSAGES/0/condition
+        each field | {"id":"m","source":"a","target":"b","source_port":"main","receive":"note","payload":{"n":{"$path":"$.input.data.n"},"none":null},"condition":"n > 1"} | {"id":"m","from":"a","port":"main","to":"b","receive":"note","payload":{"n":{"$expr":"$.input.data.n"},"none":null},"when":"n > 1"} |  | guard /graph/message_edges/0/condition
     "#;
-    for (place, within) in [
-        (
-            "/graph/message_edges",
-            r#"{"agent_spec_version":4,"name":"refunds","graph":{"nodes":[],"message_edges":[M]}}"#,
-        ),
-        (
-            "/message_edges",
-            r#"{"agent_spec_version":4,"name":"refunds","graph":{"nodes":[]},"message_edges":[M]}"#,
-        ),
-    ] {
-        let messages = messages.replace("MESSAGES", place);
-        let within = |message: &str| within.replace('M', message);
-        hold(&messages, &at, &json!({}), within, |new| {
-            new["messages"][0].clone()
-        });
-    }
+    let within = |message: &str| of_graph(&format!(r#""message_edges":[{message}]"#));
+    hold(messages, &at, &json!({}), within, |new| {
+        new["messages"][0].clone()
+    });
+}
+
+/// A `null` in a field of a node, of an edge and of a message edge that the old format required is no field left out: it stands, and is left as a value.
+///
+/// Scenario: a wait whose `node_id` is `null`, an edge whose two ends are, and a message edge whose `id`, two ends and `receive` are, beside a `source_port` of each that is `null` too.
+///
+/// Expected behavior:
+/// - each of the seven stands as `null` under its name here, and is left as a value;
+/// - the ports go without a word.
+#[test]
+fn a_null_that_the_old_format_required_a_value_for_is_left() {
+    let at = folder("nulls");
+    let node = r#"
+        a node | {"node_id":null,"type":"wait"} | {"id":null,"kind":"wait@1"} |  | value /graph/nodes/0/node_id
+    "#;
+    hold(node, &at, &json!({}), of_node, |new| {
+        new["nodes"][0].clone()
+    });
+    let edges = r#"
+        an edge | "edges":[{"source":null,"target":null,"source_port":null}] | {"edges":[{"from":null,"to":null}]} |  | value /graph/edges/0/source, value /graph/edges/0/target
+        a message edge | "message_edges":[{"id":null,"source":null,"target":null,"source_port":null,"receive":null}] | {"messages":[{"id":null,"from":null,"to":null,"receive":null,"payload":{}}]} |  | value /graph/message_edges/0/id, value /graph/message_edges/0/source, value /graph/message_edges/0/target, value /graph/message_edges/0/receive
+    "#;
+    let within = |lists: &str| {
+        format!(r#"{{"agent_spec_version":4,"name":"refunds","graph":{{"nodes":[],{lists}}}}}"#)
+    };
+    hold(edges, &at, &json!({}), within, |new| {
+        let mut top = beside(new, &["edges"]);
+        top.as_object_mut().unwrap().remove("nodes");
+        top
+    });
 }
 
 /// A guard written as a text is left, and a predicate tree becomes a predicate, key for key, with each of the 22 operators.
 ///
-/// Scenario: an edge's guard is a text; each operator with the keys that stand beside it; a tree with the keys that its operator does not take stated as `null`, and one that states such a key; a subject with an index between brackets, one of a source that has another name here, and one that is no path; an operator of no such name; and a guard that is an expression.
+/// Scenario: an edge's guard is a text; each operator with the keys that stand beside it; a tree with the keys that its operator does not take stated as `null`, one that states such a key, and one with a key of no such name stated as `null`; a subject with an index between brackets, one of a source that has another name here, and one that is no path; an operator of no such name; and a guard that is an expression.
 ///
 /// Expected behavior:
 /// - the text stands, left as a guard, and so does one inside a tree;
 /// - each operator stands with its keys, and its subject as a path of this format;
-/// - a `null` beside an operator that takes no such key goes, one that an operator compares with stays, and another value is left as a field;
+/// - a `null` of a key that another operator takes goes, one that an operator compares with stays, and another value is left as a field, as a key of no such name is, whatever it holds;
 /// - an index between brackets is said;
 /// - a subject that is no path, an operator of no such name and an expression stand, each left as a value.
 #[test]
@@ -299,6 +337,7 @@ fn a_guard_becomes_a_predicate_or_is_left() {
         nulls beside an operator | {"op":"exists","subject":"$.input.data.id","value":null,"conditions":null,"condition":null} | {"op":"exists","subject":"$.input.data.id"} |  |
         a null to compare with | {"op":"equals","subject":"$.input.data.id","value":null} | {"op":"equals","subject":"$.input.data.id","value":null} |  |
         a key that its operator does not take | {"op":"exists","subject":"$.input.data.id","value":3} | {"op":"exists","subject":"$.input.data.id","value":3} |  | field /graph/edges/0/condition/value
+        a null of a key of no such name | {"op":"exists","subject":"$.input.data.id","colour":null} | {"op":"exists","subject":"$.input.data.id","colour":null} |  | field /graph/edges/0/condition/colour
         a subject read by an index | {"op":"exists","subject":"$.input.data.rows[0]"} | {"op":"exists","subject":"$.input.data.rows[0]"} | index_reads /graph/edges/0/condition/subject |
         a subject of another name | {"op":"is_null","subject":"$.steps.fetch-order.output.rows.0"} | {"op":"is_null","subject":"$.steps.`fetch-order`.output.rows[0]"} |  |
         a subject that is no path | {"op":"exists","subject":"order"} | {"op":"exists","subject":"order"} |  | value /graph/edges/0/condition/subject

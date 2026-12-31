@@ -47,16 +47,16 @@ fn a_node_of_each_type_becomes_one_of_its_kind() {
         collect, nothing | "collect","tolerated_failures":null | {"kind":"collect@1"} | |
         wait | "wait","duration_seconds":60 | {"kind":"wait@1","with":{"duration_seconds":60}} | |
         wait, until | "wait","until":{"$path":"$.input.data.due"},"duration_seconds":null | {"kind":"wait@1","with":{"until":{"$expr":"$.input.data.due"}}} | |
-        emit | "emit","emit":"found","payload":{"id":{"$path":"$.input.data.id"}},"data_schema":{"type":"object","description":"$.input.id"},"cardinality":"once" | {"kind":"emit@1","with":{"name":"found","payload":{"id":{"$expr":"$.input.data.id"}},"data_schema":{"type":"object","description":"$.input.id"},"cap":1}} | |
-        emit, repeatable | "emit","emit":"found","payload":{},"cardinality":"repeatable","max_firings":7 | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":7}} | |
-        emit, repeatable with no most | "emit","emit":"found","payload":{},"cardinality":"repeatable" | {"kind":"emit@1","with":{"name":"found","payload":{}}} | |
+        emit | "emit","emit":"found","payload":{"id":{"$path":"$.input.data.id"}},"data_schema":{"type":"object","description":"$.input.id"},"cardinality":{"mode":"once"} | {"kind":"emit@1","with":{"name":"found","payload":{"id":{"$expr":"$.input.data.id"}},"data_schema":{"type":"object","description":"$.input.id"},"cap":1}} | |
+        emit, repeatable | "emit","emit":"found","payload":{},"cardinality":{"mode":"repeatable","max_firings":7} | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":7}} | |
+        emit, repeatable with no most | "emit","emit":"found","payload":{},"cardinality":{"mode":"repeatable","max_firings":null} | {"kind":"emit@1","with":{"name":"found","payload":{}}} | |
         emit, no cardinality | "emit","emit":"found","payload":{} | {"kind":"emit@1","with":{"name":"found","payload":{}}} | |
-        emit, once with a null most | "emit","emit":"found","payload":{},"cardinality":"once","max_firings":null | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":1}} | |
-        emit, once with a most | "emit","emit":"found","payload":{},"cardinality":"once","max_firings":2 | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":1,"max_firings":2}} | | field /graph/nodes/0/max_firings
-        emit, an object | "emit","emit":"found","payload":{},"cardinality":{"type":"repeatable","max_firings":7} | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":7}} | |
-        emit, another cardinality | "emit","emit":"found","payload":{},"cardinality":"twice" | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":"twice"}} | | value /graph/nodes/0/cardinality
-        receive | "receive","receive":"note","data_schema":{"type":"object"},"cardinality":"once" | {"kind":"receive@1","with":{"name":"note","data_schema":{"type":"object"},"cap":1}} | |
-        receive, repeatable | "receive","receive":"note","cardinality":"repeatable","max_firings":3 | {"kind":"receive@1","with":{"name":"note","cap":3}} | |
+        emit, a null cardinality | "emit","emit":"found","payload":{},"cardinality":null | {"kind":"emit@1","with":{"name":"found","payload":{}}} | |
+        emit, no mode | "emit","emit":"found","payload":{},"cardinality":{} | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":1}} | |
+        emit, a null mode | "emit","emit":"found","payload":{},"cardinality":{"mode":null,"max_firings":null} | {"kind":"emit@1","with":{"name":"found","payload":{},"cap":1}} | |
+        emit, a most of the node's | "emit","emit":"found","payload":{},"max_firings":2 | {"kind":"emit@1","with":{"name":"found","payload":{},"max_firings":2}} | | field /graph/nodes/0/max_firings
+        receive | "receive","receive":"note","data_schema":{"type":"object"},"cardinality":{"mode":"once"} | {"kind":"receive@1","with":{"name":"note","data_schema":{"type":"object"},"cap":1}} | |
+        receive, repeatable | "receive","receive":"note","cardinality":{"mode":"repeatable","max_firings":3} | {"kind":"receive@1","with":{"name":"note","cap":3}} | |
         workflow_call | "workflow_call","workflow":"payouts","arguments":{"id":{"$path":"$.input.data.id"},"none":null},"ports":["paid"] | {"kind":"call@1","with":{"workflow":"payouts","arguments":{"scope":{"$expr":"$.input.scope"},"data":{"id":{"$expr":"$.input.data.id"},"none":null}}}} | dropped /graph/nodes/0/ports |
         workflow_call, no arguments | "workflow_call","workflow":"payouts" | {"kind":"call@1","with":{"workflow":"payouts","arguments":{"scope":{"$expr":"$.input.scope"},"data":{}}}} | |
         workflow_call, nulls | "workflow_call","workflow":"payouts","arguments":null,"ports":null | {"kind":"call@1","with":{"workflow":"payouts","arguments":{"scope":{"$expr":"$.input.scope"},"data":{}}}} | |
@@ -75,6 +75,76 @@ fn a_node_of_each_type_becomes_one_of_its_kind() {
         a type of no name | 7 | {"kind":7} | | kind /graph/nodes/0/type
     "#;
     hold(cases, &at, &json!({}), typed, of_x);
+}
+
+/// A cardinality of a form that the old format did not write is left as it stood, in the place of the cap.
+///
+/// Scenario: an emit and a receive whose `cardinality` is, one after another, an object with a most beside `once` and beside no mode, of a mode of another word, of a mode that is no text, of a most that is no whole number of 1 or more, and with a key of another name; the word alone; and an object whose word stands as its `type`.
+///
+/// Expected behavior:
+/// - each stands as `cap` as it stood, and is left as a value.
+#[test]
+fn a_cardinality_of_another_form_is_left() {
+    let at = folder("cardinality");
+    for (kind, name) in [("emit", "found"), ("receive", "note")] {
+        for cardinality in [
+            r#"{"mode":"once","max_firings":2}"#,
+            r#"{"max_firings":2}"#,
+            r#"{"mode":"twice"}"#,
+            r#"{"mode":1}"#,
+            r#"{"mode":"repeatable","max_firings":0}"#,
+            r#"{"mode":"repeatable","max_firings":1.5}"#,
+            r#"{"mode":"repeatable","max_firings":"7"}"#,
+            r#"{"mode":"once","colour":null}"#,
+            r#""once""#,
+            r#""repeatable""#,
+            r#"{"type":"repeatable"}"#,
+            "1",
+        ] {
+            let case = format!(
+                r#"{kind}, {cardinality} | "{kind}","{kind}":"{name}","cardinality":{cardinality} | {{"kind":"{kind}@1","with":{{"name":"{name}","cap":{cardinality}}}}} | | value /graph/nodes/0/cardinality"#
+            );
+            hold(&case, &at, &json!({}), typed, of_x);
+        }
+    }
+}
+
+/// A `null` in an own field that the old format required is no field left out: it stands, and is left as a value.
+///
+/// Scenario: a node of each type that has such a field, with that field stated as `null`; and a switch of one case, whose port and whose guard are `null`.
+///
+/// Expected behavior:
+/// - each holds the `null` under the field's name here, an `if_else`'s as the guard of its one case, and each `null` is left as a value;
+/// - of the `if_else` its change is said too.
+#[test]
+fn a_null_in_a_required_own_field_is_left() {
+    let at = folder("required");
+    for (kind, new, old, field) in [
+        ("transform", "transform@1", "expression", "value"),
+        ("switch", "switch@1", "cases", "cases"),
+        ("map", "map@1", "over", "over"),
+        ("emit", "emit@1", "emit", "name"),
+        ("receive", "receive@1", "receive", "name"),
+        ("workflow_call", "call@1", "workflow", "workflow"),
+        ("human_approval", "approval@1", "title", "title"),
+        ("llm", "llm@1", "prompt", "prompt"),
+    ] {
+        let case = format!(
+            r#"{kind} | "{kind}","{old}":null | {{"kind":"{new}","{field}":null}} | | value /graph/nodes/0/{old}"#
+        );
+        hold(
+            &case,
+            &at,
+            &json!({}),
+            typed,
+            |new| json!({"kind": new["nodes"][0]["kind"], field: new["nodes"][0]["with"][field]}),
+        );
+    }
+    let guarded = r#"
+        if_else | "if_else","condition":null | {"kind":"switch@1","with":{"cases":[{"port":"true","when":null}]}} | choice_rewritten /graph/nodes/0 | value /graph/nodes/0/condition
+        a case | "switch","cases":[{"port":null,"condition":null}] | {"kind":"switch@1","with":{"cases":[{"port":null,"when":null}]}} | | value /graph/nodes/0/cases/0/port, value /graph/nodes/0/cases/0/condition
+    "#;
+    hold(guarded, &at, &json!({}), typed, of_x);
 }
 
 /// An `if_else` becomes a switch of one case, whose port is `true`, and which takes `false` by default where an edge leaves that port.

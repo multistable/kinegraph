@@ -11,9 +11,11 @@ use crate::shared::folder;
 
 /// An old document whose keys stand in no order of the page's, with a change or a thing left on most of its lines.
 const MIXED: &str = r#"{
-  "output": {"b": "{{ $.input.data.id }}", "a": "$.input.data.rows[0]"},
+  "colour": "red",
   "language": "en",
   "graph": {
+    "output": {"b": "{{ $.input.data.id }}", "a": "$.input.data.rows[0]"},
+    "input_data_schema": {"type": "object"},
     "edges": [
       {"id": "e1", "source": "start",
        "target": "large", "condition": "a > 1"}
@@ -24,7 +26,6 @@ const MIXED: &str = r#"{
       {"node_id": "start", "type": "source", "source": {"type": "direct"}}
     ]
   },
-  "colour": "red",
   "name": "refunds",
   "agent_spec_version": 4
 }
@@ -32,7 +33,7 @@ const MIXED: &str = r#"{
 
 /// The two lists are in the order of the old file, each item with the line and the pointer at which it stands there.
 ///
-/// Scenario: an old document whose output stands first, with an object's keys, its edges before its nodes, and its name last, is converted.
+/// Scenario: an old document whose first field is one that no row names, whose output stands before its edges and these before its nodes, and whose name stands last, is converted.
 ///
 /// Expected behavior:
 /// - the changes and what is left are in the order of the lines, and on one line in the order of the text, whatever the order in which the new file holds them;
@@ -49,12 +50,12 @@ fn the_lists_are_in_the_order_of_the_old_file() {
     assert_eq!(
         json!(changes),
         json!([
-            ["template_joined", 2, "/output/b"],
-            ["index_reads", 2, "/output/a"],
-            ["text_read", 2, "/output/a"],
             ["dropped", 3, "/language"],
-            ["dropped", 6, "/graph/edges/0/id"],
-            ["choice_rewritten", 10, "/graph/nodes/0"],
+            ["template_joined", 5, "/graph/output/b"],
+            ["index_reads", 5, "/graph/output/a"],
+            ["text_read", 5, "/graph/output/a"],
+            ["dropped", 8, "/graph/edges/0/id"],
+            ["choice_rewritten", 12, "/graph/nodes/0"],
         ])
     );
     let left: Vec<Value> = new
@@ -65,8 +66,8 @@ fn the_lists_are_in_the_order_of_the_old_file() {
     assert_eq!(
         json!(left),
         json!([
-            ["guard", 7, "/graph/edges/0/condition"],
-            ["field", 15, "/colour"],
+            ["field", 2, "/colour"],
+            ["guard", 9, "/graph/edges/0/condition"],
         ])
     );
     assert_eq!((new.changes_count, new.left_count), (6, 2));
@@ -79,7 +80,8 @@ fn the_lists_are_in_the_order_of_the_old_file() {
 /// Expected behavior:
 /// - there is one number for each line of the new file, and none is past the old file's last line;
 /// - the lines of the name, of an edge's end, of a guard, of the output's keys and of a field that is left name the lines that hold these in the old file;
-/// - a line that the page adds, as the version of this format's own `input_schema` and a case's port are, is 0;
+/// - a line that converting writes round one value of the old file, as the `input_schema` is round the schema of the data, names that value's line;
+/// - a line that holds no single old value, as a node's `with`, a switch's `cases`, a case's port and the schema of the `scope` are, is 0;
 /// - without `--out` there are no `lines`.
 #[test]
 fn each_line_of_the_new_file_names_its_old_one() {
@@ -105,16 +107,19 @@ fn each_line_of_the_new_file_names_its_old_one() {
         *line
     };
     for (text, line) in [
-        (r#""name": "refunds""#, 16),
-        (r#""kinegraph": 1"#, 17),
-        (r#""from": "start""#, 6),
-        (r#""to": "large""#, 7),
-        (r#""when": "a > 1""#, 7),
-        (r#""id": "large""#, 10),
-        (r#""op": "exists""#, 11),
-        (r#""kind": "on_start@1""#, 12),
-        (r#""colour": "red""#, 15),
-        (r#""b": {"#, 2),
+        (r#""name": "refunds""#, 17),
+        (r#""kinegraph": 1"#, 18),
+        (r#""from": "start""#, 8),
+        (r#""to": "large""#, 9),
+        (r#""when": "a > 1""#, 9),
+        (r#""id": "large""#, 12),
+        (r#""op": "exists""#, 13),
+        (r#""kind": "on_start@1""#, 14),
+        (r#""colour": "red""#, 2),
+        (r#""b": {"#, 5),
+        (r#""input_schema": {"#, 6),
+        (r#""with": {"#, 0),
+        (r#""cases": ["#, 0),
         (r#""port": "true""#, 0),
         (r#""scope": {"#, 0),
     ] {
@@ -149,5 +154,5 @@ fn a_part_of_a_result_states_both_counts_whole() {
     }
     assert_eq!(gave.part(8), gave.converted);
     let first = gave.part(1).new.unwrap().changes.remove(0);
-    assert_eq!(first.change, ChangeWord::TemplateJoined);
+    assert_eq!(first.change, ChangeWord::Dropped);
 }

@@ -9,7 +9,7 @@ use proptest::prelude::{BoxedStrategy, Just, Strategy, any, prop_oneof};
 use proptest::sample::select;
 use serde_json::{Value, json};
 
-use super::{Field, Object, Part, list};
+use super::{Field, Object, Part, list, unnamed};
 
 /// What a field takes, where a value stands in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +34,10 @@ struct Path {
 }
 
 /// The sources below which a path reads by further keys, whose names are the same in both formats.
-const SOURCES: [&str; 5] = ["$.input", "$.steps", "$.secrets", "$.event", "$.subject"];
+const SOURCES: [&str; 5] = ["$.input", NODES, "$.secrets", "$.event", "$.subject"];
+
+/// The source of the nodes, below which the id of one stands.
+const NODES: &str = "$.steps";
 
 /// The old sources that are read whole, each with its name here.
 const WHOLE: [(&str, &str); 7] = [
@@ -62,7 +65,14 @@ const KEYS: [(&str, &str); 7] = [
 fn paths() -> impl Strategy<Value = Path> {
     let below = (select(&SOURCES[..]), vec(select(&KEYS[..]), 1..4));
     let below = below.prop_map(|(source, keys)| {
-        let (old, new): (String, String) = keys.iter().copied().unzip();
+        let keys = keys.into_iter().enumerate();
+        let keys = keys.map(|(at, (old, new))| match old {
+            // At once after `$.steps.` a node's id stands, of digits too.
+            ".0" if source == NODES && at == 0 => (old, ".`0`"),
+            ".-1" if source == NODES && at == 0 => (old, ".`-1`"),
+            _ => (old, new),
+        });
+        let (old, new): (String, String) = keys.unzip();
         Path {
             indexed: old.contains('['),
             old: format!("{source}{old}"),
@@ -217,7 +227,7 @@ const ASKED: [&str; 6] = [
     "is_falsy",
 ];
 
-/// Returns guards: a text, which is left; a tree of each of the 22 operators, with a `null` beside it or none; a subject that is no path; and an operator of no such name.
+/// Returns guards: a text, which is left; a tree of each of the 22 operators, with a `null` beside it or none, and with a field that no row names or none; a subject that is no path; and an operator of no such name.
 pub(crate) fn guards() -> BoxedStrategy<Part> {
     let subject = || {
         let path =
@@ -239,34 +249,29 @@ pub(crate) fn guards() -> BoxedStrategy<Part> {
         }
         tree
     });
-    let tree = |fields: Vec<(&str, Part)>| {
+    let more = || unnamed("", "");
+    let tree = |(fields, more): (Vec<(&str, Part)>, Vec<Field>)| {
         let fields = fields.into_iter().map(|(name, part)| Field {
             from: name.to_owned(),
             to: name.to_owned(),
             part,
         });
-        Object::of(fields.collect()).part()
+        Object::of(fields.chain(more).collect()).part()
     };
     let leaf = prop_oneof![
         1 => "[a-z]{1,4} > 1".prop_map(|text: String| Part::stands(json!(text)).said("guard", "")),
         1 => Just(Part::stands(json!({"op": "between", "subject": "$.input.data"})).said("value", "")),
-        3 => compared.prop_map(tree),
-        2 => asked.prop_map(tree),
+        3 => (compared, more()).prop_map(tree),
+        2 => (asked, more()).prop_map(tree),
     ];
     let whole = leaf.prop_recursive(2, 6, 2, move |inner| {
-        let not = inner.clone().prop_map(move |inner| {
-            tree(vec![
-                ("op", Part::stands(json!("not"))),
-                ("condition", inner),
-            ])
+        let not = inner
+            .clone()
+            .prop_map(|inner| vec![("op", Part::stands(json!("not"))), ("condition", inner)]);
+        let several = (select(vec!["and", "or"]), vec(inner, 1..3)).prop_map(|(op, inner)| {
+            vec![("op", Part::stands(json!(op))), ("conditions", list(inner))]
         });
-        let several = (select(vec!["and", "or"]), vec(inner, 1..3)).prop_map(move |(op, inner)| {
-            tree(vec![
-                ("op", Part::stands(json!(op))),
-                ("conditions", list(inner)),
-            ])
-        });
-        prop_oneof![not, several]
+        (prop_oneof![not, several], more()).prop_map(tree)
     });
     whole.boxed()
 }

@@ -49,18 +49,15 @@ pub(super) fn own(
             | How::Cap
             | How::Dropped => {
                 if let Some(old) = old {
-                    stated(field, old, fields, with, said);
+                    stated(field, old, with, said);
                 }
             }
         }
     }
-    if row.fields.iter().any(|field| field.how == How::Cap) {
-        with.leave_named("max_firings", fields, said);
-    }
 }
 
-/// Adds to `with` what `old`, which an old node states as `field`, becomes, where a node that leaves it out states nothing for it either; `fields` are the node's others.
-fn stated(field: &Field, old: &Old, fields: &mut Fields<'_>, with: &mut Made, said: &mut Said) {
+/// Adds to `with` what `old`, which an old node states as `field`, becomes, where a node that leaves it out states nothing for it either.
+fn stated(field: &Field, old: &Old, with: &mut Made, said: &mut Said) {
     let new = field.new;
     if old.json == Json::Null {
         // A `null` that the old format is taken to have required a value in place of.
@@ -86,7 +83,7 @@ fn stated(field: &Field, old: &Old, fields: &mut Fields<'_>, with: &mut Made, sa
                 with.leave(new, old, LeftWhat::Value, said);
             }
         },
-        How::Cap => cap(new, old, fields, with, said),
+        How::Cap => cap(new, old, with, said),
         How::Dropped => said.changed(old, ChangeWord::Dropped),
         How::Choice | How::Arguments | How::Model => {}
     }
@@ -95,8 +92,11 @@ fn stated(field: &Field, old: &Old, fields: &mut Fields<'_>, with: &mut Made, sa
 /// Returns the case of a switch that `old` becomes.
 fn case(old: &Old, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
-        if let Some(port) = fields.required("port") {
-            made.put("port", value(port, Takes::Other, said));
+        match fields.required("port") {
+            Some(port) if port.json != Json::Null => {
+                made.put("port", value(port, Takes::Other, said));
+            }
+            port => made.stand_required("port", port, said),
         }
         if let Some(condition) = fields.required("condition") {
             made.put("when", guard(condition, said));
@@ -133,23 +133,28 @@ fn arguments(old: Option<&Old>, said: &mut Said) -> New {
     input.object(old.map_or(Origin::NOTHING, Origin::of))
 }
 
-/// Adds to `with`, as `new`, the cap that `old`, a node's `cardinality`, becomes: 1 for `once`, and for `repeatable` its `max_firings`, or none where it states none. The word stands alone, with `max_firings` beside `cardinality` in the node, or in an object as its `type`, with `max_firings` beside it there; a value of any other form is left as it stood.
-fn cap(new: &str, old: &Old, fields: &mut Fields<'_>, with: &mut Made, said: &mut Said) {
-    let (word, most) = match Fields::of(old) {
-        Some(mut inside) => {
-            let (word, most) = (inside.take("type"), inside.take("max_firings"));
-            if inside.rest().next().is_some() {
-                (None, None)
-            } else {
-                (word.and_then(Old::text), most)
-            }
-        }
-        None if old.text() == Some("repeatable") => (old.text(), fields.take("max_firings")),
-        None => (old.text(), None),
-    };
-    match (word, most) {
+/// Adds to `with`, as `new`, the cap that `old`, a node's `cardinality`, becomes: 1 where its `mode` is `once` or is left out, which the old format took as `once`; and where it is `repeatable`, its `max_firings`, or none where it states none. A value of any other form is left as it stood, one with a most beside `once` among them.
+fn cap(new: &str, old: &Old, with: &mut Made, said: &mut Said) {
+    let mut inside = Fields::of(old);
+    let (mode, most) = inside.as_mut().map_or((None, None), |inside| {
+        let mode = inside.take("mode").map_or(Some("once"), Old::text);
+        (mode, inside.take("max_firings"))
+    });
+    let others = inside.is_some_and(|inside| inside.rest().next().is_some());
+    match (mode.filter(|_| !others), most) {
         (Some("once"), None) => with.put(new, New::bare("1".to_owned(), Origin::of(old))),
-        (Some("repeatable"), most) => with.stand(new, most),
+        (Some("repeatable"), None) => {}
+        (Some("repeatable"), Some(most)) if is_count(most) => with.stand(new, Some(most)),
         (Some(_) | None, _) => with.leave(new, old, LeftWhat::Value, said),
+    }
+}
+
+/// Returns whether `old` is a whole number of 1 or more.
+fn is_count(old: &Old) -> bool {
+    match &old.json {
+        Json::Number(text) => {
+            (text.parse::<f64>()).is_ok_and(|number| number >= 1.0 && number.fract() == 0.0)
+        }
+        Json::Null | Json::Bool(_) | Json::Text(_) | Json::List(_) | Json::Object(_) => false,
     }
 }

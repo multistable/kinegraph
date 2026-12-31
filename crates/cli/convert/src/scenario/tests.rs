@@ -51,18 +51,21 @@ const STUBS: &str = r#"
     {"terminal":{"status":"failed","payload":{"type":"shop.busy","message":"Closed."}}} | [{"port":"failed","payload":{"type":"shop.busy","message":"Closed."}}] |
     {"terminal":{"status":"failed","after":"PT1M"}} | [{"after_seconds":60,"port":"failed","payload":LOST}] |
     {"terminal":{"status":"crash","after":60}} | [{"after_seconds":60,"port":"failed","payload":LOST}] |
+    {"terminal":{"status":"crash","payload":null}} | [{"port":"failed","payload":LOST}] |
     {"emissions":[{"port":"found"}],"terminal":{"status":"hang","after":60}} | [{"port":"found"}] |
+    {"terminal":{"status":"hang","payload":null}} | [] |
 "#;
 
 /// A process's and a call's stub become the emissions that its row says, the last of them on the port that closes.
 ///
-/// Scenario: a stub of either with emissions, whose ids the old format stamped; with each `terminal`, that states a payload, an `after`, both or neither; and with none.
+/// Scenario: a stub of either with emissions, whose ids the old format stamped; with each `terminal`, that states a payload, an `after`, both or neither, and with a crash and a hang whose payload is `null`; and with none.
 ///
 /// Expected behavior:
 /// - each emission is an entry, in its order, and the id that was stamped goes without a word;
 /// - `completed` and `failed` are the last entry, on the port of that name, and `hang` is none;
 /// - a `completed` with no payload is an entry of none, and so is a stub with no `terminal`; of a process each is said to be answered otherwise, at the `terminal` or at the stub, and of a call nothing is said;
-/// - `failed` with no payload, and `crash`, are an error on `failed`: `closing.missing` of a process and `engine.failed` of a call.
+/// - `failed` with no payload, and `crash`, are an error on `failed`: `closing.missing` of a process and `engine.failed` of a call;
+/// - a payload that is `null` states nothing, and nothing is said of it.
 #[test]
 fn a_stub_of_a_process_or_a_call_becomes_its_emissions() {
     for line in STUBS.lines().filter(|line| !line.trim().is_empty()) {
@@ -92,12 +95,13 @@ fn a_stub_of_a_process_or_a_call_becomes_its_emissions() {
 
 /// What no row names in a process's stub is left, in its place.
 ///
-/// Scenario: stubs of a process whose `terminal` is of a status that no row names, whose emissions are no list, and which hold a field that no row names, in the stub and in a `terminal` that hangs.
+/// Scenario: stubs of a process whose `terminal` is of a status that no row names, whose emissions are no list, which hold a field that no row names, in the stub and in a `terminal` that hangs and that states a payload, and one of whose emissions has a `null` for its port.
 ///
 /// Expected behavior:
 /// - the `terminal` of another status stands as it stood, left as a value, with no entry for it;
 /// - emissions that are no list stand as `emits`, left as a value;
-/// - each field that no row names stands where it stood, left as a field.
+/// - each field that no row names stands where it stood, left as a field, and so does the payload of a stub that hangs;
+/// - the port stands as `null`, left as a value, since the old format required one.
 #[test]
 fn what_no_row_names_in_a_process_stub_is_left() {
     let of = |stub: &str| {
@@ -120,13 +124,21 @@ fn what_no_row_names_in_a_process_stub_is_left() {
         )
     );
     assert_eq!(
-        of(r#"{"terminal":{"status":"hang","colour":"red"},"colour":"red"}"#),
+        of(r#"{"terminal":{"status":"hang","colour":null,"payload":{"n":1}},"colour":"red"}"#),
         (
-            json!({"emits": [], "terminal": {"colour": "red"}, "colour": "red"}),
+            json!({"emits": [], "terminal": {"colour": null, "payload": {"n": 1}}, "colour": "red"}),
             json!([
                 ["field", "/node_stubs/x/terminal/colour"],
+                ["field", "/node_stubs/x/terminal/payload"],
                 ["field", "/node_stubs/x/colour"],
             ])
+        )
+    );
+    assert_eq!(
+        of(r#"{"emissions":[{"port":null}],"terminal":{"status":"hang"}}"#),
+        (
+            json!({"emits": [{"port": null}]}),
+            json!([["value", "/node_stubs/x/emissions/0/port"]])
         )
     );
 }

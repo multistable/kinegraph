@@ -16,13 +16,13 @@ const DOCUMENT: &str = r#"{
   "name": "refunds",
   "display_name": "Refunds",
   "description": "Refund an order, a large one after a day.",
-  "input_data_schema": {
-    "type": "object",
-    "properties": {"order_id": {"type": "string"}, "cents": {"type": "integer"}},
-    "required": ["order_id", "cents"]
-  },
   "graph": {
     "schema_version": "4.0",
+    "input_data_schema": {
+      "type": "object",
+      "properties": {"order_id": {"type": "string"}, "cents": {"type": "integer"}},
+      "required": ["order_id", "cents"]
+    },
     "nodes": [
       {"node_id": "start", "type": "source", "source": {"type": "direct", "_id": "start"}},
       {"node_id": "large", "type": "if_else",
@@ -40,9 +40,9 @@ const DOCUMENT: &str = r#"{
       {"id": "e3", "source": "large", "source_port": "false", "target": "about"},
       {"id": "e4", "source": "a-day", "target": "about"},
       {"id": "e5", "source": "about", "target": "refund"}
-    ]
-  },
-  "output": {"refund": {"$path": "$.steps.refund.output.refund_id"}, "text": "Order {{ $.input.data.order_id }}"}
+    ],
+    "output": {"refund": {"$path": "$.steps.refund.output.refund_id"}, "text": "Order {{ $.input.data.order_id }}"}
+  }
 }
 "#;
 

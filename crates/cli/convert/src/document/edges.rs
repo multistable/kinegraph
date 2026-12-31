@@ -14,7 +14,7 @@ use super::object;
 pub(super) fn edge(old: &Old, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
         fields.dropped("id", said);
-        ends(fields, made);
+        ends(fields, made, said);
         when(fields, made, said);
     })
 }
@@ -22,9 +22,9 @@ pub(super) fn edge(old: &Old, said: &mut Said) -> New {
 /// Returns the message edge that `old` becomes: where it states no payload, the new one states an empty object, which the old one then sent.
 pub(super) fn message(old: &Old, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
-        made.stand("id", fields.required("id"));
-        ends(fields, made);
-        made.stand("receive", fields.required("receive"));
+        made.stand_required("id", fields.required("id"), said);
+        ends(fields, made, said);
+        made.stand_required("receive", fields.required("receive"), said);
         let payload = fields.take("payload");
         made.put(
             "payload",
@@ -38,10 +38,10 @@ pub(super) fn message(old: &Old, said: &mut Said) -> New {
 }
 
 /// Adds the two ends and the port of `fields`, an edge's or a message edge's, to `made`.
-fn ends(fields: &mut Fields<'_>, made: &mut Made) {
-    made.stand("from", fields.required("source"));
+fn ends(fields: &mut Fields<'_>, made: &mut Made, said: &mut Said) {
+    made.stand_required("from", fields.required("source"), said);
     made.stand("port", fields.take("source_port"));
-    made.stand("to", fields.required("target"));
+    made.stand_required("to", fields.required("target"), said);
 }
 
 /// Adds the guard of `fields`, an edge's or a message edge's, to `made`.

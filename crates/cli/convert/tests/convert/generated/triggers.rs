@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Generated triggers of the old format, a `source` of each type that a row of converting §3 names and of one that none does, each with the fields that its row names, with what the old format stamped on it, and with a field that no row names.
+//! Generated triggers of the old format, a `source` of each type that a row of converting §3 names and of one that none does, each with the fields that its row names, with what the old format stamped on it, with a field that no row names in its `source` and one beside it, and with a field that stands at the other of the two places.
 
 use json_strategies::values;
 use proptest::collection::vec;
@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::nodes::{NULL, Node, fields, is_stated, node, odd, text, words};
 use super::values::{Takes, valued};
-use super::{Field, Object, Part, list, optional, required, unnamed};
+use super::{Field, Object, Part, left, list, optional, required, unnamed};
 
 /// Returns triggers of each type that a row names, and of one that none does.
 pub(crate) fn triggers() -> BoxedStrategy<Node> {
@@ -49,11 +49,18 @@ pub(crate) fn triggers() -> BoxedStrategy<Node> {
                 ],
             ),
             unnamed("source/", "with/"),
+            unnamed("beside_", "with/beside_"),
         ])
     };
-    let mapped = || valued(Takes::Expression).prop_filter(NULL, is_stated);
-    let kept = mapped().prop_map(|part| Part::stands(part.old).said("field", ""));
-    let kept = optional("source/input_mapping", "with/input_mapping", kept);
+    let mapped = valued(Takes::Expression).prop_filter(NULL, is_stated);
+    let kept = || {
+        let stated = left().prop_filter(NULL, is_stated);
+        prop_oneof![
+            optional("input_mapping", "with/input_mapping", stated),
+            required("source/input_mapping", "with/input_mapping", left()),
+        ]
+        .boxed()
+    };
     let schedule = values().prop_map(|cron| {
         let source = json!({"type": "schedule", "cron": cron, "_id": "begin"});
         vec![Field {
@@ -62,23 +69,23 @@ pub(crate) fn triggers() -> BoxedStrategy<Node> {
             part: Part::stands(source).said("kind", "/type"),
         }]
     });
-    let started = |old| {
-        node(
-            ("source", Some("on_start@1")),
-            fields(vec![typed(old), stamps()]),
-            vec![],
-        )
+    let taking_none = |old, kind| {
+        let own = fields(vec![typed(old), stamps(), kept()]);
+        node(("source", Some(kind)), own, vec![])
     };
+    let dropped = values().prop_map(Part::dropped);
     let webhook = vec![
         typed("webhook"),
         stamps(),
         webhook(),
-        optional("source/input_mapping", "with/input_mapping/data", mapped()),
+        optional("input_mapping", "with/input_mapping/data", mapped),
+        required("source/input_mapping", "", dropped),
+        required("allowed_methods", "with/allowed_methods", left()),
     ];
     prop_oneof![
-        1 => started("direct"),
-        1 => started("phone_call"),
-        1 => node(("source", Some("on_call@1")), fields(vec![typed("call"), stamps(), kept]), vec![]),
+        1 => taking_none("direct", "on_start@1"),
+        1 => taking_none("phone_call", "on_start@1"),
+        1 => taking_none("call", "on_call@1"),
         1 => node(("source", None), schedule.boxed(), vec![]),
         3 => node(("source", Some("on_webhook@1")), fields(webhook), vec![("with/input_mapping", json!({}))]),
     ]
@@ -131,7 +138,7 @@ fn webhook() -> BoxedStrategy<Vec<Field>> {
     ];
     let content = prop_oneof![
         Just(Part::goes(json!("application/json"))),
-        Just(Part::goes(json!("application/json; charset=utf-8"))),
+        Just(Part::stands(json!("application/json; charset=utf-8")).said("field", "")),
         Just(Part::stands(json!("text/csv")).said("field", "")),
     ];
     fields(vec![
