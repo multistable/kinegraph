@@ -10,10 +10,10 @@ use proptest::{prop_assert_eq, prop_oneof};
 use serde_json::{Value, json};
 
 use crate::aids::{LOCK, beside, converted, current, new_of};
-use crate::generated::Part;
 use crate::generated::document::documents;
 use crate::generated::nodes::{NAMED, NAMED_KIND};
 use crate::generated::scenario::{DOCUMENT, Of, scenarios};
+use crate::generated::{Part, marked, marked_said};
 use crate::shared::folder;
 
 /// The nodes of the document that the generated scenarios are converted beside: two triggers, a refund and a second one, each an effect, and a wait.
@@ -41,14 +41,14 @@ fn naming() -> Value {
 /// Holds that what `convert` makes of `part`, a whole file, in the folder `at` with `more`, is what its rows say: the new file, and all that is said of the old one.
 fn holds(part: &Part, at: &std::path::Path, more: &Value) -> Result<(), TestCaseError> {
     let new = new_of(&part.old.to_string(), at, more);
-    prop_assert_eq!(Some(&new.file), part.new.as_ref());
-    let mut said = [new.changes(), new.left()].concat();
+    let said = marked_said([new.changes(), new.left()].concat(), &part.said);
+    let file = (part.new.as_ref()).map(|expected| marked(new.file, expected));
+    prop_assert_eq!(&file, &part.new);
     let expected = part
         .said
         .iter()
         .map(|(word, place)| ((*word).to_owned(), place.clone()));
     let mut expected: Vec<(String, String)> = expected.collect();
-    said.sort();
     expected.sort();
     prop_assert_eq!(said, expected);
     Ok(())
@@ -56,11 +56,12 @@ fn holds(part: &Part, at: &std::path::Path, more: &Value) -> Result<(), TestCase
 
 /// G1 of a document: each of its fields stands in the new file as its row says, goes without a word where its row says so, or is named in the result.
 ///
-/// Scenario: 256 generated documents of the old format are each converted: a trigger of any type and up to four nodes, each of any type that a row names or of one that none does; edges and message edges between them; each field that a row names, left out, stated as `null` and in each form that the row gives; guards, reads and templates; and in each object a field that no row names.
+/// Scenario: 256 generated documents of the old format are each converted: a trigger of any type and up to four nodes, each of any type that a row names or of one that none does; edges and message edges between them; each field that a row names, left out, stated as `null` and in each form that the row gives; guards, reads, templates and texts of any form that open as a read or a template does; and in each object a field that no row names.
 ///
 /// Expected behavior:
 /// - the new file is what the rows make of the old one, field by field, and holds nothing more;
-/// - the result names each part that goes with a word, that may mean something else or that is left, at its place, and no other: a part of the old file that is missing from both would be one that goes unsaid.
+/// - the result names each part that goes with a word, that may mean something else or that is left, at its place, and no other: a part of the old file that is missing from both would be one that goes unsaid;
+/// - of a text of any form that opens as a read or a template does, the result names the place.
 #[test]
 fn nothing_of_an_old_document_goes_unsaid() {
     let at = folder("g1d");

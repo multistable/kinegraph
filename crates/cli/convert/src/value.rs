@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A value of the old format where that format could read one: in a kind's own field at any depth, in a message edge's payload, in a trigger's mapping and in the document's output (converting §3, the rows on a value).
 //!
-//! An object of the one key `$path`, or a text that is nothing but a path, becomes the expression that reads the path; an object of the one key `$expr` stands, since converting reads no `JSONata`; and a template becomes what its field takes, which [`Takes`] says. An object that holds `$path` or `$expr` in any other form, and a text with a slot that is no path, are left as they stood. Every other value is the value that it was, and so is every key.
+//! An object of the one key `$path`, or a text that is nothing but a path, becomes the expression that reads the path; an object of the one key `$expr` stands, since converting reads no `JSONata`; and a template becomes what its field takes, which [`Takes`] says. An object that holds `$path` or `$expr` in any other form, a text that opens with `$.` and is neither a path nor a template, and a text with a `{{` that opens no slot, are left as they stood. Every other value is the value that it was, and so is every key.
 
 use output::{ChangeWord, LeftWhat};
 
@@ -13,6 +13,9 @@ use crate::template::{Slots, slots};
 
 /// The key of an object that is an expression, in both formats.
 const EXPRESSION: &str = "$expr";
+
+/// What the old format took a text that opens with it for: a path.
+const READ: &str = "$.";
 
 /// What the field that a value stands in takes, as far as converting knows, by which a template in it is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,8 +81,8 @@ fn read(old: &Old, text: &str, takes: Takes, said: &mut Said) -> New {
         return New::expression(&path.text, from);
     }
     let template = match slots(text) {
-        Slots::None => return New::stood(old),
-        Slots::Unread => {
+        Slots::None if !text.starts_with(READ) => return New::stood(old),
+        Slots::None | Slots::Unread => {
             said.left(old, LeftWhat::Value);
             return New::stood(old);
         }

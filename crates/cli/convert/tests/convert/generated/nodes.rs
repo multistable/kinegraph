@@ -449,7 +449,7 @@ pub(crate) fn nodes() -> BoxedStrategy<Node> {
     let mut every: Vec<BoxedStrategy<Node>> = rows
         .map(|(old, kind, mut own, written)| {
             own.push(if matches!(old, NAMED | "ctx_shop_refund_order") {
-                required("own", "with/own", raw())
+                required("own", "with/own", valued(Takes::Other))
             } else {
                 unnamed("", "with/")
             });

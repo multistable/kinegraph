@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Generated files of the old format, each part with what a row of converting §3 or §6 says of it: what stands in the new file in its place, or that it goes, and what the result says of it. A file is put together of its parts, and so is what is to become of it, so that a part of which nothing is said is one that stands, or one that a row lets go without a word.
+//! Generated files of the old format, each part with what a row of converting §3 or §6 says of it: what stands in the new file in its place, or that it goes, and what the result says of it. A file is put together of its parts, and so is what is to become of it, so that a part of which nothing is said is one that stands, or one that a row lets go without a word. Of a text of any form that opens as a read or a template does, a file expects only that the result names its place, which [`NAMED`] says: what each such text becomes is the written cases' to hold.
 //!
 //! The tests of a scenario's process and call, which stand beside the code, include this file by its path, so each file of its folder is named by its path too.
 //!
@@ -18,6 +18,9 @@ pub(crate) mod values;
 
 use proptest::prelude::{BoxedStrategy, Just, Strategy, prop_oneof};
 use serde_json::{Map, Value, json};
+
+/// What is said of a part of which a file expects only that the result names its place, in `changes` or in `left`, once or more; and what stands for that part in the new file that is expected.
+pub(crate) const NAMED: &str = "named in `changes` or in `left`";
 
 /// A part of an old file, with what the page says of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -59,6 +62,11 @@ impl Part {
         Self::goes(old).said("dropped", "")
     }
 
+    /// Returns the part `old`, of which it is expected only that the result names it.
+    pub(crate) fn named(old: Value) -> Self {
+        Self::becomes(old, json!(NAMED)).said(NAMED, "")
+    }
+
     /// Returns this part with `word` said of what stands at `place` in it.
     pub(crate) fn said(mut self, word: &'static str, place: &str) -> Self {
         let said = (word, place.to_owned());
@@ -73,6 +81,45 @@ impl Part {
         self.new = self.new.map(new);
         self
     }
+}
+
+/// Returns `new`, a new file, with [`NAMED`] in each place at which `expected` holds it.
+pub(crate) fn marked(new: Value, expected: &Value) -> Value {
+    match (new, expected) {
+        (_, Value::String(text)) if text == NAMED => json!(NAMED),
+        (Value::Array(items), Value::Array(expected)) if items.len() == expected.len() => {
+            let items = items.into_iter().zip(expected);
+            items
+                .map(|(item, expected)| marked(item, expected))
+                .collect()
+        }
+        (Value::Object(members), Value::Object(expected)) => {
+            let members = members.into_iter().map(|(key, member)| {
+                let expected = expected.get(&key).unwrap_or(&Value::Null);
+                let member = marked(member, expected);
+                (key, member)
+            });
+            Value::Object(members.collect())
+        }
+        (new, _) => new,
+    }
+}
+
+/// Returns `said`, what the result says of an old file, in order, with [`NAMED`] once in place of all that it says of each place of which `expected` holds that word.
+pub(crate) fn marked_said(
+    said: Vec<(String, String)>,
+    expected: &[(&'static str, String)],
+) -> Vec<(String, String)> {
+    let mut said: Vec<(String, String)> = said
+        .into_iter()
+        .map(|(word, place)| {
+            let named = expected.contains(&(NAMED, place.clone()));
+            (if named { NAMED.to_owned() } else { word }, place)
+        })
+        .collect();
+    said.sort();
+    said.dedup_by(|one, other| one == other && one.0 == NAMED);
+    said
 }
 
 /// Returns the list of `items`, those that go left out of the new one.

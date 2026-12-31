@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A template of the old format: a text with slots, each a path between `{{` and `}}` with any spaces around it (converting §3, the rows on a template), taken apart into its texts and its reads.
 //!
-//! What stands between `{{` and `}}` and is no path is text like any other, but where it opens with `$`, as a read does: a text that holds such a slot is a template that converting cannot read, and is left as it stood.
+//! A text that holds `{{` anywhere but at the opening of a slot is a template that converting cannot read, and is left as it stood; `}}` with no `{{` before it is text like any other.
 
 use crate::new::quoted;
 use crate::path::{Path, path};
@@ -25,9 +25,9 @@ enum Part {
 /// What a text is as a template.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Slots {
-    /// It holds no slot.
+    /// It holds no `{{`.
     None,
-    /// It holds a slot that opens as a read does and is no path.
+    /// It holds a `{{` that opens no slot.
     Unread,
     /// It holds slots, each of which reads a path.
     Read(Template),
@@ -40,43 +40,35 @@ pub(crate) struct Template {
     parts: Vec<Part>,
 }
 
-/// Returns what `text` is as a template: each `}}` closes the `{{` last before it.
+/// Returns what `text` is as a template: each `{{`, from its start on, is to open a slot, which the first `}}` after it closes.
 pub(crate) fn slots(text: &str) -> Slots {
     let mut parts = Vec::new();
-    let mut plain = String::new();
     let mut rest = text;
-    while let Some((opened, closed)) = rest.split_once("}}") {
-        rest = closed;
-        let slot = opened.rsplit_once("{{").and_then(|(text, inside)| {
+    while let Some((plain, opened)) = rest.split_once("{{") {
+        let slot = opened.split_once("}}").and_then(|(inside, closed)| {
             let read = inside.trim();
+            let path = path(read)?;
             let (before, after) = inside.split_once(read)?;
-            Some((text, before, read, after))
+            Some((before, path, after, closed))
         });
-        match slot.map(|(text, before, read, after)| (text, before, read, path(read), after)) {
-            Some((text, before, _, Some(path), after)) => {
-                plain.push_str(text);
-                if !plain.is_empty() {
-                    parts.push(Part::Text(std::mem::take(&mut plain)));
-                }
-                parts.push(Part::Slot {
-                    before: before.to_owned(),
-                    path,
-                    after: after.to_owned(),
-                });
-            }
-            Some((_, _, read, None, _)) if read.starts_with('$') => return Slots::Unread,
-            Some(_) | None => {
-                plain.push_str(opened);
-                plain.push_str("}}");
-            }
+        let Some((before, path, after, closed)) = slot else {
+            return Slots::Unread;
+        };
+        if !plain.is_empty() {
+            parts.push(Part::Text(plain.to_owned()));
         }
+        parts.push(Part::Slot {
+            before: before.to_owned(),
+            path,
+            after: after.to_owned(),
+        });
+        rest = closed;
     }
     if parts.is_empty() {
         return Slots::None;
     }
-    plain.push_str(rest);
-    if !plain.is_empty() {
-        parts.push(Part::Text(plain));
+    if !rest.is_empty() {
+        parts.push(Part::Text(rest.to_owned()));
     }
     Slots::Read(Template { parts })
 }
@@ -132,7 +124,7 @@ mod tests {
 
     /// A template is taken apart into its texts and its reads, written again as a template and joined as an expression.
     ///
-    /// Scenario: a text with a slot after it; a slot alone, and with no spaces; two slots side by side; a text that holds double quotes; a slot whose key is no plain name and one with an index between brackets; braces that hold no read before a slot; and a slot between braces of its own.
+    /// Scenario: a text with a slot after it; a slot alone, and with no spaces; two slots side by side; a text that holds double quotes; a slot whose key is no plain name and one with an index between brackets; a `}}` that nothing opens before a slot; and a slot with one brace around it.
     ///
     /// Expected behavior:
     /// - each is written again with its own spaces, its paths as this format writes them;
@@ -161,11 +153,15 @@ mod tests {
             ),
             ("{{ $.a[0] }}", "{{ $.a[0] }}", r#""" & $.a[0]"#),
             (
-                "{{ name }} {{ $.a }}",
-                "{{ name }} {{ $.a }}",
-                r#""{{ name }} " & $.a"#,
+                "closed }} {{ $.a }}",
+                "closed }} {{ $.a }}",
+                r#""closed }} " & $.a"#,
             ),
-            ("{{{ $.a }}}", "{{{ $.a }}}", r#""{" & $.a & "}""#),
+            (
+                "{\"id\": {{ $.a }}}",
+                "{\"id\": {{ $.a }}}",
+                r#""{\"id\": " & $.a & "}""#,
+            ),
         ];
         for (old, text, joined) in cases {
             let Slots::Read(template) = slots(old) else {
@@ -177,19 +173,28 @@ mod tests {
         }
     }
 
-    /// A text with no read between braces is no template, and one with a slot that opens as a read does and is no path is one that is not read.
+    /// A text with no `{{` is no template, and one with a `{{` that opens no slot is one that is not read.
     ///
-    /// Scenario: a text with no braces, one with braces around a name, one whose braces do not close; and slots that hold `$.a + 1`, `$` and `$.a[` between them.
+    /// Scenario: a text with no braces, one with a `}}` alone, and one with a path between single braces; and texts whose `{{` holds a name, nothing, `$`, a sum, a path that is none after a slot, a slot, one brace and a path, and is closed by nothing.
     ///
     /// Expected behavior:
     /// - the first three are no template;
-    /// - the last three are not read.
+    /// - each of the others is not read.
     #[test]
-    fn a_text_with_no_read_is_no_template() {
-        for text in ["Refund an order.", "{{ name }}", "{{ $.a"] {
+    fn a_text_whose_braces_open_no_slot_is_not_read() {
+        for text in ["Refund an order.", "closed }}", "{ $.a }"] {
             assert_eq!(slots(text), Slots::None, "{text}");
         }
-        for text in ["{{ $.a + 1 }}", "{{ $ }}", "{{ $.a }} {{ $.a[ }}"] {
+        for text in [
+            "{{ name }}",
+            "{{}}",
+            "{{ $ }}",
+            "{{ $.a + 1 }}",
+            "{{ $.a }} {{ $.a[ }}",
+            "{{ a {{ $.b }} }}",
+            "{{{ $.a }}}",
+            "{{ $.a",
+        ] {
             assert_eq!(slots(text), Slots::Unread, "{text}");
         }
     }

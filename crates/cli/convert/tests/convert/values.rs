@@ -8,13 +8,13 @@ use crate::shared::folder;
 
 /// A value in a field that takes an expression becomes what its row says, at any depth.
 ///
-/// Scenario: a document's `output` whose one key holds a read, an expression, a text that is nothing but a path, texts that are none, a template of texts and reads, of one read alone and of quotation marks and a line break, a `null`, a number, and lists and objects of these.
+/// Scenario: a document's `output` whose one key holds a read, an expression, a text that is nothing but a path, texts that are none, texts that open as a path does and hold a key with a space, a key with a quote between brackets, `[*]` and a key with parentheses, a template of texts and reads, of one read alone and of quotation marks and a line break, a `null`, a number, and lists and objects of these.
 ///
 /// Expected behavior:
 /// - each read and each path is an expression of the path, and an expression's text stands as it is;
 /// - a text that is nothing but a path is said to be read, and a template to be joined, one read alone to an empty text, so that it gives a text too;
-/// - a text that is no path, a `null` and a number stand as they are;
-/// - an object that holds `$path` and another key, or a `$path` that is no path, stands and is left as a value.
+/// - a text that does not open as a path does, a `null` and a number stand as they are;
+/// - a text that opens as a path does and is none, an object that holds `$path` and another key, and one whose `$path` is no path, stand, each left as a value.
 #[test]
 fn a_value_where_an_expression_stands_becomes_what_its_row_says() {
     let at = folder("values");
@@ -29,17 +29,19 @@ fn a_value_where_an_expression_stands_becomes_what_its_row_says() {
         a text that is a path | "$.input.data.id" | {"$expr":"$.input.data.id"} | text_read /output/v |
         a path in a sentence | "read $.input.data.id" | "read $.input.data.id" | |
         a text | "refund" | "refund" | |
+        a key with a space | "$.input.data.First Name" | "$.input.data.First Name" | | value /output/v
+        a key with a quote | "$.input.data[\"id\"]" | "$.input.data[\"id\"]" | | value /output/v
+        every item | "$.input.data.rows[*].id" | "$.input.data.rows[*].id" | | value /output/v
+        a key with parentheses | "$.input.data.total(eur)" | "$.input.data.total(eur)" | | value /output/v
         a template | "Order {{ $.input.data.id }}, {{ $.org_name }}" | {"$expr":"\"Order \" & $.input.data.id & \", \" & $.space"} | template_joined /output/v |
         one read alone | "{{ $.input.data.id }}" | {"$expr":"\"\" & $.input.data.id"} | template_joined /output/v |
         a read, then a text | "{{ $.input.data.id }}!" | {"$expr":"$.input.data.id & \"!\""} | template_joined /output/v |
         marks to escape | "a \"b\"\n\\ {{ $.input.data.id }}" | {"$expr":"\"a \\\"b\\\"\\n\\\\ \" & $.input.data.id"} | template_joined /output/v |
-        braces of no path | "{{ name }}" | "{{ name }}" | |
         null | null | null | |
         a number | 1.50 | 1.50 | |
         a list | [null,"$.input.data.id",{"a":{"$path":"$.input.data.id"}}] | [null,{"$expr":"$.input.data.id"},{"a":{"$expr":"$.input.data.id"}}] | text_read /output/v/1 |
         a read with a key beside it | {"$path":"$.input.data.id","or":1} | {"$path":"$.input.data.id","or":1} | | value /output/v
         a read of no path | {"$path":"id"} | {"$path":"id"} | | value /output/v
-        a slot of no path | "{{ $.input.data..id }}" | "{{ $.input.data..id }}" | | value /output/v
     "#;
     hold(cases, &at, &json!({}), within, |new| {
         new["output"]["v"].clone()
@@ -68,6 +70,46 @@ fn a_template_stays_where_its_field_may_take_one() {
     hold(cases, &at, &named, of_node, |new| {
         new["nodes"][0]["with"].clone()
     });
+}
+
+/// A text whose `{{` opens no slot is left as it stood, whatever its field takes, and one with a `}}` alone is the text that it is.
+///
+/// Scenario: an approval's `title`, a `map`'s `over` and a field of a contributed kind, which take a template, an expression and what converting does not know, each hold in turn a name between braces, a name with a text before it, nothing between braces, a path that is none, braces that nothing closes, a slot inside braces that hold more, a slot inside a third brace, and a `}}` with nothing before it.
+///
+/// Expected behavior:
+/// - each of the first seven stands in each of the three fields, and is left as a value;
+/// - the last stands in each, and nothing is said of it.
+#[test]
+fn braces_that_open_no_slot_leave_the_text_in_every_field() {
+    let at = folder("braces");
+    let texts = [
+        "{{ name }}",
+        "Approve {{ input.data.name }}",
+        "{{}}",
+        "{{ $.input.data..id }}",
+        "{{ $.input.data.id",
+        "{{ by {{ $.input.data.id }} }}",
+        "{{{ $.input.data.id }}}",
+        "closed }}",
+    ];
+    for (kind, field) in [
+        ("human_approval", "title"),
+        ("map", "over"),
+        ("ctx_shop_tell", "text"),
+    ] {
+        for text in texts {
+            let left = if text.contains("{{") {
+                format!("value /graph/nodes/0/{field}")
+            } else {
+                String::new()
+            };
+            let old = format!(r#"{{"node_id":"x","type":"{kind}","{field}":"{text}"}}"#);
+            let case = format!(r#"{kind}: {text} | {old} | {{"{field}":"{text}"}} | | {left}"#);
+            hold(&case, &at, &json!({}), of_node, |new| {
+                new["nodes"][0]["with"].clone()
+            });
+        }
+    }
 }
 
 /// A path is written as this format writes one: a key that is no plain name between backticks, an index between brackets, and each source under its name here.

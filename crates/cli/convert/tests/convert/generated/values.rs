@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Generated paths, values and guards of the old format, each with what the rows of converting §3 say of it.
+//!
+//! A value of any form holds no text that the leaf reads, one that opens with `$.` or that holds `{{`: such texts are a sort of their own, of each of which it is expected only that the result names it.
 
 use json_strategies::values;
 use proptest::collection::vec;
@@ -86,7 +88,37 @@ impl Path {
     }
 }
 
-/// Returns values that stand in a field that takes what `takes` says: a value of any form; a read; an expression; a text that is nothing but a path; a template; and lists and objects of these.
+/// Returns whether `value` holds no text that the leaf reads, at any depth.
+fn is_unread(value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) => true,
+        Value::String(text) => !text.starts_with("$.") && !text.contains("{{"),
+        Value::Array(items) => items.iter().all(is_unread),
+        Value::Object(members) => members.values().all(is_unread),
+    }
+}
+
+/// Returns texts of any form that open with `$.` or that hold `{{`, in a field that takes what `takes` says: of each it is expected only that the result names it. A field that takes a template is given none whose braces open a read, since a template stays there without a word.
+fn read_texts(takes: Takes) -> impl Strategy<Value = Part> {
+    let texts = prop_oneof![
+        "(?s)\\$\\..{0,6}",
+        "(?s).{0,4}\\{\\{.{0,6}",
+        "[a-z ]{0,3}\\{\\{ ?[a-z$.{ ]{0,6} ?(\\}\\})?[a-z }]{0,3}",
+    ];
+    let reads = |text: &str| {
+        let opened = text.split("{{").skip(1);
+        opened
+            .into_iter()
+            .any(|inside| inside.trim_start().starts_with("$."))
+    };
+    texts
+        .prop_filter("a template stays without a word", move |text| {
+            takes != Takes::Template || !reads(text)
+        })
+        .prop_map(|text| Part::named(json!(text)))
+}
+
+/// Returns values that stand in a field that takes what `takes` says: a value of any form; a read; an expression; a text that is nothing but a path; a template; a text of any form that opens as either does; and lists and objects of these.
 pub(crate) fn valued(takes: Takes) -> BoxedStrategy<Part> {
     let read = paths().prop_map(|path| {
         let part = Part::becomes(json!({"$path": path.old}), json!({"$expr": path.new}));
@@ -99,7 +131,10 @@ pub(crate) fn valued(takes: Takes) -> BoxedStrategy<Part> {
     let expression = "[a-z]{1,4} & \\$\\.workflow\\.id"
         .prop_map(|text: String| Part::stands(json!({"$expr": text})));
     let leaf = prop_oneof![
-        2 => values().prop_map(Part::stands),
+        2 => values()
+            .prop_filter("a text that is read is a sort of its own", is_unread)
+            .prop_map(Part::stands),
+        1 => read_texts(takes),
         2 => read,
         1 => text,
         1 => expression,

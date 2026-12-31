@@ -71,7 +71,11 @@ fn input_schema(data: Value) -> Value {
 
 /// Returns what a document states of the schema of its input's `data`: one that requires a key and one that requires none, each written into that of the input; and one that a schema's root alone may be, which is left.
 fn data_schema() -> BoxedStrategy<Vec<Field>> {
-    let moved = values().prop_flat_map(|example| {
+    let moved = values().prop_filter(
+        "a key that opens with `$` is a form of its own",
+        |example| !example.to_string().contains("\"$"),
+    );
+    let moved = moved.prop_flat_map(|example| {
         let requiring =
             json!({"type": "object", "required": ["id"], "properties": {"id": {"const": example}}});
         let loose = json!({"type": "object", "properties": {"id": {"const": example}}});
