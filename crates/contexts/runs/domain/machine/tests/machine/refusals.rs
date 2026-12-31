@@ -203,6 +203,45 @@ fn a_start_is_refused_with_the_mounted_work_of_a_port_that_does_not_close() {
     );
 }
 
+/// A start is refused where its graph holds a receive, whose messages this build does not take, before any state exists, with the node named (foundations §2.5).
+///
+/// Scenario: a run is started of a document of a start, a transform `s` after it, a receive `asked` named `nudge` and a transform `told` after it, which reads what the receive emitted; and of one whose `told` states a `value_schema` too.
+///
+/// Expected behavior:
+/// - the first start is refused with the receive of `asked` alone, and says so in one sentence;
+/// - the second with that receive and then the `value_schema` of `told`, in the document's order.
+#[test]
+fn a_start_is_refused_with_the_receive_of_a_node() {
+    let refused = |told: Value| {
+        let nodes = json!([
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "s", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
+            {"id": "told", "kind": "transform@1", "with": told}
+        ]);
+        let edges = json!([{"from": "start", "to": "s"}, {"from": "asked", "to": "told"}]);
+        refusal(&document(&nodes, &edges, None)).unwrap()
+    };
+    let value = json!({"$expr": "steps.asked.output"});
+    let receive = NotCarriedOut::Receive {
+        node: name("asked"),
+    };
+    let alone = refused(json!({"value": value}));
+    assert_eq!(alone, NotApplied::NotCarriedOut(vec![receive.clone()]));
+    assert_eq!(
+        alone.to_string(),
+        "The run is not started, since its graph holds what this build does not carry out: \
+         the receive of the node `asked`."
+    );
+    assert_eq!(
+        refused(json!({"value": value, "value_schema": {"type": "object"}})),
+        NotApplied::NotCarriedOut(vec![
+            receive,
+            NotCarriedOut::ValueSchema { node: name("told") }
+        ])
+    );
+}
+
 /// A refusal says the things that it names in one sentence: each after the colon in lower case, separated, and one full stop at the end.
 ///
 /// Scenario: a document of a start, a transform `g` with a guard and a wait `w` whose `duration_seconds` is an expression is started.

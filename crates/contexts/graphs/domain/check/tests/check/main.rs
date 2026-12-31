@@ -33,6 +33,8 @@ mod readers;
 #[cfg(test)]
 mod reads;
 #[cfg(test)]
+mod receives;
+#[cfg(test)]
 mod round_trip;
 #[cfg(test)]
 mod rules;

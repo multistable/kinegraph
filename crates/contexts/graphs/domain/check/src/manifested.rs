@@ -20,21 +20,20 @@
 //! field gives it by its form.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU32;
 
 use graphs::{ErrorType, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unmet, Validator};
 
-use crate::attempts::{self, positive};
+use crate::attempts;
 use crate::findings::{Findings, Object, Refused};
 use crate::forms::Form;
 use crate::forms::form;
 use crate::forms::takes::{self, Because, Position, Takes};
 use crate::graph::{Effect, Failure, Formed, Manifested, Mounted, Port, Shape};
 use crate::kinds::Judged;
-use crate::lock::{Manifest, closes, schemas};
+use crate::lock::{Manifest, cap, closes, schemas};
 use crate::read::{self, Reading, Schema};
 
 /// Judges a node of an effect, `object` at `at`, whose kind and version are `written`, by the
@@ -68,6 +67,7 @@ pub(crate) fn effect(
     Judged {
         ports: Some(ports.map(|port| (port, at.clone())).into()),
         shape,
+        receives: None,
     }
 }
 
@@ -96,7 +96,7 @@ pub(crate) fn mounted(
         let ports = (schemas.into_iter())
             .map(|(name, schema)| {
                 let stated = manifest.port(&name)?;
-                let cap = stated.get("cap").map_or(Some(NonZeroU32::MIN), positive)?;
+                let cap = cap(stated)?;
                 let closes = closes(stated);
                 Some((
                     name,
@@ -117,6 +117,7 @@ pub(crate) fn mounted(
     Judged {
         ports: Some(ports),
         shape,
+        receives: None,
     }
 }
 

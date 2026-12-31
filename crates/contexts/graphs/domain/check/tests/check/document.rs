@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of a document: what its graph shows, the forms of its fields, its kinds, its
-//! structure, what each of the four kinds takes, a node of an effect by its manifest, a schema that
-//! a node states for a position of `main`, the order of its findings, and what it names before it
-//! is checked; and what they share: a document of the four kinds that this build checks, changed in
-//! one place, and what the check makes of it beside a lock file.
+//! structure, what each of four kinds takes, a node of an effect by its manifest, a schema that a node
+//! states for a position of `main`, the order of its findings, and what it names before it is
+//! checked; and what they share: a document of those four kinds, a start, a transform, a switch and a
+//! wait, changed in one place, and what the check makes of it beside a lock file.
 
 mod configurations;
 mod configured;
@@ -28,7 +28,7 @@ use serde_json::{Value, json};
 use template::Part;
 use validator::Validator;
 
-/// Returns a document of the four kinds: a start, a transform, a switch of two ports, a wait on
+/// Returns a document of four kinds: a start, a transform, a switch of two ports, a wait on
 /// one of them, and a transform that both reach.
 pub(crate) fn document() -> Value {
     json!({

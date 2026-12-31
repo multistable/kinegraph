@@ -2,6 +2,8 @@
 //! The check of a document beside the lock file of its own folder: its fields and their forms
 //! (document §7, 1), its kinds, and its structure, into a graph or refused with findings.
 
+mod firing;
+
 use std::collections::BTreeMap;
 
 use graphs::bounds::MOST_LABEL_CHARACTERS;
@@ -22,6 +24,7 @@ use crate::names;
 use crate::parse::Parsed;
 use crate::read::{self, Reading};
 use crate::structure;
+use firing::{Firing, firing};
 
 /// The fields that a document takes (document §1).
 const DOCUMENT: [&str; 8] = [
@@ -53,18 +56,6 @@ const NODE: [&str; 11] = [
 /// The fields that an edge takes (document §3).
 const EDGE: [&str; 4] = ["from", "port", "to", "when"];
 
-/// Returns the six joins, each by its word, in the order of foundations §2.2's table, as the
-/// published language states them.
-fn joins() -> [(&'static str, Join); 6] {
-    Join::ALL.map(|join| (join.word(), join))
-}
-
-/// Returns what a node's failure does, each by its word, in the order of document §2's row, as
-/// the published language states them (foundations §2.3).
-fn on_errors() -> [(&'static str, OnError); 2] {
-    OnError::ALL.map(|on_error| (on_error.word(), on_error))
-}
-
 /// The finding of a field that holds a list, where it holds another value.
 pub(crate) const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
 
@@ -76,12 +67,14 @@ pub(crate) struct ReadNode {
     pub(crate) at: Pointer,
     /// Its id, where it is a name.
     pub(crate) id: Option<Name>,
-    /// Whether it states a join, of whatever form.
-    pub(crate) states_join: bool,
+    /// Its join, as judged: none where it states none.
+    pub(crate) join: Result<Option<Join>, Refused>,
     /// What its failure does, where it was read: [`OnError::LEFT_OUT`] where it is left out.
     pub(crate) on_error: Option<OnError>,
     /// Its kind, where this build checks it, and its ports where its configuration gives them.
     pub(crate) checked: Option<(Checked, Option<Ports>)>,
+    /// The name that it takes messages by, where it is a receive and its name was read.
+    pub(crate) receives: Option<Name>,
     /// The manifest that it was checked by, where its kind has one.
     pub(crate) manifest: Option<Manifest>,
     /// The node, where every field that it needs was read.
@@ -109,12 +102,13 @@ pub(crate) struct ReadEdge {
 /// that they point at, and then by message as text (types §3). The graph holds the manifests of
 /// the kinds that its nodes name.
 ///
-/// This build checks a node of `on_start`, `transform`, `switch` or `wait` (kinds §2, §4, §7),
-/// and of an effect or a mounted process by its kind's manifest in the lock file: what document §7
-/// refuses of fields and their forms, ids, edges, ports, triggers and an edge on the port `error`,
-/// that a node of more than one in-edge names its join (foundations §2.2), and what kinds §9
-/// refuses of the four. It refuses a kind with a namespace whose manifest `lock_file` does not
-/// hold, and what this build does not check, as the crate's head lists it. Each value at a position
+/// This build checks a node of `on_start`, `transform`, `switch`, `wait` or `receive` (kinds §2,
+/// §4, §5, §7), and of an effect or a mounted process by its kind's manifest in the lock file: what
+/// document §7 refuses of fields and their forms, ids, edges, ports, triggers and an edge on the
+/// port `error`, that a node of more than one in-edge names its join (foundations §2.2), what
+/// kinds §9 refuses of the five, and what a receive's region refuses (foundations §2.1). It refuses
+/// a kind with a namespace whose manifest `lock_file` does not hold, and what this build does not
+/// check, as the crate's head lists it. Each value at a position
 /// that takes an expression is judged and given by its form, each expression parsed within its
 /// bounds, and each guard as an expression or a predicate built within its own (bounds §2), before
 /// the graph is made (bounds §6, B2). A schema is kept as written, but for a manifest's schema of a
@@ -180,9 +174,10 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
         }
     }
     let output = optional(findings, &at, document, "output", forms::value);
-    structure::judge(findings, nodes.as_deref(), edges.as_deref());
+    let regions = structure::judge(findings, nodes.as_deref(), edges.as_deref());
     let written = output.as_ref().ok().and_then(Option::as_ref);
-    reads::judge(findings, value, nodes.as_deref(), edges.as_deref(), written);
+    let (read, joined) = (nodes.as_deref(), edges.as_deref());
+    reads::judge(findings, value, read, joined, written, &regions);
     let nodes = nodes?;
     let manifests: BTreeMap<Key, Manifest> = nodes
         .iter()
@@ -269,9 +264,10 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
     let mut read = ReadNode {
         at: at.clone(),
         id: None,
-        states_join: false,
+        join: Ok(None),
         on_error: None,
         checked: None,
+        receives: None,
         manifest: None,
         node: None,
     };
@@ -283,23 +279,20 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
     let kind = findings.required(at, object, Object::Node, "kind").ok();
     let kind = kind.and_then(|kind| kind_of(findings, &at.key("kind"), kind));
     described(findings, at, object);
-    let when = optional(findings, at, object, "when", guard);
-    read.states_join = object.contains_key("join");
-    let join = findings.one_of(at, object, "join", &joins()).ok().flatten();
-    let on_error = findings
-        .one_of(at, object, "on_error", &on_errors())
-        .ok()
-        .flatten();
-    read.on_error = if object.contains_key("on_error") {
-        on_error
-    } else {
-        Some(OnError::LEFT_OUT)
-    };
+    let carried = kind.as_ref().map(|(_, _, carried)| *carried);
+    let Firing {
+        when,
+        join,
+        on_error,
+    } = firing(findings, at, object, carried);
+    read.join = join;
+    let on_error = on_error.map(|on_error| on_error.unwrap_or(OnError::LEFT_OUT));
+    read.on_error = on_error.ok();
     let Some((kind, version, carried)) = kind else {
         return read;
     };
     let written = Value::from(KindAndVersion::of(&kind, &version).0);
-    let (checked, Judged { ports, shape }) = match carried {
+    let (checked, judged) = match carried {
         Carried::Core(core) => (
             Checked::Core(core),
             of_core(findings, at, object, core, &written),
@@ -319,11 +312,12 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
             (checked, judged)
         }
     };
+    read.receives = judged.receives;
     read.node = read
         .id
         .clone()
-        .zip(ports.clone())
-        .zip(shape)
+        .zip(judged.ports.clone())
+        .zip(judged.shape)
         .zip(when.ok())
         .map(|(((id, ports), shape), when)| Node {
             id,
@@ -331,11 +325,11 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
             version,
             shape,
             ports: ports.into_iter().map(|(port, _)| port).collect(),
-            join: join.unwrap_or(Join::LEFT_OUT),
+            join: join.ok().flatten().unwrap_or(Join::LEFT_OUT),
             when,
             on_error: on_error.unwrap_or(OnError::LEFT_OUT),
         });
-    read.checked = Some((checked, ports));
+    read.checked = Some((checked, judged.ports));
     read
 }
 

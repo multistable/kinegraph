@@ -15,7 +15,7 @@ use number::{MOST_AGREED, MOST_AGREED_DOUBLE, WholeNumber, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::findings::{Findings, Object};
+use crate::findings::{Findings, Object, Refused};
 use crate::forms::grouped;
 use crate::graph::Retry;
 
@@ -215,8 +215,25 @@ fn field<T>(
     read(value.unwrap_or(left_out))
 }
 
+/// Returns `cap`, at `at`, the most emissions of a port or the most messages of a receive: a whole
+/// number of 1 or more (manifest §3, kinds §5), which a count of 32 bits holds, so at most
+/// `u32::MAX`; refused, with a finding, where it is none.
+pub(crate) fn cap(
+    findings: &mut Findings,
+    at: &Pointer,
+    cap: &Value,
+) -> Result<NonZeroU32, Refused> {
+    positive(cap).ok_or_else(|| {
+        let message = format!(
+            "\"cap\" is a whole number from 1 to {}, and this value is not one.",
+            grouped(u32::MAX)
+        );
+        findings.add(at.clone(), whole_refused(cap), message)
+    })
+}
+
 /// Returns `value` as a count of 1 or more, which the check proves of `attempts`, of
-/// `timeout_seconds` and of a port's `cap`.
+/// `timeout_seconds` and of a `cap`.
 pub(crate) fn positive(value: &Value) -> Option<NonZeroU32> {
     whole(value, 1, u32::MAX).and_then(NonZeroU32::new)
 }

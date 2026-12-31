@@ -79,7 +79,8 @@ fn unanswered(graph: &Graph, node: &Node, reached: &Reached) -> bool {
             | Shape::Transform(_)
             | Shape::Choice(_)
             | Shape::Wait(_)
-            | Shape::Effect(_) => false,
+            | Shape::Effect(_)
+            | Shape::Receive(_) => false,
         },
         Reached::Pending
         | Reached::Running

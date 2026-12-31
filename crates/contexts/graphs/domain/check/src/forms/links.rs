@@ -8,14 +8,14 @@ use graphs::Name;
 
 use crate::check::{ReadEdge, ReadNode};
 use crate::graph::leading;
-use crate::kinds::Checked;
+use crate::kinds::{Checked, Core};
 
 /// The document's edges, where every edge's three fields were read and each edge's ends name
-/// nodes of the document: each as its `from`, its port and its `to`; and its nodes of a mounted
-/// process, which have no port `error`.
+/// nodes of the document: each as its `from`, its port and its `to`; and its nodes that have no
+/// port `error`: those of a mounted process, and its receives.
 pub(super) struct Links<'d> {
     edges: Vec<(&'d Name, &'d Name, &'d Name)>,
-    mounted: BTreeSet<&'d Name>,
+    without_error: BTreeSet<&'d Name>,
 }
 
 impl<'d> Links<'d> {
@@ -37,11 +37,16 @@ impl<'d> Links<'d> {
             })
             .collect::<Option<_>>()?;
         let known = (edges.iter()).all(|(from, _, to)| ids.contains(from) && ids.contains(to));
-        let mounted = nodes.iter().filter(|read| {
-            (read.checked.as_ref()).is_some_and(|(checked, _)| *checked == Checked::Mounted)
+        let without_error = nodes.iter().filter(|read| {
+            read.checked.as_ref().is_some_and(|(checked, _)| {
+                [Checked::Mounted, Checked::Core(Core::Receive)].contains(checked)
+            })
         });
-        let mounted = mounted.filter_map(|read| read.id.as_ref()).collect();
-        known.then_some(Self { edges, mounted })
+        let without_error = without_error.filter_map(|read| read.id.as_ref()).collect();
+        known.then_some(Self {
+            edges,
+            without_error,
+        })
     }
 
     /// Returns the nodes that a reader at `last` may read, each with whether only its port `error`
@@ -65,6 +70,6 @@ impl<'d> Links<'d> {
 
     /// Returns whether `port` is the port `error` of the node `from`, on which nothing is emitted.
     fn silent(&self, from: &Name, port: &Name) -> bool {
-        *port == Name::error() && !self.mounted.contains(from)
+        *port == Name::error() && !self.without_error.contains(from)
     }
 }

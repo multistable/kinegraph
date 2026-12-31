@@ -16,7 +16,7 @@ use crate::read::Schema;
 pub use formed::{Expression, Formed, Guard, Template};
 pub(crate) use shape::Failure;
 pub use shape::{
-    Case, Choice, DurationSeconds, Effect, Manifested, Mode, Mounted, Port, Retry, Shape,
+    Case, Choice, DurationSeconds, Effect, Manifested, Mode, Mounted, Port, Receive, Retry, Shape,
     Transform, Trigger, Wait,
 };
 
@@ -158,8 +158,9 @@ impl Graph {
     /// to the reader: each node from which a path of edges leads to it (types §2.2, rule 1), with
     /// each of its ports of which an edge enters the reader or another of those nodes (rule 4).
     /// It holds no node where no edge enters the reader, or no node has its id. It holds the nodes
-    /// that a node reads and nothing else: not those that the output reads, every node by any
-    /// port (document §6), nor a trigger's mapping, which reads none (document §5); and no source
+    /// that a node reads and nothing else: not those that the output reads, every node of the root
+    /// region by any port, a receive but for what it emitted (document §6, types §2.2), nor a
+    /// trigger's mapping, which reads none (document §5); and no source
     /// that is no node, as `input`, `now`, `run`, `space` and a secret are none, so a reader of
     /// one of those does not look for it here.
     #[must_use]
@@ -239,8 +240,9 @@ impl Node {
     /// Returns the node's ports, each once: of a choice, its cases' in their order, then its
     /// default; of a mounted process, its manifest's, by name; of any other node, `main`; and then,
     /// of a mounted process, `failed`, on which it closes where its work fails (manifest §3), and
-    /// of each other node, which settles once, `error`, on which nothing is emitted and which is
-    /// never active (foundations §2.3).
+    /// of each other node but a receive, `error`, on which nothing is emitted and which is never
+    /// active, since such a node settles once (foundations §2.3). A receive has no firing, and
+    /// `main` alone (foundations §2.5).
     #[must_use]
     pub fn ports(&self) -> &[Name] {
         &self.ports
@@ -248,21 +250,23 @@ impl Node {
 
     /// Returns the node's join: the one that the document states, or [`Join::LEFT_OUT`] where it
     /// leaves it out (document §2), which a node may where it has one in-edge or none and is no
-    /// collect or receive (foundations §2.2).
+    /// collect (foundations §2.2). A receive states none, since it has no firing, and nothing reads
+    /// what this gives of one.
     #[must_use]
     pub fn join(&self) -> Join {
         self.join
     }
 
-    /// Returns the node's own guard, where the document writes one: an expression or a
-    /// predicate.
+    /// Returns the node's own guard, where the document writes one, which no receive does: an
+    /// expression or a predicate.
     #[must_use]
     pub fn when(&self) -> Option<&Guard> {
         self.when.as_ref()
     }
 
     /// Returns what the node's failure does to its run: what the document states, or
-    /// [`OnError::LEFT_OUT`] where it leaves it out (document §2).
+    /// [`OnError::LEFT_OUT`] where it leaves it out (document §2), as every receive does, which has
+    /// no firing that could fail.
     #[must_use]
     pub fn on_error(&self) -> OnError {
         self.on_error

@@ -1,26 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the check refuses of a document's structure: ids, edges, ports and triggers (document
 //! §7, 2 to 6), an edge on the port `error` of a node that does not say `on_error: continue`
-//! (document §7, 7), a node of more than one in-edge that names no join (foundations §2.2), and
-//! a switch's port that leads nowhere (kinds §9, 2); and, as not checked, an edge on a port that
-//! does not close.
+//! (document §7, 7), a node of more than one in-edge that names no join (foundations §2.2), a
+//! switch's port that leads nowhere and two receives of one name (kinds §9, 2 and 5), and what a
+//! receive's region refuses, as `structure/regions.rs` says; and, as not checked, an edge on a port
+//! that does not close.
 //!
 //! Each judgment waits for what it reads, and for nothing else. An edge that leaves and enters
-//! one node, and one that enters a trigger, are judged on the edge's two ends; two edges alike
-//! on all three of their fields. Whether a node has an in-edge is judged where every edge's
-//! `to` was read; whether more than one enters it, on the `to`s that were read, since one more
-//! could only add to them. Whether a switch's port leads somewhere is judged where every edge's
-//! `from` was read and every edge that leaves the switch has its port read. An edge that leaves
-//! a node whose kind this build does not check is judged by no port of that node, nor one that
-//! leaves a switch whose `cases` is left out, empty or no list, or whose case is no object, or a
-//! case's port or the default port no name. An edge on the port `error` is judged where the node
-//! that it leaves has said what its failure does. Cycles are looked for along every edge whose
-//! two ends were read.
+//! one node, and one that enters a trigger or a receive, are judged on the edge's two ends; two
+//! edges alike on all three of their fields; two receives of one name on their names. Whether a
+//! node has an in-edge is judged where every edge's `to` was read; whether more than one enters it,
+//! on the `to`s that were read, since one more could only add to them. Whether a switch's port
+//! leads somewhere is judged where every edge's `from` was read and every edge that leaves the
+//! switch has its port read. An edge that leaves a node whose kind this build does not check is
+//! judged by no port of that node, nor one that leaves a switch whose `cases` is left out, empty or
+//! no list, or whose case is no object, or a case's port or the default port no name. An edge on
+//! the port `error` is judged where the node that it leaves has said what its failure does. Cycles
+//! are looked for along every edge whose two ends were read.
 //!
 //! The edges that enter a node, counted for its join, are those that this module does not
 //! refuse as edges: a second edge of one `from`, `port` and `to`, which would be the same edge,
-//! an edge that leaves and enters one node, an edge into a trigger, and the edge that closes a
-//! cycle. So one fault has one finding. An edge whose port is unread is counted.
+//! an edge that leaves and enters one node, an edge into a trigger or a receive, and the edge that
+//! closes a cycle. So one fault has one finding. An edge whose port is unread is counted.
+
+mod regions;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,15 +35,19 @@ use crate::check::{ReadEdge, ReadNode};
 use crate::findings::{Findings, no_node};
 use crate::kinds::{Checked, Core, Ports};
 
+pub(crate) use regions::Regions;
+
 /// Adds a finding of each fault of structure in `nodes` and `edges`, each where it was read as
-/// a list.
-pub(crate) fn judge(
+/// a list. Returns the regions of the document's receives, by which its output's reads are judged,
+/// of what was read: where `edges` is no list, each receive, whose region holds no node, and none
+/// where `nodes` is no list.
+pub(crate) fn judge<'d>(
     findings: &mut Findings,
-    nodes: Option<&[ReadNode]>,
-    edges: Option<&[ReadEdge]>,
-) {
+    nodes: Option<&'d [ReadNode]>,
+    edges: Option<&'d [ReadEdge]>,
+) -> Regions<'d> {
     let Some(nodes) = nodes else {
-        return;
+        return Regions::default();
     };
     let mut ids: BTreeMap<&Name, &ReadNode> = BTreeMap::new();
     for read in nodes {
@@ -57,11 +64,7 @@ pub(crate) fn judge(
             ids.insert(id, read);
         }
     }
-    let closed = |id: &Name| {
-        ids.get(id)
-            .and_then(|read| read.checked.as_ref())
-            .is_some_and(|(checked, _)| !entered_by_edges(*checked))
-    };
+    receives(findings, nodes);
     let mut joined = BTreeSet::new();
     let mut refused = BTreeSet::new();
     for (index, edge) in edges.unwrap_or_default().iter().enumerate() {
@@ -76,12 +79,12 @@ pub(crate) fn judge(
             );
             findings.add(edge.at.clone(), Rule::Cycle, message);
         }
-        if let Some(to) = edge.to.as_ref().filter(|to| closed(to)) {
+        let to = edge.to.as_ref().and_then(|to| ids.get(to).zip(Some(to)));
+        let unentered = to.and_then(|(read, to)| Some((to, read.checked.as_ref()?.0.unentered()?)));
+        if let Some((to, what)) = unentered {
             refused.insert(index);
-            let message = format!(
-                "The node {} is a trigger, and no edge enters a trigger.",
-                quoted(to)
-            );
+            let to = quoted(to);
+            let message = format!("The node {to} is a {what}, and no edge enters a {what}.");
             findings.add(edge.at.key("to"), Rule::InEdgeNotTaken, message);
         }
         let (Some(from), Some((port, _)), Some(to)) = (&edge.from, &edge.port, &edge.to) else {
@@ -96,9 +99,12 @@ pub(crate) fn judge(
             findings.add(edge.at.clone(), Rule::StatedTwice, message);
         }
     }
+    let closing = cycles(findings, nodes, edges.unwrap_or_default());
+    refused.extend(&closing);
+    let regions = Regions::read(&ids, edges.unwrap_or_default(), &refused);
     if let Some(edges) = edges {
-        refused.extend(cycles(findings, nodes, edges));
         entered(findings, nodes, edges, &refused);
+        regions::judge(findings, nodes, &ids, edges, &refused, &closing, &regions);
     }
     let checked = nodes.iter().all(|read| read.checked.is_some());
     // A run starts from a trigger, whatever other shape takes no in-edge: this asks which shape
@@ -113,13 +119,36 @@ pub(crate) fn judge(
         let message = Rule::NoTrigger.title().to_owned();
         findings.add(Pointer::root().key("nodes"), Rule::NoTrigger, message);
     }
+    regions
+}
+
+/// Adds a finding of each receive among `nodes` that has the name of one before it, the case of
+/// letters ignored (kinds §9, 5), at its name.
+fn receives(findings: &mut Findings, nodes: &[ReadNode]) {
+    let mut named: BTreeMap<String, &Name> = BTreeMap::new();
+    for read in nodes {
+        let Some(name) = &read.receives else {
+            continue;
+        };
+        if let Some(before) = named.get(&name.0.to_ascii_lowercase()) {
+            let message = format!(
+                "Another receive has the name {}, and no two receives share a name, the case of \
+                 letters ignored.",
+                quoted(before)
+            );
+            let at = read.at.key("with").key("name");
+            findings.add(at, Rule::StatedTwice, message);
+        } else {
+            named.insert(name.0.to_ascii_lowercase(), name);
+        }
+    }
 }
 
 /// Adds a finding of each end of `edge` that names no node of the document, of the port that it
 /// leaves where its node, of a kind that this build checks, has none of that name, of the
 /// port `error` where its node does not say `on_error: continue` (document §7, 3, 4 and 7;
 /// foundations §2.3), and of a port of a mounted process that does not close, which opens a region
-/// (foundations §2.1): this build judges none of a region's rules.
+/// (foundations §2.1): of regions, this build judges a receive's alone.
 fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEdge) {
     for (end, id) in [("from", &edge.from), ("to", &edge.to)] {
         let Some(id) = id.as_ref().filter(|id| !ids.contains_key(id)) else {
@@ -158,12 +187,6 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
     }
 }
 
-/// Returns whether edges enter a node of the kind that it was `checked` by: every shape's but a
-/// trigger's (document §7, 5).
-fn entered_by_edges(checked: Checked) -> bool {
-    !checked.trigger()
-}
-
 /// Adds a finding of each node that edges enter and that has no in-edge (document §7, 5), where
 /// every edge's `to` was read; of each that more than one edge enters, of those that are not
 /// `refused` as edges, and that names no join (foundations §2.2); and of each port of a switch
@@ -180,7 +203,7 @@ fn entered(
             continue;
         };
         let entering = edges.iter().filter(|edge| edge.to.as_ref() == Some(id));
-        if every_to && entered_by_edges(*checked) && entering.count() == 0 {
+        if every_to && checked.unentered().is_none() && entering.count() == 0 {
             let message = "No edge enters this node, and every node but a trigger and a receive \
                            has one.";
             findings.add(read.at.clone(), Rule::NoInEdge, message.to_owned());
@@ -190,13 +213,13 @@ fn entered(
             .enumerate()
             .filter(|(index, edge)| edge.to.as_ref() == Some(id) && !refused.contains(index))
             .count();
-        if counted > 1 && !read.states_join {
+        if counted > 1 && matches!(read.join, Ok(None)) {
             let message = "More than one edge enters this node, and such a node names its join.";
             findings.add(read.at.clone(), Rule::FieldNotStated, message.to_owned());
         }
         match checked {
             Checked::Core(Core::Switch) => leads(findings, id, ports.as_ref(), edges),
-            Checked::Core(Core::OnStart | Core::Transform | Core::Wait)
+            Checked::Core(Core::OnStart | Core::Transform | Core::Wait | Core::Receive)
             | Checked::Effect
             | Checked::Mounted => {}
         }

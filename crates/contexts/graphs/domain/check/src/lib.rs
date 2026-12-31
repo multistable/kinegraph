@@ -36,19 +36,24 @@
 //! [`LockFile`] of its own folder, or refuses the document with every finding of it. Only the
 //! check makes a graph, and a document with any finding gives none (types §1); the graph holds the
 //! manifests of the kinds that its nodes name. This build checks a node of `on_start`, `transform`,
-//! `switch` and `wait`, and of an effect or a mounted process by its kind's manifest: the fields of
-//! the document, of its nodes and of its edges, and their forms; its ids, edges, ports and
+//! `switch`, `wait` and `receive`, and of an effect or a mounted process by its kind's manifest: the
+//! fields of the document, of its nodes and of its edges, and their forms; its ids, edges, ports and
 //! triggers, and an edge on the port `error` (document §7, 1 to 7); that a node of more than one
-//! in-edge names its join (foundations §2.2); what kinds §9 refuses of the four; and of a node of a
+//! in-edge names its join (foundations §2.2); what kinds §9 refuses of the five; and of a node of a
 //! kind that has a manifest its `retry`, which a mounted process's takes none of,
-//! `timeout_seconds` and configuration, as the manifest gives them (manifest §2, §3). It refuses a
-//! kind with a namespace whose manifest the lock file does not hold. It refuses a node of any other
-//! kind, of a process that takes turns or of a trigger, a wait's `until`, a message edge, an edge
-//! on a port that does not close, a call at the whole whose answer turns on an argument that this
-//! build does not type, as `forms/whole.rs` says, and `non_retryable_error_types` and `connection`,
-//! where the node of an effect or a mounted process or its kind's manifest states them, with a
-//! finding that says "This build does not check" and what: the
-//! kind with its version, the port, the call by its function, or the field by its name; and so a
+//! `timeout_seconds` and configuration, as the manifest gives them (manifest §2, §3). It
+//! refuses a join that needs its in-edges to agree, on a node where they never do, a node that emits
+//! more than once on a port in the region that a receive opens, and the output's read of a node of
+//! that region or of what the receive emitted (foundations §2.1, types §2.2), as
+//! `structure/regions.rs` and `forms/reads.rs` say. It judges what a read names and not the type of
+//! what is there: no read is typed. It refuses a kind with a namespace whose manifest the lock file
+//! does not hold. It refuses a node of any other kind, of a process that takes turns or of a
+//! trigger, a wait's `until`, a message edge, an edge on a port that does not close, a call at the
+//! whole whose answer turns on an argument that this build does not type, as `forms/whole.rs` says,
+//! and `non_retryable_error_types` and `connection`, where the node of an effect or a mounted
+//! process or its kind's manifest states them, with a finding that says "This build does not check"
+//! and what: the kind with its version, the port, the call by its function, or the field by its
+//! name; and so a
 //! reference, a base, an anchor or `$schema` in a schema that a node states for a position of a
 //! port, and, in a port's schema that leaves a position to the node, a `$schema` that is not the
 //! one text of 2020-12, whatever draft it names; and, with a finding that says "This build does not
@@ -76,8 +81,9 @@
 //! run's (manifest
 //! §2). A node's [`Shape`] holds its work: a trigger's event and input mapping, a transform's
 //! value, a choice's cases, each with its [`Guard`], default and mode, a wait's length, each value
-//! by its form, and an effect's `retry` and `timeout_seconds`, each field the node's, else its
-//! manifest's, else document §2's, with the schema of its `main`, in which a position that the
+//! by its form, a receive's name, the validator of its messages' payloads and its cap, and an
+//! effect's `retry` and `timeout_seconds`, each field the node's, else its manifest's, else document
+//! §2's, with the schema of its `main`, in which a position that the
 //! manifest leaves to the node is the node's schema; its configuration, each field [`Formed`] as a
 //! literal, an [`Expression`] or a [`Template`] by what its position takes, the validator of its
 //! kind's `config`,
@@ -144,7 +150,7 @@ pub use forms::reads::{NODE_FIELDS, RUN_FIELDS};
 pub use graph::positions;
 pub use graph::{
     Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Manifested,
-    Mode, Mounted, Node, Port, Retry, Shape, Template, Transform, Trigger, Wait,
+    Mode, Mounted, Node, Port, Receive, Retry, Shape, Template, Transform, Trigger, Wait,
 };
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};

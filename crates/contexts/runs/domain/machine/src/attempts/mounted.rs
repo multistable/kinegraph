@@ -28,7 +28,8 @@ pub fn is_mounted(graph: &Graph, attempt: &Attempt) -> bool {
             | Shape::Transform(_)
             | Shape::Choice(_)
             | Shape::Wait(_)
-            | Shape::Effect(_),
+            | Shape::Effect(_)
+            | Shape::Receive(_),
         )
         | None => false,
     }
@@ -86,7 +87,8 @@ pub(crate) fn emitted(
         | Shape::Transform(_)
         | Shape::Choice(_)
         | Shape::Wait(_)
-        | Shape::Effect(_) => return None,
+        | Shape::Effect(_)
+        | Shape::Receive(_) => return None,
     };
     if !(mounted.ports().contains_key(port) || *port == failed_port()) {
         return None;

@@ -162,7 +162,7 @@ rules! {
         fix: "Add a trigger, and lead an edge from it to the node where a run begins.",
     },
     InEdgeNotTaken = "in_edge_not_taken" {
-        title: "An edge enters a node that takes no in-edge.",
+        title: "An edge enters a node that takes none from where this edge leaves.",
         fix: "Lead the edge to another node, or take it out.",
     },
     NoInEdge = "no_in_edge" {

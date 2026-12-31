@@ -70,7 +70,7 @@ fn here() -> String {
     .to_string()
 }
 
-/// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; the edge from the start to `a` holds a guard, and `pack`, of the mounted process `shop.pack@1`, is after the start, where `guarded` says so; and the output is `{"done": true}`.
+/// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; where `guarded` says so, the edge from the start to `a` holds a guard, `pack`, of the mounted process `shop.pack@1`, is after the start, and the receive `asked` stands after `pack` in the nodes; and the output is `{"done": true}`.
 #[cfg(test)]
 fn waits(b_seconds: u32, a_seconds: u32, guarded: Guarded) -> String {
     let mut nodes = vec![
@@ -80,9 +80,10 @@ fn waits(b_seconds: u32, a_seconds: u32, guarded: Guarded) -> String {
     ];
     let mut to_a = json!({"from": "start", "to": "a"});
     let mut edges = vec![json!({"from": "start", "to": "b"})];
-    if let (Guarded::BesidePack, Some(edge)) = (guarded, to_a.as_object_mut()) {
+    if let (Guarded::BesidePackAndReceive, Some(edge)) = (guarded, to_a.as_object_mut()) {
         edge.insert("when".to_owned(), json!({"$expr": "true"}));
         nodes.push(json!({"id": "pack", "kind": "shop.pack@1"}));
+        nodes.push(json!({"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}}));
         edges.push(json!({"from": "start", "to": "pack"}));
     }
     edges.push(to_a);
@@ -121,8 +122,8 @@ fn chained() -> String {
 /// Whether the document of [`waits`] holds what this build's rehearsal does not carry out.
 #[derive(Clone, Copy)]
 pub(super) enum Guarded {
-    /// The edge from the start to `a` holds the guard `true`, and `pack`, of the mounted process `shop.pack@1`, is after the start too.
-    BesidePack,
+    /// The edge from the start to `a` holds the guard `true`, `pack`, of the mounted process `shop.pack@1`, is after the start too, and the document holds the receive `asked`.
+    BesidePackAndReceive,
     /// It holds nothing of the kind.
     No,
 }

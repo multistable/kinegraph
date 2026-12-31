@@ -120,7 +120,7 @@ pub enum NodeWork {
     Process,
     /// A call, whose stand-in is what the called run emits. This build's check takes no `call`, and so gives this of no node.
     Call,
-    /// Work that the machine does itself, which takes no stand-in.
+    /// Work that the machine does itself, or, of a receive, none: such a node takes no stand-in.
     Own,
 }
 
@@ -219,7 +219,9 @@ pub fn checked_nodes(path: &Path) -> Result<Vec<(String, NodeWork)>, ProgramRefu
             },
             Shape::Effect(_) => NodeWork::Effect,
             Shape::Mounted(_) => NodeWork::Process,
-            Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) => NodeWork::Own,
+            Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Receive(_) => {
+                NodeWork::Own
+            }
         };
         (node.id().0.clone(), work)
     });

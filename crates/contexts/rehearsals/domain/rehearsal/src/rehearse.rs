@@ -180,7 +180,8 @@ fn first_step(fitted: &Fitted, started: &Occurrence, at: Instant) -> Result<Step
         | Shape::Transform(_)
         | Shape::Choice(_)
         | Shape::Wait(_)
-        | Shape::Effect(_) => false,
+        | Shape::Effect(_)
+        | Shape::Receive(_) => false,
     });
     uncarried.extend(mounted.map(|node| Uncarried::Mounted {
         node: node.id().clone(),

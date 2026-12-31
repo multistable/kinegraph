@@ -31,12 +31,13 @@ mod stated;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::num::NonZeroU32;
 
 use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-pub(crate) use self::mounted::closes;
+pub(crate) use self::mounted::{cap, closes};
 use self::stated::Schemas;
 use crate::check::list;
 use crate::digest::digest;
@@ -257,6 +258,14 @@ impl Manifest {
     /// that it closes (manifest §3).
     pub(crate) fn leaves_open(&self, name: &Name) -> bool {
         self.shape == Written::Mounted && self.port(name).is_some_and(|port| !closes(port))
+    }
+
+    /// Returns the first, by name, of the ports that the manifest, a mounted process's, states and
+    /// on which one firing emits more than once (manifest §3); none where each emits once.
+    pub(crate) fn emits_again(&self) -> Option<&Name> {
+        let again =
+            |name: &&Name| (self.port(name).and_then(cap)).is_some_and(|cap| cap > NonZeroU32::MIN);
+        (self.schemas.ports.keys()).find(|name| self.shape == Written::Mounted && again(name))
     }
 
     /// Returns the examples of an effect's manifest or a mounted process's, in the order that it

@@ -22,7 +22,7 @@ fn ids<'n>(nodes: impl Iterator<Item = &'n Node>) -> Vec<&'n str> {
     nodes.map(|node| node.id().0.as_str()).collect()
 }
 
-/// A document of the four kinds that this build checks is a graph, whose nodes stand in the
+/// A document of a trigger, transforms, a choice and a wait is a graph, whose nodes stand in the
 /// document's order, each with its kind, its version and its shape.
 ///
 /// Scenario: the document of a start, a transform, a switch, a wait and a transform that two
@@ -69,6 +69,7 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
             Shape::Wait(_) => "wait",
             Shape::Effect(_) => "effect",
             Shape::Mounted(_) => "mounted",
+            Shape::Receive(_) => "receive",
         })
         .collect();
     let expected = ["trigger", "transform", "choice", "wait", "transform"];
@@ -77,7 +78,7 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
 }
 
 /// A node's ports are a choice's cases' in their order and then its default, each once, and
-/// `main` of any other node; and then `error`, of every node.
+/// `main` of any other node of the document; and then `error`, of every one that settles once.
 ///
 /// Scenario: the switch of the document is given a second case, `small`, which its default
 /// names too, and a third, `medium`, whose edge enters the wait, which names its join.

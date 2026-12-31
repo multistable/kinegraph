@@ -74,8 +74,8 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
                             |command| runs(&mut asked, place, command),
                         )
                     }
-                    // A trigger settles at the start.
-                    Shape::Trigger(_) => continue,
+                    // A trigger settles at the start, and a receive has no firing.
+                    Shape::Trigger(_) | Shape::Receive(_) => continue,
                 },
                 Judgment::Skipped => Reached::Skipped,
                 Judgment::UpstreamFailed => Reached::UpstreamFailed,

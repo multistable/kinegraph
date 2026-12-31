@@ -8,7 +8,8 @@
 //! the work of its node; a schema that a node or an example states for a position of a port,
 //! which is refused where it is not one (manifest §3); a trigger's `event_schema` and the
 //! document's `input_schema` (document §5), which a run holds an event and an input to (types
-//! §2.5); and a transform's `value_schema` (kinds §2).
+//! §2.5); a transform's `value_schema` (kinds §2); and a receive's `data_schema`, which the payload
+//! of each message that it admits passes (kinds §5).
 //!
 //! A reference in it leads inside it: a `$ref` or a `$dynamicRef` that names another document,
 //! once it is resolved against the base that the root's `$id` gives, as the validator resolves
@@ -86,6 +87,8 @@ pub(crate) enum Reading<'s> {
     Input,
     /// A transform's `value_schema`.
     Value,
+    /// A receive's `data_schema`.
+    Data,
 }
 
 impl Reading<'_> {
@@ -104,6 +107,7 @@ impl Reading<'_> {
             Self::Event => "\"event_schema\"".to_owned(),
             Self::Input => "\"input_schema\"".to_owned(),
             Self::Value => "\"value_schema\"".to_owned(),
+            Self::Data => "\"data_schema\"".to_owned(),
         }
     }
 
@@ -136,7 +140,8 @@ pub(crate) fn schema(
         | Reading::Stated
         | Reading::Event
         | Reading::Input
-        | Reading::Value => place,
+        | Reading::Value
+        | Reading::Data => place,
     };
     let whole = Value::Object(schema.clone());
     let mut outside = None;

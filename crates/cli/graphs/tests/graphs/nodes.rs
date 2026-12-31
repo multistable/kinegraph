@@ -10,12 +10,12 @@ use serde_json::{Value, json};
 use crate::aids::{LOCK, at, coloured, found, refunding, written};
 use crate::shared::folder;
 
-/// A document's nodes are given in its order, each with what a scenario says of it: a trigger, whether it maps its event; an effect, that it takes an answer; a mounted process, that it takes emissions; and the machine's own work, that it takes nothing.
+/// A document's nodes are given in its order, each with what a scenario says of it: a trigger, whether it maps its event; an effect, that it takes an answer; a mounted process, that it takes emissions; and the machine's own work and a receive, that each takes nothing.
 ///
-/// Scenario: a document of two starts, the second of which maps its event, a wait, a transform, a refund, an effect, and the packing of an order, a mounted process, stands beside the lock file of the last two's kinds.
+/// Scenario: a document of two starts, the second of which maps its event, a wait, a transform, a refund, an effect, the packing of an order, a mounted process, and a receive stands beside the lock file of the refund's kind and the packing's.
 ///
 /// Expected behavior:
-/// - the six are given in the document's order: a trigger that maps nothing, one that maps, two of the machine's own work, an effect, and a process.
+/// - the seven are given in the document's order: a trigger that maps nothing, one that maps, two of the machine's own work, an effect, a process, and one that takes no stand-in, as the machine's own work takes none.
 #[test]
 fn a_documents_nodes_are_given_with_their_work() {
     let folder = folder("adnagwtw");
@@ -38,7 +38,8 @@ fn a_documents_nodes_are_given_with_their_work() {
         {"id":"pause","kind":"wait@1","join":"any_success","with":{"duration_seconds":60}},
         {"id":"note","kind":"transform@1","with":{"value":1}},
         {"id":"refund","kind":"shop.refund@1","with":{"order_id":"o1"}},
-        {"id":"pack","kind":"shop.pack@1"}
+        {"id":"pack","kind":"shop.pack@1"},
+        {"id":"asked","kind":"receive@1","with":{"name":"nudge"}}
     ],"edges":[{"from":"start","to":"pause"},{"from":"mapped","to":"pause"},{"from":"pause","to":"note"},{"from":"note","to":"refund"},{"from":"refund","to":"pack"}]}"#;
     let path = written(&folder, "refunds.workflow.json", document);
 
@@ -51,6 +52,7 @@ fn a_documents_nodes_are_given_with_their_work() {
         ("note", NodeWork::Own),
         ("refund", NodeWork::Effect),
         ("pack", NodeWork::Process),
+        ("asked", NodeWork::Own),
     ];
     assert_eq!(nodes, expected.map(|(id, work)| (id.to_owned(), work)));
 }
