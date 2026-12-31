@@ -1,5 +1,5 @@
 # Written by `cargo run --package replay -- write conformance` from `lists/capabilities.jsonl` and `closed.toml`, and never by hand.
-# 996 rows: 0 closed, 996 open.
+# 996 rows: 139 closed, 857 open.
 
 [[row]]
 kind = "code"
@@ -10,6 +10,7 @@ name = "scenario.port.unknown"
 kind = "code"
 id = "03d7258bf6"
 name = "guard_subject_empty"
+test = "a_predicate_whose_subject_is_an_empty_text_is_refused_at_it"
 
 [[row]]
 kind = "code"
@@ -70,6 +71,7 @@ name = "inline_auth_refused"
 kind = "code"
 id = "1de97c2eeb"
 name = "expression.invalid"
+test = "an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it"
 
 [[row]]
 kind = "code"
@@ -570,6 +572,7 @@ name = "v4/structural/forbidden-dir"
 kind = "code"
 id = "cfefc2e0d6"
 name = "guard_subject_not_a_path"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "code"
@@ -590,6 +593,7 @@ name = "v4/config/unparsable"
 kind = "code"
 id = "d25373792a"
 name = "edge_port_undeclared"
+test = "a_port_that_the_node_does_not_have_is_refused"
 
 [[row]]
 kind = "code"
@@ -665,6 +669,7 @@ name = "stub.failure"
 kind = "code"
 id = "e53bd19d05"
 name = "edge_port_not_exposed"
+test = "a_port_that_the_node_does_not_have_is_refused"
 
 [[row]]
 kind = "code"
@@ -945,6 +950,7 @@ name = "_FAILURE_MESSAGE_BOUND"
 kind = "constant"
 id = "4a1a36ee97"
 name = "EDGE_PORT_UNDECLARED"
+test = "a_port_that_the_node_does_not_have_is_refused"
 
 [[row]]
 kind = "constant"
@@ -1015,6 +1021,7 @@ name = "STRUCTURED_OUTPUT_PROPERTY"
 kind = "constant"
 id = "5c613f0b60"
 name = "GUARD_SUBJECT_EMPTY"
+test = "a_predicate_whose_subject_is_an_empty_text_is_refused_at_it"
 
 [[row]]
 kind = "constant"
@@ -1185,6 +1192,7 @@ name = "NO_FAILED_TERMINAL_CODE"
 kind = "constant"
 id = "a4480cc940"
 name = "GUARD_SUBJECT_NOT_A_PATH"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "constant"
@@ -1195,6 +1203,7 @@ name = "RUN_INSPECTION_QUERY"
 kind = "constant"
 id = "a8de0f161c"
 name = "EDGE_PORT_NOT_EXPOSED"
+test = "a_port_that_the_node_does_not_have_is_refused"
 
 [[row]]
 kind = "constant"
@@ -1215,6 +1224,7 @@ name = "X_REQUIRED"
 kind = "constant"
 id = "b1462f6312"
 name = "_DEFAULT_ACTIVITY_TIMEOUT"
+test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
 
 [[row]]
 kind = "constant"
@@ -1225,6 +1235,7 @@ name = "EACH_PORT"
 kind = "constant"
 id = "b3d5fc4e04"
 name = "MAIN_PORT"
+test = "the_format_names_the_ports_main_and_error"
 
 [[row]]
 kind = "constant"
@@ -1255,6 +1266,7 @@ name = "FLUSH_WRITES_UNAWAITED_PATCH"
 kind = "constant"
 id = "c60ddc508e"
 name = "MAX_WAIT_SECONDS"
+test = "a_wait_states_one_field_and_lasts_from_1_second_to_30_days"
 
 [[row]]
 kind = "constant"
@@ -1265,6 +1277,7 @@ name = "ON_DELIVERY_SIGNAL"
 kind = "constant"
 id = "c72dd5faa0"
 name = "ERROR_PORT"
+test = "the_format_names_the_ports_main_and_error"
 
 [[row]]
 kind = "constant"
@@ -1470,6 +1483,7 @@ name = "ReceiveDecl.cardinality"
 kind = "field"
 id = "0a942da969"
 name = "NodeRetryPolicy.maximum_attempts"
+test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
 
 [[row]]
 kind = "field"
@@ -1485,6 +1499,7 @@ name = "node.when"
 kind = "field"
 id = "0d2de72fe9"
 name = "ExprRef.expr"
+test = "a_transform_emits_what_its_value_gives"
 
 [[row]]
 kind = "field"
@@ -1495,16 +1510,19 @@ name = "webhook.request_timeout_seconds"
 kind = "field"
 id = "1058d75faf"
 name = "in.value"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
 id = "10a0115e36"
 name = "node.join_rule"
+test = "a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form"
 
 [[row]]
 kind = "field"
 id = "126c49a1b6"
 name = "not.condition"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -1515,6 +1533,7 @@ name = "source.created_at"
 kind = "field"
 id = "13d11f0493"
 name = "NodeRetryPolicy.backoff_coefficient"
+test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
 
 [[row]]
 kind = "field"
@@ -1530,6 +1549,7 @@ name = "SecretRef.key"
 kind = "field"
 id = "15a62cae58"
 name = "edge.source_port"
+test = "an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused"
 
 [[row]]
 kind = "field"
@@ -1580,6 +1600,7 @@ name = "OutcomePort.type"
 kind = "field"
 id = "2562e71725"
 name = "matches.value"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -1595,6 +1616,7 @@ name = "EventReactionRule.condition"
 kind = "field"
 id = "285e8f2182"
 name = "graph.input_data_schema"
+test = "a_start_whose_input_cannot_be_worked_out_or_does_not_pass_is_refused_at_input"
 
 [[row]]
 kind = "field"
@@ -1610,11 +1632,13 @@ name = "ApprovedPort.id"
 kind = "field"
 id = "29624c364d"
 name = "contains.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "29dc5cdcd4"
 name = "graph.output"
+test = "a_run_completes_with_its_output_worked_out"
 
 [[row]]
 kind = "field"
@@ -1655,6 +1679,7 @@ name = "Artifact.size_bytes"
 kind = "field"
 id = "31d55f6a45"
 name = "graph.edges"
+test = "nodes_and_edges_that_are_no_list_and_no_node_are_refused"
 
 [[row]]
 kind = "field"
@@ -1675,11 +1700,13 @@ name = "webhook.auth"
 kind = "field"
 id = "345a235998"
 name = "SwitchCase.port"
+test = "a_switch_s_cases_that_are_no_list_of_cases_each_with_a_port_are_refused"
 
 [[row]]
 kind = "field"
 id = "3661c6ae11"
 name = "node.on_error"
+test = "a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form"
 
 [[row]]
 kind = "field"
@@ -1725,6 +1752,7 @@ name = "interface.emits"
 kind = "field"
 id = "44d6731baf"
 name = "matches.subject"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "field"
@@ -1750,6 +1778,7 @@ name = "workflow_call.ports"
 kind = "field"
 id = "4a6ff40f53"
 name = "less_than_or_equal.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1765,6 +1794,7 @@ name = "TaskCompletedPort.id"
 kind = "field"
 id = "4e0bf2de7c"
 name = "starts_with.subject"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -1790,6 +1820,7 @@ name = "message_edge.receive"
 kind = "field"
 id = "525707815e"
 name = "starts_with.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1805,6 +1836,7 @@ name = "edge.id"
 kind = "field"
 id = "53a1e18e84"
 name = "switch.default_port"
+test = "where_no_case_holds_the_default_port_is_active_or_none_is"
 
 [[row]]
 kind = "field"
@@ -1820,6 +1852,7 @@ name = "http_request.fail_on_status"
 kind = "field"
 id = "557c91c76e"
 name = "not_exists.subject"
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[row]]
 kind = "field"
@@ -1850,6 +1883,7 @@ name = "TimedOutPort.id"
 kind = "field"
 id = "5a46609873"
 name = "wait.duration_seconds"
+test = "a_wait_sets_its_timer_and_holds_the_run_open"
 
 [[row]]
 kind = "field"
@@ -1880,6 +1914,7 @@ name = "source.id"
 kind = "field"
 id = "605af78e1b"
 name = "switch.mode"
+test = "a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard"
 
 [[row]]
 kind = "field"
@@ -1895,16 +1930,19 @@ name = "input.scope"
 kind = "field"
 id = "637c02dd40"
 name = "edge.source"
+test = "an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused"
 
 [[row]]
 kind = "field"
 id = "63a019203b"
 name = "not_in.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "64b32bdfa3"
 name = "is_truthy.subject"
+test = "a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form"
 
 [[row]]
 kind = "field"
@@ -1915,6 +1953,7 @@ name = "SubjectBinding.kind"
 kind = "field"
 id = "66cd454d97"
 name = "contains.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1940,6 +1979,7 @@ name = "SubjectBinding.id"
 kind = "field"
 id = "6b0c30a8be"
 name = "ends_with.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1985,6 +2025,7 @@ name = "workflow_call.arguments"
 kind = "field"
 id = "74b805db64"
 name = "less_than.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -1995,6 +2036,7 @@ name = "Ref.revision"
 kind = "field"
 id = "79726ec1a8"
 name = "graph.schema_version"
+test = "a_document_states_the_version_1_of_its_format"
 
 [[row]]
 kind = "field"
@@ -2020,6 +2062,7 @@ name = "webhook.timeout_seconds"
 kind = "field"
 id = "7ffd296fe9"
 name = "source.input_mapping"
+test = "a_start_that_passes_becomes_the_started_of_its_run"
 
 [[row]]
 kind = "field"
@@ -2055,11 +2098,13 @@ name = "ApprovedPort.type"
 kind = "field"
 id = "85f87f65dc"
 name = "not_contains.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "877dda6c62"
 name = "less_than.subject"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -2090,6 +2135,7 @@ name = "chat_widget.endpoint_ref"
 kind = "field"
 id = "8acd8a0d66"
 name = "not_equals.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2110,6 +2156,7 @@ name = "OutcomePort.data_schema"
 kind = "field"
 id = "8d882c6f92"
 name = "less_than_or_equal.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2145,11 +2192,13 @@ name = "node.description"
 kind = "field"
 id = "9436e6542b"
 name = "not_equals.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "94c2cae8fe"
 name = "node.node_id"
+test = "a_node_that_is_no_object_or_lacks_an_id_or_a_kind_is_refused"
 
 [[row]]
 kind = "field"
@@ -2165,6 +2214,7 @@ name = "RejectedPort.id"
 kind = "field"
 id = "972fdaa1e2"
 name = "equals.subject"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "field"
@@ -2205,6 +2255,7 @@ name = "trigger_condition.value"
 kind = "field"
 id = "9ea41e4e81"
 name = "greater_than.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2255,6 +2306,7 @@ name = "HttpAuthHmac.secret"
 kind = "field"
 id = "aafeb63c9c"
 name = "NodeRetryPolicy.initial_interval_seconds"
+test = "each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s"
 
 [[row]]
 kind = "field"
@@ -2280,21 +2332,25 @@ name = "SubscribedPort.cardinality"
 kind = "field"
 id = "ad352f2a6f"
 name = "is_falsy.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "af692f5d5b"
 name = "or.conditions"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "b11be27a66"
 name = "is_not_null.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
 id = "b2bbda4fab"
 name = "edge.target"
+test = "an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused"
 
 [[row]]
 kind = "field"
@@ -2310,6 +2366,7 @@ name = "HttpAuthHmac.algorithm"
 kind = "field"
 id = "b83436bb11"
 name = "greater_than.subject"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "field"
@@ -2320,6 +2377,7 @@ name = "SubscribedPort.id"
 kind = "field"
 id = "b8977ab966"
 name = "greater_than_or_equal.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2355,11 +2413,13 @@ name = "RejectedPort.type"
 kind = "field"
 id = "bed51d02fd"
 name = "input.data"
+test = "a_start_that_passes_becomes_the_started_of_its_run"
 
 [[row]]
 kind = "field"
 id = "c191c068cd"
 name = "is_null.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2370,6 +2430,7 @@ name = "source.updated_at"
 kind = "field"
 id = "c222337011"
 name = "ends_with.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2415,6 +2476,7 @@ name = "interface.receives"
 kind = "field"
 id = "ca2b9a991a"
 name = "in.subject"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "field"
@@ -2425,6 +2487,7 @@ name = "PathRef.path"
 kind = "field"
 id = "cb00006b97"
 name = "transform.expression"
+test = "a_transform_emits_what_its_value_gives"
 
 [[row]]
 kind = "field"
@@ -2455,6 +2518,7 @@ name = "Ref.name"
 kind = "field"
 id = "ceb7026f8f"
 name = "not_in.subject"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2515,11 +2579,13 @@ name = "human_approval.context"
 kind = "field"
 id = "dc866a8988"
 name = "SwitchCase.condition"
+test = "a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard"
 
 [[row]]
 kind = "field"
 id = "dc88c99d24"
 name = "not_contains.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2535,6 +2601,7 @@ name = "EmitDecl.name"
 kind = "field"
 id = "de4941453a"
 name = "greater_than_or_equal.value"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "field"
@@ -2550,6 +2617,7 @@ name = "SubscribedPort.type"
 kind = "field"
 id = "e0b304a71b"
 name = "exists.subject"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -2580,6 +2648,7 @@ name = "receive.data_schema"
 kind = "field"
 id = "e771153abb"
 name = "and.conditions"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -2595,11 +2664,13 @@ name = "llm.system_prompt"
 kind = "field"
 id = "eb3039a2b8"
 name = "switch.cases"
+test = "a_switch_s_cases_that_are_no_list_of_cases_each_with_a_port_are_refused"
 
 [[row]]
 kind = "field"
 id = "ece0df8db4"
 name = "graph.nodes"
+test = "nodes_and_edges_that_are_no_list_and_no_node_are_refused"
 
 [[row]]
 kind = "field"
@@ -2620,6 +2691,7 @@ name = "agent_task.prompt"
 kind = "field"
 id = "f29b7220e0"
 name = "equals.value"
+test = "a_predicate_not_of_its_form_is_refused_at_each_fault"
 
 [[row]]
 kind = "field"
@@ -2630,6 +2702,7 @@ name = "message_edge.id"
 kind = "field"
 id = "f51946becf"
 name = "node.label"
+test = "a_description_is_text_and_a_label_at_most_120_characters"
 
 [[row]]
 kind = "field"
@@ -2690,16 +2763,19 @@ name = "emit"
 kind = "kind"
 id = "6bf178abf9"
 name = "source"
+test = "a_start_fires_its_trigger_and_skips_the_others"
 
 [[row]]
 kind = "kind"
 id = "789e9e40d3"
 name = "wait"
+test = "a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited"
 
 [[row]]
 kind = "kind"
 id = "825337b859"
 name = "switch"
+test = "under_first_match_the_first_case_that_holds_makes_its_port_active"
 
 [[row]]
 kind = "kind"
@@ -2720,6 +2796,7 @@ name = "webhook"
 kind = "kind"
 id = "9850c284ff"
 name = "transform"
+test = "a_transform_emits_its_value_as_an_object_of_one_key"
 
 [[row]]
 kind = "kind"
@@ -3450,111 +3527,133 @@ id = "fe68f029be"
 kind = "operator"
 id = "08e9e09d81"
 name = "less_than"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "12907fee3b"
 name = "is_not_null"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "26285b5d17"
 name = "not_in"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "360fa28c4f"
 name = "starts_with"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "36159d68d0"
 name = "greater_than"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "3ab2581140"
 name = "matches"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "3be4862183"
 name = "not_contains"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "6f9055d90b"
 name = "in"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "788cf8c862"
 name = "contains"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "7abb9f4f5a"
 name = "not_equals"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "7e8a9ccecd"
 name = "greater_than_or_equal"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "7f308a430e"
 name = "not"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "81a3a55737"
 name = "less_than_or_equal"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "8331a37bbd"
 name = "equals"
+test = "where_no_case_holds_the_default_port_is_active_or_none_is"
 
 [[row]]
 kind = "operator"
 id = "8fd1fc6e25"
 name = "and"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "a0e1f40d03"
 name = "not_exists"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "a822b32a27"
 name = "is_null"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "b0de9db8a2"
 name = "exists"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "bee4dfa44c"
 name = "or"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "bfabc6da14"
 name = "is_truthy"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "c2abf45599"
 name = "ends_with"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "operator"
 id = "e0746d49b4"
 name = "is_falsy"
+test = "each_operator_that_a_document_names_gives_its_own_answers"
 
 [[row]]
 kind = "option"
@@ -3620,6 +3719,7 @@ name = "NodeErrorType.LLM_RATE_LIMITED"
 kind = "option"
 id = "1ab115e6e0"
 name = "OnErrorPolicy.CONTINUE"
+test = "an_expression_that_fails_fails_its_firing"
 
 [[row]]
 kind = "option"
@@ -3665,6 +3765,7 @@ name = "HttpRequestMethod.GET"
 kind = "option"
 id = "2320a0622d"
 name = "NodePhase.SKIPPED"
+test = "a_join_that_is_not_satisfied_skips_its_node"
 
 [[row]]
 kind = "option"
@@ -3690,11 +3791,13 @@ name = "DynamicSource.callee_interface"
 kind = "option"
 id = "27ecbfcca1"
 name = "GraphPhase.FAILED"
+test = "an_output_that_cannot_be_worked_out_fails_the_run"
 
 [[row]]
 kind = "option"
 id = "2889b3281e"
 name = "NodePhase.FAILED"
+test = "an_expression_that_fails_fails_its_firing"
 
 [[row]]
 kind = "option"
@@ -3720,11 +3823,13 @@ name = "VersionPinStrictness.auto"
 kind = "option"
 id = "30272720fd"
 name = "EdgeState.NOT_TAKEN"
+test = "an_edge_reads_a_settled_firing_by_the_port_that_it_leaves"
 
 [[row]]
 kind = "option"
 id = "31eeb61160"
 name = "JoinRule.ALL_DONE"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -3745,11 +3850,13 @@ name = "ObservedVia.CONTROL_PLANE"
 kind = "option"
 id = "35fcebc0e8"
 name = "NodePhase.PENDING"
+test = "a_wait_sets_its_timer_and_holds_the_run_open"
 
 [[row]]
 kind = "option"
 id = "36a7cbe687"
 name = "NodePhase.SUCCEEDED"
+test = "a_join_that_is_not_satisfied_skips_its_node"
 
 [[row]]
 kind = "option"
@@ -3810,6 +3917,7 @@ name = "NodeErrorType.RUN_TERMINATED"
 kind = "option"
 id = "3e0b49bb8c"
 name = "ExecutionStatus.PENDING"
+test = "a_start_writes_a_pending_record_and_its_first_step_a_running_one"
 
 [[row]]
 kind = "option"
@@ -3830,11 +3938,13 @@ name = "NodeErrorType.RUN_CANCELLED"
 kind = "option"
 id = "43a5fd5359"
 name = "OperatorValueKind.SCALAR_LIST"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "option"
 id = "46a0019a09"
 name = "JoinOutcome.RUN"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -3865,16 +3975,19 @@ name = "ReceptionVerdict.LATCHED"
 kind = "option"
 id = "5525eed47e"
 name = "NodeErrorType.PREDICATE_EVAL"
+test = "a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch"
 
 [[row]]
 kind = "option"
 id = "5981e83106"
 name = "EdgeState.TAKEN"
+test = "an_edge_reads_a_settled_firing_by_the_port_that_it_leaves"
 
 [[row]]
 kind = "option"
 id = "5bdae82202"
 name = "JoinRule.ANY_SUCCESS"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -3890,6 +4003,7 @@ name = "WorkingHours.days.wednesday"
 kind = "option"
 id = "5f23507d76"
 name = "OperatorValueKind.NONE"
+test = "a_value_beside_an_operator_that_takes_none_is_refused_at_it"
 
 [[row]]
 kind = "option"
@@ -3905,6 +4019,7 @@ name = "WorkingHours.days.sunday"
 kind = "option"
 id = "604a1a6f0a"
 name = "SwitchNode.mode.all_matches"
+test = "under_all_matches_every_case_that_holds_makes_its_port_active"
 
 [[row]]
 kind = "option"
@@ -3935,6 +4050,7 @@ name = "WebhookMethod.PUT"
 kind = "option"
 id = "6a6b8d20e1"
 name = "EdgeState.FAILED"
+test = "an_edge_reads_a_settled_firing_by_the_port_that_it_leaves"
 
 [[row]]
 kind = "option"
@@ -3945,6 +4061,7 @@ name = "StubTerminalStatus.HANG"
 kind = "option"
 id = "6ba0a94b2d"
 name = "NodeErrorType.TRANSFORM_EVAL"
+test = "an_expression_that_fails_fails_its_firing"
 
 [[row]]
 kind = "option"
@@ -3960,6 +4077,7 @@ name = "TriggerCondition.operator.matches_regex"
 kind = "option"
 id = "6caaa89c8e"
 name = "OperatorValueKind.NUMBER"
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[row]]
 kind = "option"
@@ -3975,6 +4093,7 @@ name = "NodeErrorType.LLM_NOT_CONFIGURED"
 kind = "option"
 id = "70d76f22d3"
 name = "JoinRule.NONE_FAILED_MIN_ONE_SUCCESS"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -4025,6 +4144,7 @@ name = "FailureReason.REFUSED"
 kind = "option"
 id = "7f0e78010b"
 name = "ExecutionStatus.RUNNING"
+test = "a_start_writes_a_pending_record_and_its_first_step_a_running_one"
 
 [[row]]
 kind = "option"
@@ -4065,6 +4185,7 @@ name = "WorkingHours.days.tuesday"
 kind = "option"
 id = "8c0ff73151"
 name = "JoinRule.ANY_FAILED"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -4090,6 +4211,7 @@ name = "DeferredKind.emit"
 kind = "option"
 id = "9078dbe641"
 name = "NodePhase.UPSTREAM_FAILED"
+test = "an_expression_that_fails_fails_its_firing"
 
 [[row]]
 kind = "option"
@@ -4175,6 +4297,7 @@ name = "NodeCategory.trigger"
 kind = "option"
 id = "aade4cd89f"
 name = "GraphPhase.SUCCEEDED"
+test = "a_run_of_literal_transforms_completes_with_its_output"
 
 [[row]]
 kind = "option"
@@ -4250,6 +4373,7 @@ name = "OnUnstubbed.FAIL"
 kind = "option"
 id = "c6a8c474fe"
 name = "OperatorValueKind.SCALAR"
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[row]]
 kind = "option"
@@ -4260,6 +4384,7 @@ name = "CollectOutput.statuses.cancelled"
 kind = "option"
 id = "cb25edcd17"
 name = "OnErrorPolicy.FAIL_GRAPH"
+test = "an_expression_that_fails_fails_its_firing"
 
 [[row]]
 kind = "option"
@@ -4305,6 +4430,7 @@ name = "GraphPhase.CANCELLED"
 kind = "option"
 id = "d2a42535f8"
 name = "JoinRule.ALL_FAILED"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -4320,6 +4446,7 @@ name = "WaitOutcome.SKIPPED"
 kind = "option"
 id = "d92179c6ce"
 name = "JoinRule.ALL_SUCCESS"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -4335,6 +4462,7 @@ name = "ReceptionVerdict.SCHEMA_MISMATCH"
 kind = "option"
 id = "dd7504a4b3"
 name = "ExecutionStatus.FAILED"
+test = "a_run_that_ends_holds_how_it_ended_and_when"
 
 [[row]]
 kind = "option"
@@ -4355,6 +4483,7 @@ name = "DynamicSource.remote_response"
 kind = "option"
 id = "e5e41ce08e"
 name = "OperatorValueKind.STRING"
+test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[row]]
 kind = "option"
@@ -4370,6 +4499,7 @@ name = "NodeErrorType.RENDER_FAILED"
 kind = "option"
 id = "e92bd71cd4"
 name = "JoinOutcome.SKIPPED"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -4400,6 +4530,7 @@ name = "NodeKindEntry.trace_shape.execution"
 kind = "option"
 id = "ed58dd3a0f"
 name = "NodePhase.RUNNING"
+test = "a_wait_sets_its_timer_and_holds_the_run_open"
 
 [[row]]
 kind = "option"
@@ -4430,11 +4561,13 @@ name = "TriggerCondition.operator.less_than"
 kind = "option"
 id = "f859ede103"
 name = "GraphPhase.RUNNING"
+test = "a_wait_sets_its_timer_and_holds_the_run_open"
 
 [[row]]
 kind = "option"
 id = "f9491bf868"
 name = "JoinOutcome.UPSTREAM_FAILED"
+test = "each_join_judges_the_rows_written_out_from_the_page"
 
 [[row]]
 kind = "option"
@@ -4445,11 +4578,13 @@ name = "ScenarioVerdict.FAILED"
 kind = "option"
 id = "f9d1f33672"
 name = "ExecutionStatus.COMPLETED"
+test = "a_run_that_ends_holds_how_it_ended_and_when"
 
 [[row]]
 kind = "option"
 id = "fa8968718d"
 name = "SwitchNode.mode.first_match"
+test = "under_first_match_the_first_case_that_holds_makes_its_port_active"
 
 [[row]]
 kind = "option"
@@ -4540,6 +4675,7 @@ name = "emit.main"
 kind = "port"
 id = "83ec241531"
 name = "transform.main"
+test = "a_transform_emits_its_value_as_an_object_of_one_key"
 
 [[row]]
 kind = "port"
@@ -4560,6 +4696,7 @@ name = "map.each"
 kind = "port"
 id = "ad129a8a22"
 name = "wait.main"
+test = "a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited"
 
 [[row]]
 kind = "port"
@@ -4590,6 +4727,7 @@ name = "human_approval.timed_out"
 kind = "port"
 id = "fad7e6fb95"
 name = "source.main"
+test = "a_start_fires_its_trigger_and_skips_the_others"
 
 [[row]]
 kind = "port"
@@ -4805,3 +4943,4 @@ name = "webhook"
 kind = "trigger"
 id = "fc4687ae00"
 name = "direct"
+test = "a_start_is_replied_to_with_its_verdict_and_its_run"
