@@ -154,6 +154,8 @@ pub(crate) enum Fault {
     NoRunnerDropped,
     /// It records that settlement numbered next after the occurrence that the step took, whatever was recorded since.
     NoRunnerAfterTaken,
+    /// It numbers each such settlement of one step as the first, so that the last alone is held.
+    NoRunnersOneNumber,
     /// It records that settlement at the instant of the occurrence that the step took.
     NoRunnerEarly,
     /// It takes that settlement with the step.

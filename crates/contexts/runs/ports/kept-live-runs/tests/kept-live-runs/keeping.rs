@@ -208,6 +208,7 @@ impl Keeping {
     /// Takes `step`'s occurrence and carries out its writes in `run`.
     fn take(&self, run: &mut Run, step: &StepWrite) {
         run.taken = step.taken().get();
+        let first = run.given.0 + 1;
         for write in step.writes() {
             match write {
                 Write::Attempt(attempt) => {
@@ -222,7 +223,7 @@ impl Keeping {
                         run.attempts.insert(attempt.key.clone(), row);
                     }
                 }
-                Write::NoRunner(none) => self.no_runner(run, none),
+                Write::NoRunner(none) => self.no_runner(run, none, first),
                 Write::Timer { key, at } => {
                     run.timers.insert(key.clone(), *at);
                 }
@@ -230,11 +231,13 @@ impl Keeping {
         }
     }
 
-    /// Records the settlement of `none`'s attempt as the next occurrence of `run`, as the fault has it, in the step that wrote it, whose own occurrence is taken already.
-    fn no_runner(&self, run: &mut Run, none: &NoRunner) {
+    /// Records the settlement of `none`'s attempt as the next occurrence of `run`, as the fault has it, in the step that wrote it, whose own occurrence is taken already and whose first such settlement is numbered `first`.
+    fn no_runner(&self, run: &mut Run, none: &NoRunner, first: u64) {
         run.given.0 += 1;
         let number = if self.has(Fault::NoRunnerAfterTaken) {
             run.taken + 1
+        } else if self.has(Fault::NoRunnersOneNumber) {
+            first
         } else {
             run.given.0
         };

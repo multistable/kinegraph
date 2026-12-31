@@ -19,7 +19,7 @@ pub(super) const BOTH: &str = r#"{
   "output": {"done": true}
 }"#;
 
-/// After its start, a refund of `shop.refund@1`, `refund`; a wait of 30 seconds, `pause`; and, after the wait, `pack`, of the mounted process [`PACK`]: so one step asks for it once a run holds more than its start.
+/// After its start, a refund of `shop.refund@1`, `refund`; a wait of 30 seconds, `pause`; and, after the wait, `pack` and `label`, each of the mounted process [`PACK`]: so one step asks for the work of two once a run holds more than its start.
 pub(super) const PACKING: &str = r#"{
   "kinegraph": 1,
   "name": "packing",
@@ -27,12 +27,14 @@ pub(super) const PACKING: &str = r#"{
     {"id": "start", "kind": "on_start@1"},
     {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": "o1"}},
     {"id": "pause", "kind": "wait@1", "with": {"duration_seconds": 30}},
-    {"id": "pack", "kind": "shop.pack@1"}
+    {"id": "pack", "kind": "shop.pack@1"},
+    {"id": "label", "kind": "shop.pack@1"}
   ],
   "edges": [
     {"from": "start", "to": "refund"},
     {"from": "start", "to": "pause"},
-    {"from": "pause", "to": "pack"}
+    {"from": "pause", "to": "pack"},
+    {"from": "pause", "to": "label"}
   ],
   "output": {"done": true}
 }"#;

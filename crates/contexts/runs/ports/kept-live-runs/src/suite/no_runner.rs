@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The clause of an attempt at the work of a mounted process: the step that asks for it settles it, and keeps nothing of it.
+//! The clause of an attempt at the work of a mounted process: the step that asks for it settles it, each of two under a number of its own, and keeps nothing of it.
 
 use access::Space;
 use graphs::KindAndVersion;
@@ -13,9 +13,9 @@ use super::{Broken, Clause, fires, holds, settles, started, stepped};
 use crate::walking::{Kit, Walk};
 use crate::{KeptLiveRuns, NotBeaten, NotHandedOut, NotSettled, NotStepped};
 
-/// Holds the step that asks for the work of a mounted process to [`Clause::NoRunner`], over one run of the suite's own document that has it after a wait.
+/// Holds the step that asks for the work of a mounted process to [`Clause::NoRunner`], over one run of the suite's own document that has two after a wait.
 ///
-/// The run is started and stepped, its refund handed out, the wait's timer fired 30 seconds in and the refund settled a second later: two occurrences recorded and not taken. The step that takes the first asks for the mounted work: made from the record above the store's, it is refused, and the run stands as it stood; made from the store's, it is kept, and the run's occurrences and its record are those of the walk, which notes what the step records as its fourth. An hour later, when any attempt of the kind would be ready and past each of its limits, the ready read of that kind gives none of the run's, the attempt's key finds nothing, and the attempt is handed out to no worker, beaten by none and settled by none; and the limits' read gives none of the run's. Two more steps take the refund's settlement and the attempt's own.
+/// The run is started and stepped, its refund handed out, the wait's timer fired 30 seconds in and the refund settled a second later: two occurrences recorded and not taken. The step that takes the first asks for the mounted work of `pack` and of `label`: made from the record above the store's, it is refused, and the run stands as it stood; made from the store's, it is kept, and the run's occurrences and its record are those of the walk, which notes what the step records as its fourth and its fifth. An hour later, when any attempt of the kind would be ready and past each of its limits, the ready read of that kind gives none of the run's, and so does the limits' read; the key of the attempt at `pack` finds nothing, and that attempt is handed out to no worker, beaten by none and settled by none. Three more steps take the refund's settlement and those of the two attempts.
 pub(super) async fn no_runner<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -75,6 +75,7 @@ pub(super) async fn no_runner<A: KeptRuns + KeptLiveRuns>(
     let settled = adapter.record_settled(space, &walk.run, &key, &kit.refunded, later);
     answers(settled.await, &Err(NotSettled::Unknown), clause)?;
     holds(adapter, &walk, clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
     stepped(adapter, &mut walk, clause).await
 }

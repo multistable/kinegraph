@@ -3,7 +3,7 @@
 
 use graphs::Name;
 use kinegraph_runs::state::TokenId;
-use kinegraph_runs::{ArrivalId, Emitted, Firing, Occurrence, State, Tag, Taken, Token};
+use kinegraph_runs::{ArrivalId, Emitted, Firing, Occurrence, State, Tag, Taken, TimerKey, Token};
 use serde_json::{Value, json};
 
 use crate::literals::{read, written};
@@ -26,14 +26,14 @@ fn arrived() -> Option<State> {
     Some(state)
 }
 
-/// An emission is written with the id that its emitter gave, its firing's node and tag beside it, its port and its payload; it is read back from that, past a member that it does not know, and refused where one of its own is not there.
+/// An emission is written with the id that its emitter gave, its firing's node and tag beside it, its port and its payload; it is read back from that, past a member that it does not know, and refused where one of its own is not there, or as a list of its members, since its firing's are among its own.
 ///
-/// Scenario: an emission `packed-1` on the port `packed` of the firing of `pack` is written; its literal is read, and read with a member `note` added; and it is read with each of its members but `occurrence` taken out in turn.
+/// Scenario: an emission `packed-1` on the port `packed` of the firing of `pack` is written; its literal is read, and read with a member `note` added; it is read with each of its members but `occurrence` taken out in turn; and it is read as the list of its members, in the order in which they are written.
 ///
 /// Expected behavior:
 /// - it is written as its literal, under `occurrence` as `emitted`;
 /// - the literal, and the one with a member more, read back as the emission;
-/// - each that lacks a member is refused.
+/// - each that lacks a member is refused, and so is the list, while a timer that fired is read from its own.
 #[test]
 fn an_emission_is_written_as_its_literal_and_read_back_from_it() {
     let emission = Occurrence::Emitted(Emitted {
@@ -64,6 +64,12 @@ fn an_emission_is_written_as_its_literal_and_read_back_from_it() {
         without.as_object_mut().unwrap().remove(member);
         assert_eq!(read::<Occurrence>(&without), None, "{member}");
     }
+    let list = json!(["emitted", "packed-1", "pack", "[]", "packed", {"boxes": 2}]);
+    assert_eq!(read::<Occurrence>(&list), None);
+    let fired = Occurrence::TimerFired {
+        key: TimerKey("k".to_owned()),
+    };
+    assert_eq!(read(&json!(["timer_fired", "k"])), Some(fired));
 }
 
 /// What a state holds of an arrival is written by the arrival's id, and read back as it was written: the id that was taken under the one word `arrival`, after every other id, and the id of the token that it made as an object of that word.

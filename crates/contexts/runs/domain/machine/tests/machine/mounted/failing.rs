@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each way in which the firing of a mounted process closes on `failed` (foundations §2.3, machine §5.3, errors §4): the error that it closes with, the token that holds it, and what answers for it, an edge on `failed` or the node's `on_error: continue`, or nothing, which fails the run.
+//! Each way in which the firing of a mounted process closes on `failed` (foundations §2.3, machine §5.3, errors §4): the error that it closes with, the token that holds it, and what answers for it, an edge on `failed` or the node's `on_error: continue`, or nothing, which fails the run with an error that names the node.
 
 use runs::state::TokenId;
-use runs::{ArrivalId, Ended, Made, Occurrence, Settled, Settlement, Status};
-use serde_json::{Value, json};
+use runs::{ArrivalId, Ended, Error, Made, Occurrence, Settled, Settlement, Status};
+use serde_json::{Map, Value, json};
 
 use super::{asked, cancel, pack, token};
 use crate::settlements::{Again, failure};
@@ -132,6 +132,55 @@ fn starting() -> Vec<Way> {
     ]
 }
 
+/// Returns what `error` names, the `nodes` of its `details`, where it is `run.unanswered_failure`.
+#[track_caller]
+fn unanswered(error: &Error) -> Value {
+    assert_eq!(error.error_type.0, "run.unanswered_failure");
+    let mut details = error.details.clone().unwrap();
+    let nodes = details.remove("nodes").unwrap();
+    assert_eq!(details, Map::new());
+    nodes
+}
+
+/// A run that ends with a node whose firing failed and a mounted process that closed on `failed`, neither answered for, fails with one error that names both (foundations §2.3, errors §3.3).
+///
+/// Scenario: a start, and after it at once `pack` and then `bad`, a transform whose expression fails, in that order in the document; an emission closes `pack` on `failed`.
+///
+/// Expected behavior:
+/// - the run goes on after `bad` failed, and fails with `run.unanswered_failure` once `pack` closed;
+/// - its `details` hold `nodes` alone: `pack` and then `bad`, the document's order and not that of their ids.
+#[test]
+fn an_unanswered_failure_names_the_closed_process_beside_the_failed_firing() {
+    let bad =
+        json!({"id": "bad", "kind": "transform@1", "with": {"value": {"$expr": "$number(\"x\")"}}});
+    let document = json!({
+        "kinegraph": 1,
+        "name": "packing",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "pack", "kind": "shop.pack@1", "with": {"order_id": "o1"}},
+            bad
+        ],
+        "edges": [{"from": "start", "to": "pack"}, {"from": "start", "to": "bad"}]
+    });
+    let graph = graph_beside(&document, &[pack()]);
+    let start = step(&graph, None, &started("start", json!({}))).unwrap();
+    assert_eq!(start.state.status, Status::Running);
+
+    let busy = json!({"type": "shop.busy", "message": "m"});
+    let last = step(
+        &graph,
+        Some(&start.state),
+        &emitted("pack", "e-1", "failed", busy),
+    );
+
+    let last = last.unwrap();
+    let Some(Ended::Failed { error }) = ended(&last) else {
+        panic!("{:?}", last.commands);
+    };
+    assert_eq!(unanswered(error), json!(["pack", "bad"]));
+}
+
 /// A mounted process closes on `failed` with the error of whatever failed, which is no failure of the firing, and the run fails with `run.unanswered_failure` where nothing answers for it: neither an edge on `failed`, which carries the error on, nor the node's `on_error: continue` (foundations §2.3, machine §5.3, errors §4).
 ///
 /// Scenario: each way of [`settling`], [`emitting`] and [`starting`] in which `pack` closes on `failed`, in a run of a start and `pack`, where nothing else answers; where a transform `told` of `steps.pack.output` is after it on `failed`; and where `pack` says `on_error: continue`.
@@ -140,7 +189,7 @@ fn starting() -> Vec<Way> {
 /// - each ends the firing as succeeded with `failed` alone active, by one token on `failed` that holds the error: its type and its `details` as the row says, and nothing beside them but a message;
 /// - the token's id is the arrival's where an emission closed the firing, and the firing's where the machine did;
 /// - the work is asked for once at the most, never again, whatever a failure says of another attempt, and not where the configuration fails; and `cancel` is asked where an emission closed it, and nowhere else;
-/// - the run ends in that step: failed with `run.unanswered_failure` where nothing answers, and else completed, with `told` holding the error where the edge carries it.
+/// - the run ends in that step: failed with `run.unanswered_failure`, which names `pack`, where nothing answers, and else completed, with `told` holding the error where the edge carries it.
 #[test]
 fn each_closing_on_failed_is_answered_by_an_edge_or_by_continue_or_fails_the_run() {
     let ways = [settling(), emitting(), starting()].concat();
@@ -200,7 +249,7 @@ fn each_closing_on_failed_is_answered_by_an_edge_or_by_continue_or_fails_the_run
             assert_eq!(written, error, "{case}");
             match (answer, ended(&last)) {
                 ("nothing", Some(Ended::Failed { error })) => {
-                    assert_eq!(error.error_type.0, "run.unanswered_failure", "{case}");
+                    assert_eq!(unanswered(error), json!(["pack"]), "{case}");
                     assert_eq!(last.state.status, Status::Failed, "{case}");
                 }
                 ("an edge" | "continue", Some(Ended::Completed { output: _ })) => {}

@@ -35,7 +35,7 @@ pub struct Kit {
     pub two_waits: Walked,
     /// The suite's own document: two refunds and a wait at once.
     pub both: Walked,
-    /// The suite's document of a mounted process: a refund and a wait at once, and the process after the wait.
+    /// The suite's document of a mounted process: a refund and a wait at once, and two nodes of the process after the wait.
     pub packing: Walked,
     /// A worker's refund that succeeded, as the fixture's case `thin_big` settles its first attempt.
     pub refunded: Settled,

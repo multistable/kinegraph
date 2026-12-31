@@ -176,12 +176,12 @@ fn a_cancel_writes_nothing_and_leaves_its_job_closed() {
 
 /// With no runner, a step writes that the attempt at the work of a mounted process settles as failed with `attempt.no_runner`, at the instant given, in place of the attempt, and every other write as it was.
 ///
-/// Scenario: two steps of the suite's document of a mounted process after a wait, read in the step's writes as the suite's walk makes them: the first, which asks for a refund and sets the wait's timer; and the one that takes the timer's firing, recorded 30 seconds in, which asks for the mounted work. The first is asked again for its writes with no runner.
+/// Scenario: two steps of the suite's document of two mounted processes after a wait, read in the step's writes as the suite's walk makes them: the first, which asks for a refund and sets the wait's timer; and the one that takes the timer's firing, recorded 30 seconds in, which asks for the work of `pack` and of `label`. The first is asked again for its writes with no runner.
 ///
 /// Expected behavior:
 /// - the first writes the refund's attempt and the timer, and the same again;
-/// - the second writes one thing, that the attempt of the mounted work has no runner, at a second after the firing;
-/// - the occurrence of that is the attempt settled with the failure that [`Made::no_runner`] gives, which the engine made.
+/// - the second writes two things, that the attempt at `pack` has no runner and then that the one at `label` has none, each at a second after the firing;
+/// - the occurrence of each is its attempt settled with the failure that [`Made::no_runner`] gives, which the engine made.
 #[test]
 fn a_mounted_attempt_is_settled_in_place_of_being_opened() {
     let kit = Kit::new().unwrap();
@@ -203,17 +203,20 @@ fn a_mounted_attempt_is_settled_in_place_of_being_opened() {
         at: kit.at(0, 30),
     };
     assert_eq!(first.writes(), &[refund, pause][..]);
-    let [Write::NoRunner(none)] = second.writes() else {
+    let [Write::NoRunner(pack), Write::NoRunner(label)] = second.writes() else {
         panic!("{:?}", second.writes());
     };
-    assert_eq!(none.at(), kit.at(0, 31));
-    assert_eq!(
-        none.occurrence(),
-        Occurrence::AttemptSettled {
-            key: walk.attempt("pack").unwrap().key.clone(),
-            settlement: Settled::Made(Made::no_runner()),
-        }
-    );
+    for (node, none) in [("pack", pack), ("label", label)] {
+        assert_eq!(none.at(), kit.at(0, 31), "{node}");
+        assert_eq!(
+            none.occurrence(),
+            Occurrence::AttemptSettled {
+                key: walk.attempt(node).unwrap().key.clone(),
+                settlement: Settled::Made(Made::no_runner()),
+            },
+            "{node}"
+        );
+    }
 }
 
 /// A step is not made where its record's write is not the next, where it asks `finish` and does not end the run with it and no other write, as the record ends it, or ends the run with no `finish`, or where an attempt that it writes is not of its record's run or is not open in the record after it as it asks for it.

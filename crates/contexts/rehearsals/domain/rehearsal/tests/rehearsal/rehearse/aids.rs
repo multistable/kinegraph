@@ -222,8 +222,8 @@ fn expecting() -> Vec<Rehearsal> {
 fn not_carried_out() -> Vec<Rehearsal> {
     vec![
         rehearsal(
-            "a guard, two arrivals and a token",
-            Document::Waits(60, 60, Guarded::Yes),
+            "a guard, a mounted process, two arrivals and a token",
+            Document::Waits(60, 60, Guarded::BesidePack),
             Example::None,
             json!({
                 "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
@@ -313,6 +313,22 @@ fn cancel() -> Value {
     manifest
 }
 
+/// Returns the manifest of the mounted process `shop.pack`, whose one port closes.
+#[cfg(test)]
+fn pack() -> Value {
+    json!({
+        "manifest": 1,
+        "kind": "shop.pack",
+        "version": "1",
+        "shape": "process",
+        "description": "Pack an order.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
+        "runner": "temporal",
+        "timeout_seconds": 60
+    })
+}
+
 /// Whether the manifest of `shop.refund` holds an example.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Example {
@@ -332,12 +348,12 @@ pub(super) fn scenario(more: &Value) -> Value {
     scenario
 }
 
-/// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.refund`'s manifest, with its examples and after `shop.cancel`'s where `example` says so.
+/// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.pack`'s manifest and `shop.refund`'s, with its examples and `shop.cancel`'s before both where `example` says so.
 #[cfg(test)]
 pub(super) fn fitted_to(document: &str, example: Example, scenario: &Value) -> Fitted {
     let kinds = match example {
-        Example::Given => json!([cancel(), refund(example)]),
-        Example::None => json!([refund(example)]),
+        Example::Given => json!([cancel(), pack(), refund(example)]),
+        Example::None => json!([pack(), refund(example)]),
     };
     let lock_file = json!({"lock": 1, "kinds": kinds}).to_string();
     let fitted: Result<Fitted, NotRead> = read(&scenario.to_string()).and_then(|read| {

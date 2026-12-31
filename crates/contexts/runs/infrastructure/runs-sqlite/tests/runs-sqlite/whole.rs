@@ -188,13 +188,13 @@ fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
     );
 }
 
-/// A step that settles the attempt at the work of a mounted process, stopped at any of the instructions that SQLite runs for it, keeps neither what it took nor the settlement, and is then made whole.
+/// A step that settles the attempts at the work of two mounted processes, stopped at any of the instructions that SQLite runs for it, keeps neither what it took nor either settlement, and is then made whole.
 ///
-/// Scenario: on a database in a file, a run of the suite's document of a mounted process is started and stepped, and its wait's timer fires. The step that takes the firing, which asks for the mounted work, is made through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole; and the run's occurrences are read.
+/// Scenario: on a database in a file, a run of the suite's document of two mounted processes after a wait is started and stepped, and its wait's timer fires. The step that takes the firing, which asks for the mounted work, is made through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole; and the run's occurrences are read.
 ///
 /// Expected behavior:
 /// - each call that SQLite stopped answers that it is unavailable, and every table holds what it held before it;
-/// - it is then made whole: of the run's occurrences the settlement alone, numbered 3, is recorded and not taken, after the firing, numbered 2.
+/// - it is then made whole: of the run's occurrences the two settlements alone, numbered 3 and 4, are recorded and not taken, after the firing, numbered 2.
 #[test]
 fn a_step_that_settles_a_mounted_attempt_keeps_nothing_where_it_is_stopped() {
     let path = database("stopped-no-runner");
@@ -222,7 +222,7 @@ fn a_step_that_settles_a_mounted_attempt_keeps_nothing_where_it_is_stopped() {
     let numbers: Vec<u64> = (kept.recorded.iter())
         .map(|recorded| recorded.number.get())
         .collect();
-    assert_eq!((made, numbers), (Some(Ok(())), vec![1, 2, 3]));
+    assert_eq!((made, numbers), (Some(Ok(())), vec![1, 2, 3, 4]));
     assert_eq!(kept.taken.map(std::num::NonZeroU64::get), Some(2));
     assert_eq!(kept, d.occurrences());
 }

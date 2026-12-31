@@ -121,7 +121,7 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
 
 /// An adapter that keeps wrongly what a step records for want of a runner breaks the last clause, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault of the settlement that a step writes in place of an attempt at the work of a mounted process: it drops it; numbers it next after the occurrence that the step took, though two were recorded since; records it at that occurrence's instant; or takes it with the step.
+/// Scenario: the suite is run over an empty adapter for each fault of the settlement that a step writes in place of an attempt at the work of a mounted process: it drops it; numbers it next after the occurrence that the step took, though another was recorded since; numbers the two of one step the same; records it at the instant of the occurrence that the step took; or takes it with the step.
 ///
 /// Expected behavior:
 /// - each breaks, by its answer, `NoRunner`.
@@ -130,6 +130,7 @@ fn a_fault_of_no_runner_breaks_its_clause() {
     for fault in [
         Fault::NoRunnerDropped,
         Fault::NoRunnerAfterTaken,
+        Fault::NoRunnersOneNumber,
         Fault::NoRunnerEarly,
         Fault::NoRunnerTaken,
     ] {
