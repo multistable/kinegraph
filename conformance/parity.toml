@@ -4032,7 +4032,7 @@ name = "TriggerCondition.operator.matches_regex"
 kind = "option"
 id = "6caaa89c8e"
 name = "OperatorValueKind.NUMBER"
-test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
+test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[row]]
 kind = "option"

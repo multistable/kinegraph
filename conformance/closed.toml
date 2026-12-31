@@ -168,12 +168,12 @@ test = "where_no_case_holds_the_default_port_is_active_or_none_is"
 
 [[closed]]
 kind = "option"
-ids = ["c6a8c474fe"]
+ids = ["6caaa89c8e", "c6a8c474fe"]
 test = "a_case_s_guard_reads_what_its_node_reads_by_expression_or_predicate"
 
 [[closed]]
 kind = "option"
-ids = ["43a5fd5359", "6caaa89c8e", "e5e41ce08e"]
+ids = ["43a5fd5359", "e5e41ce08e"]
 test = "a_guard_is_judged_where_it_stands_and_given_by_its_form"
 
 [[closed]]
