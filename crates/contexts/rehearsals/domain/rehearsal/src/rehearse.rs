@@ -221,7 +221,7 @@ fn owe(
             Command::SetTimer { key, at } => {
                 due.owe(*at, Occurrence::TimerFired { key: key.clone() });
             }
-            Command::Finish { key: _, ended: _ } => {}
+            Command::Cancel { key: _ } | Command::Finish { key: _, ended: _ } => {}
         }
     }
     Ok(None)

@@ -226,17 +226,13 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
     }
 }
 
-/// Returns what `settled` of an attempt at the work of `effect` comes to (machine §2, §5.3, errors §4): what was given is judged, and a failure that the engine made is a failed attempt as it stands.
+/// Returns what `settled` of an attempt at the work of `effect` comes to (machine §2, §5.3, errors §4): what was given is judged, and a failure that the engine made is a failed attempt as it stands. An attempt at an effect's work gives a result or a failure, and only the program of a mounted process settles with nothing (machine §2): one that did would be a result that is not there, which does not pass, with `result.violated`.
 pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
     match settled {
         Settled::Given(Settlement::Result(result)) => {
             match entered(Some(effect.main_validator()), result) {
                 None => Judged::Passed(result.clone()),
-                Some(violation) => Judged::Failed(Failure {
-                    error: errors::result_violated(&violation),
-                    retryable: engine_retryable(EngineErrorType::ResultViolated, None),
-                    retry_after_seconds: None,
-                }),
+                Some(violation) => Judged::Failed(violated_result(&violation)),
             }
         }
         Settled::Given(Settlement::Failure(failure)) => match failure_violation(effect, failure) {
@@ -248,6 +244,20 @@ pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
             }),
         },
         Settled::Made(made) => Judged::Failed(made.failure().clone()),
+        Settled::Nothing => Judged::Failed(violated_result(&Violation {
+            at: Pointer::root(),
+            expected: "a result".to_owned(),
+            found: Found::Missing,
+        })),
+    }
+}
+
+/// Returns the failure that the engine makes of a result that does not pass, as `violation` describes it: `result.violated`, with what its row says of another attempt (errors §3.1).
+fn violated_result(violation: &Violation) -> Failure {
+    Failure {
+        error: errors::result_violated(violation),
+        retryable: engine_retryable(EngineErrorType::ResultViolated, None),
+        retry_after_seconds: None,
     }
 }
 

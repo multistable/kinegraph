@@ -170,7 +170,9 @@ fn succeeded(ports: &[&str]) -> runs::Reached {
 fn ended(step: &kinegraph_machine::Step) -> Option<&runs::Ended> {
     step.commands.iter().find_map(|command| match command {
         runs::Command::Finish { key: _, ended } => Some(ended),
-        runs::Command::Run(_) | runs::Command::SetTimer { key: _, at: _ } => None,
+        runs::Command::Run(_)
+        | runs::Command::Cancel { key: _ }
+        | runs::Command::SetTimer { key: _, at: _ } => None,
     })
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the runner issues for each command of a step (Temporal runner §4, §5), as the runner's own plain values: an activity for a `run`, a timer for a `set_timer`, and the program's end for a `finish`; and the trace that the program writes of its draw for a job's argument.
+//! What the runner issues for each command of a step (Temporal runner §4, §5), as the runner's own plain values: an activity for a `run`, a timer for a `set_timer`, nothing for a `cancel`, and the program's end for a `finish`; and the trace that the program writes of its draw for a job's argument.
 
 use std::collections::BTreeMap;
 use std::num::{NonZeroU64, NonZeroU128};
@@ -24,6 +24,8 @@ pub enum Issued {
         /// The instant at which the timer ends.
         at: Instant,
     },
+    /// Nothing, for a `cancel`: the machine asks it for the work of a mounted process alone, and this build mounts no program under Temporal. What it is for one that is mounted, Temporal runner §6 says.
+    Nothing,
     /// The end of the program, for a `finish`, once its last write of the record is answered (Temporal runner §8). The record holds how the run ended.
     End,
 }
@@ -167,6 +169,7 @@ pub fn issued(command: &Command, space: &Space, run: &RunId, queues: &Queues) ->
             key: key.clone(),
             at: *at,
         },
+        Command::Cancel { key: _ } => Issued::Nothing,
         Command::Finish { key: _, ended: _ } => Issued::End,
     }
 }

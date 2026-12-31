@@ -5,7 +5,7 @@ mod details;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use graphs::ErrorType;
 
@@ -26,4 +26,31 @@ pub struct Error {
         deserialize_with = "crate::present"
     )]
     pub details: Option<Map<String, Value>>,
+}
+
+impl Error {
+    /// Returns the schema of an error's form (errors §1), as JSON: an exact object of `type` and `message`, each a text, and of `details`, an object, where it holds any. Which types an error may name, and which details each states, is no part of its form (errors §3, §4).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::Error;
+    ///
+    /// let schema = Error::schema();
+    /// assert_eq!(schema["additionalProperties"], false);
+    /// assert_eq!(schema["required"], serde_json::json!(["type", "message"]));
+    /// ```
+    #[must_use]
+    pub fn schema() -> Value {
+        json!({
+            "type": "object",
+            "properties": {
+                "type": {"type": "string"},
+                "message": {"type": "string"},
+                "details": {"type": "object"}
+            },
+            "required": ["type", "message"],
+            "additionalProperties": false
+        })
+    }
 }

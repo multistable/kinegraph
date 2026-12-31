@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's state (machine §7): one value, which the machine works out from the run's occurrences, and which a runner saves as a snapshot. No reader is shown it: what a reader is shown of a run is its [`record`](crate::record), a reading of the state with what its runner saw beside it (record §1).
 //!
-//! This build holds what the three occurrences that it takes make of a state: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Every other member comes with the occurrence that makes it, and the run's caller with calls. Of a timer's names, `wait` is the one that this build sets; each other comes with what sets it.
+//! This build holds what the four occurrences that it takes make of a state: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Every other member comes with the occurrence that makes it, and the run's caller with calls. Of a timer's names, `wait` is the one that this build sets; each other comes with what sets it.
 
 mod exact;
 mod lists;
@@ -18,12 +18,13 @@ use access::Space;
 use graphs::{Digest, Name};
 
 use crate::{
-    AttemptKey, Edition, Error, Instant, JobKey, Phase, RunId, SecretRead, Status, Tag, TimerKey,
+    ArrivalId, AttemptKey, Edition, Error, Instant, JobKey, Phase, RunId, SecretRead, Status, Tag,
+    TimerKey,
 };
 
-/// A run's state, of what the three occurrences that this build takes make (machine §7). It is read only where its value is one that this build writes.
+/// A run's state, of what the four occurrences that this build takes make (machine §7). It is read only where its value is one that this build writes.
 ///
-/// A state is written as an object, and what it holds by a key as a list in the order of the keys: firings by node, then by tag, each by its text; taken ids by kind, then by key; and jobs and timers by the key's text. A state is read only where its value is one that this build writes. An edition fixes how a state is written (versions §2), and a runner reads a snapshot to save the next one, so a member that the build does not know would be lost, and a list out of order would be saved in another order. The reader reads the value, reads the state from it, writes the state again, and refuses the value where the two differ, with the place of the first difference as a pointer and never a value. It judges the value, never the text: the order of an object's members, white space, how a text is spelled and how a number inside a payload is spelled are not judged, and of a member named twice the last is read; a whole-number member written with a fraction or an exponent is refused. What a state holds is read so within it; what it holds, read alone, is read as serde derives its reader, past a member that it does not know. Inside what is data, the input, a payload and a configuration, nothing can differ: a value is written as it was read.
+/// A state is written as an object, and what it holds by a key as a list in the order of the keys: firings by node, then by tag, each by its text; taken ids by kind, then by key or by id; and jobs and timers by the key's text. A state is read only where its value is one that this build writes. An edition fixes how a state is written (versions §2), and a runner reads a snapshot to save the next one, so a member that the build does not know would be lost, and a list out of order would be saved in another order. The reader reads the value, reads the state from it, writes the state again, and refuses the value where the two differ, with the place of the first difference as a pointer and never a value. It judges the value, never the text: the order of an object's members, white space, how a text is spelled and how a number inside a payload is spelled are not judged, and of a member named twice the last is read; a whole-number member written with a fraction or an exponent is refused. What a state holds is read so within it; what it holds, read alone, is read as serde derives its reader, past a member that it does not know. Inside what is data, the input, a payload and a configuration, nothing can differ: a value is written as it was read.
 ///
 /// That costs a state's reading one pass more over the value: it is read as a value, read from that value, and written again to be compared.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -143,15 +144,17 @@ pub struct Token {
     pub payload: Value,
 }
 
-/// A token's id (machine §4), by what made the token: of the cases, the one that is here so far. Each other comes with what makes it: an arrival, a map's item and a turn's emission.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// A token's id (machine §4), by what made the token: of the cases, the two that are here so far. Each other comes with what makes it: a map's item and a turn's emission. A firing's is written as the text `firing`, and an arrival's as an object whose one member, `arrival`, holds the arrival's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TokenId {
     /// A firing emitted the token, once on its port, so its id is the firing's key and the port: the token's own node, tag and port.
     Firing,
+    /// An arrival made the token: an emission of a firing's work, so the token has the emission's id.
+    Arrival(ArrivalId),
 }
 
-/// An id that was taken (machine §2): an occurrence's kind with the key that names it, of the occurrences that this build takes whose id a key names. A start's id is the run's id, which the state holds. It is written as an object whose member `occurrence` names the kind, as the occurrence is; the order of its cases is the order in which a state writes taken ids: by kind, then by key.
+/// An id that was taken (machine §2): an occurrence's kind with the key that names it, or, of an arrival, the word `arrival` with the id that its sender gave, one word for an emission's and a message's, since one set of ids serves both (foundations §2.5). A start's id is the run's id, which the state holds. It is written as an object whose member `occurrence` holds that kind or that word; the order of its cases is the order in which a state writes taken ids: by kind, then by key or by id.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "occurrence", rename_all = "snake_case")]
 pub enum Taken {
@@ -164,6 +167,11 @@ pub enum Taken {
     TimerFired {
         /// The timer's key.
         key: TimerKey,
+    },
+    /// An arrival that was taken, and not refused (law 5).
+    Arrival {
+        /// The arrival's id.
+        id: ArrivalId,
     },
 }
 

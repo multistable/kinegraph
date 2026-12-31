@@ -41,6 +41,7 @@ fn row_of(issued: &Issued) -> &'static str {
     match issued {
         Issued::Activity(_) => "an activity",
         Issued::Timer { key: _, at: _ } => "a timer",
+        Issued::Nothing => "nothing",
         Issued::End => "the end of the program",
     }
 }

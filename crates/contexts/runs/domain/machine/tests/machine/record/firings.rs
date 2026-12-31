@@ -345,7 +345,8 @@ fn an_attempt_is_ready_from_the_instant_that_its_run_carried() {
         .flat_map(|(step, _)| &step.commands)
         .filter_map(|command| match command {
             runs::Command::Run(asked) => Some(asked.not_before),
-            runs::Command::SetTimer { key: _, at: _ }
+            runs::Command::Cancel { key: _ }
+            | runs::Command::SetTimer { key: _, at: _ }
             | runs::Command::Finish { key: _, ended: _ } => None,
         })
         .collect();

@@ -252,7 +252,7 @@ impl<'a> Walk<'a> {
             match command {
                 Command::Run(attempt) => self.attempts.push(attempt.clone()),
                 Command::SetTimer { key, at } => self.timers.push((key.clone(), *at)),
-                Command::Finish { key: _, ended: _ } => {}
+                Command::Cancel { key: _ } | Command::Finish { key: _, ended: _ } => {}
             }
         }
         self.state = Some(stepped.state);

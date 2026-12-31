@@ -126,6 +126,9 @@ fn a_duplicate_changes_nothing() {
                     Occurrence::TimerFired { key } => state.timers.contains_key(key),
                     Occurrence::AttemptSettled { key, settlement: _ } => (state.jobs.iter())
                         .any(|(job, open)| attempt_key(job, open.attempt) == *key),
+                    Occurrence::Emitted(emitted) => {
+                        state.jobs.values().any(|job| job.firing == emitted.firing)
+                    }
                     Occurrence::Started(Started {
                         run: _,
                         trigger: _,
@@ -199,7 +202,7 @@ fn tally(
                     seen.insert("a named wait".to_owned());
                 }
             }
-            Command::Run(_) | Command::SetTimer { key: _, at: _ } => {}
+            Command::Run(_) | Command::Cancel { key: _ } | Command::SetTimer { key: _, at: _ } => {}
         }
     }
     for (firing, reached) in &step.state.firings {

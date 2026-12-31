@@ -75,6 +75,7 @@ fn work(
         let asked = match command {
             Command::Run(attempt) if attempt.node == key.node && attempt.tag == key.tag => attempt,
             Command::Run(_)
+            | Command::Cancel { key: _ }
             | Command::SetTimer { key: _, at: _ }
             | Command::Finish { key: _, ended: _ } => continue,
         };
@@ -171,7 +172,7 @@ fn phase(reached: &Reached, before: Option<&Phase>, now: Instant) -> Phase {
 fn failure(graph: &Graph, node: &Name, settled: &Settled) -> Option<Failure> {
     let Some((_, effect)) = effect_of(graph, node) else {
         return match settled {
-            Settled::Given(Settlement::Result(_)) => None,
+            Settled::Given(Settlement::Result(_)) | Settled::Nothing => None,
             Settled::Given(Settlement::Failure(failure)) => Some(failure.clone()),
             Settled::Made(made) => Some(made.failure().clone()),
         };

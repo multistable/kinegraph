@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each command, written as a literal and read back from it: an attempt, a timer, and a run's end, completed and failed.
+//! Each command, written as a literal and read back from it: an attempt, that a job be told to stop, a timer, and a run's end, completed and failed.
 
 use std::num::NonZeroU32;
 
@@ -35,7 +35,7 @@ fn attempt() -> Option<Attempt> {
 }
 
 /// Returns each command, with the literal that it is written as, or none where a text in one is not read.
-fn literals() -> Option<[(Command, Value); 5]> {
+fn literals() -> Option<[(Command, Value); 6]> {
     let mut details = Map::new();
     details.insert("nodes".to_owned(), json!(["refund"]));
     Some([
@@ -99,12 +99,18 @@ fn literals() -> Option<[(Command, Value); 5]> {
             },
             json!({"command": "finish", "key": FINISH, "ended": {"status": "cancelled"}}),
         ),
+        (
+            Command::Cancel {
+                key: JobKey(JOB.to_owned()),
+            },
+            json!({"command": "cancel", "key": JOB}),
+        ),
     ])
 }
 
 /// Each command is written as its literal, and its literal is read back as the command.
 ///
-/// Scenario: a first attempt at a refund that reads one secret, a timer that ends at an instant with a fraction, a run's end that completed with its output, one that failed with its error and its details, and one that was cancelled.
+/// Scenario: a first attempt at a refund that reads one secret, a timer that ends at an instant with a fraction, a run's end that completed with its output, one that failed with its error and its details, one that was cancelled, and that the refund's job be told to stop.
 ///
 /// Expected behavior:
 /// - each writes its literal, its name under `command` and its key under `key`, and a run's end its status under `ended`;
@@ -119,7 +125,7 @@ fn each_command_is_written_as_its_literal_and_read_back_from_it() {
 
 /// A command is read past a member that it does not know, as a build reads what the next version of its store writes.
 ///
-/// Scenario: each literal, with a member `note` added: to an attempt, at the top and inside its read of a secret; to a timer; to a completed run's end, at the top and inside how it ended; to a failed one, inside its error; and to a cancelled one, inside how it ended.
+/// Scenario: each literal, with a member `note` added: to an attempt, at the top and inside its read of a secret; to a timer; to a completed run's end, at the top and inside how it ended; to a failed one, inside its error; to a cancelled one, inside how it ended; and to the command that a job be told to stop.
 ///
 /// Expected behavior:
 /// - each reads back as the command that wrote the literal.
@@ -131,6 +137,7 @@ fn a_command_is_read_past_a_member_that_it_does_not_know() {
         (completed, mut completed_literal),
         (failed, mut failed_literal),
         (cancelled, mut cancelled_literal),
+        (stopped, mut stopped_literal),
     ] = literals().unwrap();
     attempt_literal["note"] = json!(1);
     attempt_literal["secrets"][0]["note"] = json!(1);
@@ -139,12 +146,14 @@ fn a_command_is_read_past_a_member_that_it_does_not_know() {
     completed_literal["ended"]["note"] = json!(1);
     failed_literal["ended"]["error"]["note"] = json!(1);
     cancelled_literal["ended"]["note"] = json!(1);
+    stopped_literal["note"] = json!(1);
     for (command, literal) in [
         (attempt, attempt_literal),
         (timer, timer_literal),
         (completed, completed_literal),
         (failed, failed_literal),
         (cancelled, cancelled_literal),
+        (stopped, stopped_literal),
     ] {
         assert_eq!(read::<Command>(&literal), Some(command), "{literal}");
     }
@@ -158,7 +167,7 @@ fn a_command_is_read_past_a_member_that_it_does_not_know() {
 /// - each is refused.
 #[test]
 fn a_command_that_is_not_written_so_is_refused() {
-    let [(_, attempt), _, _, _, _] = literals().unwrap();
+    let [(_, attempt), _, _, _, _, _] = literals().unwrap();
     let changed = |member: &str, value: Option<Value>| {
         let mut attempt = attempt.clone();
         let members = attempt.as_object_mut().unwrap();
@@ -173,7 +182,11 @@ fn a_command_that_is_not_written_so_is_refused() {
     for (case, refused) in [
         (
             "a command that the build does not know",
-            changed("command", Some(json!("cancel"))),
+            changed("command", Some(json!("start_run"))),
+        ),
+        (
+            "a job to be told to stop, with no key",
+            json!({"command": "cancel"}),
         ),
         (
             "a time to take that is text",

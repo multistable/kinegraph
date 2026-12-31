@@ -53,6 +53,12 @@ impl StepWrite {
                     let (key, at) = (key.clone(), *at);
                     writes.push(Write::Timer { key, at });
                 }
+                // `cancel` writes nothing: the machine asks it for the work of a mounted process alone, of whose attempt the store keeps nothing for a worker.
+                Command::Cancel { key } => {
+                    if jobs(after).any(|(open, _, _)| open == key) {
+                        return None;
+                    }
+                }
                 // `finish` writes nothing: the record's write is the run's end.
                 Command::Finish { key, ended } => {
                     if !(*key == finish_key(record.run()) && ends_as(ended, &after.run.status)) {
@@ -63,7 +69,9 @@ impl StepWrite {
         }
         let finish = (commands.iter()).any(|command| match command {
             Command::Finish { key: _, ended: _ } => true,
-            Command::Run(_) | Command::SetTimer { key: _, at: _ } => false,
+            Command::Run(_) | Command::Cancel { key: _ } | Command::SetTimer { key: _, at: _ } => {
+                false
+            }
         });
         // A `finish` beside a record that does not end the run is refused above, since no ending is a status of a live run.
         let alone = !record.record().ends || (finish && commands.len() == 1);

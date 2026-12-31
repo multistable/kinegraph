@@ -24,10 +24,10 @@ pub struct Step {
 ///
 /// A `started` starts a run where none has started: its trigger fires (machine §5.1), every node that becomes ready fires, and a run that is then quiet ends (machine §5.10). A run that waits or whose effect is at work stays open past that step, with its timers and its jobs open.
 ///
-/// Where a state is given, three rules hold of the three occurrences that this build takes:
+/// Where a state is given, three rules hold of the four occurrences that this build is given:
 /// - a `timer_fired` of a timer that is open, and an `attempt_settled` of the newest attempt of a job that is open, are taken: the key is taken, the timer closes or the settlement is judged and the job asks for another attempt or closes, its firing settles where it ends, every node that becomes ready fires, and a run that is then quiet ends (machine §5.3, §5.5);
 /// - an occurrence whose id was taken changes nothing: a `started`, since a runner hands a step the state of the run that an occurrence names, a `timer_fired` of a timer that has fired, and an `attempt_settled` of an attempt that settled (law L4);
-/// - an occurrence that names something of the run that is not open changes nothing, and records no taken id: a `timer_fired` of a key that the run never set or whose firing is closed (machine §5.5), and an `attempt_settled` of an attempt that the run never asked for or after which it asked for another. After a run's end nothing is open, so every occurrence changes nothing (machine §5.10).
+/// - an occurrence that names something of the run that is not open changes nothing, and records no taken id: a `timer_fired` of a key that the run never set or whose firing is closed (machine §5.5), an `attempt_settled` of an attempt that the run never asked for or after which it asked for another, and every `emitted`, since no run of a graph that this build carries out has work that emits. After a run's end nothing is open, so every occurrence changes nothing (machine §5.10).
 ///
 /// An `attempt_settled` holds what a worker gave, which is judged as errors §4 judges a worker's settlement, or a failure that the engine made of the attempt, as with `attempt.lost` or `attempt.timed_out`, which is taken as it stands (machine §2). A runner judges a worker's settlement before it records it, by [`settled`](crate::settled), which judges as the step does.
 ///
@@ -58,7 +58,8 @@ pub fn apply(
                 key: _,
                 settlement: _,
             }
-            | Occurrence::TimerFired { key: _ } => Err(NotApplied::NoRun),
+            | Occurrence::TimerFired { key: _ }
+            | Occurrence::Emitted(_) => Err(NotApplied::NoRun),
         };
     };
     if state.revision != *revision {
@@ -69,7 +70,9 @@ pub fn apply(
         Occurrence::AttemptSettled { key, settlement } => {
             attempt_settled(graph, state, key, settlement, now)
         }
-        Occurrence::Started(Started {
+        // No run of a graph that this build carries out has a firing whose work emits, so each emission is refused (law L5).
+        Occurrence::Emitted(_)
+        | Occurrence::Started(Started {
             run: _,
             trigger: _,
             event: _,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each occurrence, written as a literal and read back from it: a start, an attempt that settled with a result and with a failure that were given and with a failure that the engine made, and a timer that fired.
+//! Each occurrence, written as a literal and read back from it: a start, an attempt that settled with a result and with a failure that were given and with a failure that the engine made, and a timer that fired; and an attempt that settled with nothing. An emission is in `arrivals.rs`.
 
 use std::time::Duration;
 
@@ -120,6 +120,38 @@ fn each_occurrence_is_written_as_its_literal_and_read_back_from_it() {
     for (occurrence, literal) in literals().unwrap() {
         assert_eq!(written(&occurrence), literal);
         assert_eq!(read::<Occurrence>(&literal), Some(occurrence), "{literal}");
+    }
+}
+
+/// An attempt that settled with nothing is written under the one member `nothing`, which holds null, and is read from that form alone.
+///
+/// Scenario: an attempt that settled with nothing is written, and its literal read; and the same attempt is read with a settlement that is the text `nothing`, whose `nothing` holds an object of no member, holds a number, and stands beside a result.
+///
+/// Expected behavior:
+/// - it is written as `{"nothing": null}`, and read back from it;
+/// - each other is refused.
+#[test]
+fn an_attempt_that_settled_with_nothing_is_written_as_null_and_read_from_it_alone() {
+    let settled = |settlement: Value| json!({"occurrence": "attempt_settled", "key": ATTEMPT, "settlement": settlement});
+    let ended = Occurrence::AttemptSettled {
+        key: AttemptKey(ATTEMPT.to_owned()),
+        settlement: Settled::Nothing,
+    };
+    let literal = settled(json!({"nothing": null}));
+
+    assert_eq!(written(&ended), literal);
+    assert_eq!(read::<Occurrence>(&literal), Some(ended));
+    for refused in [
+        json!("nothing"),
+        json!({"nothing": {}}),
+        json!({"nothing": 1}),
+        json!({"nothing": null, "result": 1}),
+    ] {
+        assert_eq!(
+            read::<Occurrence>(&settled(refused.clone())),
+            None,
+            "{refused}"
+        );
     }
 }
 

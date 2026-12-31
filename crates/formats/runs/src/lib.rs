@@ -5,7 +5,7 @@
 //!
 //! The bodies of `start` and `read`, [`Start`] and [`Read`], with their replies, are the source of the schemas by which a client in another language writes and reads those two calls (API §7.1). Each body is read as a server reads it, so that what the server refuses as `malformed` (API §4) is refused, and each reply is written and never read here: its type holds what this build writes, and its schema takes beside it a word that a later build adds (versions §2).
 //!
-//! An [`Occurrence`] is read back as well as written, since a runner goes on from the occurrences that it recorded (machine §1). A [`Command`] has a reader too, the one that serde derives; the head of `command.rs` says what it takes. What the two hold is read back too: an [`Instant`], an [`Error`], the ids and the keys, a [`Settled`], which is a [`Settlement`] that was given or a failure that the engine [`Made`], with its [`Failure`], and a [`SecretRead`]. Neither has a schema yet, since no reader outside Rust reads them. An occurrence and a command, and what they hold, are read past a member that they do not know, as this crate reads versions §2 and §3: under one edition a written form grows only by what it adds, and what a build does not know cannot change what it answers. A kind, a command or a member's value in a shape that it does not know is refused, and so is a [`Settled`] with a second member, since its one member tells it apart. A reader that serde derives here takes an object written as the list of its members in their order too, so `["timer_fired", "k"]` is read as a timer that fired; nothing writes one. Two that an occurrence holds refuse a list: a [`Settled`], which is told apart by its one member and so is read from an object alone, and a [`Failure`], which takes its error's members as its own and so is read from an object alone. Within a [`State`], what it holds is read by the state's exact reader, below; what it holds, read alone, is read as serde derives its reader.
+//! An [`Occurrence`] is read back as well as written, since a runner goes on from the occurrences that it recorded (machine §1). A [`Command`] has a reader too, the one that serde derives; the head of `command.rs` says what it takes. What the two hold is read back too: an [`Instant`], an [`Error`], the ids and the keys, a [`Settled`], which is a [`Settlement`] that was given, a failure that the engine [`Made`], or nothing, with its [`Failure`], and a [`SecretRead`]. Neither has a schema yet, since no reader outside Rust reads them. An occurrence and a command, and what they hold, are read past a member that they do not know, as this crate reads versions §2 and §3: under one edition a written form grows only by what it adds, and what a build does not know cannot change what it answers. A kind, a command or a member's value in a shape that it does not know is refused, and so is a [`Settled`] with a second member, since its one member tells it apart. A reader that serde derives here takes an object written as the list of its members in their order too, so `["timer_fired", "k"]` is read as a timer that fired; nothing writes one. Two that an occurrence holds refuse a list: a [`Settled`], which is told apart by its one member and so is read from an object alone, and a [`Failure`], which takes its error's members as its own and so is read from an object alone. Within a [`State`], what it holds is read by the state's exact reader, below; what it holds, read alone, is read as serde derives its reader.
 //!
 //! A firing's [`Phase`], a run's [`Status`] and an [`Edition`] are written as the pages write them and read back as written. A phase or a status that the build does not know is refused, and so is an edition that it does not carry.
 //!
@@ -66,12 +66,12 @@ pub use found::Found;
 pub use graphs::{
     GivenInstant, Instant, NotAnInstant, VALUE_DEEPEST, VALUE_MOST_BYTES, duration_of,
 };
-pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey, hashed};
+pub use keys::{ArrivalId, AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey, hashed};
 /// Exported again for a pack, which may not import the plumbing (`crates/map.toml`).
 pub use nesting::{Unread, read_json};
 /// Exported again for a pack, which may not import the plumbing (`crates/map.toml`).
 pub use number::{MOST_AGREED, WholeNumber, whole_number};
-pub use occurrence::{Occurrence, Settled, Started};
+pub use occurrence::{Emitted, Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};

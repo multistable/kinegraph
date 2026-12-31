@@ -50,7 +50,9 @@ fn asked(step: &Step) -> Attempt {
     (step.commands.iter())
         .find_map(|command| match command {
             Command::Run(attempt) => Some(attempt.clone()),
-            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
+            Command::Cancel { key: _ }
+            | Command::SetTimer { key: _, at: _ }
+            | Command::Finish { key: _, ended: _ } => None,
         })
         .unwrap()
 }

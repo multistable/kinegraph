@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a step asks its runner for (machine §3): of the commands, the three that are here so far: an attempt at a firing's work, a timer, and the run's end. Each other comes with the step that asks for it.
+//! What a step asks its runner for (machine §3): of the commands, the four that are here so far: an attempt at a firing's work, that a job still at work be told to stop, a timer, and the run's end. Each other comes with the step that asks for it.
 //!
 //! A command is written as an object whose member `command` names it, beside its key (machine §4) and what it carries. A runner carries a command out once for its key, however often it is asked.
 //!
@@ -21,6 +21,11 @@ use crate::{AttemptKey, Error, FinishKey, Instant, JobKey, SecretRead, Tag, Time
 pub enum Command {
     /// One attempt at a firing's work.
     Run(Attempt),
+    /// That a job still at work be told to stop: the firing whose work it is has closed (machine §5.4).
+    Cancel {
+        /// The job's key.
+        key: JobKey,
+    },
     /// A timer, which ends at an instant.
     SetTimer {
         /// The timer's key.

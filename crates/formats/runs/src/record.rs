@@ -255,7 +255,7 @@ pub struct Token {
     pub changed: NonZeroU64,
 }
 
-/// A token's id, as machine §4 writes it: the canonical form of the JSON list of its parts. A token that a firing emitted has its firing's key and its port. It is compared and sent back as it is written, and no part is read out of it.
+/// A token's id, as machine §4 writes it: the canonical form of the JSON list of its parts. A token that a firing emitted has its firing's key and its port, and one that an arrival made the word `arrival` and the arrival's id. It is compared and sent back as it is written, and no part is read out of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct TokenId(pub String);

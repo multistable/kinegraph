@@ -291,6 +291,7 @@ impl Carried {
                     }));
                     kept_told(&mut told, command);
                 }
+                Issued::Nothing => kept_told(&mut told, command),
                 Issued::End => {
                     ends = true;
                     kept_told(&mut told, command);
@@ -380,7 +381,7 @@ impl Carried {
             };
             let settlement = match taken(&outcome) {
                 runs::Settled::Given(given) => machine::settled(&graph, &attempt, given),
-                made @ runs::Settled::Made(_) => made,
+                other @ (runs::Settled::Made(_) | runs::Settled::Nothing) => other,
             };
             let key = attempt.key.clone();
             Arrived::Occurrence(Box::new(Occurrence::AttemptSettled { key, settlement }))
