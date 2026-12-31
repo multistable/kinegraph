@@ -232,14 +232,14 @@ fn failures(record: &Value) -> Vec<String> {
 
 /// No worker starts one attempt's key twice, though workers stop with work in hand: an attempt that a stopped worker had is ended by its own limit, and what a worker starts after it is the job's next attempt, which the machine asked for (Temporal runner §5, §11, E3).
 ///
-/// A start is counted by the kind's own code, in the first line of its work, so it is the work that is counted, and no hand-out of Temporal's. A stop is the end of the worker's runtime, with a start's work in hand: the worker is given no stop, and gives nothing back, as one that dies. What a stop that is given to a worker does is `a_stop_ends_the_worker_on_temporal_and_settles_nothing`'s.
+/// A start is counted by the kind's own code, in the first line of its work, so it is the work that is counted, and no hand-out of Temporal's. A stop is the end of the worker's runtime, with a start's work in hand: the worker is given no stop, and gives nothing back, as one that dies. What a stop that is given to a worker does is `a_stop_ends_the_worker_on_temporal_and_settles_nothing`'s. That the id which the runner makes of a key is the key's SHA-256 is `a_key_s_id_is_the_sha_256_of_its_text_in_lower_case_hexadecimal`'s, among the runner's own tests.
 ///
 /// Scenario: a server of the Temporal runner; three runs are started of a workflow that hands out four jobs of `shop.count@1` at once, each of a `timeout_seconds` of 2 and tried again at once; two workers of two slots each serve side by side, and each is stopped at a moment drawn for it, less than a tenth of a second after its first, its second or its third start, with that start's work in hand; a second worker takes the place of each as it is stopped, and is stopped so too; once the four are stopped, a last worker serves until every run has ended. The history of each run's program is then read, for the attempts that it asked for and the ids of their activities. A test that fails says the moments.
 ///
 /// Expected behavior:
 /// - each of the four workers comes to its moment, and the last one ends with no error at its stop;
 /// - every run completes;
-/// - each start is of an attempt that a program asked for, whose activity's id is the SHA-256 of the attempt's key;
+/// - each start is of an attempt that a program asked for, whose activity's id is made of the attempt's key and of no other text, by the function that the runner makes it by;
 /// - no attempt's key was started twice;
 /// - each job was started, and there is a start more for each stop at the least: the work in hand was lost with its worker, and its job was started again;
 /// - of the runs' attempts, those that failed ended by a limit of their own, some as `attempt.timed_out`, and none by a failure that a worker gave: a worker that was stopped gave nothing back.
