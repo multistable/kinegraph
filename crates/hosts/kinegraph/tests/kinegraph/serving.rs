@@ -7,6 +7,7 @@
 
 mod by_one_worker;
 pub(crate) mod on_temporal;
+mod once_on_temporal;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
