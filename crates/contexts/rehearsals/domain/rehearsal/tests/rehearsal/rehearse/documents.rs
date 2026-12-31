@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The documents that the rehearsal's tests rehearse: the runners' suite's thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, and one of a transform that reads the run's space.
+//! The documents that the rehearsal's tests rehearse: the runners' suite's thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, one of a transform that reads the run's space, and two of the mounted process `shop.pack`.
 
 use serde_json::{Value, json};
 
@@ -16,6 +16,10 @@ pub(super) enum Document {
     Chained,
     /// A start and a transform that reads the run's space ([`here`]).
     Here,
+    /// A start, a mounted process, and a transform of what it gives ([`packing`]).
+    Packing(Failing),
+    /// A start, a wait, two mounted processes after it, and a longer wait beside them ([`packing_late`]).
+    PackingLate,
 }
 
 impl Document {
@@ -28,6 +32,8 @@ impl Document {
             Self::Waits(b_seconds, a_seconds, guarded) => waits(b_seconds, a_seconds, guarded),
             Self::Chained => chained(),
             Self::Here => here(),
+            Self::Packing(failing) => packing(failing),
+            Self::PackingLate => packing_late(),
         }
     }
 }
@@ -70,26 +76,22 @@ fn here() -> String {
     .to_string()
 }
 
-/// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; the edge from the start to `a` holds a guard, and `pack`, of the mounted process `shop.pack@1`, is after the start, where `guarded` says so; and the output is `{"done": true}`.
+/// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; the edge from the start to `a` holds a guard where `guarded` says so, and the output is `{"done": true}`.
 #[cfg(test)]
 fn waits(b_seconds: u32, a_seconds: u32, guarded: Guarded) -> String {
-    let mut nodes = vec![
-        json!({"id": "start", "kind": "on_start@1"}),
-        json!({"id": "b", "kind": "wait@1", "with": {"duration_seconds": b_seconds}}),
-        json!({"id": "a", "kind": "wait@1", "with": {"duration_seconds": a_seconds}}),
-    ];
     let mut to_a = json!({"from": "start", "to": "a"});
-    let mut edges = vec![json!({"from": "start", "to": "b"})];
-    if let (Guarded::BesidePack, Some(edge)) = (guarded, to_a.as_object_mut()) {
+    if let (Guarded::Yes, Some(edge)) = (guarded, to_a.as_object_mut()) {
         edge.insert("when".to_owned(), json!({"$expr": "true"}));
-        nodes.push(json!({"id": "pack", "kind": "shop.pack@1"}));
-        edges.push(json!({"from": "start", "to": "pack"}));
     }
-    edges.push(to_a);
+    let edges = vec![json!({"from": "start", "to": "b"}), to_a];
     json!({
         "kinegraph": 1,
         "name": "waits",
-        "nodes": nodes,
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "b", "kind": "wait@1", "with": {"duration_seconds": b_seconds}},
+            {"id": "a", "kind": "wait@1", "with": {"duration_seconds": a_seconds}}
+        ],
         "edges": edges,
         "output": {"done": true}
     })
@@ -118,11 +120,74 @@ fn chained() -> String {
     .to_string()
 }
 
-/// Whether the document of [`waits`] holds what this build's rehearsal does not carry out.
+/// Returns the text of a document of a start, `pack`, of the mounted process `shop.pack@1`, after it, and the transform `sent` on its port `packed`, whose `value` is what `pack` emitted; and where `failing` says so, the transform `told`, of the same `value`, on its port `failed`; with the output `{"done": true}`.
+#[cfg(test)]
+fn packing(failing: Failing) -> String {
+    let read = |id| json!({"id": id, "kind": "transform@1", "with": {"value": {"$expr": "steps.pack.output"}}});
+    let mut nodes = vec![
+        json!({"id": "start", "kind": "on_start@1"}),
+        json!({"id": "pack", "kind": "shop.pack@1"}),
+        read("sent"),
+    ];
+    let mut edges = vec![
+        json!({"from": "start", "to": "pack"}),
+        json!({"from": "pack", "port": "packed", "to": "sent"}),
+    ];
+    match failing {
+        Failing::Answered => {
+            nodes.push(read("told"));
+            edges.push(json!({"from": "pack", "port": "failed", "to": "told"}));
+        }
+        Failing::Unanswered => {}
+    }
+    json!({
+        "kinegraph": 1,
+        "name": "packing",
+        "nodes": nodes,
+        "edges": edges,
+        "output": {"done": true}
+    })
+    .to_string()
+}
+
+/// Returns the text of a document of a start, the wait `x` of 60 seconds after it, `pack` and `label`, two nodes of the mounted process `shop.pack@1`, after `x`, and the wait `rest` of an hour after the start, with the output `{"done": true}`.
+#[cfg(test)]
+fn packing_late() -> String {
+    json!({
+        "kinegraph": 1,
+        "name": "packing-late",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "x", "kind": "wait@1", "with": {"duration_seconds": 60}},
+            {"id": "pack", "kind": "shop.pack@1"},
+            {"id": "label", "kind": "shop.pack@1"},
+            {"id": "rest", "kind": "wait@1", "with": {"duration_seconds": 3600}}
+        ],
+        "edges": [
+            {"from": "start", "to": "x"},
+            {"from": "x", "to": "pack"},
+            {"from": "x", "to": "label"},
+            {"from": "start", "to": "rest"}
+        ],
+        "output": {"done": true}
+    })
+    .to_string()
+}
+
+/// Whether an edge answers for what [`packing`]'s `pack` closes on `failed` with.
+#[derive(Clone, Copy)]
+pub(super) enum Failing {
+    /// An edge on `failed` leads to the transform `told`.
+    Answered,
+    /// Nothing does.
+    Unanswered,
+}
+
+/// Whether the edge from the start to `a` of [`waits`] holds a guard.
 #[derive(Clone, Copy)]
 pub(super) enum Guarded {
-    /// The edge from the start to `a` holds the guard `true`, and `pack`, of the mounted process `shop.pack@1`, is after the start too.
-    BesidePack,
-    /// It holds nothing of the kind.
+    /// It holds the guard `true`.
+    Yes,
+    /// It holds none.
     No,
 }

@@ -15,18 +15,21 @@ workspace = true
 # A rehearsal reads no clock, draws nothing at random and opens no connection: what it
 # reads, a scenario's text, its document's and that of the lock file of the document's own
 # folder, it is handed.
-# `access` gives the run's space; `check` parses each file as the check reads one, checks the
+# `access` gives the run's space; `canonical` writes the id of an emission that a stand-in
+# gives; `check` parses each file as the check reads one, checks the
 # document beside the lock file, and gives the checked graph that a scenario is held to;
 # `deployments` makes the revision that the document and its manifests make, which the
 # rehearsed run starts from; `found` names the kind of value
 # that a violation found, where the reader describes one itself; `graphs` gives a node's
 # `Name`, a finding, of which kinds an attempt can fail with each error type, which of them
-# a failure that the engine made may name, and what each row says of another attempt; `machine`
+# a failure that the engine made may name, what each row says of another attempt, and a
+# manifest's example; `machine`
 # judges the run's start, applies each occurrence and works out its record after each
 # step, writes a violation from an unmet keyword, in the one place where every point of entry
 # writes one, holds an error's details to what its type states, holds a stand-in's output to
-# a value's bound and to its port's schema, as it holds a result, and gives the trigger that a
-# run starts from, as it does for a run; `output` gives the scenario's published schema, the
+# a value's bound and to its port's schema, as it holds a result, and an emission's payload on
+# `failed` to what an error is, as it holds a run's, writes a firing's key, and gives the
+# trigger that a run starts from, as it does for a run; `output` gives the scenario's published schema, the
 # one from which its contract's file is written; `pointer` says where in a scenario a thing
 # stands; `predicate` gives the one equality of values (types §2.6), by which an expected
 # token's payload holds a value equal to the entry's; `rehearsals` gives a scenario's types and its refusal's; `runs` a violation, a
@@ -38,6 +41,7 @@ workspace = true
 # values that a scenario carries.
 [dependencies]
 access.workspace = true
+canonical.workspace = true
 check.workspace = true
 deployments.workspace = true
 found.workspace = true
@@ -51,12 +55,10 @@ runs.workspace = true
 serde_json.workspace = true
 validator.workspace = true
 
-# `canonical` writes what a rehearsal gives in its canonical form, which law N1 compares;
 # proptest generates the documents and the scenarios that law N2 is checked over; and
 # `runner` gives the runners' suite with its cases, the thin workflow and the manifest of
 # `shop.refund` among them, which `at-once` runs over the rehearsal with no runtime.
 [dev-dependencies]
 at-once.workspace = true
-canonical.workspace = true
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 runner.workspace = true

@@ -36,7 +36,10 @@ pub fn root_tag() -> Tag {
 /// ```
 #[must_use]
 pub fn job_key(run: &RunId, node: &Name, tag: &Tag) -> JobKey {
-    JobKey(list([text(&run.0).as_str(), firing(node, tag).as_str()]))
+    JobKey(list([
+        text(&run.0).as_str(),
+        firing_key(node, tag).as_str(),
+    ]))
 }
 
 /// Returns the key of the attempt numbered `number` at the job `job`: the job's key, as the list of its parts, and the number. It is the key of `run`.
@@ -78,7 +81,7 @@ pub fn timer_key(
     };
     TimerKey(list([
         text(&run.0).as_str(),
-        firing(node, tag).as_str(),
+        firing_key(node, tag).as_str(),
         text(name).as_str(),
         whole(number.get()).as_str(),
     ]))
@@ -105,7 +108,10 @@ pub fn finish_key(run: &RunId) -> FinishKey {
 /// ```
 #[must_use]
 pub fn token_id(node: &Name, tag: &Tag, port: &Name) -> TokenId {
-    TokenId(list([firing(node, tag).as_str(), text(&port.0).as_str()]))
+    TokenId(list([
+        firing_key(node, tag).as_str(),
+        text(&port.0).as_str(),
+    ]))
 }
 
 /// Returns the id of the token that the arrival whose id is `id` made: the arrival's id, which is written with the word `arrival` first (machine §2, §4). It is the id that a record writes of the token (record §2.4).
@@ -113,7 +119,19 @@ pub(crate) fn arrival_token_id(id: &ArrivalId) -> TokenId {
     TokenId(list([text("arrival").as_str(), text(&id.0).as_str()]))
 }
 
-/// Returns a firing as a part of a key: the list of its node's id and its tag.
-fn firing(node: &Name, tag: &Tag) -> String {
+/// Returns the key of the firing of `node` under `tag`, the list of the two (machine §4), as it stands in the key or the id that it is a part of: a job's, a timer's, a token's, or that of an emission that a rehearsal makes (scenario §4).
+///
+/// `tag` must be a tag that the machine wrote: the key is canonical only where the tag is, and the tag's text is not checked.
+///
+/// # Examples
+///
+/// ```
+/// use graphs::Name;
+/// use kinegraph_machine::{firing_key, root_tag};
+///
+/// assert_eq!(firing_key(&Name("restock".to_owned()), &root_tag()), r#"["restock",[]]"#);
+/// ```
+#[must_use]
+pub fn firing_key(node: &Name, tag: &Tag) -> String {
     list([text(&node.0).as_str(), tag.0.as_str()])
 }

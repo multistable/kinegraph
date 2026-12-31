@@ -9,11 +9,11 @@ use machine::entered;
 use pointer::Pointer;
 use rehearsals::{Answer, StandIn, Unfit};
 
-use super::{Fault, failure};
+use super::{Fault, emission, failure};
 
-/// Returns what item 4 finds of `stand_ins`, by node in the order of their ids: a node that the graph does not have; one that takes no stand-in; a stand-in of another shape than its node's; and of an effect's answers, in their order, an `output` that is past a value's bound or does not pass the schema of `main`, or an `error` that its node cannot fail with or that says of another attempt what its type's row does not.
+/// Returns what item 4 finds of `stand_ins`, by node in the order of their ids: a node that the graph does not have; one that takes no stand-in; a stand-in of another shape than its node's; of an effect's answers, in their order, an `output` that is past a value's bound or does not pass the schema of `main`, or an `error` that its node cannot fail with or that says of another attempt what its type's row does not; and of a mounted process's emissions, in their order, what [`emission::refused`] finds of each.
 ///
-/// A node either takes no stand-in, the machine doing its work itself; or is an effect, whose work settles once and for which `emits` is of another shape; or is a mounted process's, whose stand-in is not read here, of whatever shape: this build's rehearsal carries out no such work, and names the node as what it does not carry out ([`Uncarried::Mounted`](crate::Uncarried::Mounted)), or as the machine refuses it, whose port does not close ([`NotCarriedOut`](machine::NotCarriedOut)).
+/// A node either takes no stand-in, the machine doing its work itself; or is an effect, whose work settles once and for which `emits` is of another shape; or is a mounted process's, whose firing stays open and for which an answer, or a list of them, is. Whether this build carries out the work that a stand-in answers is not asked here: a port that does not close is the machine's to name ([`NotCarriedOut`](machine::NotCarriedOut)).
 ///
 /// # Errors
 ///
@@ -35,8 +35,15 @@ pub(super) fn unfit(
             (Shape::Trigger(_) | Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_), _) => {
                 reasons.push(Unfit::StandInNotTaken { at });
             }
-            (Shape::Mounted(_), _) => {}
-            (Shape::Effect(_), StandIn::Emits { emits: _ }) => {
+            (Shape::Mounted(mounted), StandIn::Emits { emits }) => {
+                let emits_at = at.key("emits");
+                for (index, entry) in emits.iter().enumerate() {
+                    let at = emits_at.index(index);
+                    reasons.extend(emission::refused(node, mounted, entry, &at));
+                }
+            }
+            (Shape::Mounted(_), StandIn::Answer(_) | StandIn::Attempts { attempts: _ })
+            | (Shape::Effect(_), StandIn::Emits { emits: _ }) => {
                 reasons.push(Unfit::StandInOfAnotherShape { at });
             }
             (Shape::Effect(effect), StandIn::Answer(answer)) => {

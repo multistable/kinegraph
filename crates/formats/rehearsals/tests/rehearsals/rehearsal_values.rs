@@ -199,8 +199,8 @@ fn violation() -> Violation {
     }
 }
 
-/// Returns what a rehearsal gives in each of the three ways that this build writes: ended, as the record's values' failed run, with a difference of `status`, one of an entry of `tokens` whose token did not fit, and one whose entry found no token; unanswered at `refund`, as the record's values' running run, which waits for `refund`'s job; and refused at `event`.
-pub(crate) fn rehearsals() -> [Rehearsed; 3] {
+/// Returns what a rehearsal gives in each of the four ways in which it stops: ended, as the record's values' failed run, with a difference of `status`, one of an entry of `tokens` whose token did not fit, and one whose entry found no token; waiting, as the record's values' running run, with a difference of `status`; unanswered at `refund`, as the same running run, which waits for `refund`'s job; and refused at `event`.
+pub(crate) fn rehearsals() -> [Rehearsed; 4] {
     let [_, failed_run, ..] = record_values::ended_runs();
     let record = record_values::record(failed_run);
     [
@@ -238,6 +238,15 @@ pub(crate) fn rehearsals() -> [Rehearsed; 3] {
                     found: None,
                 },
             ],
+        },
+        Rehearsed::Waiting {
+            scenario: scenario_name(),
+            record: record_values::record(record_values::running_run()),
+            differences: vec![Difference::Status {
+                at: pointer("/expect/status"),
+                expected: Status::Completed,
+                found: Status::Running,
+            }],
         },
         Rehearsed::Unanswered {
             scenario: scenario_name(),

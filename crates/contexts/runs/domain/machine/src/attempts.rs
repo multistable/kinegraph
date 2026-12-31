@@ -343,8 +343,15 @@ fn failure_violation(manifested: &Manifested, failure: &Failure) -> Option<Viola
     stated_violation(manifested, &failure.error, EngineErrorType::in_a_failure)
 }
 
-/// Returns nothing where `payload`, which a node that holds `manifested` emits on its port `failed`, is an error that passes, or the violation that describes it, counted from the payload (types §2.5, errors §4): a value's bound, asked first (bounds §1); the form of an error, an exact object (errors §1); and then its error type and its `details`, as [`stated_violation`] says of the types that the kind states and of none of the engine's, since an error that the work of a mounted process closes with is one of its kind's.
-pub(crate) fn error_violated(manifested: &Manifested, payload: &Value) -> Option<Violation> {
+/// Returns nothing where `payload`, which a node that holds `manifested` emits on its port `failed`, is an error that passes, or the violation that describes it, counted from the payload (types §2.5, errors §4): a value's bound, asked first (bounds §1); the form of an error, an exact object (errors §1); and then its error type, which is one that the kind states or one of the engine's that `also` takes, and its `details`, as [`details_violated`] says.
+///
+/// A run's step and a scenario's reader hold such a payload here alike, and differ in what `also` takes alone. A step takes none of the engine's, since an error that the work of a mounted process closes with is one of its kind's (errors §4). A reader takes those that an attempt at such work can fail with too, so that a scenario can show a failure that a rehearsal has no program to make: the step then closes the firing on `failed` with `emission.violated` (types §2.5).
+#[must_use]
+pub fn error_violated(
+    manifested: &Manifested,
+    payload: &Value,
+    also: fn(EngineErrorType) -> bool,
+) -> Option<Violation> {
     let form = Validator::new(&Error::schema()).ok();
     if let Some(violation) = entered(form.as_ref(), payload) {
         return Some(violation);
@@ -357,7 +364,7 @@ pub(crate) fn error_violated(manifested: &Manifested, payload: &Value) -> Option
             found: Found::of(payload),
         });
     };
-    stated_violation(manifested, &error, |_| false)
+    stated_violation(manifested, &error, also)
 }
 
 /// Returns nothing where the type of `error` is one that the kind of `manifested` states, or one of the engine's that `also` takes, and its `details` pass [`details_violated`]; or the violation that describes it, counted from the error (errors §4): at `/type`, with the types that would have passed, or of its details.

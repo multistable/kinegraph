@@ -18,7 +18,7 @@ const REHEARSAL: &str = "contracts/schemas/rehearsal.v1.json";
 
 /// Returns what the rehearsal of the test that ended gives, with its record, as it is written.
 fn ended() -> Value {
-    let [ended, _, _] = values::rehearsals();
+    let [ended, _, _, _] = values::rehearsals();
     written(&ended)
 }
 
@@ -139,9 +139,9 @@ fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
     assert_eq!(complaints_at(SCHEMA, &one), Ok(Vec::new()), "{one}");
 }
 
-/// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, with a record that holds a run, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`, which a later build writes with its first message edge. A difference is told apart by its `at`, so one of this build's expectations that is not in form is still refused.
+/// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 does not call these sets closed: a rehearsal that stopped in a way that this build does not know, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`, which a later build writes with its first message edge. A difference is told apart by its `at`, so one of this build's expectations that is not in form is still refused.
 ///
-/// Scenario: a line of `not_passed` is given a scenario, by its file, that stopped as `waiting`; a line of `scenario_refused` is given a scenario, by its file, refused as `scenario_too_large`, with a key of its own; a difference of `/expect/receipts/0` with a `found` and one with none, a difference of `/expect/status` whose `expected` is a number, one of `/expect/tokens/0` whose `expected` is a text, and two whose `at` is no JSON Pointer, a plain text and one with the escape `~2`, are judged by the definition `Difference` of the line's schema.
+/// Scenario: a line of `not_passed` is given a scenario, by its file, that stopped as `paused`; a line of `scenario_refused` is given a scenario, by its file, refused as `scenario_too_large`, with a key of its own; a difference of `/expect/receipts/0` with a `found` and one with none, a difference of `/expect/status` whose `expected` is a number, one of `/expect/tokens/0` whose `expected` is a text, and two whose `at` is no JSON Pointer, a plain text and one with the escape `~2`, are judged by the definition `Difference` of the line's schema.
 ///
 /// Expected behavior:
 /// - each line passes, and so does each difference of `receipts`;
@@ -158,7 +158,7 @@ fn a_later_rehearsal_passes_the_schema() {
         scenarios: Vec::new(),
     }));
     let file = "/srv/flows/s.scenario.json";
-    let waiting = json!([{"stopped": "waiting", "file": file, "scenario": "s", "differences": []}]);
+    let paused = json!([{"stopped": "paused", "file": file, "scenario": "s", "differences": []}]);
     let too_large =
         json!([{"file": file, "reasons": [{"reason": "scenario_too_large", "bytes": 1_048_577}]}]);
     let receipts = json!({
@@ -168,7 +168,7 @@ fn a_later_rehearsal_passes_the_schema() {
     });
 
     let later = [
-        with(&not_passed, "/error/details", "scenarios", Some(waiting)),
+        with(&not_passed, "/error/details", "scenarios", Some(paused)),
         with(
             &scenario_refused,
             "/error/details",
