@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The rows of converting §6 for a process's and a call's stub, and for a node of either with no stub, over nodes named by hand: this build's check takes no kind of either in a document, so no invocation of the leaf comes to them.
+//! The rows of converting §6 for a process's and a call's stub, and for a node of either with no stub, over nodes named by hand: this build's check takes no call in a document, so no invocation of the leaf comes to a call's, and one comes to a process's over a mounted one alone, as in `tests/convert/scenarios.rs`.
 
 #[path = "../../tests/convert/generated.rs"]
 #[expect(

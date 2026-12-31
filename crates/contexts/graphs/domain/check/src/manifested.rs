@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The check of a node of an effect or of a mounted process, by the manifest that the lock file
-//! holds of its kind: its ports (manifest §3), its `retry`, which a mounted process's takes none of,
-//! and `timeout_seconds` (document §2), and its configuration as an exact object of the
-//! fields that `config` declares, each holding a form that its position takes (manifest §2,
-//! document §4, §7, 1 and 10).
+//! holds of its kind: its ports (manifest §3), its `retry`, which a mounted process's takes none
+//! of, and `timeout_seconds` (document §2), and its configuration as an exact object of the fields
+//! that `config` declares, each holding a form that its position takes (manifest §2, document §4,
+//! §7, 1 and 10).
 //!
 //! Each field is judged by what its position takes, as the table of `takes.rs` says, and each
 //! literal part of it is held to `config` at its own position by the validator that the lock
@@ -72,9 +72,10 @@ pub(crate) fn effect(
 }
 
 /// Judges a node of a mounted process, `object` at `at`, whose kind and version are `written`, by
-/// the kind's `manifest`, and returns its ports, at the node, and its shape, as [`effect`] does: the
-/// ports that the manifest states, by name, and then `failed`, which its shape gives it (manifest
-/// §3, foundations §2.3). It takes no `retry`, since its work is tried once (document §2, §7, 9).
+/// the kind's `manifest`, and returns its ports, at the node, and its shape, as [`effect`] does:
+/// the ports that the manifest states, by name, and then `failed`, which its shape gives it
+/// (manifest §3, foundations §2.3). It takes no `retry`, since its work is tried once (document §2,
+/// §7, 9).
 pub(crate) fn mounted(
     findings: &mut Findings,
     at: &Pointer,

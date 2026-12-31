@@ -18,14 +18,14 @@
 //! A node is read at one of the five fields that document §4 gives it, and the run at one of its
 //! four keys. Where only the port `error` of a node leads to the reader, a read of what the node
 //! emitted is a mistake, since nothing is emitted on `error`: such a reader reads the node's error
-//! (rule 4), and a mounted process has no such port. A secret is read only as the whole of an expression in such a configuration, by
-//! a name written as a space's name is (document §7, 11); [`secret`] tells that whole, and a
-//! position that takes a secret holds it alone (`takes.rs`). A read's source, and the field
-//! or the key that it names there, are judged wherever it stands; that it names a node of the
-//! document, where every node's id was read; and that a path of edges leads from that node to
-//! its reader, and whether only the port `error` does, where every edge's three fields were
-//! read too and each edge's ends name nodes of the document. So an edge that was not read, or
-//! is refused for an end, makes no read a mistake, and silences no other finding of one.
+//! (rule 4), and a mounted process has no such port. A secret is read only as the whole of an
+//! expression in such a configuration, by a name written as a space's name is (document §7, 11);
+//! [`secret`] tells that whole, and a position that takes a secret holds it alone (`takes.rs`). A
+//! read's source, and the field or the key that it names there, are judged wherever it stands; that
+//! it names a node of the document, where every node's id was read; and that a path of edges leads
+//! from that node to its reader, and whether only the port `error` does, where every edge's three
+//! fields were read too and each edge's ends name nodes of the document. So an edge that was not
+//! read, or is refused for an end, makes no read a mistake, and silences no other finding of one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -69,8 +69,8 @@ enum Reader {
     Output,
 }
 
-/// Where an expression stands: in an effect's or a mounted process's configuration, where the read of a
-/// secret, whole, may stand (document §7, 11), or elsewhere.
+/// Where an expression stands: in an effect's or a mounted process's configuration, where the read
+/// of a secret, whole, may stand (document §7, 11), or elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stands {
     /// In an effect's or a mounted process's configuration.

@@ -238,9 +238,9 @@ impl Node {
 
     /// Returns the node's ports, each once: of a choice, its cases' in their order, then its
     /// default; of a mounted process, its manifest's, by name; of any other node, `main`; and then,
-    /// of a mounted process, `failed`, on which it closes where its work fails (manifest §3), and of
-    /// each other node, which settles once, `error`, on which nothing is emitted and which is never
-    /// active (foundations §2.3).
+    /// of a mounted process, `failed`, on which it closes where its work fails (manifest §3), and
+    /// of each other node, which settles once, `error`, on which nothing is emitted and which is
+    /// never active (foundations §2.3).
     #[must_use]
     pub fn ports(&self) -> &[Name] {
         &self.ports

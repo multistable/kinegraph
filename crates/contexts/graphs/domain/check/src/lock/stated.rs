@@ -19,9 +19,9 @@ use crate::read::{self, Reading, Schema};
 
 /// The schemas of a manifest that the check reads whole, each read by the validator once and each
 /// where it was read: `config`, the schema of each port, the `details` of each failure that
-/// states them, by error type, and the schema of each message; and the fields of `config` that `x-stated-by` names in the schemas
-/// of the ports, read in the one walk that judges each. A node's shape takes them from here; none
-/// are of a manifest whose schemas are not read.
+/// states them, by error type, and the schema of each message; and the fields of `config` that
+/// `x-stated-by` names in the schemas of the ports, read in the one walk that judges each. A node's
+/// shape takes them from here; none are of a manifest whose schemas are not read.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Schemas {
     /// The kind's `config`.

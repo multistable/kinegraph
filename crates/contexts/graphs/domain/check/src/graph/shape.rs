@@ -16,8 +16,8 @@ use crate::read::Schema;
 
 /// How a node's work is done, which is all that the machine knows of its kind, with what the
 /// machine reads of that work: an author's kind states its shape in its manifest, an effect or a
-/// process, one that is mounted here (manifest §1), and each of kinegraph's own has its own by the rules (foundations §5; kinds
-/// §2, §4, §7, §8).
+/// process, one that is mounted here (manifest §1), and each of kinegraph's own has its own by the
+/// rules (foundations §5; kinds §2, §4, §7, §8).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
     /// A trigger: the node that a run starts from (kinds §7).
@@ -308,9 +308,10 @@ impl Port {
 }
 
 impl Manifested {
-    /// Returns how long one attempt may take, in seconds, or the whole work of a mounted process: as
-    /// the node states it, else as its kind's manifest states it, which a mounted process's always
-    /// does, else [`TIMEOUT_SECONDS_LEFT_OUT`](graphs::bounds::TIMEOUT_SECONDS_LEFT_OUT) (document §2).
+    /// Returns how long one attempt may take, in seconds, or the whole work of a mounted process:
+    /// as the node states it, else as its kind's manifest states it, which a mounted process's
+    /// always does, else [`TIMEOUT_SECONDS_LEFT_OUT`](graphs::bounds::TIMEOUT_SECONDS_LEFT_OUT)
+    /// (document §2).
     #[must_use]
     pub fn timeout_seconds(&self) -> NonZeroU32 {
         self.timeout_seconds
