@@ -7,9 +7,9 @@ use graphs::{ErrorType, Name};
 use kinegraph_check::{Graph, Mounted, Node, Shape};
 use serde_json::{Map, Value, json};
 
-use super::checked_with;
-use crate::document::{form, judges_as};
-use crate::lock::pack;
+use super::{checked_with, packing};
+use crate::document::{changed, checked_beside, form, judges_as};
+use crate::lock::{pack, projects};
 
 /// Returns the work of the node `pack` of `graph`.
 fn mounted(graph: &Graph) -> &Mounted {
@@ -69,6 +69,32 @@ fn a_graph_gives_each_port_of_a_mounted_process_with_its_cap_and_validator() {
             ports[&Name(port.to_owned())].validator(),
             &format!("/properties/{key}"),
             &json!({"type": kind}),
+            &[json!("p1"), json!(1)],
+        );
+    }
+}
+
+/// A field of a node's configuration that two ports of its kind name gives its schema to the
+/// position of each (manifest §3).
+///
+/// Scenario: the position `reason` of `abandoned` names `parcel_schema`, as `parcel` of `packed`
+/// does, and `pack` states a text there.
+///
+/// Expected behavior:
+/// - the validator of `packed` holds `parcel` to a text, and that of `abandoned` holds `reason` to
+///   one.
+#[test]
+fn a_schema_that_two_ports_name_by_one_field_is_at_the_position_of_each() {
+    let named = "/ports/abandoned/schema/properties/reason/x-stated-by";
+    let manifest = changed(pack(), named, Some(json!("parcel_schema")));
+    let text = json!({"type": "string"});
+    let document = changed(packing(), "/nodes/1/with/parcel_schema", Some(text.clone()));
+    let graph = checked_beside(&document, &projects::lock_file(&[manifest])).unwrap();
+    for (port, key) in [("packed", "parcel"), ("abandoned", "reason")] {
+        judges_as(
+            mounted(&graph).ports()[&Name(port.to_owned())].validator(),
+            &format!("/properties/{key}"),
+            &text,
             &[json!("p1"), json!(1)],
         );
     }

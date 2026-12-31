@@ -43,13 +43,14 @@ fn a_node_of_a_mounted_process_has_its_manifest_s_ports_and_failed() {
 /// only where its kind states it (document §3).
 ///
 /// Scenario: the edge on `packed` leaves by `error`; by `shipped`; by no port that it names; and by
-/// `boxed`, which does not close. The edge that names no port is checked again beside a manifest
-/// that has a closing port `main` in the place of `packed`.
+/// `boxed`, which does not close. The edge on `error` is checked again with a guard that reads
+/// `steps.pack.output`, and the edge that names no port beside a manifest that has a closing port
+/// `main` in the place of `packed`.
 ///
 /// Expected behavior:
 /// - the first two are refused at the edge's port, and the third at the edge, each with the port
 ///   and the ports that the node has, and with nothing said of the read of `steps.pack.output` after
-///   it;
+///   it, or in the guard of the edge on `error`;
 /// - the fourth is refused at the edge's port as not checked, with the port;
 /// - beside the port `main`, the edge that names none is taken.
 #[test]
@@ -65,6 +66,9 @@ fn an_edge_leaves_a_mounted_process_by_a_port_that_closes_or_by_failed() {
         let refused = found(at, Rule::UnknownReference, &none(port));
         assert_eq!(found_with(at, json!(port)), [refused]);
     }
+    let guarded = json!({"from": "pack", "port": "error", "to": "sent", "when": expr("steps.pack.output.parcel = 1")});
+    let refused = found(at, Rule::UnknownReference, &none("error"));
+    assert_eq!(found_with("/edges/1", guarded), [refused]);
     let left_out = checked_with(at, None).unwrap_err();
     let refused = found("/edges/1", Rule::UnknownReference, &none("main"));
     assert_eq!(left_out, [refused]);
