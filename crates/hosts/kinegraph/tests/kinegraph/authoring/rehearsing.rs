@@ -57,6 +57,21 @@ fn a_document_of_a_mounted_process_is_checked_by_its_manifest() {
     assert_eq!(found, [(&place, &rule)]);
 }
 
+/// Returns the text of [`PACKING`] with the transform `told` after `pack`'s port `failed`, whose `value` is what `pack` emitted there.
+fn told() -> String {
+    let mut told: Value = serde_json::from_str(PACKING).unwrap();
+    let node = json!({
+        "id": "told",
+        "kind": "transform@1",
+        "with": {"value": {"$expr": "steps.pack.output"}}
+    });
+    let edge = json!({"from": "pack", "port": "failed", "to": "told"});
+    for (list, more) in [("nodes", node), ("edges", edge)] {
+        told[list].as_array_mut().unwrap().push(more);
+    }
+    told.to_string()
+}
+
 /// The work of a mounted process is rehearsed from its stand-in through the program: the run goes on by the port that closed the node, and a run that waits for nothing that the scenario gives passes where its scenario expects it `running`, and else is told its difference (scenario §2, §6, command line §5).
 ///
 /// Scenario: a folder holds the lock file of `shop.pack@1`, a mounted process, and two documents of a start, a node `pack` of that kind and the transform `sent` on `packed`, the second with the transform `told` on `failed` too; and four scenarios, whose stand-in for `pack` closes it on `packed` after a day, expecting `sent` to hold what was emitted; on `failed`, by the second document, expecting `told` to hold the error; on `failed`, by the first, expecting the run to fail; and closes nothing, expecting the run to be `running`. `check` is run of each document, then `test` of the folder; and `test` again, once a fifth scenario, whose stand-in closes nothing either, expects the run to complete.
@@ -67,21 +82,9 @@ fn a_document_of_a_mounted_process_is_checked_by_its_manifest() {
 #[test]
 fn the_work_of_a_mounted_process_is_rehearsed_from_its_stand_in() {
     let at = folder("authoring-mounted-rehearsed");
-    let write = |name: &str, text: String| std::fs::write(at.join(name), text).unwrap();
-    write("kinds.lock.json", PACKS.to_owned());
-    write("d.workflow.json", PACKING.to_owned());
-    let mut told: Value = serde_json::from_str(PACKING).unwrap();
-    let (nodes, edges) = (
-        &mut told["nodes"],
-        json!({"from": "pack", "port": "failed", "to": "told"}),
-    );
-    let read = json!({"value": {"$expr": "steps.pack.output"}});
-    nodes
-        .as_array_mut()
-        .unwrap()
-        .push(json!({"id": "told", "kind": "transform@1", "with": read}));
-    told["edges"].as_array_mut().unwrap().push(edges);
-    write("told.workflow.json", told.to_string());
+    std::fs::write(at.join("kinds.lock.json"), PACKS).unwrap();
+    std::fs::write(at.join("d.workflow.json"), PACKING).unwrap();
+    std::fs::write(at.join("told.workflow.json"), told()).unwrap();
     let scenario = |name: &str, document: &str, emits: &Value, expect: &Value| {
         let scenario = json!({
             "scenario": 1,
@@ -90,7 +93,8 @@ fn the_work_of_a_mounted_process_is_rehearsed_from_its_stand_in() {
             "stand_ins": {"pack": {"emits": emits}},
             "expect": expect
         });
-        write(&format!("{name}.scenario.json"), scenario.to_string());
+        let file = at.join(format!("{name}.scenario.json"));
+        std::fs::write(file, scenario.to_string()).unwrap();
     };
     let no_box =
         json!([{"port": "failed", "payload": {"type": "shop.no_box", "message": "No box."}}]);

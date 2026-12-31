@@ -163,9 +163,11 @@ fn an_emission_on_failed_may_be_an_error_that_such_work_fails_with() {
     };
     let emits: Vec<Value> = types.iter().map(error).collect();
     let refused: Vec<(String, String)> = (unfit(&json!({"emits": emits})).into_iter())
-        .map(|unfit| match unfit {
-            Unfit::PayloadRefused { at, violation } => (at.to_string(), violation.at.to_string()),
-            unfit => panic!("{unfit:?}"),
+        .map(|unfit| {
+            let Unfit::PayloadRefused { at, violation } = unfit else {
+                panic!("{unfit:?}");
+            };
+            (at.to_string(), violation.at.to_string())
         })
         .collect();
     let taken = [

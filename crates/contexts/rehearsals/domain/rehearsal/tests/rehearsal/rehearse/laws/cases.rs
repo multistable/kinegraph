@@ -56,16 +56,20 @@ fn answer(place: u8) -> Value {
 
 /// Returns an entry of a mounted process's stand-in by `place`: on `packed`, on `lost` with no payload, or on `failed`, an error that its kind states or one that the engine makes; as the firing starts, or some half minutes after.
 fn entry(place: u8) -> Value {
-    let mut entry = match place % 4 {
-        0 => json!({"port": "packed", "payload": {"boxes": 2}}),
-        1 => json!({"port": "lost"}),
-        2 => json!({"port": "failed", "payload": no_box()}),
-        _ => json!({"port": "failed", "payload": {"type": "closing.missing", "message": "m"}}),
+    let after = if place > 127 {
+        f64::from(place % 8) * 30.5
+    } else {
+        0.0
     };
-    if place > 127 {
-        entry["after_seconds"] = json!(f64::from(place % 8) * 30.5);
+    match place % 4 {
+        0 => json!({"port": "packed", "payload": {"boxes": 2}, "after_seconds": after}),
+        1 => json!({"port": "lost", "after_seconds": after}),
+        2 => json!({"port": "failed", "payload": no_box(), "after_seconds": after}),
+        _ => {
+            let missing = json!({"type": "closing.missing", "message": "m"});
+            json!({"port": "failed", "payload": missing, "after_seconds": after})
+        }
     }
-    entry
 }
 
 /// Returns the node `node`'s entry in a document's nodes, under the id `id`.
