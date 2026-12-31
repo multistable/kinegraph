@@ -177,7 +177,7 @@ What is left as it stood (§1) is no change of this table: it is named in the re
 
 The new side is the [scenario](scenario.md) page's.
 
-An old scenario names no document: it stood in a folder beside one. So a scenario is converted with the converted document that it rehearses, `convert <scenario> --document <file>`: the option says that the file is a scenario, and names the document. A scenario of this format holds `scenario` (scenario §1), and any other object that holds no `agent_spec_version` is taken as an old scenario. Converting reads the document, which the check must pass, to know its triggers and, of each node, whether it takes a stand-in and of which shape.
+An old scenario names no document: it stood in a folder beside one. So a scenario is converted with the converted document that it rehearses, `convert <scenario> --document <file>`: the option says that the file is a scenario, and names the document. A scenario of this format holds `scenario` (scenario §1), and any other object that holds no `agent_spec_version` is taken as an old scenario. Converting reads the document, which the check must pass, to know its triggers and, of each node, its kind's namespace, whether it takes a stand-in and of which shape.
 
 | The old scenario | This format |
 |---|---|
@@ -190,13 +190,13 @@ An old scenario names no document: it stood in a folder beside one. So a scenari
 | `node_stubs`, by node | `stand_ins`, by node |
 | a stub's `type`, whatever it holds | nothing, and without a word: a stand-in's shape is its node's kind's (scenario §2) |
 | an effect's stub with `output` | the answer `{"output": …}` |
-| an effect's stub with `error`, of `type` and `message` | the answer `{"error": …}`, its `type` and `message` as they stand, with `retryable` false, since the old stub failed its node in one attempt. A scenario is refused where that type is one that an attempt of its node cannot fail with (scenario §2) |
+| an effect's stub with `error`, of `type` and `message` | the answer `{"error": …}`, its `type` written as an error's type is (below) and its `message` as it stands, with `retryable` false, since the old stub failed its node in one attempt. A scenario is refused where that type is one that an attempt of its node cannot fail with (scenario §2) |
 | an effect's stub with neither `output` nor `error`, or with both | with neither, the answer `{"output": {}}`, which is what the old rehearsal answered; with both, its error, which is what the old rehearsal answered with, and the `output` goes (`dropped`) |
 | an effect's stub's `after` | nothing: an attempt's work takes no time on the held clock (scenario §2). It goes without a word where it is zero, and is said where it is not (`dropped`) |
 | an effect's stub's `recorded_from` | nothing (`dropped`) |
 | a process's stub's `emissions`, each of `after`, `port`, `payload` | `emits`, each of `after_seconds`, `port`, `payload` |
 | an emission's `port_id` | nothing, and without a word: the old format stamped it, and no one wrote it |
-| a process's stub's `terminal` of `status` `completed` or `failed`, with `after` and `payload` | one more entry of `emits`, the last, on the port of that name |
+| a process's stub's `terminal` of `status` `completed` or `failed`, with `after` and `payload` | one more entry of `emits`, the last, on the port of that name. On `failed`, the `type` of its `payload` is written as an error's type is (below) |
 | a process's stub that states no `terminal` | as a `terminal` of `completed` with no `after` and no `payload`, which is what the old format took it for |
 | a `terminal` of `completed` or `failed` that states no `payload` | on `completed`, the entry with no `payload`: the old rehearsal made up a payload that fits the port, or for a call an empty object, and here an empty object stands (scenario §2). Of a process's stub that is said (`answered_otherwise`); a call's gives an empty object in both. The scenario's check holds it to the port's schema, and to no schema on a call's `completed` (scenario §2). On `failed`, the entry that the table of a node with no stub writes under `fail`, for a process or for a call (below): the old rehearsal made an error up |
 | a `terminal` of `status` `hang` | no entry: a stand-in with no closing emission leaves its firing open (scenario §2). An `after` beside it goes without a word: the old rehearsal read none there |
@@ -206,12 +206,14 @@ An old scenario names no document: it stood in a folder beside one. So a scenari
 | `timer_policy` | nothing. `auto` goes without a word: it is how the held clock moves (scenario §4). `step` said how a person stepped through a rehearsal, and nothing of what the run does (`dropped`) |
 | `on_unstubbed` | nothing of its own (a node with no stub, below) |
 | `expectations.run_status` | `expect.status`, the word in small letters: `completed`, `failed`, `cancelled`, `running`. `PENDING`, `TERMINATED` and `TIMED_OUT` are words with which no rehearsal stops (scenario §5): each stays as it is written and is named in the result's `left`, as a `value` (§2), and a scenario that holds it is refused (scenario §6) |
-| `expectations.firings`, each of `node`, `port`, `payload_matcher` | `expect.tokens`, each of `node`, `port`, `holds`. A matcher is a map from JSON Pointers to the values expected there, which is what `holds` is, and a matcher of any other form is carried as it stands. The entries stay in their order, and this format reads them otherwise than the old one did (§4) |
+| `expectations.firings`, each of `node`, `port`, `payload_matcher` | `expect.tokens`, each of `node`, `port`, `holds`. A matcher is a map from JSON Pointers to the values expected there, which is what `holds` is, and a matcher of any other form is carried as it stands. What a matcher holds at `/type` of a node's error is written as an error's type is (below). The entries stay in their order, and this format reads them otherwise than the old one did (§4) |
 | `expectations.sends`, each of `edge`, `delivered`, `verdict` | `expect.receipts`, each of `edge` and `receipt` (the receipts, below) |
 | `expectations.trajectory_hash` | nothing: this format has no hash of a whole path. Said as `dropped` in each scenario that carries one |
 | `scaffold_notes`, `protected` | nothing (`dropped`) |
 
 **A field left out, and one stated as `null`,** are as in a document (§3): a field of the old scenario's own that is stated as `null` is taken as left out, and a `null` inside an `input`, a payload or a matcher is a value, and stays. The `data` of an `input` is itself such a field of the old format's own: stated as `null`, it is left out, as the old format took a run with no data.
+
+**An error's type.** The old format's error types named no owner, and the same kind states them with its namespace here (errors §2). So an error type of one word is written with the namespace of its node's kind before it, where that kind has one: `sold_out`, of a node of the kind `shop.pack@1`, becomes `shop.sold_out`. The rule holds of three things: the `type` of an effect's stub's `error`; the `type` of the `payload` of a process's stub whose `terminal` is `failed`; and what a `payload_matcher` holds at the pointer `/type`, where its entry names the node and the port that stands for the node's failure, `error` of an effect and `failed` of a process. One word is a text in the form of one part of an error type (errors §2), and every other value stands as it is, a type that holds a dot among them. The namespace is that of the node's kind in the converted document, whichever of a type's row and `--kind` gave the kind (§3, §2). Nothing is said of it, as nothing is said of a type that becomes a kind.
 
 **A span of time.** The old format writes `after` as a span in the form of ISO 8601 (`PT72H`) or as seconds. `after_seconds` is its count of seconds, a part of a second with it. A span that counts in years or months has no one count of seconds: it is left as it stood (§1), as a `value`.
 

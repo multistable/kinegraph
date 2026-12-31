@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `convert`, run as whoever holds files of the old format runs it: each of its examples as it is written, with the next action that its line names; its refusals `not_converted`, whose place in a file that is no JSON is the one that `check` gives, and `invalid_argument` of an `--out` that would be written over a file of its own; a file of this format; a guard of each operator, which `check` passes once it is converted; and a result past its line, whose whole `--out` holds.
+//! `convert`, run as whoever holds files of the old format runs it: each of its examples as it is written, with the next action that its line names; a scenario whose node fails with an error type of one word, which `test` passes once it is converted; its refusals `not_converted`, whose place in a file that is no JSON is the one that `check` gives, and `invalid_argument` of an `--out` that would be written over a file of its own; a file of this format; a guard of each operator, which `check` passes once it is converted; and a result past its line, whose whole `--out` holds.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -112,6 +112,64 @@ fn each_example_of_convert_runs_as_it_is_written() {
         }
         fs::remove_file(at.join(to)).unwrap();
     }
+}
+
+/// A scenario whose effect fails with an error type of one word passes `test` once it is converted, beside a lock file whose kind states that type with the kind's namespace before it.
+///
+/// Scenario: from a folder that holds a lock file whose `shop.pack@1`, an effect, states the failure `shop.sold_out` alone, an old document of a start and a packing is converted, with that kind named for the packing's type; then an old scenario, whose stub of the packing fails with `sold_out` and which expects the run to fail, is converted beside the new document; and the next action of its line is run.
+///
+/// Expected behavior:
+/// - of the scenario nothing is changed and nothing is left, and its stand-in fails with `shop.sold_out`;
+/// - the next action is `test`, which passes the one scenario, and exits 0.
+#[test]
+fn a_converted_scenario_that_fails_with_one_word_passes_the_test() {
+    let at = fs::canonicalize(folder("converting-one-word")).unwrap();
+    let kind = json!({
+        "manifest": 1, "kind": "shop.pack", "version": "1", "shape": "effect",
+        "description": "Pack an order.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"main": {"schema": {"type": "object"}}},
+        "failures": {"shop.sold_out": {"description": "None is left."}},
+    });
+    let document = json!({"agent_spec_version": 4, "name": "orders", "graph": {
+        "nodes": [
+            {"node_id": "start", "type": "source", "source": {"type": "direct"}},
+            {"node_id": "pack", "type": "agent_task"},
+        ],
+        "edges": [{"source": "start", "target": "pack"}],
+    }});
+    let scenario = json!({
+        "name": "an order that cannot be packed",
+        "input": {"data": {}},
+        "node_stubs": {"pack": {"type": "effect", "error": {"type": "sold_out", "message": "None is left."}}},
+        "expectations": {"run_status": "FAILED"},
+    });
+    for (name, file) in [
+        ("kinds.lock.json", json!({"lock": 1, "kinds": [kind]})),
+        ("orders.json", document),
+        ("sold.json", scenario),
+    ] {
+        fs::write(at.join(name), file.to_string()).unwrap();
+    }
+
+    let words = ["convert", "orders.json", "--kind", "agent_task=shop.pack@1"];
+    let (line, exit) = ran(&words, &at, &[]);
+    assert_eq!(exit, Some(0), "{line}");
+    let words = ["convert", "sold.json", "--document", "orders.workflow.json"];
+    let (line, exit) = ran(&words, &at, &[]);
+    assert_eq!(exit, Some(0), "{line}");
+    let said = ["changes", "left"].map(|list| &line["result"][list]);
+    assert_eq!(said, [&json!([]), &json!([])], "{line}");
+    assert!(next(&line).starts_with("kinegraph test "), "{line}");
+    let (line, exit) = ran_as_written(next(&line), Path::new("/"), &[]);
+    assert_eq!(exit, Some(0), "{line}");
+    assert_eq!(line["result"]["passed"], 1, "{line}");
+    let new = fs::read(at.join("sold.scenario.json")).unwrap();
+    let new: Value = serde_json::from_slice(&new).unwrap();
+    assert_eq!(
+        new["stand_ins"]["pack"]["error"]["type"], "shop.sold_out",
+        "{new}"
+    );
 }
 
 /// A file that is not converted is `not_converted`, with why, and exits as an input that is invalid.

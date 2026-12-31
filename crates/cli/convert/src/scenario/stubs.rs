@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The stand-ins of a scenario (converting §6): what each stub of the old one becomes, by the work of its node's kind, and what stands for a node that it gives no stub, by its `on_unstubbed`.
 //!
-//! An effect's stub is one answer, and a process's or a call's a list of emissions, the last of them its `terminal`. A stub of a node that takes no stand-in is left as it stood. What an old rehearsal made up, an error of its own for a failure that states none, is an error of a type that this format's page gives for the node's work, with a message of this module's.
+//! An effect's stub is one answer, and a process's or a call's a list of emissions, the last of them its `terminal`. A stub of a node that takes no stand-in is left as it stood. The type of an error that a stub states is written as [`Node::owned`] says. What an old rehearsal made up, an error of its own for a failure that states none, is an error of a type that this format's page gives for the node's work, with a message of this module's.
 
 use cli_graphs::NodeWork;
 use output::{ChangeWord, LeftWhat};
@@ -30,8 +30,8 @@ enum Work {
 
 impl Work {
     /// Returns the work of `node`, where it takes a stand-in.
-    fn of((_, work): &Node) -> Option<Self> {
-        match work {
+    fn of(node: &Node) -> Option<Self> {
+        match node.work {
             NodeWork::Effect => Some(Self::Effect),
             NodeWork::Process => Some(Self::Process),
             NodeWork::Call => Some(Self::Call),
@@ -78,13 +78,15 @@ pub(super) fn stand_ins(
     };
     let mut stand_ins = Made::default();
     for (id, stub) in stated.rest() {
-        let node = nodes.iter().find(|(node, _)| node == id);
+        let node = nodes.iter().find(|node| node.id == id);
         if node.is_some() && stub.json == Json::Null {
             continue;
         }
-        match node.and_then(Work::of) {
-            Some(Work::Effect) => stand_ins.put(id, answer(stub, said)),
-            Some(work @ (Work::Process | Work::Call)) => stand_ins.put(id, emits(stub, work, said)),
+        match node.and_then(|node| Some((node, Work::of(node)?))) {
+            Some((node, Work::Effect)) => stand_ins.put(id, answer(stub, node, said)),
+            Some((node, work @ (Work::Process | Work::Call))) => {
+                stand_ins.put(id, emits(stub, node, work, said));
+            }
             None => stand_ins.leave(id, stub, LeftWhat::Field, said),
         }
     }
@@ -99,11 +101,11 @@ pub(super) fn stand_ins(
     }
     for node in nodes {
         if let (Some(work), Some(rule)) = (Work::of(node), rule)
-            && !stand_ins.has(&node.0)
+            && !stand_ins.has(&node.id)
         {
             match rule.stand_in(work) {
-                Some(stand_in) => stand_ins.put(&node.0, stand_in),
-                None => said.answered_otherwise(&node.0, unstubbed),
+                Some(stand_in) => stand_ins.put(&node.id, stand_in),
+                None => said.answered_otherwise(&node.id, unstubbed),
             }
         }
     }
@@ -155,13 +157,13 @@ impl Unstubbed {
     }
 }
 
-/// Returns the answer that `old`, an effect's stub, becomes.
-fn answer(old: &Old, said: &mut Said) -> New {
+/// Returns the answer that `old`, the stub of `node`, an effect, becomes.
+fn answer(old: &Old, node: &Node, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
         let _shape = fields.take("type");
         match (fields.take("error"), fields.take("output")) {
             (Some(error), output) => {
-                made.put("error", failure(error, said));
+                made.put("error", failure(error, node, said));
                 if let Some(output) = output {
                     said.changed(output, ChangeWord::Dropped);
                 }
@@ -176,17 +178,21 @@ fn answer(old: &Old, said: &mut Said) -> New {
     })
 }
 
-/// Returns the failure that `old`, the error of an effect's stub, becomes: one that no further attempt follows, since the old stub failed its node in one.
-fn failure(old: &Old, said: &mut Said) -> New {
+/// Returns the failure that `old`, the error of the stub of `node`, an effect, becomes: one that no further attempt follows, since the old stub failed its node in one.
+fn failure(old: &Old, node: &Node, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
-        made.stand_required("type", fields.required("type"), said);
+        let stated = fields.required("type");
+        match stated.and_then(|stated| node.owned(stated)) {
+            Some(owned) => made.put("type", owned),
+            None => made.stand_required("type", stated, said),
+        }
         made.stand_required("message", fields.required("message"), said);
         made.put("retryable", New::bare("false".to_owned(), Origin::NOTHING));
     })
 }
 
-/// Returns the emissions that `old`, a stub of a node of `work`, a process's or a call's, becomes.
-fn emits(old: &Old, work: Work, said: &mut Said) -> New {
+/// Returns the emissions that `old`, the stub of `node`, whose work is `work`, a process's or a call's, becomes.
+fn emits(old: &Old, node: &Node, work: Work, said: &mut Said) -> New {
     object(old, said, |fields, made, said| {
         let _shape = fields.take("type");
         let stated = fields.take("emissions");
@@ -200,7 +206,7 @@ fn emits(old: &Old, work: Work, said: &mut Said) -> New {
         };
         let mut kept = None;
         if let Some(terminal) = fields.take("terminal") {
-            match closing(terminal, work, said) {
+            match closing(terminal, node, work, said) {
                 Closing::Entry(entry) => entries.push(entry),
                 Closing::Open(rest) => kept = rest,
             }
@@ -238,8 +244,8 @@ enum Closing {
     Open(Option<New>),
 }
 
-/// Returns what `old`, the `terminal` of a stub of a node of `work`, becomes.
-fn closing(old: &Old, work: Work, said: &mut Said) -> Closing {
+/// Returns what `old`, the `terminal` of the stub of `node`, whose work is `work`, becomes.
+fn closing(old: &Old, node: &Node, work: Work, said: &mut Said) -> Closing {
     let status = old.member("status").and_then(Old::text);
     let failed = match status {
         Some("completed") => false,
@@ -271,6 +277,7 @@ fn closing(old: &Old, work: Work, said: &mut Said) -> Closing {
             fields.take("payload")
         };
         match payload {
+            Some(payload) if failed => made.put("payload", node.owned_at("type", payload)),
             Some(payload) => made.stand("payload", Some(payload)),
             None if failed => made.put("payload", work.error()),
             None if work == Work::Process => said.changed(old, ChangeWord::AnsweredOtherwise),

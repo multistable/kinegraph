@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The rows of converting §6 for a process's and a call's stub, and for a node of either with no stub, over nodes named by hand: this build's check takes no call in a document, so no invocation of the leaf comes to a call's, and one comes to a process's over a mounted one alone, as in `tests/convert/scenarios.rs`.
+//! The rows of converting §6 for a process's and a call's stub, for a node of either with no stub, and for the type of an error, over nodes whose work is named by hand: this build's check takes no call in a document, so no invocation of the leaf comes to a call's, and one comes to a process's over a mounted one alone, as in `tests/convert/scenarios.rs`.
 
 #[path = "../../tests/convert/generated.rs"]
 #[expect(
@@ -8,33 +8,59 @@
 )]
 mod generated;
 
+use std::collections::BTreeMap;
+
 use cli_graphs::NodeWork;
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
 use self::generated::scenario::{DOCUMENT, Of, scenarios};
-use super::{Node, converted};
-use crate::old;
+use super::{Node, converted, nodes};
 use crate::said::Said;
+use crate::{document, old};
 
-/// Returns the stand-in of the node `x`, of `work`, in the scenario that the old one with `rest` beside its name becomes, with what is said of it: the changes, each as its word, its pointer and the node that it names, and what is left, each as what it is and its pointer.
-fn stand_in(work: NodeWork, rest: &str) -> (Value, Value, Value) {
+/// Returns the nodes of the document `document`, whose work is that of `checked`, each with its id.
+fn nodes_of(checked: &[Of], document: &str) -> Vec<Node> {
+    let document = old::read(document).unwrap();
+    let checked = checked.iter().map(|(id, work)| ((*id).to_owned(), *work));
+    nodes(checked.collect(), Some(&document))
+}
+
+/// Returns the scenario that the old one with `rest` beside its name becomes beside `nodes`, with what is said of it: the changes, each as its word, its pointer and the node that it names, and what is left, each as what it is and its pointer.
+fn beside(nodes: &[Node], rest: &str) -> (Value, Value, Value) {
     let old = old::read(&format!(r#"{{"name":"late",{rest}}}"#)).unwrap();
-    let nodes: [Node; 1] = [("x".to_owned(), work)];
     let mut said = Said::default();
-    let (text, _) = converted(&old, "refunds.workflow.json", &nodes, &mut said).file();
+    let (text, _) = converted(&old, "refunds.workflow.json", nodes, &mut said).file();
     let new: Value = serde_json::from_str(&text).unwrap();
     let (changes, left) = said.lists();
     let changes = changes
         .iter()
         .map(|change| json!([change.change, change.pointer, change.node]));
     let left = left.iter().map(|left| json!([left.what, left.pointer]));
-    (
-        new["stand_ins"]["x"].clone(),
-        changes.collect(),
-        left.collect(),
-    )
+    (new, changes.collect(), left.collect())
+}
+
+/// Returns the stand-in of the node `x`, a process or a call as `work` says, in the scenario that the old one with `rest` beside its name becomes, with what is said of it, as [`beside`] gives it.
+fn stand_in(work: NodeWork, rest: &str) -> (Value, Value, Value) {
+    let kind = if work == NodeWork::Call {
+        "call@1"
+    } else {
+        "shop.pack@1"
+    };
+    let document = json!({"nodes": [{"id": "x", "kind": kind}]}).to_string();
+    let nodes = nodes_of(&[("x", work)], &document);
+    let (new, changes, left) = beside(&nodes, rest);
+    (new["stand_ins"]["x"].clone(), changes, left)
+}
+
+/// Returns the lines of `table`, each as its cells, which stand between bars.
+fn rows<const CELLS: usize>(table: &str) -> impl Iterator<Item = [&str; CELLS]> {
+    let lines = table.lines().filter(|line| !line.trim().is_empty());
+    lines.map(|line| {
+        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+        <[&str; CELLS]>::try_from(cells).unwrap_or_else(|_| panic!("{line} is of other cells"))
+    })
 }
 
 /// Returns the entry on `failed` that stands where the old rehearsal failed a node with an error of its own, of the type `named`.
@@ -69,11 +95,7 @@ const STUBS: &str = r#"
 /// - a payload that is `null` states nothing, and nothing is said of it.
 #[test]
 fn a_stub_of_a_process_or_a_call_becomes_its_emissions() {
-    for line in STUBS.lines().filter(|line| !line.trim().is_empty()) {
-        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
-        let [stub, emits, otherwise] = cells[..] else {
-            panic!("{line} is of {} cells", cells.len());
-        };
+    for [stub, emits, otherwise] in rows(STUBS) {
         for (work, named) in [
             (NodeWork::Process, "closing.missing"),
             (NodeWork::Call, "engine.failed"),
@@ -184,12 +206,170 @@ fn a_process_or_a_call_with_no_stub_is_given_what_the_table_says() {
     );
 }
 
+/// The nodes of an old document, each by its id with its type there, and the work of the kind that it becomes.
+const ORDER: [(&str, &str, NodeWork); 6] = [
+    ("pack", "ctx_shop_pack", NodeWork::Process),
+    ("refund", "ctx_shop_refund", NodeWork::Effect),
+    ("ship", "ctx_Market_ship", NodeWork::Process),
+    ("greet", "agent_task", NodeWork::Effect),
+    ("write", "llm", NodeWork::Effect),
+    ("pay", "workflow_call", NodeWork::Call),
+];
+
+/// The kinds that `--kind` names for two types of [`ORDER`], to which the page gives none.
+const NAMED: [(&str, &str); 2] = [
+    ("ctx_Market_ship", "shop.ship@1"),
+    ("agent_task", "shop.greet@2"),
+];
+
+/// Returns the nodes of the document that the old one of [`ORDER`] is converted to, with the kinds of [`NAMED`].
+fn order() -> Vec<Node> {
+    let typed = ORDER.map(|(id, old, _)| json!({"node_id": id, "type": old}));
+    let graph = json!({"nodes": typed, "edges": []});
+    let old = json!({"agent_spec_version": 4, "name": "orders", "graph": graph});
+    let old = old::read(&old.to_string()).unwrap();
+    let named = NAMED.map(|(old, kind)| (old.to_owned(), kind.to_owned()));
+    let named = BTreeMap::from(named);
+    let (new, _) = document::converted(&old, &named, &mut Said::default()).file();
+    nodes_of(&ORDER.map(|(id, _, work)| (id, work)), &new)
+}
+
+/// The type of an error of a node of [`ORDER`], a line of three cells between bars: the node; the type as an old scenario holds it; and as the new one does.
+const TYPES: &str = r#"
+    pack | "sold_out" | "shop.sold_out"
+    pack | "sold_out_2" | "shop.sold_out_2"
+    pack | "shop.sold_out" | "shop.sold_out"
+    pack | "market.sold_out" | "market.sold_out"
+    pack | "Sold_out" | "Sold_out"
+    pack | "sold-out" | "sold-out"
+    pack | "2_sold_out" | "2_sold_out"
+    pack | "sold_out." | "sold_out."
+    pack | "" | ""
+    pack | 7 | 7
+    pack | ["sold_out"] | ["sold_out"]
+    pack | {"type":"sold_out"} | {"type":"sold_out"}
+    refund | "sold_out" | "shop.sold_out"
+    refund | "shop.sold_out" | "shop.sold_out"
+    refund | "market.sold_out" | "market.sold_out"
+    refund | "Sold_out" | "Sold_out"
+    refund | "sold out" | "sold out"
+    refund | 7 | 7
+    ship | "sold_out" | "shop.sold_out"
+    ship | "market.sold_out" | "market.sold_out"
+    greet | "sold_out" | "shop.sold_out"
+    greet | "Sold_out" | "Sold_out"
+    write | "sold_out" | "sold_out"
+    pay | "sold_out" | "sold_out"
+"#;
+
+/// An error type of one word is written with the namespace of its node's kind before it, in a stub and in what a firing expects, and any other stands as it is.
+///
+/// Scenario: beside the document that an old one is converted to, which holds a process and an effect of the kinds that their types give, a process and an effect of the kinds that `--kind` names, one of them for a type that holds another namespace, and an effect and a call of kinds with no namespace, a scenario gives each node a stub that fails, whose `type` names another context, and expects a firing on the port of that failure, whose matcher holds the error's type at `/type`: one word, a type that holds a dot, of the kind's namespace and of another, a text in another form, and a value that is no text.
+///
+/// Expected behavior:
+/// - of a kind with a namespace, one word has it before it, in the stand-in and in the token alike, whether the node's type or `--kind` gave the kind;
+/// - every other value stands as it is, and so does each of a node whose kind has no namespace;
+/// - nothing is said of any.
+#[test]
+fn an_error_type_of_one_word_takes_the_namespace_of_its_node_s_kind() {
+    let nodes = order();
+    for [id, old, new] in rows(TYPES) {
+        let node = nodes.iter().find(|node| node.id == id).unwrap();
+        let [error, owned] = [old, new].map(|word| -> Value {
+            serde_json::from_str(&format!(r#"{{"type":{word},"message":"None is left."}}"#))
+                .unwrap()
+        });
+        let (port, mut stub, stand_in) = if node.work == NodeWork::Effect {
+            let mut failure = owned.clone();
+            failure["retryable"] = json!(false);
+            ("error", json!({"error": error}), json!({"error": failure}))
+        } else {
+            let terminal = json!({"status": "failed", "payload": error});
+            let entry = json!({"port": "failed", "payload": owned});
+            (
+                "failed",
+                json!({"terminal": terminal}),
+                json!({"emits": [entry]}),
+            )
+        };
+        stub["type"] = json!("ctx_market_pack");
+        let matcher = |error: &Value| json!({"/type": error["type"]});
+        let firing = json!({"node": id, "port": port, "payload_matcher": matcher(&error)});
+        let rest =
+            format!(r#""node_stubs":{{"{id}":{stub}}},"expectations":{{"firings":[{firing}]}}"#);
+
+        let (scenario, changes, left) = beside(std::slice::from_ref(node), &rest);
+
+        assert_eq!(scenario["stand_ins"][id], stand_in, "{id} {old}");
+        let token = json!({"node": id, "port": port, "holds": matcher(&owned)});
+        assert_eq!(scenario["expect"]["tokens"], json!([token]), "{id} {old}");
+        assert_eq!((changes, left), (json!([]), json!([])), "{id} {old}");
+    }
+}
+
+/// The stubs of nodes of [`ORDER`], and of one that it does not have, that hold one word where no error of the node has its type, each a line of three cells between bars: the node; the stub; and what it becomes.
+const NO_TYPES: &str = r#"
+    pack | {"terminal":{"status":"completed","payload":{"type":"sold_out"}}} | {"emits":[{"port":"completed","payload":{"type":"sold_out"}}]}
+    pack | {"emissions":[{"port":"boxed","payload":{"type":"sold_out"}}],"terminal":{"status":"hang"}} | {"emits":[{"port":"boxed","payload":{"type":"sold_out"}}]}
+    pack | {"terminal":{"status":"failed","payload":{"message":"sold_out","details":{"type":"sold_out"}}}} | {"emits":[{"port":"failed","payload":{"message":"sold_out","details":{"type":"sold_out"}}}]}
+    pack | {"terminal":{"status":"failed","payload":"sold_out"}} | {"emits":[{"port":"failed","payload":"sold_out"}]}
+    refund | {"output":{"type":"sold_out"}} | {"output":{"type":"sold_out"}}
+    refund | {"error":{"type":"shop.sold_out","message":"sold_out"}} | {"error":{"type":"shop.sold_out","message":"sold_out","retryable":false}}
+    ghost | {"error":{"type":"sold_out","message":""}} | {"error":{"type":"sold_out","message":""}}
+"#;
+
+/// The firings that an old scenario expects of the nodes of [`ORDER`], and of one that it does not have, whose matcher holds one word where no error of the node has its type.
+const NO_FIRINGS: &str = r#"
+    {"node":"pack","port":"failed","payload_matcher":{"/message":"sold_out","/details/type":"sold_out","type":"sold_out","":{"type":"sold_out"}}}
+    {"node":"pack","port":"failed","payload_matcher":"sold_out"}
+    {"node":"pack","port":"completed","payload_matcher":{"/type":"sold_out"}}
+    {"node":"pack","port":"error","payload_matcher":{"/type":"sold_out"}}
+    {"node":"pack","payload_matcher":{"/type":"sold_out"}}
+    {"node":"refund","port":"main","payload_matcher":{"/type":"sold_out"}}
+    {"node":"refund","port":"failed","payload_matcher":{"/type":"sold_out"}}
+    {"node":"refund","port":"error","payload_matcher":{"/message":"sold_out"}}
+    {"node":"ghost","port":"failed","payload_matcher":{"/type":"sold_out"}}
+    {"node":"ghost","port":"error","payload_matcher":{"/type":"sold_out"}}
+"#;
+
+/// One word that is no type of an error of a node of the document stands as it is.
+///
+/// Scenario: beside the document of an order, a scenario holds one word in a payload on a port that is not of a failure, in an effect's output, beside the type of an error and inside its details, as the whole of an error, and in the error of a node that the document does not have; and it expects firings whose matcher holds one word at another pointer than `/type`, as the whole of it, at `/type` on another port than that of the node's failure and on none, and at `/type` of a node that the document does not have.
+///
+/// Expected behavior:
+/// - each stub and each firing becomes what its row says, with the word as it stands;
+/// - nothing is said of any, but that the stub of the node that the document does not have is left.
+#[test]
+fn one_word_that_is_no_error_s_type_stands_as_it_is() {
+    let nodes = order();
+    let of = |rest: &str| beside(&nodes, &format!(r#""on_unstubbed":"fail",{rest}"#));
+    for [id, stub, new] in rows(NO_TYPES) {
+        let (scenario, changes, left) = of(&format!(r#""node_stubs":{{"{id}":{stub}}}"#));
+        let new: Value = serde_json::from_str(new).unwrap();
+        assert_eq!(scenario["stand_ins"][id], new, "{id} {stub}");
+        assert_eq!(changes, json!([]), "{id} {stub}");
+        let ghost = json!([["field", "/node_stubs/ghost"]]);
+        let expected = if id == "ghost" { ghost } else { json!([]) };
+        assert_eq!(left, expected, "{id} {stub}");
+    }
+    for [firing] in rows(NO_FIRINGS) {
+        let (scenario, changes, left) = of(&format!(r#""expectations":{{"firings":[{firing}]}}"#));
+        let token = firing.replace("payload_matcher", "holds");
+        let token: Value = serde_json::from_str(&token).unwrap();
+        assert_eq!(scenario["expect"]["tokens"], json!([token]), "{firing}");
+        assert_eq!((changes, left), (json!([]), json!([])), "{firing}");
+    }
+}
+
 /// The nodes of a document that no check of this build takes: a trigger, a process and a call.
 const NODES: [Of; 3] = [
     ("start", NodeWork::Trigger { maps: false }),
     ("talk", NodeWork::Process),
     ("pay", NodeWork::Call),
 ];
+
+/// The document of [`NODES`]: the process is of a kind with the namespace that the generated scenarios are written for.
+const TALK: &str = r#"{"nodes":[{"id":"start","kind":"on_start@1"},{"id":"talk","kind":"shop.talk@1"},{"id":"pay","kind":"call@1"}]}"#;
 
 /// G1 of a scenario of a process and a call: each field of a stub of either stands in the new file as its row says, goes without a word where its row says so, or is said, and so is a process with no stub that is answered otherwise.
 ///
@@ -200,7 +380,7 @@ const NODES: [Of; 3] = [
 /// - each part that goes with a word, that may mean something else or that is left is said, at its place, and each node that is answered otherwise, and nothing else is.
 #[test]
 fn nothing_of_a_stub_of_a_process_or_a_call_goes_unsaid() {
-    let nodes = NODES.map(|(id, work)| (id.to_owned(), work));
+    let nodes = nodes_of(&NODES, TALK);
     let text = |value: Value| value.as_str().unwrap_or_default().to_owned();
     TestRunner::default()
         .run(&scenarios(&NODES), |scenario| {

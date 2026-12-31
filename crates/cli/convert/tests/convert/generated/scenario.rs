@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Generated scenarios of the old format, of a converted document whose nodes are given: each field that a row of converting §6 names, in each form that the row gives, a stub of each node by its work or none, and what becomes of a node with none.
+//! Generated scenarios of the old format, of a converted document whose nodes are given: each field that a row of converting §6 names, in each form that the row gives, a stub of each node by its work or none, and what becomes of a node with none. Each effect and each process of the document is of a kind whose namespace is `shop`, which an error type of one word takes, and a call's kind has none.
 
 use cli_graphs::NodeWork;
 use json_strategies::values;
@@ -57,10 +57,26 @@ fn error(work: NodeWork) -> Value {
     json!({"type": named, "message": FAILED})
 }
 
+/// The error types that an old scenario states, each with what it becomes of a node of a kind whose namespace is `shop`.
+const TYPES: [(&str, &str); 3] = [
+    ("shop.busy", "shop.busy"),
+    ("sold_out", "shop.sold_out"),
+    ("Sold_out", "Sold_out"),
+];
+
+/// Returns the port that stands for a failure of a node of `work`, where the node's kind has a namespace.
+fn failing(work: NodeWork) -> Option<&'static str> {
+    match work {
+        NodeWork::Effect => Some("error"),
+        NodeWork::Process => Some("failed"),
+        NodeWork::Trigger { maps: _ } | NodeWork::Call | NodeWork::Own => None,
+    }
+}
+
 /// Returns stubs of an effect.
 fn answers() -> BoxedStrategy<Part> {
     let error = fields(vec![
-        must("type", "type", words(vec![("shop.busy", "shop.busy")])),
+        must("type", "type", words(TYPES.to_vec())),
         must("message", "message", text()),
         unnamed("", ""),
     ]);
@@ -126,6 +142,12 @@ fn terminals(work: NodeWork) -> BoxedStrategy<Part> {
         fields(all).prop_map(Object::of)
     };
     let payload = || optional("payload", "payload", stated());
+    let typed = select(TYPES.to_vec()).prop_map(move |(old, new)| {
+        let new = if failing(work).is_some() { new } else { old };
+        let of = |named: &str| json!({"type": named, "message": "None is left."});
+        Part::becomes(of(old), of(new))
+    });
+    let failure = optional("payload", "payload", prop_oneof![stated(), typed]);
     let failed = move |mut entry: Object| {
         entry.fill("payload", error(work));
         entry.part()
@@ -153,7 +175,7 @@ fn terminals(work: NodeWork) -> BoxedStrategy<Part> {
                 otherwise(entry.part())
             }
         }),
-        ended("failed", "failed", vec![payload()]).prop_map(failed),
+        ended("failed", "failed", vec![failure]).prop_map(failed),
         ended("crash", "failed", vec![optional("payload", "", gone())]).prop_map(failed),
         hung.prop_map(|fields| Object::of(fields).part()),
     ]
@@ -238,8 +260,25 @@ fn stubs(nodes: &[Of]) -> BoxedStrategy<Part> {
         .boxed()
 }
 
-/// Returns what an old scenario expects.
-fn expectations() -> impl Strategy<Value = Part> {
+/// Returns firings, of an old scenario of a document of `nodes`, whose matcher holds an error type at `/type`: of a node of the document or of one that it does not have, on a port that stands for a failure or on `main`. One word takes the namespace where the port is that of the node's failure.
+fn failures(nodes: &'static [Of]) -> impl Strategy<Value = Part> {
+    let ids = nodes.iter().map(|(id, _)| *id).chain(["ghost"]);
+    let ids: Vec<&'static str> = ids.collect();
+    let ports = vec!["main", "failed", "error"];
+    let firings = (select(ids), select(ports), select(TYPES.to_vec()));
+    firings.prop_map(|(id, port, (old, new))| {
+        let mut of = nodes.iter().filter(|(node, _)| *node == id);
+        let failed = of.any(|(_, work)| failing(*work) == Some(port));
+        let holds = |word: &str| json!({"/type": word, "/message": old});
+        Part::becomes(
+            json!({"node": id, "port": port, "payload_matcher": holds(old)}),
+            json!({"node": id, "port": port, "holds": holds(if failed { new } else { old })}),
+        )
+    })
+}
+
+/// Returns what an old scenario of a document of `nodes` expects.
+fn expectations(nodes: &'static [Of]) -> impl Strategy<Value = Part> {
     let statuses = ["completed", "failed", "cancelled", "running"];
     let status = select(statuses.to_vec())
         .prop_map(|word| Part::becomes(json!(word.to_uppercase()), json!(word)));
@@ -257,6 +296,7 @@ fn expectations() -> impl Strategy<Value = Part> {
         unnamed("", ""),
     ]);
     let firing = firing.prop_map(|fields| Object::of(fields).part());
+    let firing = prop_oneof![1 => firing, 3 => failures(nodes)];
     let receipts = [
         (json!({"delivered": true}), "sent"),
         (json!({"delivered": true, "verdict": null}), "sent"),
@@ -300,7 +340,7 @@ fn expectations() -> impl Strategy<Value = Part> {
     });
     let all = fields(vec![
         optional("run_status", "status", prop_oneof![4 => status, 1 => other]),
-        optional("firings", "tokens", vec(firing, 0..3).prop_map(list)),
+        optional("firings", "tokens", vec(firing, 0..4).prop_map(list)),
         optional("sends", "receipts", vec(send, 0..4).prop_map(list)),
         optional("trajectory_hash", "", gone()),
         unnamed("", ""),
@@ -325,7 +365,7 @@ fn deliveries() -> impl Strategy<Value = Part> {
 }
 
 /// Returns the fields of an old scenario of a document of `nodes`, whose triggers are `starts`.
-fn top(nodes: &[Of], starts: &[&'static str]) -> BoxedStrategy<Vec<Field>> {
+fn top(nodes: &'static [Of], starts: &[&'static str]) -> BoxedStrategy<Vec<Field>> {
     let input = fields(vec![
         optional("scope", "scope", stated()),
         optional("data", "data", stated()),
@@ -370,7 +410,7 @@ fn top(nodes: &[Of], starts: &[&'static str]) -> BoxedStrategy<Vec<Field>> {
         optional("on_unstubbed", "on_unstubbed", unstubbed),
         optional("deliveries", "arrivals", deliveries()),
         optional("timer_policy", "timer_policy", policy),
-        optional("expectations", "expect", expectations()),
+        optional("expectations", "expect", expectations(nodes)),
         optional("scaffold_notes", "", gone()),
         optional("protected", "", gone()),
         unnamed("", ""),
