@@ -66,7 +66,7 @@ fn is_kind(word: &str) -> bool {
 /// Scenario: each leaf of the tree is described, as the next actions of the program's description name them, and each word of each of its examples after the leaf's path is read, as `/bin/sh` reads the words: a word after an option that takes a value is that option's value, and any other word that opens with no `--` is the leaf's next positional argument, as its template names them.
 ///
 /// Expected behavior:
-/// - each word that names a kind with its version is `refunds.greet@1`, and some example names one;
+/// - each word that names a kind with its version, or that gives one after the `=` of `--kind`, names `refunds.greet@1`, and some example names one;
 /// - each word given as `folder` or `path`, or as `init`'s `name`, which names its folder, is `refunds` or opens with `refunds/`, and some example gives one;
 /// - each workflow that an example of `runs start` names is `refunds`;
 /// - each example of `runs start` gives `--event` of its own;
@@ -95,7 +95,9 @@ fn every_example_is_a_step_of_the_first_session() {
                     let schema = &leaf["parameters"]["properties"][option.replace('-', "_")];
                     if schema["type"] != "boolean" {
                         let value = words.next().unwrap_or_default();
-                        kinds.extend(Some(value).filter(|word| is_kind(word)).map(str::to_owned));
+                        let of_a_type = value.rsplit_once('=').filter(|_| option == "kind");
+                        let kind = of_a_type.map_or(value, |(_, kind)| kind);
+                        kinds.extend(Some(kind).filter(|word| is_kind(word)).map(str::to_owned));
                         if option == "event" {
                             event = Some(value.to_owned());
                         }

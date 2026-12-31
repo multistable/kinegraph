@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `describe` gives of each leaf of an author in a folder: `init`, `check` and `test`, `dev`, and the leaves of `kinds`; and what the one sentence of `test` and of `dev` says that an author waits on.
+//! What `describe` gives of each leaf of an author in a folder: `init`, `convert`, `check` and `test`, `dev`, and the leaves of `kinds`; and what the one sentence of `test` and of `dev` says that an author waits on.
 
 use serde_json::{Value, json};
 
-/// What `describe` gives of `init`, and of each leaf of an author in a folder that judges, `check` and `test`: its path, how it lasts and what it gives, its examples and its reasons, in their order.
-pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 3] {
+/// What `describe` gives of `init`, of `convert`, and of each leaf of an author in a folder that judges, `check` and `test`: its path, how it lasts and what it gives, its examples and its reasons, in their order.
+pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 4] {
     [
         (
             "init",
@@ -14,6 +14,27 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 3
                 "unknown_option",
                 "invalid_variable",
                 "invalid_argument",
+                "path_taken",
+                "write_refused",
+            ],
+        ),
+        (
+            "convert",
+            json!({"effect": "write", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/Converted"}),
+            json!([
+                "kinegraph convert refunds.json",
+                "kinegraph convert refunds.json --kind agent_task=refunds.greet@1",
+                "kinegraph convert late.json --document refunds/refunds.workflow.json"
+            ]),
+            vec![
+                "unknown_option",
+                "invalid_variable",
+                "invalid_argument",
+                "no_file",
+                "read_refused",
+                "file_unreadable",
+                "not_converted",
+                "document_refused",
                 "path_taken",
                 "write_refused",
             ],

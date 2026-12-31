@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description, or what a name of the six kinds of command line §7 means: a leaf's description with the senses of its words, or a name's senses, read from the pages of the specification that the program holds ([`names`]); `<path> --help` and `--help` are answered as `describe` is. Each exits with the line's class (command line §4). Its leaves are sixteen. `kinegraph init` writes a new project in a new folder under the one in which it was started, through `cli_init`, and its line is the folder and the files that it wrote, with `kinegraph test`, then `kinegraph dev`, of the folder as its next actions, or its refusal. `kinegraph check` checks each document of the files and folders that it is given, where it is, beside the lock file of its own folder, through `cli_graphs`, and its line is how many documents it checked, or its refusal: what it met as it read, or `document_refused` with the check's findings. `kinegraph test` rehearses each scenario of the files and folders that it is given, against the document that it names, through `cli_rehearsals`, and its line is how many passed, with `kinegraph dev` as its next action of the folder that its one path names, or that it was started in where it is given none, where that folder is a project, or its refusal: what it met as it read, `scenario_refused` with every scenario that does not fit, or `not_passed` with every one that does not pass; what this build does not carry out of a scenario, and a fault of the program's own, are said on one line on standard error, naming the scenario's file, and exit 1, with nothing on standard output. `kinegraph dev` serves a project's folder on this machine while its author works on it, through `cli_dev`: it takes its folder, and is refused at once where it cannot take it, then reads its settings as `serve` does, but that `production` is refused, then reads the project file and the folder's documents, then makes the watcher of the folder, then the store, and listens as `serve` does; it brings the server to what the folder states, and again after each change, starting the workers' programs, and writes its events, `ready` with where it listens and how to start a run, its own six, `heartbeat` and `end`. `kinegraph kinds lock` writes a project's lock file from the manifests that its workers' programs give, through `cli_graphs`, or with `--check` judges it and writes nothing, and its line is the file, how many manifests it holds and whether it wrote it, or its refusal; `kinegraph kinds list` and `kinegraph kinds show` read the manifests that the check holds a folder's documents to, and their lines are a page of as many as fit, with a next action that asks for the page after it, and one manifest whole, or its digest and where it comes from alone where it does not fit, or the file of `--out` that holds it. `kinegraph runs start` and `kinegraph runs read` ask a server, each with one call that `cli_runs` makes, and `kinegraph runs wait` with the calls of `read` that it makes until the run has ended: each value is judged by its form as its word is read; the variables of command line §6 are judged first, before `--help` is answered, as `invalid_variable`, reading none whose option the words give; then the words, then what the leaf is told, by which the program makes its client once, and the leaf, given the client and the files, reads its files and makes its calls within its time; the program writes the file of `--out` and the line. `kinegraph releases plan` and `kinegraph releases deploy` do what `check` and `test` do of a folder, through `cli_releases`, then plan or make its deployment, and `kinegraph releases deployment` reads one by its number, each told and run so too. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), goes on with the runs that the store holds, through the runner that the settings name, the local runner (local §6) or the Temporal runner (temporal §1), and serves over HTTP, with the web page that shows it, the reasons for which a request is refused, `whoami`, which reads the spaces in which something was deployed from the store, and the calls in a space, runs' `start` and `read`, the worker's `take`, `beat` and `settle`, which a server of the Temporal runner does not serve, and releases' `deploy`, `plan` and `deployment`, until a signal stops it. This build reads neither `runner.temporal.worker_deployment` nor `runner.temporal.build`. It writes its events: `ready`, with where it listens, a `heartbeat` after each 15 seconds in which nothing else was written, and `end`, once a signal stops it, and exits 0; where the Temporal runner's serving ends by itself, so that its runner can carry out no command of its runs, the server ends, and `end` holds the refusal `runner_refused`, with what the runner said, and it exits with that refusal's class. What it serves never waits on its standard output: a `heartbeat` that cannot be written at once is not written, `end` is written once the events before it are, and the program waits for it no longer than one second, and once the system refuses a write, it says so once on standard error and writes no event more. A store that it does not serve, or an address on which another program listens, which the system does not permit, or which no interface of this machine has, is the line of its refusal, before it listens; any other failure to listen or to run is said on one line on standard error, and exits 1, since no reason names it. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing: a `sqlite` store or a `postgres` one; its result is the version that it left and the version that it found, none where it made the store, or the line of the store's refusal, which exits 4 where the store is refused and 7 where it does not answer (versions §3, command line §4 and §5). Settings that `kinegraph serve` or `kinegraph migrate` does not take are the line of their refusal too: `settings_refused`, with the count of the settings that do not pass and as many of them as fit, which exits 6, or the file's, which exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML. A refusal of a leaf's own is followed by the leaf's description, then by the program's. `kinegraph describe` is answered from the tree and the names of the six kinds. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
+//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description, or what a name of the six kinds of command line §7 means: a leaf's description with the senses of its words, or a name's senses, read from the pages of the specification that the program holds ([`names`]); `<path> --help` and `--help` are answered as `describe` is. Each exits with the line's class (command line §4). Its leaves are seventeen. `kinegraph init` writes a new project in a new folder under the one in which it was started, through `cli_init`, and its line is the folder and the files that it wrote, with `kinegraph test`, then `kinegraph dev`, of the folder as its next actions, or its refusal. `kinegraph convert` writes the file of this format that a document, or a scenario, of the format before this one becomes, through `cli_convert`, and its line is the two files with what may mean something else in the new one and what was left as it stood, as much of the two as fits, with `kinegraph check`, or `kinegraph test`, of the new file as its next action, or the file of `--out` that holds it whole, or its refusal; of a file of this format, which is converted no further, it is the file and what it is. `kinegraph check` checks each document of the files and folders that it is given, where it is, beside the lock file of its own folder, through `cli_graphs`, and its line is how many documents it checked, or its refusal: what it met as it read, or `document_refused` with the check's findings. `kinegraph test` rehearses each scenario of the files and folders that it is given, against the document that it names, through `cli_rehearsals`, and its line is how many passed, with `kinegraph dev` as its next action of the folder that its one path names, or that it was started in where it is given none, where that folder is a project, or its refusal: what it met as it read, `scenario_refused` with every scenario that does not fit, or `not_passed` with every one that does not pass; what this build does not carry out of a scenario, and a fault of the program's own, are said on one line on standard error, naming the scenario's file, and exit 1, with nothing on standard output. `kinegraph dev` serves a project's folder on this machine while its author works on it, through `cli_dev`: it takes its folder, and is refused at once where it cannot take it, then reads its settings as `serve` does, but that `production` is refused, then reads the project file and the folder's documents, then makes the watcher of the folder, then the store, and listens as `serve` does; it brings the server to what the folder states, and again after each change, starting the workers' programs, and writes its events, `ready` with where it listens and how to start a run, its own six, `heartbeat` and `end`. `kinegraph kinds lock` writes a project's lock file from the manifests that its workers' programs give, through `cli_graphs`, or with `--check` judges it and writes nothing, and its line is the file, how many manifests it holds and whether it wrote it, or its refusal; `kinegraph kinds list` and `kinegraph kinds show` read the manifests that the check holds a folder's documents to, and their lines are a page of as many as fit, with a next action that asks for the page after it, and one manifest whole, or its digest and where it comes from alone where it does not fit, or the file of `--out` that holds it. `kinegraph runs start` and `kinegraph runs read` ask a server, each with one call that `cli_runs` makes, and `kinegraph runs wait` with the calls of `read` that it makes until the run has ended: each value is judged by its form as its word is read; the variables of command line §6 are judged first, before `--help` is answered, as `invalid_variable`, reading none whose option the words give; then the words, then what the leaf is told, by which the program makes its client once, and the leaf, given the client and the files, reads its files and makes its calls within its time; the program writes the file of `--out` and the line. `kinegraph releases plan` and `kinegraph releases deploy` do what `check` and `test` do of a folder, through `cli_releases`, then plan or make its deployment, and `kinegraph releases deployment` reads one by its number, each told and run so too. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), goes on with the runs that the store holds, through the runner that the settings name, the local runner (local §6) or the Temporal runner (temporal §1), and serves over HTTP, with the web page that shows it, the reasons for which a request is refused, `whoami`, which reads the spaces in which something was deployed from the store, and the calls in a space, runs' `start` and `read`, the worker's `take`, `beat` and `settle`, which a server of the Temporal runner does not serve, and releases' `deploy`, `plan` and `deployment`, until a signal stops it. This build reads neither `runner.temporal.worker_deployment` nor `runner.temporal.build`. It writes its events: `ready`, with where it listens, a `heartbeat` after each 15 seconds in which nothing else was written, and `end`, once a signal stops it, and exits 0; where the Temporal runner's serving ends by itself, so that its runner can carry out no command of its runs, the server ends, and `end` holds the refusal `runner_refused`, with what the runner said, and it exits with that refusal's class. What it serves never waits on its standard output: a `heartbeat` that cannot be written at once is not written, `end` is written once the events before it are, and the program waits for it no longer than one second, and once the system refuses a write, it says so once on standard error and writes no event more. A store that it does not serve, or an address on which another program listens, which the system does not permit, or which no interface of this machine has, is the line of its refusal, before it listens; any other failure to listen or to run is said on one line on standard error, and exits 1, since no reason names it. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing: a `sqlite` store or a `postgres` one; its result is the version that it left and the version that it found, none where it made the store, or the line of the store's refusal, which exits 4 where the store is refused and 7 where it does not answer (versions §3, command line §4 and §5). Settings that `kinegraph serve` or `kinegraph migrate` does not take are the line of their refusal too: `settings_refused`, with the count of the settings that do not pass and as many of them as fit, which exits 6, or the file's, which exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML. A refusal of a leaf's own is followed by the leaf's description, then by the program's. `kinegraph describe` is answered from the tree and the names of the six kinds. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
 //!
 //! What the program says on standard error is its log (command line §1 item 4, security §4), which `cli_log`'s logger writes, each line at the instant that the system's clock gives: installed first, at `warn`, and set to the level that `--verbose` or `KINEGRAPH_LOG` gives once the words are read, the variable judged before those of command line §6 and refused as `invalid_variable` before `--help` is answered. A fault of the program's own is a line at `error`, and a write of the line or of an event that the system refuses a line at `warn`, each naming the system's error by its kind alone.
 
@@ -39,7 +39,9 @@ use std::process::ExitCode;
 use cli_client::{Asking, Files, Variables};
 use cli_log::{Logger, Verbose};
 use cli_runtime::{Asked, Invocation, Place, Printed, Tree};
-use output::{Asks, Event, Heartbeat, LeafDescription, Line, ProgramRefusal, Refused};
+use output::{
+    Asks, Event, Heartbeat, LeafDescription, LeafResult, Line, NextAction, ProgramRefusal, Refused,
+};
 use runner::Clock;
 use runs_clock::SystemClock;
 use serde_json::{Map, Value};
@@ -208,6 +210,10 @@ fn run(
             };
             printed(line, &mut stdout)
         }
+        Some(Leaf::Convert) => {
+            let ran = cli_convert::ran(args, &|| std::env::current_dir().ok());
+            printed(converted(leaf, args, ran), &mut stdout)
+        }
         Some(Leaf::Graphs(graphs)) => {
             let ran = graphs.ran(args, &|| std::env::current_dir().ok());
             printed(graphed(leaf, args, ran), &mut stdout)
@@ -244,15 +250,51 @@ fn run(
     }
 }
 
+/// Returns the line of what `ran`, `convert`, gave when it ran with `args`: its result with as many items of its two lists as fit, or, where it wrote a file and `--out` names one, the file that holds the result whole; each followed by its next action; or its refusal. A file of `--out` that the system refuses to write is the line of `write_refused`.
+fn converted(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    ran: Result<cli_convert::Gave, ProgramRefusal>,
+) -> Result<Line, Unlined> {
+    let gave = match ran {
+        Ok(gave) => gave,
+        Err(refusal) => {
+            return cli_runtime::refusal_line(leaf, args, &refusal).map_err(Unlined::Unmade);
+        }
+    };
+    let out = args.get("out").and_then(Value::as_str);
+    if let Some(named) = out.filter(|_| gave.converted.new.is_some()) {
+        return written_out(leaf, args, named, &gave.converted, gave.next_actions);
+    }
+    let part = |kept| gave.part(kept);
+    cli_runtime::parted_line(leaf, args, gave.count(), part, &gave.next_actions)
+        .map_err(Unlined::Unwritten)
+}
+
+/// Writes `whole`, the whole result that `leaf` gave when it ran with `args`, to the file that `named`, the value of `--out`, names, and returns the line of that file, followed by `next_actions`; or that of `write_refused`, where the system refuses to write it.
+fn written_out(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    named: &str,
+    whole: &impl LeafResult,
+    next_actions: Vec<NextAction>,
+) -> Result<Line, Unlined> {
+    let whole =
+        serde_json::to_value(whole).map_err(|_| Unlined::Unwritten(output::Unwritten::NotJson))?;
+    let folder = || std::env::current_dir().ok();
+    match cli_client::written_out(Path::new(named), &whole, &folder) {
+        Ok(out) => cli_runtime::out_line(leaf, args, &Place::default(), &out, next_actions)
+            .map_err(Unlined::Unwritten),
+        Err(refusal) => cli_runtime::refusal_line(leaf, args, &refusal).map_err(Unlined::Unmade),
+    }
+}
+
 /// Returns the line of what `ran`, a leaf of graphs, gave when it ran with `args`: its result, of `kinds list` the page of as many items as fit with its next action, and of `kinds show` the manifest whole, or its cut where it does not fit, or the file of `--out` that holds it; or its refusal. A file of `--out` that the system refuses to write is the line of `write_refused`.
 fn graphed(
     leaf: &LeafDescription,
     args: &Map<String, Value>,
     ran: Result<cli_graphs::Gave, ProgramRefusal>,
 ) -> Result<Line, Unlined> {
-    let refused = |refusal: &ProgramRefusal| {
-        cli_runtime::refusal_line(leaf, args, refusal).map_err(Unlined::Unmade)
-    };
     let made = match ran {
         Ok(cli_graphs::Gave::Checked(result)) => cli_runtime::result_line(leaf, args, &result),
         Ok(cli_graphs::Gave::Locked(result)) => cli_runtime::result_line(leaf, args, &result),
@@ -267,20 +309,16 @@ fn graphed(
                 };
                 return cli_runtime::kept_line(leaf, args, &shown, cut).map_err(Unlined::Unwritten);
             };
-            let whole = serde_json::to_value(&shown)
-                .map_err(|_| Unlined::Unwritten(output::Unwritten::NotJson))?;
-            let folder = || std::env::current_dir().ok();
-            match cli_client::written_out(Path::new(named), &whole, &folder) {
-                Ok(out) => cli_runtime::out_line(leaf, args, &Place::default(), &out, Vec::new()),
-                Err(refusal) => return refused(&refusal),
-            }
+            return written_out(leaf, args, named, &shown, Vec::new());
         }
-        Err(refusal) => return refused(&refusal),
+        Err(refusal) => {
+            return cli_runtime::refusal_line(leaf, args, &refusal).map_err(Unlined::Unmade);
+        }
     };
     made.map_err(Unlined::Unwritten)
 }
 
-/// Why the line of a leaf of graphs was not made: each a fault of the program's own.
+/// Why the line of `convert`, or of a leaf of graphs, was not made: each a fault of the program's own.
 enum Unlined {
     /// The line of a result was not written.
     Unwritten(output::Unwritten),

@@ -1420,6 +1420,7 @@ dependencies = [
  "kinegraph-at-once",
  "kinegraph-check",
  "kinegraph-cli-client",
+ "kinegraph-cli-convert",
  "kinegraph-cli-dev",
  "kinegraph-cli-graphs",
  "kinegraph-cli-init",
@@ -1526,6 +1527,25 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+]
+
+[[package]]
+name = "kinegraph-cli-convert"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonc-parser",
+ "kinegraph-cli-graphs",
+ "kinegraph-cli-project",
+ "kinegraph-cli-rehearsals",
+ "kinegraph-cli-runtime",
+ "kinegraph-graphs",
+ "kinegraph-json-strategies",
+ "kinegraph-nesting",
+ "kinegraph-number",
+ "kinegraph-output",
+ "kinegraph-pointer",
+ "proptest",
+ "serde_json",
 ]
 
 [[package]]

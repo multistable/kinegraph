@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: Apache-2.0
+//! `convert`, run as whoever holds files of the old format runs it: each of its examples as it is written, with the next action that its line names; its refusal `not_converted`; a file of this format; and a result past its line, whose whole `--out` holds.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use crate::ran::{ran, ran_as_written};
+use crate::shared::folder;
+
+/// An old document of the workflow `refunds`: a start, then a greeting, whose type the old format carried itself.
+const OLD: &str = r#"{
+  "agent_spec_version": 4,
+  "name": "refunds",
+  "input_data_schema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
+  "graph": {
+    "nodes": [
+      {"node_id": "start", "type": "source", "source": {"type": "direct"}},
+      {"node_id": "greet", "type": "agent_task", "name": {"$path": "$.input.data.name"}}
+    ],
+    "edges": [{"source": "start", "target": "greet"}]
+  }
+}
+"#;
+
+/// An old scenario of the document that `init refunds` writes.
+const LATE: &str = r#"{
+  "name": "someone is greeted late",
+  "input": {"name": "Ada"},
+  "node_stubs": {"greet": {"type": "effect", "output": {"greeting": "Hello, Ada."}}},
+  "expectations": {"run_status": "COMPLETED"}
+}
+"#;
+
+/// Returns a folder of the test `name`'s own, as the system resolves it, that holds what the examples of `convert` name: `refunds.json`, an old document, with a lock file of its kinds beside it; `late.json`, an old scenario; and `refunds`, the project that `init refunds` writes.
+fn holding(name: &str) -> PathBuf {
+    let at = fs::canonicalize(folder(name)).unwrap();
+    assert_eq!(ran(&["init", "refunds"], &at, &[]).1, Some(0));
+    fs::copy(
+        at.join("refunds/kinds.lock.json"),
+        at.join("kinds.lock.json"),
+    )
+    .unwrap();
+    fs::write(at.join("refunds.json"), OLD).unwrap();
+    fs::write(at.join("late.json"), LATE).unwrap();
+    at
+}
+
+/// Returns the one next action of `line`, as it is written.
+fn next(line: &Value) -> &str {
+    let actions = line["next_actions"].as_array().unwrap();
+    assert_eq!(actions.len(), 1, "{line}");
+    actions[0]["command"].as_str().unwrap()
+}
+
+/// Each example of `convert` runs as it is written, and so does the next action that its line names, which judges the new file.
+///
+/// Scenario: from a folder that holds an old document, an old scenario and the project that `init refunds` writes, each example that `describe convert` gives is run as it is written, then the next action of its line; a new document is taken away before the next example.
+///
+/// Expected behavior:
+/// - each writes its file, `refunds.workflow.json` twice and then `late.scenario.json`, and answers `ok` with the two paths and what the file is, and exits 0;
+/// - the first leaves the node of the old format's own type, and its next action is `check`, which refuses that node's kind; the second leaves nothing, and `check` passes;
+/// - the third's next action is `test`, which passes.
+#[test]
+fn each_example_of_convert_runs_as_it_is_written() {
+    let at = holding("converting-examples");
+    let (described, _) = ran(&["describe", "convert"], &at, &[]);
+    let examples = described["result"]["leaf"]["examples"].as_array().unwrap();
+    let expected = [
+        (
+            "refunds.json",
+            "refunds.workflow.json",
+            "document",
+            json!([{"line": 8, "pointer": "/graph/nodes/1/type", "what": "kind"}]),
+            6,
+        ),
+        (
+            "refunds.json",
+            "refunds.workflow.json",
+            "document",
+            json!([]),
+            0,
+        ),
+        ("late.json", "late.scenario.json", "scenario", json!([]), 0),
+    ];
+    assert_eq!(examples.len(), expected.len());
+
+    for (example, (from, to, what, left, judged)) in examples.iter().zip(expected) {
+        let example = example.as_str().unwrap();
+        let (line, exit) = ran_as_written(example, &at, &[]);
+        assert_eq!((exit, &line["ok"]), (Some(0), &json!(true)), "{line}");
+        let path = |name: &str| cli_runtime::cut_path(&at.join(name));
+        assert_eq!(
+            line["result"],
+            json!({"from": path(from), "what": what, "to": path(to), "changes": [], "changes_count": 0, "left": left, "left_count": left.as_array().unwrap().len()}),
+            "{example}"
+        );
+        let judge = if what == "scenario" { "test" } else { "check" };
+        assert_eq!(
+            next(&line),
+            format!("kinegraph {judge} {}", at.join(to).display())
+        );
+        let (line, exit) = ran_as_written(next(&line), Path::new("/"), &[]);
+        assert_eq!(exit, Some(judged), "{line}");
+        if judged == 6 {
+            assert_eq!(line["error"]["reason"], "document_refused");
+            assert_eq!(
+                line["error"]["details"]["findings"][0]["at"],
+                "/nodes/1/kind"
+            );
+        }
+        fs::remove_file(at.join(to)).unwrap();
+    }
+}
+
+/// A file that is not converted is `not_converted`, with why, and exits as an input that is invalid.
+///
+/// Scenario: `convert` is given a file that is no JSON, an old scenario without `--document`, and an old scenario beside a document whose start makes the run's input from its event.
+///
+/// Expected behavior:
+/// - each is refused as `not_converted`, naming its file, and exits 6;
+/// - the first is `not_json`, at its line and its column, to which its fix points; the second `not_old`, whose fix names `--document`; and the third `input_by_mapping`, naming the trigger, whose fix names `event`;
+/// - nothing is written.
+#[test]
+fn a_file_that_is_not_converted_says_why() {
+    let at = holding("converting-refused");
+    fs::write(at.join("words.json"), "{\n  words\n}").unwrap();
+    let mapped = r#"{"kinegraph":1,"name":"mapped","nodes":[{"id":"start","kind":"on_start@1","with":{"event_schema":{"type":"object"},"input_mapping":{}}},{"id":"pause","kind":"wait@1","with":{"duration_seconds":60}}],"edges":[{"from":"start","to":"pause"}]}"#;
+    fs::write(at.join("mapped.json"), mapped).unwrap();
+    let path = |name: &str| cli_runtime::cut_path(&at.join(name));
+    let stood = fs::read_dir(&at).unwrap().count();
+
+    for (words, details, fix) in [
+        (
+            &["convert", "words.json"][..],
+            json!({"path": path("words.json"), "why": "not_json", "line": 2, "column": 3}),
+            "`line` and `column`",
+        ),
+        (
+            &["convert", "late.json"],
+            json!({"path": path("late.json"), "why": "not_old"}),
+            "`--document`",
+        ),
+        (
+            &["convert", "late.json", "--document", "mapped.json"],
+            json!({"path": path("late.json"), "why": "input_by_mapping", "trigger": "start"}),
+            "`event`",
+        ),
+    ] {
+        let (line, exit) = ran(words, &at, &[]);
+        assert_eq!(exit, Some(6), "{line}");
+        assert_eq!(line["error"]["reason"], "not_converted", "{line}");
+        assert_eq!(line["error"]["details"], details, "{line}");
+        assert!(line["fix"].as_str().unwrap().contains(fix), "{line}");
+    }
+    assert_eq!(fs::read_dir(&at).unwrap().count(), stood);
+}
+
+/// A file of this format is answered with its path and what it is, and no next action, and nothing is written, not at `--out` either.
+///
+/// Scenario: `convert` is given the document that `init refunds` wrote, with `--out`.
+///
+/// Expected behavior:
+/// - it answers `ok`, with `from` and `what` alone and no next action, and exits 0;
+/// - no file stands at `--out`.
+#[test]
+fn a_file_of_this_format_is_answered_and_nothing_is_written() {
+    let at = holding("converting-current");
+    let document = "refunds/refunds.workflow.json";
+    let (line, exit) = ran(&["convert", document, "--out", "out.json"], &at, &[]);
+    assert_eq!((exit, &line["ok"]), (Some(0), &json!(true)), "{line}");
+    let from = cli_runtime::cut_path(&at.join(document));
+    assert_eq!(line["result"], json!({"from": from, "what": "document"}));
+    assert_eq!(line["next_actions"], json!([]));
+    assert!(!at.join("out.json").exists());
+}
+
+/// A result past its line is given in part, and `--out` holds it whole, with the old line of each line of the new file.
+///
+/// Scenario: an old document of a start and 400 edges, each with an id, which goes, is converted; then, into another folder, with `--out`; then with `--out` naming a folder that does not stand.
+///
+/// Expected behavior:
+/// - the first line is no longer than 8,192 bytes, with `result_cut` true, both counts whole, the first of the changes in the order of the file, and `check` as its one next action;
+/// - the second's result names the file of `--out`, which holds each of the 400 changes and one number for each line of the new file, and its next action is `check` of the new file;
+/// - the third is `write_refused`, of the file of `--out`, and exits 4.
+#[test]
+fn a_result_past_its_line_is_whole_in_the_file_of_out() {
+    let at = holding("converting-cut");
+    let edges: Vec<Value> = (0..400)
+        .map(|number| json!({"id": format!("e{number}"), "source": "start", "target": format!("n{number}")}))
+        .collect();
+    let old = json!({"agent_spec_version": 4, "name": "wide", "graph": {
+        "nodes": [{"node_id": "start", "type": "source", "source": {"type": "direct"}}],
+        "edges": edges,
+    }});
+    fs::write(at.join("wide.json"), old.to_string()).unwrap();
+
+    let (line, exit) = ran(&["convert", "wide.json"], &at, &[]);
+    assert_eq!(
+        (exit, &line["result_cut"]),
+        (Some(0), &json!(true)),
+        "{line}"
+    );
+    assert!(line.to_string().len() <= 8192);
+    let result = &line["result"];
+    assert_eq!(
+        (&result["changes_count"], &result["left_count"]),
+        (&json!(400), &json!(0))
+    );
+    let changes = result["changes"].as_array().unwrap();
+    assert!(!changes.is_empty() && changes.len() < 400);
+    assert_eq!(
+        changes[0],
+        json!({"change": "dropped", "line": 1, "pointer": "/graph/edges/0/id"})
+    );
+    assert_eq!(
+        next(&line),
+        format!(
+            "kinegraph check {}",
+            at.join("wide.workflow.json").display()
+        )
+    );
+
+    let words = [
+        "convert",
+        "wide.json",
+        "--dir",
+        "new",
+        "--out",
+        "whole.json",
+    ];
+    let (line, exit) = ran(&words, &at, &[]);
+    assert_eq!(exit, Some(0), "{line}");
+    assert_eq!(
+        line["result"]["out"],
+        json!(cli_runtime::cut_path(&at.join("whole.json")))
+    );
+    let new = at.join("new/wide.workflow.json");
+    assert_eq!(next(&line), format!("kinegraph check {}", new.display()));
+    let whole: Value = serde_json::from_slice(&fs::read(at.join("whole.json")).unwrap()).unwrap();
+    assert_eq!(whole["changes"].as_array().unwrap().len(), 400);
+    let lines = fs::read_to_string(&new).unwrap().lines().count();
+    assert_eq!(whole["lines"].as_array().unwrap().len(), lines);
+
+    let words = [
+        "convert",
+        "wide.json",
+        "--dir",
+        "again",
+        "--out",
+        "none/whole.json",
+    ];
+    let (line, exit) = ran(&words, &at, &[]);
+    assert_eq!(
+        (exit, &line["error"]["reason"]),
+        (Some(4), &json!("write_refused")),
+        "{line}"
+    );
+}

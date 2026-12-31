@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-convert"
+description = "The leaf `convert`, which asks no server: it writes the file of this format that a document, or a scenario, of the format that came before this one becomes, and says what may mean something else in it and what it left as it stood, with its description."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `cli-graphs` checks the document that a scenario is converted beside, and says what each of
+# its nodes takes. `cli-project` names the endings of a document's file and of a scenario's.
+# `cli-runtime` reads the files that the leaf is given, judges its words and carries the paths
+# that a line holds. `graphs` judges a workflow's name and a kind with its version, and names
+# the joins. `jsonc-parser` parses the old file into a tree that says where each value stands,
+# and `nesting` how deep it goes. `number` writes a count as a line holds one. `output` states
+# the leaf's description, its result and the program's reasons. `pointer` writes the JSON
+# Pointer of each thing that the result names. `serde_json` holds the leaf's arguments, and
+# writes a text as JSON does.
+[dependencies]
+cli-graphs.workspace = true
+cli-project.workspace = true
+cli-runtime.workspace = true
+graphs.workspace = true
+jsonc-parser.workspace = true
+nesting.workspace = true
+number.workspace = true
+output.workspace = true
+pointer.workspace = true
+serde_json.workspace = true
+
+# `cli-rehearsals` runs `test` over a converted scenario. `json-strategies` generates the
+# values of the properties' files, which `proptest` drives.
+[dev-dependencies]
+cli-rehearsals.workspace = true
+json-strategies.workspace = true
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

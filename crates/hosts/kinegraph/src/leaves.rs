@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's tree: `init`, `check`, `test`, `dev`, `kinds lock`, `kinds list` and `kinds show`, of an author in a folder, which `cli_init`, `cli_graphs`, `cli_rehearsals` and `cli_dev` describe and `cli_init`, `cli_graphs`, `cli_rehearsals` and the program run, the last three under the first word `kinds` and its sentence; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence, and `releases plan`, `releases deploy` and `releases deployment`, which `cli_releases` describes and runs, under `releases`; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
+//! The program's tree: `init`, `convert`, `check`, `test`, `dev`, `kinds lock`, `kinds list` and `kinds show`, of an author in a folder, which `cli_init`, `cli_convert`, `cli_graphs`, `cli_rehearsals` and `cli_dev` describe and `cli_init`, `cli_convert`, `cli_graphs`, `cli_rehearsals` and the program run, the last three under the first word `kinds` and its sentence; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence, and `releases plan`, `releases deploy` and `releases deployment`, which `cli_releases` describes and runs, under `releases`; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
 //! `serve`, `migrate` and `dev` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written; `dev` judges its folder by its form. `describe` takes the words of a name, of the six kinds of command line §7.
 
@@ -28,7 +28,7 @@ const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
     None => NonZeroU32::MIN,
 };
 
-/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for `init`, for a leaf of graphs, of rehearsals, of releases and `dev`; and as it is written for any other, whose leaf judges it.
+/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for `init`, for `convert`, for a leaf of graphs, of rehearsals, of releases and `dev`; and as it is written for any other, whose leaf judges it.
 ///
 /// # Errors
 ///
@@ -45,6 +45,7 @@ pub(crate) fn form(
         Some(Leaf::Rehearsals(leaf)) => leaf.judged(member, value),
         Some(Leaf::Releases(leaf)) => leaf.judged(member, value),
         Some(Leaf::Init) => cli_init::judged(member, value),
+        Some(Leaf::Convert) => cli_convert::judged(member, value),
         Some(Leaf::Dev) => cli_dev::form(member, value),
         Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
             Ok(Value::String(value.to_owned()))
@@ -57,6 +58,8 @@ pub(crate) fn form(
 pub(crate) enum Leaf {
     /// `init`, which writes a new project.
     Init,
+    /// `convert`, which writes the file of this format that one of the old format becomes.
+    Convert,
     /// A leaf of graphs, which works on files where they are.
     Graphs(cli_graphs::Leaf),
     /// A leaf of rehearsals, which works on files where they are.
@@ -77,8 +80,9 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 17] = [
         Self::Init,
+        Self::Convert,
         Self::Graphs(cli_graphs::Leaf::Check),
         Self::Rehearsals(cli_rehearsals::Leaf::Test),
         Self::Dev,
@@ -100,6 +104,7 @@ impl Leaf {
     pub(crate) const fn path(self) -> &'static str {
         match self {
             Self::Init => cli_init::PATH,
+            Self::Convert => cli_convert::PATH,
             Self::Graphs(leaf) => leaf.path(),
             Self::Rehearsals(leaf) => leaf.path(),
             Self::Dev => cli_dev::PATH,
@@ -180,6 +185,7 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
     let author = (Leaf::ALL.into_iter())
         .filter_map(|leaf| match leaf {
             Leaf::Init => Some(cli_init::description()),
+            Leaf::Convert => Some(cli_convert::description()),
             Leaf::Graphs(leaf) => Some(leaf.description()),
             Leaf::Rehearsals(leaf) => Some(leaf.description()),
             Leaf::Dev => Some(LeafDescription::new(cli_dev::described(&options))),
@@ -226,6 +232,7 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: &[ProgramReaso
     let example = match leaf {
         Leaf::Migrate => format!("{PROGRAM} {path} {CONFIG} settings.toml"),
         Leaf::Init
+        | Leaf::Convert
         | Leaf::Graphs(_)
         | Leaf::Rehearsals(_)
         | Leaf::Dev
@@ -374,7 +381,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `init`, `check`, `test`, `dev`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `init`, `convert`, `check`, `test`, `dev`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -388,6 +395,7 @@ mod tests {
             paths,
             [
                 "init",
+                "convert",
                 "check",
                 "test",
                 "dev",
