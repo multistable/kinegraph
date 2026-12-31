@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The fields of an object of the old file as they are converted, one by one, and those of the new object that they become.
 //!
-//! A field that the page names and that the old file states as `null` is taken as left out (converting §3), but one that the old format required, whose `null` is a value of the wrong form. What is not taken is a field that no row names: it stands in the new object under the name that it had, and is said to be left, or, where a field of the new object has that name, goes, and is said to be dropped, since no object names a key twice.
+//! A field that the page names and that the old file states as `null` is taken as left out (converting §3), but for a field whose `null` is no field left out: it stays, and is said to be left, as a value. What is not taken is a field that no row names: it stands in the new object under the name that it had, and is said to be left, or, where a field of the new object has that name, goes, and is said to be dropped, since no object names a key twice.
 
 use output::{ChangeWord, LeftWhat};
 
@@ -74,7 +74,7 @@ impl Made {
         }
     }
 
-    /// Adds the field `name`, one that the old format required, with the value of `old` as it stands, where there is one; a `null` is no field left out, and is said to be left.
+    /// Adds the field `name`, a field whose `null` is no field left out, with the value of `old` as it stands, where there is one; a `null` is said to be left.
     pub(crate) fn stand_required(&mut self, name: &str, old: Option<&Old>, said: &mut Said) {
         if let Some(old) = old {
             if old.json == Json::Null {

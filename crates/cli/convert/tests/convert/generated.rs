@@ -166,7 +166,7 @@ pub(crate) fn required(
     prop_oneof![1 => Just(Vec::new()), 4 => stated].boxed()
 }
 
-/// Returns a field at `from`, which becomes what stands at `to`, that the old format required a value of: left out, stated as `null`, which is no field left out and is left as a value, or of one of `forms`.
+/// Returns a field at `from`, which becomes what stands at `to`, a field whose `null` is no field left out: left out, stated as `null`, which is left as a value, or of one of `forms`.
 pub(crate) fn must(
     from: &str,
     to: &str,
@@ -176,7 +176,7 @@ pub(crate) fn must(
     required(from, to, prop_oneof![1 => null, 8 => forms])
 }
 
-/// Returns a field at `from`, which becomes what stands at `to`, that the old format did not require: left out, stated as `null`, which goes without a word, or of one of `forms`.
+/// Returns a field at `from`, which becomes what stands at `to`, a field whose `null` is taken as left out: left out, stated as `null`, which goes without a word, or of one of `forms`.
 pub(crate) fn optional(
     from: &str,
     to: &str,

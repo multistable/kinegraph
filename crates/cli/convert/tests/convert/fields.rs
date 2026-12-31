@@ -282,7 +282,7 @@ fn each_field_of_an_edge_becomes_what_its_row_says() {
     });
 }
 
-/// A `null` in a field of a node, of an edge and of a message edge that the old format required is no field left out: it stands, and is left as a value.
+/// In a field of a node, of an edge and of a message edge whose `null` is no field left out, the `null` stands, and is left as a value.
 ///
 /// Scenario: a wait whose `node_id` is `null`, an edge whose two ends are, and a message edge whose `id`, two ends and `receive` are, beside a `source_port` of each that is `null` too.
 ///
@@ -290,7 +290,7 @@ fn each_field_of_an_edge_becomes_what_its_row_says() {
 /// - each of the seven stands as `null` under its name here, and is left as a value;
 /// - the ports go without a word.
 #[test]
-fn a_null_that_the_old_format_required_a_value_for_is_left() {
+fn a_null_that_is_no_field_left_out_is_left() {
     let at = folder("nulls");
     let node = r#"
         a node | {"node_id":null,"type":"wait"} | {"id":null,"kind":"wait@1"} |  | value /graph/nodes/0/node_id
