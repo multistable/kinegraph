@@ -1502,6 +1502,7 @@ dependencies = [
  "kinegraph-number",
  "kinegraph-pointer",
  "kinegraph-predicate",
+ "kinegraph-template",
  "kinegraph-validator",
  "proptest",
  "serde_json",
@@ -1832,6 +1833,7 @@ dependencies = [
  "kinegraph-pointer",
  "kinegraph-predicate",
  "kinegraph-runs",
+ "kinegraph-template",
  "kinegraph-validator",
  "proptest",
  "serde_json",
@@ -2335,6 +2337,13 @@ dependencies = [
  "kinegraph-settings",
  "kinegraph-sqlite",
  "tokio",
+]
+
+[[package]]
+name = "kinegraph-template"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]

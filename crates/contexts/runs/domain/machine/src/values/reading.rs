@@ -45,7 +45,7 @@ pub(crate) fn unread(
         .find_map(|read| not_given(read.within().chain(read.steps()), reader, nodes))
 }
 
-/// Returns what the path `path`, a predicate's subject, names that `reader` is given no value of, as [`unread`] says of a read; or none where it is given.
+/// Returns what the path `path`, a predicate's subject or a template's slot, names that `reader` is given no value of, as [`unread`] says of a read; or none where it is given.
 pub(crate) fn unread_path(
     path: &Path,
     reader: Reader<'_>,
