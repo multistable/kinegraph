@@ -50,10 +50,10 @@ fn given(with: &Value, input: Value) -> Map<String, Value> {
 
 /// A slot prints the value at its path: a text itself, and a number, a boolean, a list or an object in its canonical form, where it stands among the template's texts.
 ///
-/// Scenario: runs of `telling` whose `note` is `[{{ input.v }}]`, each started with another `v`: texts, one empty, one with quotes and a slot's own signs, `true`, `false`, whole numbers, one written `1.0` and one of 21 digits, a fraction, a list of a text and a number, and an object whose members are not written by their keys, with another inside it.
+/// Scenario: runs of `telling` whose `note` is `[{{ input.v }}]`, each started with another `v`: texts, one empty, one with quotes and a slot's own signs, `true`, `false`, whole numbers, one written `1.0`, one `1e17` and one `1e21`, a fraction, a list of a text and a number, and an object whose members are not written by their keys, with another inside it.
 ///
 /// Expected behavior:
-/// - each prints between the brackets as written beside it: a text as it is, and not between quotes, nor taken apart again; `1.0` as `1`; and the object with its members by their keys and no space.
+/// - each prints between the brackets as written beside it: a text as it is, and not between quotes, nor taken apart again; `1.0` as `1`, `1e17` as its digits and `1e21`, which has more than 21 of them, with its exponent; and the object with its members by their keys and no space.
 #[test]
 fn a_slot_prints_the_value_at_its_path() {
     let table = [
@@ -66,6 +66,7 @@ fn a_slot_prints_the_value_at_its_path() {
         (json!(-3), "-3"),
         (json!(1.0), "1"),
         (json!(0.5), "0.5"),
+        (json!(1e17), "100000000000000000"),
         (json!(1e21), "1e+21"),
         (json!(["b", 1.0, "a"]), r#"["b",1,"a"]"#),
         (
@@ -99,7 +100,7 @@ fn a_slot_prints_what_is_missing_as_empty_text() {
 
 /// A template at a position inside an object or a list prints in its place, beside what the literals and the expressions there give.
 ///
-/// Scenario: a run of `telling` started with `{"name": "Ann", "parcels": [{"id": "p1"}, {"id": "p2"}]}`, whose `letter` is an object of a literal, an expression and a list of a template of two slots that touch, an index in one and a key read in each item of a list in the other, and a literal.
+/// Scenario: a run of `telling` started with `{"name": "Ann", "parcels": [{"id": "p1"}, {"id": "p2"}]}`, whose `letter` is an object of a literal, an expression and a list of a template of two slots that touch, one of a key of the second parcel and one of the first parcel whole, and a literal.
 ///
 /// Expected behavior:
 /// - `letter` is the object with each in its place, the template as its text.
@@ -108,12 +109,12 @@ fn a_template_inside_a_value_prints_in_its_place() {
     let letter = json!({
         "copies": 2,
         "to": {"$expr": "input.name"},
-        "lines": ["{{ input.parcels[1].id }}{{ input.parcels.id }}", "Bye"]
+        "lines": ["{{ input.parcels[1].id }}{{ input.parcels[0] }}", "Bye"]
     });
     let input = json!({"name": "Ann", "parcels": [{"id": "p1"}, {"id": "p2"}]});
     assert_eq!(
         given(&json!({"letter": letter}), input)["letter"],
-        json!({"copies": 2, "to": "Ann", "lines": [r#"p2["p1","p2"]"#, "Bye"]})
+        json!({"copies": 2, "to": "Ann", "lines": [r#"p2{"id":"p1"}"#, "Bye"]})
     );
 }
 

@@ -216,10 +216,10 @@ fn a_graph_gives_each_template_of_a_value_at_its_position() {
     assert_eq!(letter.written(), value);
 }
 
-/// A text with `{{`, where a keyword that the walk of `config` does not reach may give the position
-/// a schema that takes a template, is refused as what this build does not read, naming the keyword
-/// and what to write, as an expression there is; and it is plain text where every schema of the
-/// position is read, and none takes a template.
+/// A text with `{{`, where a keyword of the schema that holds its position may give the position one
+/// that the walk of `config` does not reach, is refused as what this build does not read, naming the
+/// keyword and what to write, as an expression there is; and it is plain text where no such keyword
+/// stands and the position takes no template.
 ///
 /// Scenario: `note` holds `{"a": "{{ input.x }}"}`, where an `allOf` may give `a` a schema that
 /// takes a template: with nothing more; where `note` takes an expression; and where `a` has a schema

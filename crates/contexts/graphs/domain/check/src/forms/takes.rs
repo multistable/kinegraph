@@ -29,8 +29,9 @@
 //! `$ref` gives, or another keyword beside those, is not reached by this build: a literal part
 //! there is not held, and an expression there, where the position that holds it takes a
 //! literal, is refused as what this build does not read, since the schema there may say that it
-//! takes one; and so is a text with `{{`, where the position that holds it takes no template,
-//! since a run would hand it on with its braces.
+//! takes one; and so is a text with `{{` there, where the position that holds it takes no
+//! template, since a run would hand it on with its braces. The keywords asked of are those of the
+//! schema that holds the position, and none of its own but a `$ref` in Draft 7.
 use std::collections::BTreeMap;
 
 use graphs::Rule;
@@ -178,9 +179,9 @@ impl<'s> Position<'s> {
         Word::written(said.as_str()?).map(Takes::of)
     }
 
-    /// Returns the keyword, quoted, by which a schema that the check does not read may say what
-    /// the position takes, whatever the one that holds it takes; none where the position's own
-    /// `x-takes` is read, or every schema that it may have.
+    /// Returns the keyword, quoted, of a schema that holds the position, by which one that the
+    /// check does not read may say what it takes, whatever the one that holds it takes; none where
+    /// no such keyword stands there, or the position's own `x-takes` is read.
     fn unsaid(&self) -> Option<&str> {
         self.unread.as_deref().filter(|_| self.takes().is_none())
     }
