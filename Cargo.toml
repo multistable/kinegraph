@@ -53,6 +53,7 @@ members = [
     "crates/mechanisms/canonical",
     "crates/mechanisms/jsonata",
     "crates/mechanisms/predicate",
+    "crates/mechanisms/template",
     "crates/mechanisms/validator",
     "crates/sdk/sdk",
     "crates/sdk/sdk-temporal",

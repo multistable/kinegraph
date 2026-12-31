@@ -2338,6 +2338,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-template"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "kinegraph-ui-files"
 version = "0.1.0-alpha.0"
 
