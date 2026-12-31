@@ -15,7 +15,7 @@ use at_once::at_once;
 use graphs::{Digest, WorkflowName};
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NextWrite, NotKept};
 use kinegraph_kept_live_runs::{
-    FirstLimit, HandOut, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
+    FirstLimit, HandOut, NoRunner, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
 };
 use runs::record::RecordWrite;
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, StartKey, Started, TimerKey};
@@ -222,10 +222,32 @@ impl Keeping {
                         run.attempts.insert(attempt.key.clone(), row);
                     }
                 }
+                Write::NoRunner(none) => self.no_runner(run, none),
                 Write::Timer { key, at } => {
                     run.timers.insert(key.clone(), *at);
                 }
             }
+        }
+    }
+
+    /// Records the settlement of `none`'s attempt as the next occurrence of `run`, as the fault has it, in the step that wrote it, whose own occurrence is taken already.
+    fn no_runner(&self, run: &mut Run, none: &NoRunner) {
+        run.given.0 += 1;
+        let number = if self.has(Fault::NoRunnerAfterTaken) {
+            run.taken + 1
+        } else {
+            run.given.0
+        };
+        let at = if self.has(Fault::NoRunnerEarly) {
+            run.occurrences[&run.taken].0
+        } else {
+            none.at()
+        };
+        if !self.has(Fault::NoRunnerDropped) {
+            run.occurrences.insert(number, (at, none.occurrence()));
+        }
+        if self.has(Fault::NoRunnerTaken) {
+            run.taken += 1;
         }
     }
 

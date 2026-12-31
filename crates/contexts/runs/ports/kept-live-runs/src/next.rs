@@ -7,28 +7,32 @@ use std::num::NonZeroU64;
 
 use std::num::NonZeroU32;
 
+use check::Graph;
 use kept_runs::NextWrite;
-use machine::{attempt_key, finish_key, job_key, record_handed_out};
+use machine::{attempt_key, finish_key, is_mounted, job_key, record_handed_out};
 use runs::record::{Firing, Open, Record, Status, Worker};
-use runs::{Attempt, AttemptKey, Command, Ended, Instant, JobKey, RunId, TimerKey};
+use runs::{
+    Attempt, AttemptKey, Command, Ended, Instant, JobKey, Made, Occurrence, RunId, Settled,
+    TimerKey,
+};
 
 use crate::FirstLimit;
 
-/// One step of a live run, as the store keeps it (local §3): the occurrence that it takes, what each of its commands writes, and the record's write, which names the run. Each attempt and each timer that it writes is open in the record after it, as it writes it, and each that the record after it holds open and the record before it did not is one that it writes: the writes are the step's. Its record's write ends the run exactly where it asks `finish`, alone, with the run's own key and the ending that the record holds.
+/// One step of a live run, as the store keeps it (local §3): the occurrence that it takes, what each of its commands writes, and the record's write, which names the run. Each attempt and each timer that it writes is open in the record after it, as it writes it, and each that the record after it holds open and the record before it did not is one that it writes: the writes are the step's. Of an attempt at the work of a mounted process it writes the settlement instead ([`StepWrite::with_no_runner`]). Its record's write ends the run exactly where it asks `finish`, and writes nothing beside it, with the run's own key and the ending that the record holds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepWrite {
     /// The number of the occurrence that the step takes.
     taken: NonZeroU64,
     /// What each of the step's commands writes, in the order of the commands (machine §6).
     writes: Vec<Write>,
-    /// The record's write. Where it ends the run, the step asked `finish` alone, and writes nothing else.
+    /// The record's write. Where it ends the run, the step asked `finish`, and writes nothing else.
     record: NextWrite,
 }
 
 impl StepWrite {
-    /// Returns the step that takes the occurrence numbered `taken`, asks for `commands`, and writes `after`, the record after it, as the next after `before` ([`NextWrite::after`]); it writes, in the order of the commands, an open attempt for each `run` and a timer for each `set_timer`, and nothing for `finish`, whose ending the record's write is.
+    /// Returns the step that takes the occurrence numbered `taken`, asks for `commands`, and writes `after`, the record after it, as the next after `before` ([`NextWrite::after`]); it writes, in the order of the commands, an open attempt for each `run` and a timer for each `set_timer`; nothing for `finish`, whose ending the record's write is; and nothing for `cancel`, which the machine asks for the work of a mounted process alone, of whose attempt the store keeps nothing.
     ///
-    /// None where the record's write is not the next; where it ends the run and the step does not ask `finish` alone, or asks `finish` and it does not end the run; where `finish`'s key is not the one of the record's run (machine §4), or its ending is not the one that `after` holds: its status, and its output or its error; where a `run`'s attempt is not open in `after` as the command asks for it: its job's key and its own are not those made again from the record's run, its firing and its number (machine §4), its job is not open, or is handed out, or its firing's newest attempt in `after` is not of its number, is not ready from its `not_before` (record §2.3), or has been handed out or has ended; where `after` holds no timer open of a `set_timer`'s key and instant; or where `after` holds open an attempt or a timer that `before` did not hold open and no command writes.
+    /// None where the record's write is not the next; where it ends the run and the step does not ask `finish` once, or writes anything beside it, or asks `finish` and it does not end the run; where `finish`'s key is not the one of the record's run (machine §4), or its ending is not the one that `after` holds: its status, and its output or its error; where a `run`'s attempt is not open in `after` as the command asks for it: its job's key and its own are not those made again from the record's run, its firing and its number (machine §4), its job is not open, or is handed out, or its firing's newest attempt in `after` is not of its number, is not ready from its `not_before` (record §2.3), or has been handed out or has ended; where `after` holds no timer open of a `set_timer`'s key and instant, or holds open the job that a `cancel` names; or where `after` holds open an attempt or a timer that `before` did not hold open and no command writes.
     #[must_use]
     pub fn new(
         taken: NonZeroU64,
@@ -53,7 +57,7 @@ impl StepWrite {
                     let (key, at) = (key.clone(), *at);
                     writes.push(Write::Timer { key, at });
                 }
-                // `cancel` writes nothing: the machine asks it for the work of a mounted process alone, of whose attempt the store keeps nothing for a worker.
+                // `cancel` writes nothing: the store keeps nothing of an attempt at the work of a mounted process.
                 Command::Cancel { key } => {
                     if jobs(after).any(|(open, _, _)| open == key) {
                         return None;
@@ -67,19 +71,38 @@ impl StepWrite {
                 }
             }
         }
-        let finish = (commands.iter()).any(|command| match command {
-            Command::Finish { key: _, ended: _ } => true,
-            Command::Run(_) | Command::Cancel { key: _ } | Command::SetTimer { key: _, at: _ } => {
-                false
-            }
-        });
+        let finishes = (commands.iter())
+            .filter(|command| match command {
+                Command::Finish { key: _, ended: _ } => true,
+                Command::Run(_)
+                | Command::Cancel { key: _ }
+                | Command::SetTimer { key: _, at: _ } => false,
+            })
+            .count();
         // A `finish` beside a record that does not end the run is refused above, since no ending is a status of a live run.
-        let alone = !record.record().ends || (finish && commands.len() == 1);
+        let alone = !record.record().ends || (finishes == 1 && writes.is_empty());
         (alone && opened_by(&writes, before, after)).then_some(Self {
             taken,
             writes,
             record,
         })
+    }
+
+    /// Returns the step, of a run of `graph`, with the settlement of each attempt that it asks for at the work of a mounted process written in place of the attempt (local §3): as failed with `attempt.no_runner`, at `at`, the instant at which the runner makes the step, since no kind is mounted under the local runner (manifest §1). Every other write is as it was, and so is the record's: the settlement is an occurrence of the run, which a later step takes.
+    #[must_use]
+    pub fn with_no_runner(self, graph: &Graph, at: Instant) -> Self {
+        let writes = (self.writes.into_iter())
+            .map(|write| match write {
+                Write::Attempt(attempt) if is_mounted(graph, &attempt) => {
+                    Write::NoRunner(NoRunner {
+                        attempt: attempt.key,
+                        at,
+                    })
+                }
+                Write::Attempt(_) | Write::NoRunner(_) | Write::Timer { key: _, at: _ } => write,
+            })
+            .collect();
+        Self { writes, ..self }
     }
 
     /// Returns the step as it is, taking the occurrence numbered `taken` in place of its own. It is the walk's and the suite's of this crate alone: the suite hands an adapter a step that does not take the next occurrence, to hold it to [`NotStepped::NotNext`](crate::NotStepped::NotNext).
@@ -110,11 +133,13 @@ impl StepWrite {
     }
 }
 
-/// What a step writes for a command (local §3), as this build has the commands: `run` and `set_timer`. The third, `finish`, is the record's write that ends the run, which a step asks alone, and writes nothing else.
+/// What a step writes for a command (local §3), as this build has the commands: for `run`, one of two cases, and for `set_timer`. For `cancel` it writes nothing, as [`StepWrite::new`] says, and `finish` is the record's write that ends the run, beside which a step writes nothing else.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Write {
     /// `run`: the attempt, open, for a worker to be handed. It may be handed out from its `not_before`, which is the record's `ready_at` for it (record §2.3), as [`StepWrite::new`] holds. It is boxed, since an attempt's text is many times the size of a timer.
     Attempt(Box<Attempt>),
+    /// `run`, for the work of a mounted process: that its attempt settles as failed, since nothing here runs it.
+    NoRunner(NoRunner),
     /// `set_timer`: the timer, with its instant.
     Timer {
         /// The timer's key.
@@ -122,6 +147,32 @@ pub enum Write {
         /// The instant at which it fires.
         at: Instant,
     },
+}
+
+/// That an attempt at the work of a mounted process settles as failed with `attempt.no_runner`, by the engine, at an instant (local §3, errors §3.1): the attempt's key and that instant, and no settlement, since it is always the one that [`NoRunner::occurrence`] gives. [`StepWrite::with_no_runner`] alone makes one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoRunner {
+    /// The attempt's key.
+    attempt: AttemptKey,
+    /// The instant at which it settles.
+    at: Instant,
+}
+
+impl NoRunner {
+    /// Returns the instant at which the attempt settles, at which its occurrence is recorded.
+    #[must_use]
+    pub const fn at(&self) -> Instant {
+        self.at
+    }
+
+    /// Returns the occurrence that the step records for it, as the run's next: the attempt settled as failed with `attempt.no_runner`, a failure that the engine made ([`Made::no_runner`]).
+    #[must_use]
+    pub fn occurrence(&self) -> Occurrence {
+        Occurrence::AttemptSettled {
+            key: self.attempt.clone(),
+            settlement: Settled::Made(Made::no_runner()),
+        }
+    }
 }
 
 /// Whether `ended`, the ending that a step's `finish` asks for, is the one of `status`, the run's status in the record after the step: its status, with the output or the error that it holds.
@@ -169,14 +220,14 @@ fn opened_by(writes: &[Write], before: &Record, after: &Record) -> bool {
         .all(|(key, _, newest)| {
             (writes.iter()).any(|write| match write {
                 Write::Attempt(attempt) => attempt.job == *key && Some(attempt.attempt) == newest,
-                Write::Timer { key: _, at: _ } => false,
+                Write::NoRunner(_) | Write::Timer { key: _, at: _ } => false,
             })
         });
     let set = timers(after)
         .filter(|&(key, _)| !timers(before).any(|(was, _)| was == key))
         .all(|(key, at)| {
             (writes.iter()).any(|write| match write {
-                Write::Attempt(_) => false,
+                Write::Attempt(_) | Write::NoRunner(_) => false,
                 Write::Timer {
                     key: written,
                     at: due,

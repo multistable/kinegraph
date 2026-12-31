@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suite runs, and how it makes each write as a runner makes it: the graphs of the runners' fixture and of its own document, the settlements that it records, and each run walked by the machine's own steps from the record that its start wrote. The crate gives it beside [`suite`](crate::suite), so that an adapter's own tests walk their runs as the suite does.
+//! What the suite runs, and how it makes each write as a runner makes it: the graphs of the runners' fixture and of its own two documents, the settlements that it records, and each run walked by the machine's own steps from the record that its start wrote. The crate gives it beside [`suite`](crate::suite), so that an adapter's own tests walk their runs as the suite does.
+
+mod documents;
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
@@ -19,31 +21,13 @@ use serde_json::{Value, json};
 
 use crate::{
     FirstLimit, HandOut, KeptAttempt, KeptLimit, KeptTimer, Limit, LiveRun, Occurrences, Recorded,
-    StepWrite,
+    StepWrite, Write,
 };
-
-/// The suite's own document: after its start, two refunds of `shop.refund@1` at once, `refund`, of 60 seconds, and `again`, of 300, so that a worker's attempt at the first passes its deadline before its 90 seconds and one at the second its 90 seconds first; and a wait of 30 seconds, `pause`. No document of the runners' fixture opens two attempts of one run at once, or an attempt and a timer.
-const BOTH: &str = r#"{
-  "kinegraph": 1,
-  "name": "both",
-  "nodes": [
-    {"id": "start", "kind": "on_start@1"},
-    {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": "o1"}, "timeout_seconds": 60},
-    {"id": "again", "kind": "shop.refund@1", "with": {"order_id": "o1"}, "timeout_seconds": 300},
-    {"id": "pause", "kind": "wait@1", "with": {"duration_seconds": 30}}
-  ],
-  "edges": [
-    {"from": "start", "to": "refund"},
-    {"from": "start", "to": "again"},
-    {"from": "start", "to": "pause"}
-  ],
-  "output": {"done": true}
-}"#;
 
 /// The instant from which the suite counts its own: each clause starts a day after the one before it.
 const FIRST: &str = "2026-12-23T09:00:00Z";
 
-/// The suite's kit: what it runs and records, three graphs with the events that start them, the settlements that it records, and the worker that it hands attempts out to.
+/// The suite's kit: what it runs and records, four graphs with the events that start them, the settlements that it records, and the worker that it hands attempts out to.
 pub struct Kit {
     /// The thin workflow of the runners' fixture, which an order of 500 cents takes to one refund.
     pub thin: Walked,
@@ -51,6 +35,8 @@ pub struct Kit {
     pub two_waits: Walked,
     /// The suite's own document: two refunds and a wait at once.
     pub both: Walked,
+    /// The suite's document of a mounted process: a refund and a wait at once, and the process after the wait.
+    pub packing: Walked,
     /// A worker's refund that succeeded, as the fixture's case `thin_big` settles its first attempt.
     pub refunded: Settled,
     /// A worker's refund that failed as `shop.busy`, retryable, as the fixture's case `thin_retried` settles its first attempt.
@@ -92,7 +78,14 @@ impl Kit {
                 event: two_waits.event.clone(),
             },
             both: Walked {
-                graph: graph_of(BOTH, thin_big.manifests)?,
+                graph: graph_of(documents::BOTH, thin_big.manifests)?,
+                event: json!({}),
+            },
+            packing: Walked {
+                graph: graph_of(
+                    documents::PACKING,
+                    &[thin_big.manifests, &[documents::PACK]].concat(),
+                )?,
                 event: json!({}),
             },
             refunded,
@@ -149,6 +142,8 @@ pub struct Stepped {
     record: Record,
     /// What it asked for.
     commands: Vec<Command>,
+    /// Each occurrence that it records itself, with its instant ([`Write::NoRunner`]).
+    records: Vec<(Occurrence, Instant)>,
 }
 
 impl<'a> Walk<'a> {
@@ -216,7 +211,7 @@ impl<'a> Walk<'a> {
         });
     }
 
-    /// Returns the step that takes the next occurrence, at the instant at which it was recorded, with what it writes; none where none is recorded or the machine does not take it.
+    /// Returns the step that takes the next occurrence, at the instant at which it was recorded, with what it writes; none where none is recorded or the machine does not take it. The step is made a second after the last occurrence was recorded, the instant at which it records what it records itself.
     #[must_use]
     pub fn next_step(&self) -> Option<(StepWrite, Stepped)> {
         let next =
@@ -237,11 +232,19 @@ impl<'a> Walk<'a> {
             &step,
             &self.seen,
         );
-        let written = StepWrite::new(next.number, &step.commands, &self.record, &after)?;
+        let written = StepWrite::new(next.number, &step.commands, &self.record, &after)?
+            .with_no_runner(self.graph, self.made_at()?);
+        let records = (written.writes().iter())
+            .filter_map(|write| match write {
+                Write::NoRunner(none) => Some((none.occurrence(), none.at())),
+                Write::Attempt(_) | Write::Timer { key: _, at: _ } => None,
+            })
+            .collect();
         let stepped = Stepped {
             state: step.state,
             record: after,
             commands: step.commands,
+            records,
         };
         Some((written, stepped))
     }
@@ -254,6 +257,9 @@ impl<'a> Walk<'a> {
                 Command::SetTimer { key, at } => self.timers.push((key.clone(), *at)),
                 Command::Cancel { key: _ } | Command::Finish { key: _, ended: _ } => {}
             }
+        }
+        for (occurrence, at) in stepped.records {
+            self.recorded(occurrence, at);
         }
         self.state = Some(stepped.state);
         self.record = stepped.record;
@@ -276,7 +282,13 @@ impl<'a> Walk<'a> {
     pub fn raised_step(&self) -> Option<StepWrite> {
         let (step, stepped) = self.next_step()?;
         let (before, after) = (raised(&self.record)?, raised(&stepped.record)?);
-        StepWrite::new(step.taken(), &stepped.commands, &before, &after)
+        let raised = StepWrite::new(step.taken(), &stepped.commands, &before, &after)?;
+        Some(raised.with_no_runner(self.graph, self.made_at()?))
+    }
+
+    /// Returns the instant at which the run's next step is made: a second after its last occurrence was recorded.
+    fn made_at(&self) -> Option<Instant> {
+        Some(self.recorded.last()?.at.later_by(Duration::from_secs(1)))
     }
 
     /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one is handed it, made from the record above the run's: its number, and each part's `changed`, one greater.

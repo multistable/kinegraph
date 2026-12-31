@@ -150,4 +150,12 @@ pub(crate) enum Fault {
     BeatAnySpace,
     /// It answers a beat of an attempt that ended, and was never handed out, as ended.
     BeatEndedBeforeHandOut,
+    /// It keeps a step that settles an attempt at the work of a mounted process, and drops the settlement.
+    NoRunnerDropped,
+    /// It records that settlement numbered next after the occurrence that the step took, whatever was recorded since.
+    NoRunnerAfterTaken,
+    /// It records that settlement at the instant of the occurrence that the step took.
+    NoRunnerEarly,
+    /// It takes that settlement with the step.
+    NoRunnerTaken,
 }
