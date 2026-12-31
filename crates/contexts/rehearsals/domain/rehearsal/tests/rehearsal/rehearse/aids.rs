@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the documents of [`super::documents`], beside the manifest of `shop.refund` with two examples, after another kind's, or with none; and readers of what a rehearsal gives.
+//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the documents of [`super::documents`], beside the manifests of `shop.pack` and of `shop.refund`, each with two examples, after another kind's, or with none; and readers of what a rehearsal gives.
+
+mod packing;
 
 use std::num::NonZeroU32;
 
@@ -10,6 +12,9 @@ use serde_json::{Value, json};
 use super::documents::{Document, Guarded};
 use crate::{Beside, Fitted, fit, read};
 
+#[cfg(test)]
+pub(super) use self::packing::no_box;
+
 /// The instant at which a run starts where a scenario names none (scenario §1).
 pub(super) const START: &str = "2000-01-01T00:00:00Z";
 
@@ -19,13 +24,13 @@ pub(super) fn most_attempts() -> u64 {
     crate::refund()["retry"]["attempts"].as_u64().unwrap()
 }
 
-/// One scenario that the rehearsal's tests rehearse: the name by which a test takes it, its document, whether the manifest of `shop.refund` beside it holds an example, and the scenario's own members.
+/// One scenario that the rehearsal's tests rehearse: the name by which a test takes it, its document, whether the manifests beside it hold examples, and the scenario's own members.
 pub(super) struct Rehearsal {
     /// The name by which a test takes it.
     pub(super) name: &'static str,
     /// Its document.
     document: Document,
-    /// Whether the manifest of `shop.refund` beside it holds an example.
+    /// Whether the manifests of `shop.pack` and of `shop.refund` beside it hold examples.
     example: Example,
     /// The scenario's own members, beside its name and its document.
     more: Value,
@@ -48,6 +53,8 @@ pub(super) fn suite() -> Vec<Rehearsal> {
         answering(),
         ordering(),
         expecting(),
+        packing::closing(),
+        packing::waiting(),
         not_carried_out(),
     ]
     .into_iter()
@@ -55,7 +62,7 @@ pub(super) fn suite() -> Vec<Rehearsal> {
     .collect()
 }
 
-/// Returns the scenario named `name` of `document`, beside the manifest of `shop.refund` with an example where `example` says so, with `more`'s members.
+/// Returns the scenario named `name` of `document`, beside the manifests of `shop.pack` and of `shop.refund`, with examples where `example` says so, with `more`'s members.
 #[cfg(test)]
 fn rehearsal(name: &'static str, document: Document, example: Example, more: Value) -> Rehearsal {
     Rehearsal {
@@ -222,8 +229,8 @@ fn expecting() -> Vec<Rehearsal> {
 fn not_carried_out() -> Vec<Rehearsal> {
     vec![
         rehearsal(
-            "a guard, a mounted process, a receive, two arrivals and a token",
-            Document::Waits(60, 60, Guarded::BesidePackAndReceive),
+            "a guard, a receive, two arrivals and a token",
+            Document::Waits(60, 60, Guarded::BesideReceive),
             Example::None,
             json!({
                 "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
@@ -313,28 +320,12 @@ fn cancel() -> Value {
     manifest
 }
 
-/// Returns the manifest of the mounted process `shop.pack`, whose one port closes.
-#[cfg(test)]
-fn pack() -> Value {
-    json!({
-        "manifest": 1,
-        "kind": "shop.pack",
-        "version": "1",
-        "shape": "process",
-        "description": "Pack an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
-        "runner": "temporal",
-        "timeout_seconds": 60
-    })
-}
-
-/// Whether the manifest of `shop.refund` holds an example.
+/// Whether the manifests of `shop.pack` and of `shop.refund` hold examples.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Example {
-    /// It holds two, whose outputs hold the `refund_id` `r0` and then `r9`, and the manifest of `shop.cancel`, with an example of its own, stands before it in the lock file and in the revision of a document that names both.
+    /// Each holds two, `shop.refund`'s with the `refund_id` `r0` and then `r9`, and the manifest of `shop.cancel`, with an example of its own, stands before them in the lock file and in the revision of a document that names both.
     Given,
-    /// It holds none.
+    /// Each holds none.
     None,
 }
 
@@ -348,12 +339,12 @@ pub(super) fn scenario(more: &Value) -> Value {
     scenario
 }
 
-/// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.pack`'s manifest and `shop.refund`'s, with its examples and `shop.cancel`'s before both where `example` says so.
+/// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.pack`'s manifest and `shop.refund`'s, with their examples and after `shop.cancel`'s where `example` says so.
 #[cfg(test)]
 pub(super) fn fitted_to(document: &str, example: Example, scenario: &Value) -> Fitted {
     let kinds = match example {
-        Example::Given => json!([cancel(), pack(), refund(example)]),
-        Example::None => json!([pack(), refund(example)]),
+        Example::Given => json!([cancel(), packing::pack(example), refund(example)]),
+        Example::None => json!([packing::pack(example), refund(example)]),
     };
     let lock_file = json!({"lock": 1, "kinds": kinds}).to_string();
     let fitted: Result<Fitted, NotRead> = read(&scenario.to_string()).and_then(|read| {
@@ -368,11 +359,16 @@ pub(super) fn fitted_to(document: &str, example: Example, scenario: &Value) -> F
     fitted.unwrap()
 }
 
-/// Returns the record of a rehearsal that stopped as `ended` or `unanswered`, as a value.
+/// Returns the record of a rehearsal that stopped as `ended`, `waiting` or `unanswered`, as a value.
 #[cfg(test)]
 pub(super) fn record_of(rehearsed: &Rehearsed) -> Value {
     match rehearsed {
         Rehearsed::Ended {
+            scenario: _,
+            record,
+            differences: _,
+        }
+        | Rehearsed::Waiting {
             scenario: _,
             record,
             differences: _,

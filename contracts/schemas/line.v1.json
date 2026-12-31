@@ -3782,7 +3782,7 @@
       "description": "The details of `not_passed`."
     },
     "NotPassedScenario": {
-      "description": "An entry of `not_passed`'s `scenarios`: a scenario that was rehearsed and does not pass (command line §8, scenario §6), by its file, with how its rehearsal stopped, written under the member `stopped`, and its differences. Of the four ways in which a rehearsal stops, this build writes three, as what a rehearsal gives does.",
+      "description": "An entry of `not_passed`'s `scenarios`: a scenario that was rehearsed and does not pass (command line §8, scenario §6), by its file, with how its rehearsal stopped, written under the member `stopped`, and its differences.",
       "anyOf": [
         {
           "type": "object",
@@ -3814,6 +3814,37 @@
             "differences"
           ],
           "description": "The run ended, and the expectations were read against its record."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "stopped": {
+              "type": "string",
+              "const": "waiting"
+            },
+            "file": {
+              "type": "string",
+              "description": "The path of the scenario's file, as the system resolves it."
+            },
+            "scenario": {
+              "$ref": "#/$defs/ScenarioName",
+              "description": "The scenario's name."
+            },
+            "differences": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Difference"
+              },
+              "description": "Each way in which what happened is not what was expected, in the order of the expectations."
+            }
+          },
+          "required": [
+            "stopped",
+            "file",
+            "scenario",
+            "differences"
+          ],
+          "description": "The run is live, and nothing more is due. The expectations were read against its record."
         },
         {
           "type": "object",
@@ -3891,6 +3922,7 @@
               "not": {
                 "enum": [
                   "ended",
+                  "waiting",
                   "unanswered",
                   "refused"
                 ]
