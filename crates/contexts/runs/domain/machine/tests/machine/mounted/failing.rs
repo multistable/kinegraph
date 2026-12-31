@@ -183,18 +183,18 @@ fn an_unanswered_failure_names_the_closed_process_beside_the_failed_firing() {
 
 /// A mounted process closes on `failed` with the error of whatever failed, which is no failure of the firing, and the run fails with `run.unanswered_failure` where nothing answers for it: neither an edge on `failed`, which carries the error on, nor the node's `on_error: continue` (foundations §2.3, machine §5.3, errors §4).
 ///
-/// Scenario: each way of [`settling`], [`emitting`] and [`starting`] in which `pack` closes on `failed`, in a run of a start and `pack`, where nothing else answers; where a transform `told` of `steps.pack.output` is after it on `failed`; and where `pack` says `on_error: continue`.
+/// Scenario: each way of [`settling`], [`emitting`] and [`starting`] in which `pack` closes on `failed`, in a run of a start and `pack`, where nothing else is; where a transform `sent` is after it on `packed`, which answers for no closing on `failed`; where a transform `told` of `steps.pack.output` is after it on `failed`; and where `pack` says `on_error: continue`.
 ///
 /// Expected behavior:
 /// - each ends the firing as succeeded with `failed` alone active, by one token on `failed` that holds the error: its type and its `details` as the row says, and nothing beside them but a message;
 /// - the token's id is the arrival's where an emission closed the firing, and the firing's where the machine did;
 /// - the work is asked for once at the most, never again, whatever a failure says of another attempt, and not where the configuration fails; and `cancel` is asked where an emission closed it, and nowhere else;
-/// - the run ends in that step: failed with `run.unanswered_failure`, which names `pack`, where nothing answers, and else completed, with `told` holding the error where the edge carries it.
+/// - the run ends in that step: failed with `run.unanswered_failure`, which names `pack`, where nothing answers, an edge on `packed` or none, and else completed, with `told` holding the error where the edge carries it.
 #[test]
 fn each_closing_on_failed_is_answered_by_an_edge_or_by_continue_or_fails_the_run() {
     let ways = [settling(), emitting(), starting()].concat();
     for (way, closed, error) in ways {
-        for answer in ["nothing", "an edge", "continue"] {
+        for answer in ["nothing", "an edge on `packed`", "an edge", "continue"] {
             let case = format!("{way}, answered by {answer}");
             let order_id = match &closed {
                 Closed::By(_) => json!("o1"),
@@ -208,6 +208,10 @@ fn each_closing_on_failed_is_answered_by_an_edge_or_by_continue_or_fails_the_run
                 node["on_error"] = json!("continue");
             }
             nodes.push(node);
+            if answer == "an edge on `packed`" {
+                nodes.push(json!({"id": "sent", "kind": "transform@1", "with": {"value": 1}}));
+                edges.push(json!({"from": "pack", "port": "packed", "to": "sent"}));
+            }
             if answer == "an edge" {
                 nodes.push(json!({"id": "told", "kind": "transform@1", "with": {"value": {"$expr": "steps.pack.output"}}}));
                 edges.push(json!({"from": "pack", "port": "failed", "to": "told"}));
@@ -248,7 +252,7 @@ fn each_closing_on_failed_is_answered_by_an_edge_or_by_continue_or_fails_the_run
             assert!(message.is_some_and(|message| message.is_string()), "{case}");
             assert_eq!(written, error, "{case}");
             match (answer, ended(&last)) {
-                ("nothing", Some(Ended::Failed { error })) => {
+                ("nothing" | "an edge on `packed`", Some(Ended::Failed { error })) => {
                     assert_eq!(unanswered(error), json!(["pack"]), "{case}");
                     assert_eq!(last.state.status, Status::Failed, "{case}");
                 }

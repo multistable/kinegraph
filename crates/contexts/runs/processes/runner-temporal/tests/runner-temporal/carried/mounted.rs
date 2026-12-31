@@ -32,18 +32,8 @@ const PACKED: &str = r#"{
   ]
 }"#;
 
-/// The manifest of the mounted process `shop.pack@1`, which closes on `packed`.
-const PACK: &str = r#"{
-  "manifest": 1,
-  "kind": "shop.pack",
-  "version": "1",
-  "shape": "process",
-  "description": "Pack an order.",
-  "config": {"type": "object", "additionalProperties": false},
-  "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
-  "runner": "temporal",
-  "timeout_seconds": 60
-}"#;
+/// The manifest of the mounted process `shop.pack@1`, which closes on `packed` and gives an attempt 20 seconds, as the runners' fixture has it.
+const PACK: &str = include_str!("../../../../../ports/runner/cases/shop.pack.json");
 
 /// Returns the manifests of the kinds that [`PACKED`] names and the engine does not hold: `shop.pack@1`, and the refund of the runners' cases.
 fn manifests() -> Vec<&'static str> {
@@ -65,7 +55,7 @@ pub(crate) fn packed() -> Graph {
 /// - the history holds no activity but the server's own, the reading of the start and two writes of the record, so no worker of any kind can have been handed that work; it holds no timer, and no other program that the run's started;
 /// - the run fails with `run.unanswered_failure`, and the one attempt at `pack` holds `attempt.no_runner`, handed to nobody.
 ///
-/// It breaks where the program asks for an activity for that work: no worker takes it, and the attempt fails once 60 seconds have passed, as `attempt.no_worker`.
+/// It breaks where the program asks for an activity for that work: no worker takes it, and the attempt fails once 20 seconds have passed, as `attempt.no_worker`.
 #[test]
 fn a_mounted_process_is_asked_of_nobody() {
     carried(LIMIT, |rig| async move {

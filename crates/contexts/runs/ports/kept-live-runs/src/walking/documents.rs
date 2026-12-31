@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite's own documents, and the manifest of the one kind that they name and the runners' fixture does not hold.
+//! The suite's own documents, and the manifest of the one kind that they name and no case of the runners' suite does.
 
 /// After its start, two refunds of `shop.refund@1` at once, `refund`, of 60 seconds, and `again`, of 300, so that a worker's attempt at the first passes its deadline before its 90 seconds and one at the second its 90 seconds first; and a wait of 30 seconds, `pause`. No document of the runners' fixture opens two attempts of one run at once, or an attempt and a timer.
 pub(super) const BOTH: &str = r#"{
@@ -39,15 +39,5 @@ pub(super) const PACKING: &str = r#"{
   "output": {"done": true}
 }"#;
 
-/// The manifest of the mounted process `shop.pack@1`, which closes on `packed`.
-pub(super) const PACK: &str = r#"{
-  "manifest": 1,
-  "kind": "shop.pack",
-  "version": "1",
-  "shape": "process",
-  "description": "Pack an order.",
-  "config": {"type": "object", "additionalProperties": false},
-  "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
-  "runner": "temporal",
-  "timeout_seconds": 60
-}"#;
+/// The manifest of the mounted process `shop.pack@1`, which closes on `packed`, as the runners' fixture has it.
+pub(super) const PACK: &str = include_str!("../../../runner/cases/shop.pack.json");
