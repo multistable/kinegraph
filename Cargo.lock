@@ -2320,6 +2320,7 @@ dependencies = [
  "kinegraph-principals",
  "kinegraph-reach",
  "kinegraph-runs",
+ "serde_json",
  "sha2",
  "toml",
 ]
