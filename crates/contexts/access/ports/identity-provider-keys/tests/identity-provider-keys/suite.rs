@@ -191,14 +191,14 @@ fn a_proof_of_before_the_keys_were_read_is_caught() {
 
 /// An adapter that gives each proof the instant at which it read its keys is caught: a credential that ended since would be taken for as long as they are held.
 ///
-/// Scenario: the suite is run over an adapter that proves what a key signed at the instant at which its keys were read, wherever its clock stands; and over one that does so of the other identity provider alone.
+/// Scenario: the suite is run over an adapter that proves what the first identity provider's key signed at the instant at which its keys were read, wherever its clock stands, and keeps to the port of the other; and over one that does so of the other, and keeps to the port of the first.
 ///
 /// Expected behavior:
 /// - each breaks `Early` once its clock was moved on, with the instant of the reading and the one that the clock had reached.
 #[test]
 fn a_proof_that_carries_the_instant_of_the_keys_reading_is_caught() {
     let answers: [Answer; 2] = [
-        |asked, _| keeping(asked, read()),
+        |asked, at| but_of("ci", keeping(asked, read()), asked, at),
         |asked, at| but_of("other", keeping(asked, read()), asked, at),
     ];
 
