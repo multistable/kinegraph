@@ -11,7 +11,7 @@ use jsonata::{Expression, Path, Step};
 use runs::{Instant, Reached, State};
 use serde_json::{Map, Value, json};
 
-use crate::regions::{ReadUnder, Region, nodes_of};
+use crate::regions::{ReadUnder, Region};
 
 /// What reads: an expression of a node, or the document's output.
 #[derive(Clone, Copy, Debug)]
@@ -28,7 +28,7 @@ pub(crate) enum Reader<'r> {
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
     match reader {
         Reader::Node(node) => graph.readable(node).into_keys().cloned().collect(),
-        Reader::Output => nodes_of(graph, None).into_iter().cloned().collect(),
+        Reader::Output => Region::root(graph).nodes().cloned().collect(),
         Reader::Mapping => BTreeSet::new(),
     }
 }

@@ -42,7 +42,7 @@ pub(crate) fn start(
     let firings: BTreeMap<Firing, Reached> = graph
         .nodes()
         .iter()
-        .filter(|node| root.nodes().any(|id| id == node.id()))
+        .filter(|node| root.holds(node.id()))
         .filter_map(|node| {
             let reached = match node.shape() {
                 Shape::Trigger(_) if *node.id() == started.trigger => succeeded.clone(),
