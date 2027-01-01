@@ -17,6 +17,17 @@
 //!
 //! **A value** crosses Temporal as one JSON text encoded as [`runs::JSON_PLAIN`] ([`Encoded`]): written in its canonical form ([`encoded()`]), handed to Temporal as one payload of a raw value ([`raw()`]), and read as one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10) ([`value_of`]).
 
+#[cfg(test)]
+extern crate access as kinegraph_access;
+#[cfg(test)]
+extern crate deployments as kinegraph_deployments;
+#[cfg(test)]
+extern crate graphs as kinegraph_graphs;
+#[cfg(test)]
+extern crate kept_deployments as kinegraph_kept_deployments;
+#[cfg(test)]
+extern crate releases as kinegraph_releases;
+
 mod begun;
 mod crossing;
 mod ended;

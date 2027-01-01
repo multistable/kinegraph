@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A test of the program over a history that was recorded: what Temporal's library gives a program that is carried on from its history, with no server.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::future::{Future, ready};
-use std::num::{NonZeroU8, NonZeroU32, NonZeroUsize};
+#[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
+#[expect(
+    dead_code,
+    reason = "this test keeps a deployment with none of its faults"
+)]
+mod keeping_deployments;
+
+use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use access::Space;
 use deployments::Kept;
 use graphs::{Digest, WorkflowName};
-use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
-use releases::Workflow;
 use serde_json::Value;
 use starting::CheckedGraphs;
 use temporalio_client::WorkflowHistory;
 use temporalio_sdk::workflow_replayer::{WorkflowReplayer, WorkflowReplayerOptions};
 use tokio::sync::mpsc::unbounded_channel;
 
+use self::keeping_deployments::Keeping;
 use super::Program;
 use crate::Queues;
 
@@ -24,56 +29,6 @@ use crate::Queues;
 ///
 /// Such a history is recorded by a test of this crate's `tests/runner-temporal`, written for it and not kept, on the build whose history is wanted: it carries the run as the other tests do, reads the events of the program with the rig's `history`, and writes them with serde as the value of `history`, `{"events": [...]}`, beside the document, the manifest and the digest. Each `identity`, each `request_id` and each `worker_version` is then emptied, and every other field is read for a name of the machine.
 const RECORDED: &str = include_str!("../../histories/no_message.json");
-
-/// What keeps the one revision of a test, and serves no other call.
-struct One(Kept);
-
-impl KeptDeployments for One {
-    fn live(&self, _: &Space) -> impl Future<Output = Result<LiveKept, NotRead>> + Send {
-        ready(Err(NotRead::Unavailable))
-    }
-
-    fn revisions(
-        &self,
-        _: &Space,
-        _: &BTreeSet<(WorkflowName, Digest)>,
-    ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send {
-        ready(Ok(vec![self.0.clone()]))
-    }
-
-    fn workflows(
-        &self,
-        _: &Space,
-        _: Option<&WorkflowName>,
-        _: NonZeroU8,
-    ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send {
-        ready(Err(NotRead::Unavailable))
-    }
-
-    fn live_of(
-        &self,
-        _: &Space,
-        _: &WorkflowName,
-    ) -> impl Future<Output = Result<Option<Digest>, NotRead>> + Send {
-        ready(Err(NotRead::Unavailable))
-    }
-
-    fn keep(
-        &self,
-        _: &Space,
-        _: &Deployment,
-    ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
-        ready(Err(NotKept::Unavailable))
-    }
-
-    fn deployment(
-        &self,
-        _: &Space,
-        _: NonZeroU32,
-    ) -> impl Future<Output = Result<Option<releases::Deployment>, NotRead>> + Send {
-        ready(Err(NotRead::Unavailable))
-    }
-}
 
 /// A run whose program's history holds no message is carried on from it as it was: the program asks Temporal for the same things, in the same tasks, in the same order.
 ///
@@ -89,12 +44,15 @@ fn a_history_with_no_message_is_carried_on_as_it_was() {
     let text = |of: &str| recorded[of].as_str().unwrap().to_owned();
     let revision: Digest = text("revision").parse().unwrap();
     let workflow = WorkflowName::written("packed").unwrap();
-    let kept = One(Kept {
+    let space: Space = "shop".parse().unwrap();
+    let kept = Keeping::default();
+    let packed = Kept {
         workflow: workflow.clone(),
         digest: revision.clone(),
         document: text("document"),
         manifests: vec![text("manifest")],
-    });
+    };
+    kept.deploy(&space, &[packed]);
     let history = WorkflowHistory::from_json(recorded["history"].to_string().as_bytes()).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -102,7 +60,6 @@ fn a_history_with_no_message_is_carried_on_as_it_was() {
         .unwrap();
     let replayed = runtime.block_on(async {
         let graphs = Arc::new(CheckedGraphs::new(NonZeroUsize::MIN));
-        let space: Space = "shop".parse().unwrap();
         let held = graphs.graph(&kept, &space, &workflow, &revision).await;
         held.unwrap();
         let (loads, _asked) = unbounded_channel();
