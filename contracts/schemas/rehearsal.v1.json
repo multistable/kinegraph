@@ -1042,11 +1042,11 @@
         },
         "node": {
           "$ref": "#/$defs/Name",
-          "description": "The node of the firing that emitted it."
+          "description": "The node that emitted it."
         },
         "tag": {
           "$ref": "#/$defs/Tag",
-          "description": "The tag of the firing that emitted it."
+          "description": "The tag that it is under: that of the firing that emitted it or, of a message that a receive admitted, the tag that the token made."
         },
         "port": {
           "$ref": "#/$defs/Name",
@@ -1086,7 +1086,7 @@
       "properties": {
         "id": {
           "$ref": "#/$defs/ArrivalId",
-          "description": "The message's id, which its sender gave. Two messages of a record may hold one id: the second is then a duplicate, or got a verdict that comes before that one."
+          "description": "The message's id, which its sender gave. Several messages of a record may hold one id, since only one that is admitted takes it: one that was refused may be sent again under its id, and is then judged afresh."
         },
         "for": {
           "$ref": "#/$defs/MessageFor",

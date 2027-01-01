@@ -245,9 +245,9 @@ pub enum Open {
 pub struct Token {
     /// The token's id.
     pub id: TokenId,
-    /// The node of the firing that emitted it.
+    /// The node that emitted it.
     pub node: Name,
-    /// The tag of the firing that emitted it.
+    /// The tag that it is under: that of the firing that emitted it or, of a message that a receive admitted, the tag that the token made.
     pub tag: Tag,
     /// The port that it was emitted on.
     pub port: Name,
@@ -268,7 +268,7 @@ pub struct TokenId(pub String);
 /// A message that arrived for the run while it was live, as a record holds it (record §2.5): one part of the record. It never changes, and the record holds every one, in the order in which the machine took them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Message {
-    /// The message's id, which its sender gave. Two messages of a record may hold one id: the second is then a duplicate, or got a verdict that comes before that one.
+    /// The message's id, which its sender gave. Several messages of a record may hold one id, since only one that is admitted takes it: one that was refused may be sent again under its id, and is then judged afresh.
     pub id: ArrivalId,
     /// What the message is for.
     pub r#for: MessageFor,
