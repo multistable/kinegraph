@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Whether an identity provider's key signed a credential: what access asks of whoever reads the identity providers' keys (principals §2.1, checks 4 and 5).
 //!
-//! The keys are an identity provider's own, at the address that the settings name, so they are fetched; access asks through this port, and a host hands it the adapter. The judge of a request waits for the answer, and for nothing else of the network.
+//! The keys are an identity provider's own, at the address that the settings name, so they are fetched; access asks through this port, and a host hands it the adapter. The judge of a request waits for the answer, and fetches nothing else. The adapter bounds its own reading, and the judge waits as long as the adapter does.
 //!
 //! A credential's three instants are judged against the instant that [`Proof::Proved`] carries, and the judge reads no clock of its own: the instant is the one at which the signature was found to be the key's, after whatever reading of the keys the answer waited for. An instant of before that reading would take a credential that ended while it went on, and the reading's own, given for as long as the keys are held, one that ended since.
 //!
