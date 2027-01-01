@@ -23,7 +23,7 @@ use crate::ProgramId;
 use crate::crossing::{raw, read};
 use crate::program::MESSAGE;
 
-/// Why a message was not served: its run's program did not answer it, and may have taken it.
+/// Why a message was not served: the server has no verdict of its run's program on it. No program took it where the serving has not connected, where it cannot be written, and where Temporal has no program of the run's; in each other case the program may have taken it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Unserved {
     /// The serving has not connected to Temporal.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runner-temporal"
-description = "The Temporal runner: the program that carries a run, the server's two activities and its own worker of Temporal's, the runner that starts a run's program, and the runner's own values."
+description = "The Temporal runner: the program that carries a run, the server's two activities and its own worker of Temporal's, the runner that starts a run's program and hands it each message for the run, and the runner's own values."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

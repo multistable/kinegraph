@@ -92,7 +92,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
 }
 
 impl Rig {
-    /// Deploys the case's workflow, `thin` or `two-waits`, to the space `shop`.
+    /// Deploys the case's workflow, under the name that its document gives it, to the space `shop`.
     pub(crate) fn deploy(&self, case: &Case) {
         let document: serde_json::Value = serde_json::from_str(case.document).unwrap();
         let name = document["name"].as_str().unwrap();
