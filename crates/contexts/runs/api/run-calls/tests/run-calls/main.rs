@@ -68,7 +68,7 @@ use kinegraph_runs::{Instant, Message, MessageReply, RunId};
 #[cfg(test)]
 use listen::Holds;
 #[cfg(test)]
-use principals::{Authorization, Gate, Listed, Mode, OwnAddresses, Principal};
+use principals::{Gate, IdentityProviders, Listed, Mode, OwnAddresses, Principal};
 #[cfg(test)]
 use requests::{Calls, Judge};
 #[cfg(test)]
@@ -146,7 +146,7 @@ impl Server {
             runner: Carried,
             clock: MovedClock::new(instant(AT)),
             holds: Holds::new(held),
-            principal: gate().principal(Authorization::Absent, None).unwrap(),
+            principal: Principal::development(),
         }
     }
 
@@ -237,6 +237,7 @@ impl Server {
 fn gate() -> Gate {
     Gate {
         listed: Listed::new([]).unwrap(),
+        identity_providers: IdentityProviders::default(),
         mode: Mode::Development(OwnAddresses::local(SocketAddr::from((
             Ipv4Addr::LOCALHOST,
             5464,

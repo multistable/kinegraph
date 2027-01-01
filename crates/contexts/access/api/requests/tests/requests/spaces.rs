@@ -4,11 +4,11 @@
 use access::{Permission, Role};
 use output::Reason;
 
-use crate::served::{Asked, For, OTHER, OWN, address, bearer, in_production, problem_of};
+use crate::served::{Asked, For, OTHER, OWN, address, bearer, bearers, in_production, problem_of};
 
 /// Every call in a space, asked by a credential of each role for another space, is `not_found`, with the same reply each time, whatever its body.
 ///
-/// Scenario: each planted call, one for each permission, is asked in `south` with the credential of each role for `north`, with no body, with a body that is not JSON, and with one past the call's bound, each named as text.
+/// Scenario: each planted call, one for each permission, is asked in `south` with the listed credential of each role for `north` and with the signed one, with no body, with a body that is not JSON, and with one past the call's bound, each named as text.
 ///
 /// Expected behavior:
 /// - every reply is `not_found`, the same bytes each time as the first;
@@ -22,17 +22,19 @@ fn a_credential_for_another_space_finds_nothing_there() {
 
     for permission in Permission::ALL {
         for role in Role::ALL {
-            for body in [Vec::new(), b"not json".to_vec(), vec![b' '; 2_000]] {
-                let asked = Asked::post(&address(OTHER, permission))
-                    .with("authorization", &bearer(role, For::Own))
-                    .with("content-type", "text/plain")
-                    .body(body);
+            for credential in bearers(role, For::Own) {
+                for body in [Vec::new(), b"not json".to_vec(), vec![b' '; 2_000]] {
+                    let asked = Asked::post(&address(OTHER, permission))
+                        .with("authorization", &credential)
+                        .with("content-type", "text/plain")
+                        .body(body);
 
-                assert_eq!(
-                    in_production(&asked).unwrap(),
-                    not_found,
-                    "{role:?} {permission:?}"
-                );
+                    assert_eq!(
+                        in_production(&asked).unwrap(),
+                        not_found,
+                        "{role:?} {permission:?} {credential}"
+                    );
+                }
             }
         }
     }
