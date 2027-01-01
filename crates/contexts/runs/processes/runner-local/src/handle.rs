@@ -162,7 +162,7 @@ impl Runner for LocalRunner {
         ready(self.asked.send(asked).map_err(|_| Unavailable))
     }
 
-    /// Hands the run `run` of `space` the message `message` (local §2): the task records it as the run's next occurrence, at the server's clock, after each limit and each timer that came at or before that instant, makes the run's steps in the order of its occurrences, and answers once the step that took the message is kept, with what the machine made of it. A message of a run that has ended, before it is recorded or by a step of the task before its own, is answered `run_ended`.
+    /// Hands the run `run` of `space` the message `message` (local §2): the task records it as the run's next occurrence, at the server's clock, after each limit that came at or before that instant and then each timer that did and that the store serves, makes the run's steps in the order of its occurrences, and answers once the step that took the message is kept, with what the machine made of it. A timer whose read or whose firing the store did not serve fires late, and a message may go before it; where the limits are not read, nothing of the message is recorded, as below. A message of a run that has ended, before it is recorded or by a step of the task before its own, is answered `run_ended`.
     ///
     /// # Errors
     ///
