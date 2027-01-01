@@ -8,8 +8,10 @@ credential that a file holds by then is presented at the next. Each call is asyn
 caller that wants it to end sooner cancels it, as any `await` is cancelled.
 
 Laws:
-- an argument that the call's model refuses raises pydantic's `ValidationError`, and nothing is
-  sent;
+- an argument that a call cannot send raises an error of pydantic's, a `ValueError`, and nothing is
+  sent: its `ValidationError` where the call's model refuses the argument, and its
+  `PydanticSerializationError` where the model takes it and it cannot be written, as a text that
+  holds half a surrogate, which UTF-8 does not write;
 - a refused call raises the exception of its reason, or of its class where the client knows none
   (`kinegraph.client.refusals`), and a reply is read past what its model does not know (API §9);
 - a call is asked again with the bytes of its first try (API §8): a `read`, each read of a
@@ -162,8 +164,8 @@ class Runs:
         (starts §3).
 
         Raises:
-            ValidationError: Where the start's model refuses an argument, before anything is
-                sent; it is pydantic's, a `ValueError`.
+            ValueError: Pydantic's, before anything is sent, where an argument cannot be sent, as
+                the laws of the module say.
             Refusal: The exception of what the start met, as the laws of the module say.
 
         """
@@ -191,8 +193,10 @@ class Runs:
         the message or not. The run's record says which.
 
         Raises:
-            ValidationError: Where the message's model refuses an argument, before anything is
-                sent; it is pydantic's, a `ValueError`.
+            ValueError: Pydantic's, before anything is sent: its `ValidationError` where the
+                message's model refuses an argument, and its `PydanticSerializationError` where a
+                text of the payload, or the run's id, holds half a surrogate, which UTF-8 does not
+                write.
             Refusal: The exception of what the message met, as the laws of the module say.
 
         """
@@ -206,8 +210,8 @@ class Runs:
         number is greater than `after`, and is given only with it (API §6).
 
         Raises:
-            ValidationError: Where the read's model refuses an argument, before anything is
-                sent; it is pydantic's, a `ValueError`.
+            ValueError: Pydantic's, before anything is sent, where an argument cannot be sent, as
+                the laws of the module say.
             Refusal: The exception of what the read met, as the laws of the module say.
 
         """
@@ -224,8 +228,8 @@ class Runs:
         asking seconds have passed.
 
         Raises:
-            ValidationError: Where the read's model refuses the run's id, as one that is no
-                text, before anything is sent; it is pydantic's, a `ValueError`.
+            ValueError: Pydantic's, before anything is sent, where the run's id cannot be sent,
+                as the laws of the module say.
             Refusal: The exception of what a read met, as the laws of the module say.
 
         """
