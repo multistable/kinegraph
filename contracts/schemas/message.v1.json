@@ -68,7 +68,7 @@
           "required": [
             "verdict"
           ],
-          "description": "[`MessageVerdict::RunEnded`]."
+          "description": "The run has ended, or was asked to stop."
         },
         {
           "type": "object",
@@ -81,7 +81,7 @@
           "required": [
             "verdict"
           ],
-          "description": "[`MessageVerdict::NoReceive`]."
+          "description": "The run has no such receive."
         },
         {
           "type": "object",
@@ -99,7 +99,7 @@
             "verdict",
             "violation"
           ],
-          "description": "[`MessageVerdict::Violated`]."
+          "description": "The payload does not pass the receive's schema."
         },
         {
           "type": "object",
@@ -112,7 +112,7 @@
           "required": [
             "verdict"
           ],
-          "description": "[`MessageVerdict::Duplicate`]."
+          "description": "An arrival with the message's id was taken before."
         },
         {
           "type": "object",
@@ -125,7 +125,7 @@
           "required": [
             "verdict"
           ],
-          "description": "[`MessageVerdict::Taken`]."
+          "description": "The receive takes one message, and has taken it."
         },
         {
           "type": "object",
@@ -138,7 +138,7 @@
           "required": [
             "verdict"
           ],
-          "description": "[`MessageVerdict::Full`]."
+          "description": "The receive is at its cap."
         },
         {
           "type": "object",
@@ -151,7 +151,7 @@
           "required": [
             "verdict"
           ],
-          "description": "[`MessageVerdict::Admitted`]."
+          "description": "The receive admitted the message."
         },
         {
           "type": "object",
