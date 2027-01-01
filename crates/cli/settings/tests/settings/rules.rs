@@ -36,16 +36,26 @@ fn a_server_in_development_listens_on_this_machine_alone() {
     );
 }
 
-/// A server in production that lists no credential does not start: it would believe no one. The refusal names `mode`, the given setting that makes the rule apply, from the layer that gave it.
+/// A server in production that lists no credential and names no identity provider does not start: it would believe no one. The refusal names `mode`, the given setting that makes the rule apply, from the layer that gave it.
 ///
-/// Scenario: a start is given `production` by its option, by its variable, and by the file, each with no credential and a `sqlite` store by its variables; then by its option, with the same store and a file that lists one credential.
+/// Scenario: a start is given `production` by its option, by its variable, and by the file, each with no credential and a `sqlite` store by its variables; then by its option, with the same store and a file that lists one credential, and with one that names an identity provider and lists none; and then, with that one, whose `keys` are at no address.
 ///
 /// Expected behavior:
-/// - the first three are each refused as `mode`, from the layer that gave it, with the change that lists a credential;
-/// - the last is read, in production.
+/// - the first three are each refused as `mode`, from the layer that gave it, with the change that gives the server whom to believe;
+/// - the next two are read, in production;
+/// - the last is refused as `access.identity_providers` alone: a rule that rests on a setting that was refused is not judged.
 #[test]
 fn a_server_in_production_with_no_credential_does_not_start() {
-    let change = "List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.";
+    let change = "List a credential in `access.credentials`, or name an identity provider in `access.identity_providers`: in production a server believes the credentials that its settings name and no other, so with none it would refuse every request.";
+    let provider = r#"
+[[access.identity_providers]]
+issuer = "https://id.example.com"
+keys = "https://id.example.com/keys"
+audience = "kinegraph"
+prefix = "ci"
+space = "*"
+role = "viewer"
+"#;
     let production = [("--mode", "production")];
 
     let option = settings(None, &production, &SQLITE);
@@ -56,6 +66,9 @@ fn a_server_in_production_with_no_credential_does_not_start() {
     );
     let file = settings(Some("mode = \"production\""), &[], &SQLITE);
     let listed = settings(Some(CREDENTIAL), &production, &SQLITE).unwrap();
+    let trusting = settings(Some(provider), &production, &SQLITE).unwrap();
+    let nowhere = provider.replace("https://id.example.com/keys", "keys");
+    let unread = settings(Some(&nowhere), &production, &SQLITE);
 
     assert_eq!(
         refused(option),
@@ -64,6 +77,12 @@ fn a_server_in_production_with_no_credential_does_not_start() {
     assert_eq!(named(variable), [("mode".to_owned(), Layer::Variable)]);
     assert_eq!(named(file), [("mode".to_owned(), Layer::File)]);
     assert_eq!(listed.mode(), Mode::Production);
+    assert_eq!(trusting.mode(), Mode::Production);
+    assert_eq!(trusting.credentials().in_order(), []);
+    assert_eq!(
+        named(unread),
+        [("access.identity_providers".to_owned(), Layer::File)]
+    );
 }
 
 /// A start that finds several faults says every one of them, and not the first alone: those of the file's keys, then each setting's in the order of settings §2, then those of the rules.

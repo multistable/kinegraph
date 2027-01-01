@@ -22,19 +22,20 @@ workspace = true
 # which a worker is told Temporal too and the Temporal namespace by default, and says which
 # text is a queue's name; and
 # `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`. `reach` takes a host
-# and a port, and says what a path that a setting gives names.
+# and a port, and says what a path that a setting gives names. `exchange` takes the address
+# of an identity provider's keys, and `serde_json` holds a number that a claim must have.
 [dependencies]
 access.workspace = true
 cli-runtime.workspace = true
+exchange.workspace = true
 graphs.workspace = true
 output.workspace = true
 principals.workspace = true
 reach.workspace = true
 runs.workspace = true
+serde_json.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 
-# The tests hash a listed credential with `sha2`, and hold where a server in development
-# listens to where `exchange` asks one that is told no server.
+# The tests hash a listed credential with `sha2`.
 [dev-dependencies]
-exchange.workspace = true
 sha2.workspace = true

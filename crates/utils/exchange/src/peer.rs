@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A peer, the server at the other end of an exchange, and one exchange: a `POST` and its reply, over a connection of its own.
+//! A peer, the server at the other end of an exchange, and one exchange: a `POST` and its reply, or a `GET` and its reply, over a connection of its own.
 //!
 //! TLS is rustls's, with ring's cryptography named by the exchange's own configuration: nothing is installed for the process, so a program that installed another provider goes on using its own, and the exchange its own. The server's certificate and its name are verified against the certificates that `SSL_CERT_FILE` and `SSL_CERT_DIR` name among the variables that the peer is given, each file of a folder whatever its name, a link followed; where neither variable is given, against the machine's, as rustls-native-certs reads them, which honours the same two variables in the process's own environment. rustls takes a server's own certificate only where it says that it is no authority.
 //!
-//! HTTP is hyper's, whose reader refuses a reply's head whole once it has read 64 KiB of it without its end, or where it holds more than 100 headers, or a length that is no number: such a reply is not HTTP's, with no status. The head is bounded, and the body is read whole: the server is the one that the caller names and trusts with its credential, and the caller's bound on time is what ends a body that does not end. The body is written whole before the reply is read, so a reply that a server gives before it has read the body, and then closes on it, may be lost as the body is written.
+//! HTTP is hyper's, whose reader refuses a reply's head whole once it has read 64 KiB of it without its end, or where it holds more than 100 headers, or a length that is no number: such a reply is not HTTP's, with no status. The head is bounded. The body of the reply to a `POST` is read whole: the server is the one that the caller names and trusts with its credential, and the caller's bound on time is what ends a body that does not end. That of the reply to a `GET` is read to the bound that the caller gives and no further, as it comes, whatever length the reply states. The body of a request is written whole before the reply is read, so a reply that a server gives before it has read the body, and then closes on it, may be lost as the body is written.
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -12,11 +12,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use http_body_util::{BodyExt as _, Full};
-use hyper::body::Bytes;
+use hyper::body::{Bytes, Incoming};
 use hyper::header::{
     ACCEPT, AUTHORIZATION, CONNECTION, CONTENT_LENGTH, CONTENT_TYPE, HOST, HeaderMap, RETRY_AFTER,
 };
-use hyper::{Method, Request};
+use hyper::{Method, Request, Response};
 use hyper_util::rt::TokioIo;
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, RootCertStore};
@@ -70,6 +70,15 @@ pub enum Unreplied {
     NotHttp,
 }
 
+/// Why a `GET` got no reply that its caller takes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotGot {
+    /// No reply came.
+    Unreplied(Unreplied),
+    /// The reply's body is longer than the caller takes, and was read no further.
+    TooLong,
+}
+
 impl Peer {
     /// Returns the peer at `address`. Where it is `https://`, the certificates that verify it are read here, once: those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name, where `variables` holds either, and where it holds neither, the machine's.
     #[must_use]
@@ -112,6 +121,60 @@ impl Peer {
         let request = request
             .body(Full::new(Bytes::from(body)))
             .map_err(|error| broken(&error))?;
+        let (response, driven) = self.answered(request).await?;
+        let (parts, body) = response.into_parts();
+        let body = body.collect().await.map_err(|error| refused(&error))?;
+        drop(driven);
+        Ok(Replied {
+            status: parts.status.as_u16(),
+            retry_after_seconds: retry_after(&parts.headers),
+            body: Vec::from(body.to_bytes()),
+        })
+    }
+
+    /// Returns the reply to one `GET` of `path`, a path with its query where it has one, as [`Place::path`](crate::Place::path) gives it, whose body is of at most `longest` bytes, or why none that is taken came.
+    ///
+    /// The request names its host, and that the connection closes after the reply. It presents no credential, and names no type that it takes. A reply that sends the caller elsewhere is a reply as any other, and is not followed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotGot`] where no reply came, what came is not HTTP's, or its body is longer: nothing is read past the piece of it in which that is found.
+    pub async fn got(&self, path: &str, longest: usize) -> Result<Replied, NotGot> {
+        let request = Request::builder()
+            .method(Method::GET)
+            .uri(path)
+            .header(HOST, self.address.authority())
+            .header(CONNECTION, "close")
+            .body(Full::new(Bytes::new()))
+            .map_err(|error| NotGot::Unreplied(broken(&error)))?;
+        let (response, driven) = self.answered(request).await.map_err(NotGot::Unreplied)?;
+        let (parts, mut body) = response.into_parts();
+        let mut read = Vec::new();
+        while let Some(frame) = body.frame().await {
+            let frame = frame.map_err(|error| NotGot::Unreplied(refused(&error)))?;
+            // A frame that holds no data holds the trailers, which say nothing here.
+            let Ok(data) = frame.into_data() else {
+                continue;
+            };
+            if data.len() > longest.saturating_sub(read.len()) {
+                return Err(NotGot::TooLong);
+            }
+            read.extend_from_slice(&data);
+        }
+        drop(driven);
+        Ok(Replied {
+            status: parts.status.as_u16(),
+            retry_after_seconds: retry_after(&parts.headers),
+            body: read,
+        })
+    }
+
+    /// Returns the reply to `request`, its body still to come, over a connection of its own, which ends as what drives it is dropped; or why none came.
+    async fn answered(
+        &self,
+        request: Request<Full<Bytes>>,
+    ) -> Result<(Response<Incoming>, Driven), Unreplied> {
+        let address = &self.address;
         let stream = TcpStream::connect((address.host(), address.port()))
             .await
             .map_err(|error| broken(&format!("{}:{}: {error}", address.host(), address.port())))?;
@@ -181,18 +244,23 @@ fn unverified(error: &std::io::Error) -> bool {
         .is_some_and(|inner| matches!(inner, rustls::Error::InvalidCertificate(_)))
 }
 
-/// Returns the reply to a request over a connection that is open, read whole.
-async fn over<I>(io: TokioIo<I>, request: Request<Full<Bytes>>) -> Result<Replied, Unreplied>
+/// Returns why a connection got no reply, where HTTP says `error` of it.
+fn refused(error: &hyper::Error) -> Unreplied {
+    if error.is_parse() {
+        Unreplied::NotHttp
+    } else {
+        broken(&chained(error))
+    }
+}
+
+/// Returns the reply to a request over a connection that is open, its body still to come, and what drives the connection.
+async fn over<I>(
+    io: TokioIo<I>,
+    request: Request<Full<Bytes>>,
+) -> Result<(Response<Incoming>, Driven), Unreplied>
 where
     I: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let refused = |error: &hyper::Error| {
-        if error.is_parse() {
-            Unreplied::NotHttp
-        } else {
-            broken(&chained(error))
-        }
-    };
     let (mut sender, connection) = hyper::client::conn::http1::Builder::new()
         .max_buf_size(HEAD_BYTES)
         .handshake(io)
@@ -203,18 +271,7 @@ where
         .send_request(request)
         .await
         .map_err(|error| refused(&error))?;
-    let (parts, body) = response.into_parts();
-    let body = body
-        .collect()
-        .await
-        .map_err(|error| refused(&error))?
-        .to_bytes();
-    drop(driven);
-    Ok(Replied {
-        status: parts.status.as_u16(),
-        retry_after_seconds: retry_after(&parts.headers),
-        body: Vec::from(body),
-    })
+    Ok((response, driven))
 }
 
 /// Returns the wait that a `Retry-After` header gives in whole seconds, where it is written so.
