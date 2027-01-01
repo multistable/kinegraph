@@ -113,7 +113,7 @@ fn the_log_only_grows_and_no_phase_moves_back() {
         .unwrap();
 }
 
-/// Law L4: an occurrence whose id was taken changes nothing, and so does one that names nothing open in the run, and any occurrence for a run that has ended.
+/// Law L4: every occurrence but a message changes nothing where its id was taken, where it names nothing open in the run, and where the run has ended.
 ///
 /// Scenario: 256 generated cases; every occurrence after the start, among them starts of the same run with other events, timers and attempts of any key, the timers of its waits more than once, the settlements of its attempts more than once, and emissions of its mounted processes whose ids repeat, is applied to the state that the steps before it gave.
 ///
