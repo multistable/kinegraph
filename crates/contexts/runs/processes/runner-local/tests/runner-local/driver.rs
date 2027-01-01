@@ -265,7 +265,7 @@ pub(crate) fn ran(server: &Server, run: &RunId) -> Ran {
     at_once(ran_read(server, run)).unwrap()
 }
 
-/// Returns what was seen of `run`, which was handed no message and has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
+/// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it; and no reply, whether or not it was handed a message.
 pub(crate) async fn ran_read(server: &Server, run: &RunId) -> Ran {
     let record = server.record_read(run).await;
     let mut commands = Vec::new();
