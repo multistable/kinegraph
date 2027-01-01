@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a scenario's arrivals do in a rehearsal (scenario §3, §4, §6): a message for a receive is given to the machine at its instant, before what a step calls for there, and is answered as its call would be; one that comes after the run's end too; and the rehearsal waits for each before it stops as `waiting`.
+//! What a scenario's arrivals do in a rehearsal (scenario §3, §4, §6): a message for a receive is given to the machine at its instant, before what a step calls for there, and is answered as its call would be, and what follows the receive, a mounted process among it, fires for it; one that comes after the run's end is answered too; and the rehearsal waits for each before it stops as `waiting`.
 
 use kinegraph_rehearsal::{NotRehearsed, Uncarried};
 use kinegraph_rehearsals::Rehearsed;
@@ -22,7 +22,7 @@ fn shown(kind: &'static str, at: &str, commands: &[&str]) -> Shown {
     (kind, instant(at), commands)
 }
 
-/// Returns the port and the payload of each token of `node` in `record`, in its order, with its tag.
+/// Returns the tag and the payload of each token of `node` in `record`, in its order.
 #[cfg(test)]
 fn emitted(record: &Value, node: &str) -> Vec<Value> {
     (record["tokens"].as_array().unwrap().iter())
@@ -59,6 +59,7 @@ fn a_receive_that_gets_no_message_fires_no_node_after_it() {
 /// Scenario: a run that ends after a minute has a receive `nudge` of up to two messages, each of which holds a text `by`. Its scenario lists: a message after 90 seconds; one after 10; one for the receive `hurry`, which the document does not have, after 5; one whose `by` is a number, after 20; one whose id is `2`, after 25; one whose id is `second`, after 30; and one after 40. And a receive of one message gets two.
 ///
 /// Expected behavior:
+/// - the rehearsal stops as `ended`;
 /// - the seven are answered `run_ended`, `admitted`, `no_receive`, `violated` at `/by`, `duplicate`, since the second of the list has the id `2`, `admitted`, and `full`;
 /// - the record holds six messages in the order of their instants, by the ids `3`, `2`, `4`, `2`, `second` and `7`, each sent by `rehearsal`, and the payload of each that no receive admitted;
 /// - the second of the two messages for the receive of one is answered `taken`.
@@ -148,7 +149,7 @@ fn two_messages_at_one_instant_are_given_in_the_order_of_the_list() {
 
 /// Every arrival is owed before anything that a step calls for, the start's own step too, so at one instant it goes first (scenario §4).
 ///
-/// Scenario: a run starts a wait of a minute and `pack`, a mounted process that emits as it starts; and the scenario lists a message after 60 seconds and one after 0.
+/// Scenario: a run starts a wait of a minute and `pack`, a mounted process that emits as it starts; and the scenario lists a message after 60 seconds and one with no `after_seconds`, which is due at the start (scenario §3).
 ///
 /// Expected behavior:
 /// - at the start's instant the message comes before the emission, and a minute later the other message before the wait's timer, so both are admitted, and the timer's step ends the run.
@@ -175,10 +176,11 @@ fn an_arrival_goes_before_what_a_step_calls_for_at_its_instant() {
 
 /// Where the run ends while arrivals are due, each is made at its instant and answered as of a run that has ended, and then the rehearsal stops; what a step called for is given to no step after the end, and the record stands as the run ended (scenario §6).
 ///
-/// Scenario: a run ends after a minute, while `pack`, which has closed, owes an emission after 120 seconds. The scenario lists a message after 200 seconds, one after 10 and one after 90; and a second scenario lists the one after 10 alone, with the same id.
+/// Scenario: a run ends after a minute, while `pack`, which has closed, owes an emission after 120 seconds. The scenario lists a message after 200 seconds, one after 10.5 and one after 90; and a second scenario lists the one after 10.5 alone, with the same id.
 ///
 /// Expected behavior:
 /// - the three are answered `run_ended`, `admitted` and `run_ended`;
+/// - the one that is admitted is given 10.5 seconds after the start;
 /// - after the step that asks `finish`, two steps are made, of the messages after 90 seconds and after 200, each of which asks for nothing, and none of the emission;
 /// - the record is the one that the second scenario gives.
 #[test]
@@ -194,7 +196,7 @@ fn an_arrival_after_the_run_s_end_is_made_and_answered_as_of_an_ended_run() {
         [
             shown("started", START, &["set_timer", "run pack 1"]),
             shown("emitted", START, &["cancel"]),
-            shown("message", "2000-01-01T00:00:10Z", &[]),
+            shown("message", "2000-01-01T00:00:10.5Z", &[]),
             shown("timer_fired", "2000-01-01T00:01:00Z", &["finish"]),
             shown("message", "2000-01-01T00:01:30Z", &[]),
             shown("message", "2000-01-01T00:03:20Z", &[]),
@@ -202,6 +204,52 @@ fn an_arrival_after_the_run_s_end_is_made_and_answered_as_of_an_ended_run() {
     );
     let alone = self::rehearsed("one arrival, and none after the end").unwrap();
     assert_eq!(record_of(&rehearsed), record_of(&alone));
+}
+
+/// A mounted process that follows a receive fires once for each message, under that message's tag, and each of its firings is answered from its node's stand-in, by an emission whose id names the firing by its node and its tag (scenario §2, §4, foundations §2.1).
+///
+/// Scenario: a run waits a minute, and has `pack`, a mounted process, after its receive; `pack`'s stand-in emits on `packed` 15 seconds after a firing starts, and messages arrive after 10 seconds and after 20, so that both firings are at work at one time.
+///
+/// Expected behavior:
+/// - six steps are made: the start; each message at its instant, asking `run` of `pack`; each firing's emission 15 seconds after its message, asking `cancel`; and the wait's end, asking `finish`;
+/// - `pack` emitted two tokens on `packed`, `{"boxes": 2}` each: the first under the tag of the message `1` and the second under that of the message `2`, each with an id that names `pack`, that tag and the entry 1;
+/// - both messages are admitted, and the run completes.
+#[test]
+fn a_mounted_process_after_a_receive_emits_once_for_each_message() {
+    let name = "two messages, each packed";
+    let (rehearsed, steps) = made(name);
+    assert_eq!(
+        steps,
+        [
+            shown("started", START, &["set_timer"]),
+            shown("message", "2000-01-01T00:00:10Z", &["run pack 1"]),
+            shown("message", "2000-01-01T00:00:20Z", &["run pack 1"]),
+            shown("emitted", "2000-01-01T00:00:25Z", &["cancel"]),
+            shown("emitted", "2000-01-01T00:00:35Z", &["cancel"]),
+            shown("timer_fired", "2000-01-01T00:01:00Z", &["finish"]),
+        ]
+    );
+    let record = record_of(&rehearsed);
+    let packed: Vec<Value> = (record["tokens"].as_array().unwrap().iter())
+        .filter(|token| token["node"] == "pack")
+        .map(|token| json!([token["port"], token["tag"], token["payload"], token["id"]]))
+        .collect();
+    let of_the_message = |number: &str| {
+        let tag = format!(r#"["asked","main",["arrival","{number}"]]"#);
+        let emission = format!(r#"[["pack",{tag}],1]"#);
+        let id = json!(["arrival", emission]).to_string();
+        json!(["packed", tag, {"boxes": 2}, id])
+    };
+    assert_eq!(packed, [of_the_message("1"), of_the_message("2")]);
+    let given = given(name);
+    assert_eq!(
+        [&given["stopped"], &given["arrivals"]],
+        [
+            &json!("ended"),
+            &json!([{"verdict": "admitted"}, {"verdict": "admitted"}])
+        ]
+    );
+    assert_eq!(record["run"]["status"], "completed");
 }
 
 /// A rehearsal stops as `waiting` only once nothing more is due, a timer and an arrival among it, and gives each step that it made on the way (scenario §6).

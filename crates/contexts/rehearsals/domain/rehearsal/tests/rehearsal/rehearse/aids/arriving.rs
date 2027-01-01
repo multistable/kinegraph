@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The scenarios of the suite that hold arrivals, each of the document [`Document::Nudged`], whose receive `nudge` takes a text `by`; and those of a mounted process whose stand-in closes nothing beside a wait.
+//! The scenarios of the suite that hold arrivals, each of the document [`Document::Nudged`], whose receive `nudge` takes a text `by`; and those of a mounted process whose stand-in closes nothing beside a wait, or that follows the receive.
 
 use serde_json::{Value, json};
 
 use super::super::documents::{Document, Packed};
 use super::{Example, Rehearsal, rehearsal};
 
+/// Returns the arrival of a message for the receive `nudge`, which holds `by` and says no `after_seconds`.
+#[cfg(test)]
+fn untimed(by: &str) -> Value {
+    json!({"message": {"receive": "nudge", "payload": {"by": by}}})
+}
+
 /// Returns the arrival of a message for the receive `nudge`, `after_seconds` after the run's start, which holds `by`.
 #[cfg(test)]
-fn nudge(after_seconds: u32, by: &str) -> Value {
-    json!({"after_seconds": after_seconds, "message": {"receive": "nudge", "payload": {"by": by}}})
+fn nudge(after_seconds: impl Into<Value>, by: &str) -> Value {
+    let mut arrival = untimed(by);
+    arrival["after_seconds"] = after_seconds.into();
+    arrival
 }
 
 /// Returns `arrival` with the message's id `id`.
@@ -84,10 +92,10 @@ pub(super) fn answered() -> Vec<Rehearsal> {
     ]
 }
 
-/// Returns the scenarios of arrivals beside a mounted process: of which goes first at one instant, and of how a rehearsal stops.
+/// Returns the scenarios of arrivals beside a mounted process: of which goes first at one instant, of how a rehearsal stops, and of the process that fires once for each message.
 #[cfg(test)]
 pub(super) fn beside_work() -> Vec<Rehearsal> {
-    let late = json!([nudge(200, "Cy"), nudge(10, "Ann"), nudge(90, "Bob")]);
+    let late = json!([nudge(200, "Cy"), nudge(10.5, "Ann"), nudge(90, "Bob")]);
     let packs = json!({"pack": {"emits": [
         {"port": "packed", "payload": {"boxes": 2}},
         {"port": "lost", "after_seconds": 120}
@@ -98,13 +106,13 @@ pub(super) fn beside_work() -> Vec<Rehearsal> {
             "arrivals at the instants at which a step's work is due",
             2,
             Packed::BesideTheWait,
-            json!({"arrivals": [nudge(60, "Bob"), nudge(0, "Ann")], "stand_ins": packs}),
+            json!({"arrivals": [nudge(60, "Bob"), untimed("Ann")], "stand_ins": packs}),
         ),
         nudged(
             "one arrival, and none after the end",
             3,
             Packed::BesideTheWait,
-            json!({"arrivals": [named(nudge(10, "Ann"), "2")], "stand_ins": packs}),
+            json!({"arrivals": [named(nudge(10.5, "Ann"), "2")], "stand_ins": packs}),
         ),
         nudged(
             "one arrival, and two after the end",
@@ -129,6 +137,17 @@ pub(super) fn beside_work() -> Vec<Rehearsal> {
             2,
             Packed::AfterTheWait,
             json!({"arrivals": [nudge(120, "Bob"), nudge(10, "Ann")]}),
+        ),
+        nudged(
+            "two messages, each packed",
+            2,
+            Packed::AfterTheReceive,
+            json!({
+                "arrivals": [nudge(10, "Ann"), nudge(20, "Bob")],
+                "stand_ins": {"pack": {"emits": [
+                    {"port": "packed", "payload": {"boxes": 2}, "after_seconds": 15}
+                ]}}
+            }),
         ),
     ]
 }

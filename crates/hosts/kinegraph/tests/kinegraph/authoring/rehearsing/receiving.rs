@@ -60,11 +60,11 @@ fn a_document_of_a_receive_is_checked_with_the_region_that_it_opens() {
 
 /// A project whose receive leads to an effect is checked, and its scenarios rehearsed through the program: the effect runs once for each message, and is given what that message holds (scenario §3, §5, foundations §2.1).
 ///
-/// Scenario: a folder holds the lock file of `shop.reply@1`, whose `to` takes one of two questions alone; a document of a trigger, a wait of a day, a receive and, after it, a `shop.reply@1` that is given the question; and three scenarios: one that sends nothing and expects the run to complete; one that sends the first question after a minute, and expects it and then its reply; and one that sends the two a minute apart, and expects each and then its reply. `check` and `test` are run; and `test` again, once a fourth scenario sends a question that `to` does not take, and expects its reply.
+/// Scenario: a folder holds the lock file of `shop.reply@1`, whose `to` takes one of two questions alone; a document of a trigger, a wait of a day, a receive and, after it, a `shop.reply@1` that is given the question; and three scenarios: one that sends nothing and expects the run to complete; one that sends the first question after a minute, and expects it and then its reply; and one that sends the two a minute apart, and expects each and then its reply. `check` and `test` are run; and `test` again, once a fourth scenario sends the first question and then one that `to` does not take, and expects each and then its reply.
 ///
 /// Expected behavior:
 /// - `check` passes the one document, and `test` answers that three scenarios passed, and each exits 0;
-/// - with the fourth, `test` is refused as `not_passed`, of 3 passed and 1 not, whose scenario stopped as `ended` with two differences: the run failed where it was expected to complete, and no token was found where `reply`'s is expected; and it exits 1.
+/// - with the fourth, `test` is refused as `not_passed`, of 3 passed and 1 not, whose scenario stopped as `ended` with two differences: the run failed where it was expected to complete, and no token was found where the second question's reply is expected, since `reply` is given the second message's text there and not the first's; and it exits 1.
 #[test]
 fn an_effect_after_a_receive_is_rehearsed_once_for_each_message() {
     let at = folder("authoring-receive-rehearsed");
@@ -116,7 +116,7 @@ fn an_effect_after_a_receive_is_rehearsed_once_for_each_message() {
         "{passed}"
     );
 
-    scenario("other", &["Why?"]);
+    scenario("other", &["Where is it?", "Why?"]);
     let (refused, exit) = ran(&["test"], &at, &[]);
     let file = std::fs::canonicalize(at.join("other.scenario.json")).unwrap();
     assert_eq!(
@@ -133,7 +133,7 @@ fn an_effect_after_a_receive_is_rehearsed_once_for_each_message() {
                 "scenario": "other",
                 "differences": [
                     {"at": "/expect/status", "expected": "completed", "found": "failed"},
-                    {"at": "/expect/tokens/1", "expected": {"node": "reply"}}
+                    {"at": "/expect/tokens/3", "expected": {"node": "reply"}}
                 ]
             }]}),
             Some(1)

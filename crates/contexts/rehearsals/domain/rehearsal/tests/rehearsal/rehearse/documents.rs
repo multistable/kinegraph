@@ -205,7 +205,7 @@ fn packing_between() -> String {
     .to_string()
 }
 
-/// Returns the text of a document of a start and the wait `pause` of 60 seconds after it; the receive `asked`, named `nudge`, of `cap` messages that each hold a text `by`, and the transform `told` after it, whose `value` is that text; and, where `packed` says so, `pack`, of the mounted process `shop.pack@1`, after the start or after `pause`; with the output `{"done": true}`.
+/// Returns the text of a document of a start and the wait `pause` of 60 seconds after it; the receive `asked`, named `nudge`, of `cap` messages that each hold a text `by`, and the transform `told` after it, whose `value` is that text; and, where `packed` says so, `pack`, of the mounted process `shop.pack@1`, after the start, after `pause` or after `asked`; with the output `{"done": true}`.
 #[cfg(test)]
 fn nudged(cap: u32, packed: Packed) -> String {
     let mut nodes = vec![
@@ -226,6 +226,7 @@ fn nudged(cap: u32, packed: Packed) -> String {
         Packed::No => None,
         Packed::BesideTheWait => Some("start"),
         Packed::AfterTheWait => Some("pause"),
+        Packed::AfterTheReceive => Some("asked"),
     };
     if let Some(before) = before {
         nodes.push(json!({"id": "pack", "kind": "shop.pack@1"}));
@@ -250,6 +251,8 @@ pub(super) enum Packed {
     BesideTheWait,
     /// After the wait.
     AfterTheWait,
+    /// After the receive, beside `told`, so that it fires once for each message.
+    AfterTheReceive,
 }
 
 /// Whether an edge answers for what [`packing`]'s `pack` closes on `failed` with.
