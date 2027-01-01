@@ -34,11 +34,12 @@ with the four that are the pod's own, which the schema refuses there. */ -}}
 {{- toToml $settings.value | trimSuffix "\n" -}}
 {{- end -}}
 
-{{- /* Writes each whole number that `value` holds, at any depth, as one. Helm gives a
-template each number of a values' file as a fraction's type, which `toToml` writes as
-`8.0`, and the server takes no fraction where its setting is a whole number. One that
-`--set` gives is whole already. A template gives no value back, so the value that the
-caller holds is changed in place. */ -}}
+{{- /* Writes each whole number that a table of `value` gives a key as one, at any depth
+and inside a list. Helm gives a template each number of a values' file as a fraction's
+type, which `toToml` writes as `8.0`, and the server takes no fraction where its setting
+is a whole number. One that `--set` gives is whole already. A template gives no value
+back, so the tables that the caller holds are changed in place; a number that stands in
+a list by itself is left, since no setting takes one. */ -}}
 {{- define "kinegraph.whole" -}}
 {{- if kindIs "map" .value -}}
 {{- range $key, $value := .value -}}
@@ -47,13 +48,9 @@ caller holds is changed in place. */ -}}
 {{- $_ := set $.value $key $held.value -}}
 {{- end -}}
 {{- else if kindIs "slice" .value -}}
-{{- $items := list -}}
 {{- range .value -}}
-{{- $held := dict "value" . -}}
-{{- include "kinegraph.whole" $held -}}
-{{- $items = append $items $held.value -}}
+{{- include "kinegraph.whole" (dict "value" .) -}}
 {{- end -}}
-{{- $_ := set . "value" $items -}}
 {{- else if kindIs "float64" .value -}}
 {{- if eq .value (float64 (int64 .value)) -}}
 {{- $_ := set . "value" (int64 .value) -}}
