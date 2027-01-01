@@ -62,9 +62,9 @@ use hyper::{Request, Response};
 #[cfg(test)]
 use kinegraph_run_calls::{READ, START, answer_read, answer_start};
 #[cfg(test)]
-use kinegraph_runner::{Runner, Unavailable};
+use kinegraph_runner::{NotAnswered, Runner, Unavailable};
 #[cfg(test)]
-use kinegraph_runs::{Instant, RunId};
+use kinegraph_runs::{Instant, Message, MessageReply, RunId};
 #[cfg(test)]
 use listen::Holds;
 #[cfg(test)]
@@ -85,7 +85,7 @@ use crate::moved::MovedClock;
 #[cfg(test)]
 use crate::replied::{BOUNDS, Replied, judged, on_one_thread, replied, shop};
 
-/// A runner that carries out every run that it is asked to.
+/// A runner that carries out every run that it is asked to, and hands none a message.
 #[cfg(test)]
 struct Carried;
 
@@ -97,6 +97,15 @@ impl Runner for Carried {
         _run: &RunId,
     ) -> impl Future<Output = Result<(), Unavailable>> + Send {
         ready(Ok(()))
+    }
+
+    fn message(
+        &self,
+        _space: &Space,
+        _run: &RunId,
+        _message: Message,
+    ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
+        ready(Err(NotAnswered::Unavailable))
     }
 }
 

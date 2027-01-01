@@ -33,7 +33,9 @@ mod task;
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
-pub use handle::{LocalRunner, NotAnswered};
+pub use handle::LocalRunner;
+/// Exported again, so that whoever answers a worker's calls names why one has no answer from the runner that answers them.
+pub use runner::NotAnswered;
 pub use task::Task;
 
 /// How many runs the task holds in memory, each with its record and its state, the least recently gone on with dropped. A run that it does not hold is read again when it is next gone on with: for a hand-out, one read of the record's parts, each read and written again by the record's reader; for a step, that and one read of the run's occurrences, each taken one applied again by the machine for the state, and a read of the run's revision's graph, which the map of checked graphs most often holds.

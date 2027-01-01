@@ -5,21 +5,14 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use access::Space;
-use runner::{Runner, Unavailable};
-use runs::{Beat, BeatReply, Instant, RunId, Settle, SettleReply, Take, TakeReply};
+use runner::{NotAnswered, Runner, Unavailable};
+use runs::{
+    Beat, BeatReply, Instant, Message, MessageReply, RunId, Settle, SettleReply, Take, TakeReply,
+};
 use starting::{CheckedGraphs, Waiters};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::Task;
-
-/// Why a worker's `beat` or `settle` of a [`LocalRunner`] is answered no reply (local §4, §7).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotAnswered {
-    /// What keeps the runs or the deployments did not serve the call, as its ports' `Unavailable` says; the limits, a read that names no run, are not read, whatever the cause; a failure that the engine makes of a limit is not recorded; or the task has ended: asking again may be answered (`unavailable`, API §4).
-    Unavailable,
-    /// What the call needs of the attempt or of the run that it names cannot be read back as it was kept, as the ports' `Unreadable` says; a `settle`'s run is set aside, whatever set it aside (local §7), where the limits owed do not stop it first, since a `settle` needs a step of the run and a `beat` needs none; or the machine judges a violation that holds none, which it never does. It is answered the same until a server starts or what the store holds is mended (`internal_error`, API §4). A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a worker's call of a run of it is unreadable, since the run stays set aside until a server starts.
-    Unreadable,
-}
 
 /// The local runner, through which a start is carried out and a worker's `take`, `beat` and `settle` are answered: each call puts what it asks on its [`Task`]'s queue as it is made, before its future is first polled, and the task does what each asks in the order asked. It is cloned for each caller, and each clone asks the one task.
 #[derive(Clone, Debug)]
@@ -84,7 +77,7 @@ impl LocalRunner {
     ///
     /// [`NotAnswered::Unavailable`] where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded (step 1); where the store did not serve the read of the attempt (2), of the run's record (6) or the record of the settlement (8); where what keeps the deployments did not serve the read of the run's revision (7); or where the task has ended.
     ///
-    /// [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the attempt (2); where the attempt's run is set aside (3); where this call sets it aside: the store cannot read back the run's record, or the record holds a part that this build cannot read (6), what keeps the deployments cannot read back the run's revision, it is kept nowhere, is not the revision that it was kept as, or this build's check refuses it (7), or the store cannot read back what it holds of the run as it records the settlement (8); and where the machine judges a violation that holds none, which it never does (8).
+    /// [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the attempt (2); where the attempt's run is set aside (3); where this call sets it aside: the store cannot read back the run's record, or the record holds a part that this build cannot read (6), what keeps the deployments cannot read back the run's revision, it is kept nowhere, is not the revision that it was kept as, or this build's check refuses it (7), or the store cannot read back what it holds of the run as it records the settlement (8); and where the machine judges a violation that holds none, which it never does (8). It is answered the same until a server starts or what the store holds is mended. A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a `settle` of a run of it is unreadable, since the run stays set aside until a server starts.
     pub fn settle(
         &self,
         space: &Space,
@@ -167,6 +160,25 @@ impl Runner for LocalRunner {
             run: run.clone(),
         };
         ready(self.asked.send(asked).map_err(|_| Unavailable))
+    }
+
+    /// Hands the run `run` of `space` no message, and says so at `warn`, with nothing of the message.
+    ///
+    /// # Errors
+    ///
+    /// [`NotAnswered::Unavailable`], of every message: nothing was taken.
+    fn message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        _message: Message,
+    ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
+        log::warn!(
+            "a message for the run {} of the space {} is not taken: the local runner hands a run no message",
+            run.0,
+            space.as_str()
+        );
+        ready(Err(NotAnswered::Unavailable))
     }
 }
 
