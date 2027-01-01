@@ -3,7 +3,7 @@
 
 use found::Found;
 use kinegraph_rehearsal::{NotRead, read};
-use kinegraph_rehearsals::{Arrival, Message, ScenarioRefusal, StandIn, Unfit};
+use kinegraph_rehearsals::{ScenarioRefusal, StandIn, Unfit};
 use kinegraph_runs::Violation;
 use machine::past_the_bound;
 use serde_json::{Value, json};
@@ -234,24 +234,16 @@ fn messages(field: &str, value: &Value) -> [Value; 2] {
 /// Scenario: the scenario is read with a message for a receive, and with one for a process, each with an id of 128 characters of three bytes each, with one of 129 such characters, and with an empty one.
 ///
 /// Expected behavior:
-/// - each message with the id of 128 characters, which is 384 bytes, is read, with that id;
+/// - each message with the id of 128 characters, which is 384 bytes, is read as it is written;
 /// - each with the id of 129, and each with the empty one, is refused with `malformed` alone, at the message's entry of the list, `/arrivals/1`, as a value that a schema of "anyOf" takes, found an object, since an arrival is of one of three forms, and one with such a message is of none.
 #[test]
 fn a_message_s_id_is_of_1_to_128_characters() {
     let longest = "\u{20ac}".repeat(128);
     assert_eq!(longest.len(), 384);
     for message in messages("id", &json!(longest)) {
-        let arrivals = read(&sending(std::slice::from_ref(&message)).to_string())
-            .unwrap()
-            .arrivals;
-        let id = match arrivals.unwrap_or_default().pop() {
-            Some(Arrival::Message {
-                message: Message::ToReceive { id, .. } | Message::ToProcess { id, .. },
-                ..
-            }) => id,
-            other => panic!("the second arrival is read as a message: {other:?}"),
-        };
-        assert_eq!(id.as_ref(), Some(&longest), "{message}");
+        let read_back = read(&sending(std::slice::from_ref(&message)).to_string()).unwrap();
+        let written = serde_json::to_value(&read_back).unwrap();
+        assert_eq!(written["arrivals"][1]["message"], message);
     }
     for id in ["\u{20ac}".repeat(129), String::new()] {
         for message in messages("id", &json!(id)) {
