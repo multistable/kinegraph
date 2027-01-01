@@ -17,9 +17,9 @@ use crate::Waiters;
 pub enum NotReplied {
     /// No run of the id is kept in the space.
     NotFound,
-    /// What keeps the runs did not serve the call, as its [`NotRead::Unavailable`] says; or, of a message, what keeps the deployments or the runner did not, as [`NotAnswered::Unavailable`](runner::NotAnswered::Unavailable) says, where the message may have been taken.
+    /// What keeps the runs did not serve the call, as its [`NotRead::Unavailable`] says; or, of a message, the runner did not, as [`NotAnswered::Unavailable`](runner::NotAnswered::Unavailable) says, where the message may have been taken.
     Unavailable,
-    /// What keeps the runs holds what cannot be read back as it was kept, as its [`NotRead::Unreadable`] says, or a part's text from which no reply is written; or, of a message, the run's record or its revision's graph cannot be read, or the runner answers so, as [`NotAnswered::Unreadable`](runner::NotAnswered::Unreadable) says.
+    /// What keeps the runs holds what cannot be read back as it was kept, as its [`NotRead::Unreadable`] says, or a part's text from which no reply is written; or, of a message, the run's record is not one that this build reads, or the runner answers so, as [`NotAnswered::Unreadable`](runner::NotAnswered::Unreadable) says.
     Unreadable,
 }
 
