@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The ids that the runner gives Temporal (Temporal runner §2, §4): a run's program's, made from the run's space and id, and an activity's, made from a key of the machine's, from a step's number and commands, or from a snapshot's number and a piece's. No id is a number that a library of Temporal's would count for itself.
+//! The ids that the runner gives Temporal (Temporal runner §2, §4, §6): a run's program's, made from the run's space and id; a mounted process's program's, made from the run's program's and its job's key; and an activity's, made from a key of the machine's, from a step's number and commands, or from a snapshot's number and a piece's. No id is a number that a library of Temporal's would count for itself.
 
 use std::fmt;
 use std::num::NonZeroU64;
 
 use access::Space;
-use runs::{Command, RunId};
+use runs::{Command, JobKey, RunId};
 
-/// The id of a run's program (Temporal runner §2): the space's name, `/` and the run's id, so that the runs of two spaces never meet, and a space's runs are found by the head of their ids.
+/// The id of a program: of a run's (Temporal runner §2), the space's name, `/` and the run's id, so that the runs of two spaces never meet, and a space's runs are found by the head of their ids; and of a mounted process's (Temporal runner §6), the id of its run's program, `/` and its job's key as it is hashed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProgramId(String);
 
@@ -16,6 +16,16 @@ impl ProgramId {
     #[must_use]
     pub fn of(space: &Space, run: &RunId) -> Self {
         Self(format!("{}/{}", space.as_str(), run.0))
+    }
+
+    /// Returns the id of the program of the mounted process whose job's key is `job`, of the run `run` of `space`: the id of the run's program, `/`, and the key's text as [`runs::hashed`] writes it, its SHA-256 in lower-case hexadecimal, 64 digits, as an activity's id writes a key ([`ActivityId::of_key`]) and for its reason.
+    #[must_use]
+    pub fn mounted(space: &Space, run: &RunId, job: &JobKey) -> Self {
+        Self(format!(
+            "{}/{}",
+            Self::of(space, run).0,
+            runs::hashed(&job.0)
+        ))
     }
 
     /// Returns the id as it is given to Temporal.
