@@ -13,27 +13,21 @@ publish.workspace = true
 workspace = true
 
 # `requests` gives a call's statement, a reply, a problem, and the reader of a body that holds
-# it to its call's definition and reads it by its type; `access` a space and a permission;
-# `output` the context, a refusal and the call's published schema, of which `validator` is the
-# type of a definition read once; `releases` the bodies, the replies and a label; `graphs` an
-# instant and a value's bound, which `canonical` counts in a value's canonical form and
-# `nesting` in its depth, and `found` and `pointer` say where a body is past it; `deploying`
-# the use cases, and `kept-deployments` the port that they ask; hyper's types and
-# `http-body-util` a reply; `serde_json` a body; and `log` the server's line where what keeps
-# the deployments cannot be read back.
+# it to its call's definition and its evidence to a value's bound, and reads it by its type;
+# `access` a space and a permission; `output` the context, a refusal and the call's published
+# schema, of which `validator` is the type of a definition read once; `releases` the bodies, the
+# replies and a label; `graphs` an instant; `deploying` the use cases, and `kept-deployments` the
+# port that they ask; hyper's types and `http-body-util` a reply; `serde_json` a body; and `log`
+# the server's line where what keeps the deployments cannot be read back.
 [dependencies]
 access.workspace = true
-canonical.workspace = true
 deploying.workspace = true
-found.workspace = true
 graphs.workspace = true
 http-body-util.workspace = true
 hyper = { version = "1.12.0", default-features = false }
 kept-deployments.workspace = true
 log.workspace = true
-nesting.workspace = true
 output.workspace = true
-pointer.workspace = true
 releases.workspace = true
 requests.workspace = true
 serde_json.workspace = true
