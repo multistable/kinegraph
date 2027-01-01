@@ -77,25 +77,34 @@ fn a_record_whose_run_input_nests_as_deep_as_a_value_may_reads_back() {
     assert_eq!(read(&deep.parts()), Ok(deep));
 }
 
-/// A part of a kind that this build does not read is refused, by its kind.
+/// A part of a kind that this build does not read is refused, by its kind: one that this build names and no type of it holds, and one that it does not name.
 ///
-/// Scenario: to the parts of a running run's record is added a part of kind `elsewhere`, whose text is an object.
+/// Scenario: to the parts of a running run's record is added a part of kind `receipts`, whose text is an object; then, apart, one of kind `elsewhere`.
 ///
 /// Expected behavior:
-/// - it is `UnknownKind` of `elsewhere`.
+/// - each is `UnknownKind` of its own kind.
 #[test]
 fn a_part_of_a_kind_that_this_build_does_not_read_is_refused_by_its_kind() {
+    let with = |kind: PartKind| {
+        let mut parts = record().parts();
+        parts.push(PartText {
+            kind,
+            name: "m1".to_owned(),
+            place: "m1".to_owned(),
+            changed: NonZeroU64::MIN,
+            text: "{}".to_owned(),
+        });
+        read(&parts)
+    };
     let elsewhere = PartKind::new("elsewhere".to_owned());
-    let mut parts = record().parts();
-    parts.push(PartText {
-        kind: elsewhere.clone(),
-        name: "m1".to_owned(),
-        place: "m1".to_owned(),
-        changed: NonZeroU64::MIN,
-        text: "{}".to_owned(),
-    });
 
-    assert_eq!(read(&parts), Err(NotARecord::UnknownKind(elsewhere)));
+    assert_eq!(
+        (with(PartKind::RECEIPTS), with(elsewhere.clone())),
+        (
+            Err(NotARecord::UnknownKind(PartKind::RECEIPTS)),
+            Err(NotARecord::UnknownKind(elsewhere))
+        )
+    );
 }
 
 /// A part whose text does not read as its kind is refused as unreadable of its kind, a status or a phase that this build does not know among them.
