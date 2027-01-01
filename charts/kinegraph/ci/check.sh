@@ -28,7 +28,8 @@
 #   ones that the server takes as it starts.
 # - A whole number of the settings is written as one, and never as `8.0`, which the
 #   server does not take where a setting is a whole number: one that a values' file
-#   gives, inside a list, and one that `--set` gives, each of whose digits is kept.
+#   gives, inside a list, and one that `--set` gives, each of whose digits is kept. One
+#   that Helm has rounded, as it does from 2^53 on, is refused below zero too.
 # - Each of the two containers mounts the Secret that `secrets` lists, read-only, where
 #   the settings name its files.
 # - A credential's `name`, `space` and `role` are written in the schema as the
@@ -189,6 +190,15 @@ for number in "tier = 8" "level = 9007199254740993"; do
     finding templates/_helpers.tpl "its settings.toml does not write a whole number as '$number'"
   fi
 done
+
+# `--set-json` gives a number of the type that a values' file does. `ci/refused/` holds
+# the same of a number above zero.
+if said=$(helm template kinegraph "$chart" --values "$values" \
+  --set-json 'settings.access.identity_providers[0].required.level=-9007199254740992' 2>&1); then
+  finding templates/_helpers.tpl "the chart takes -2^53, which Helm may have rounded"
+elif [[ $said != *"required.level is a whole number of 2^53"* ]]; then
+  finding templates/_helpers.tpl "-2^53 is refused, and not since Helm may have rounded it: ${said//$'\n'/ }"
+fi
 
 # The Secret's volume, mounted read-only by `migrate` and by the server.
 mounted=$(sed -n '/^ *mountPath: \/etc\/kinegraph\/secrets\/the-secret$/{n;s/^ *readOnly: true$/mounted/p;}' <<< "$deployment" | xargs)
