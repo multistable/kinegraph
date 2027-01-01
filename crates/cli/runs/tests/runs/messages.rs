@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `runs message`, run as the program runs it against a server that answers its one call: the whole line of a message that the run admitted, of one that it refused by its payload and of one whose run is not there; what the call is asked; and how `--payload` is judged.
+//! `runs message`, run as the program runs it against a server that answers its one call: the whole line of a message that the run admitted, of one that it refused by its payload and of one whose run is not there; a verdict past the bound of a line, in part and in the file of `--out`; what the call is asked; and how `--payload` is judged.
 
-use cli_runtime::Expected;
-use kinegraph_cli_runs::{Forms, Leaf};
+use std::ffi::OsString;
+use std::path::Path;
+
+use cli_runtime::{Asked, Expected, Tree, read};
+use kinegraph_cli_runs::{FIRST_WORD, Forms, Leaf};
+use runs::Violation;
 use serde_json::{Value, json};
 
 use crate::aids::line_of;
@@ -78,6 +82,118 @@ fn a_message_that_is_given_a_verdict_is_a_line_with_the_reply() {
             json!({"run": RUN, "id": "m-1", "receive": "paid", "payload": value})
         );
     }
+}
+
+/// Returns the reply `violated` with a violation at `at` that expected `expected` and found a text.
+fn violated(at: &str, expected: &str) -> Value {
+    json!({
+        "verdict": "violated",
+        "violation": {"at": at, "expected": expected, "found": "string"},
+    })
+}
+
+/// A verdict whose line would be past its bound is given in part: the verdict, and the violation with `at` and `expected` each cut to its first 128 characters, `at` before an escape that the cut would part.
+///
+/// Scenario: a server answers `runs message` with `violated` and an `expected` of 9,000 characters, each of two bytes, at `/order`; then with an `at` of 9,001 characters whose 128th is the `~` of an escape, and with one of 9,002 whose 128th ends one, each with an `expected` of 9,000.
+///
+/// Expected behavior:
+/// - each line is no longer than 8,192 bytes, with `result_cut`, its next actions the read of the run's record, then the descriptions of the leaf and of the program;
+/// - its result is the verdict and the violation, which is read by its type, so `at` is a JSON Pointer: `/order` whole; 127 characters and `…`; and 128 and `…`; `expected` its first 128 characters and `…`; and `found` whole.
+#[test]
+fn a_verdict_past_the_bound_of_a_line_is_given_in_part() {
+    let expected = "é".repeat(9_000);
+    let cut = format!("{}…", "é".repeat(128));
+    for (at, kept) in [
+        ("/order".to_owned(), "/order".to_owned()),
+        (
+            format!("/{}", "~1".repeat(4_500)),
+            format!("/{}…", "~1".repeat(63)),
+        ),
+        (
+            format!("/a{}", "~1".repeat(4_500)),
+            format!("/a{}…", "~1".repeat(63)),
+        ),
+    ] {
+        let (line, server, _) = sent("null", Answer::Reply(violated(&at, &expected)));
+
+        let part = violated(&kept, &cut);
+        assert!(line.to_string().len() <= 8_192);
+        assert_eq!(
+            (&line["result"], &line["result_cut"]),
+            (&part, &json!(true))
+        );
+        let read: Violation = serde_json::from_value(line["result"]["violation"].clone()).unwrap();
+        assert_eq!(read.at.to_string(), kept);
+        let commands: Vec<&str> = (line["next_actions"].as_array().unwrap().iter())
+            .map(|action| action["command"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            commands,
+            [
+                &format!("kinegraph runs read {RUN} --server {server} --space shop"),
+                "kinegraph describe runs message",
+                "kinegraph describe"
+            ]
+        );
+    }
+}
+
+/// `runs message` takes `--out`, and the program writes the whole reply to the file that it names, a violation past the bound of a line among it.
+///
+/// Scenario: a server answers `runs message` with `violated` and an `expected` of 9,000 characters, and the leaf is run with the arguments that the program's tree reads from its words, `--out` and a path among them.
+///
+/// Expected behavior:
+/// - the file holds the reply as it came;
+/// - the line is a result that is no part: the file, by its path and its bytes, with one next action, which reads the run's record.
+#[test]
+fn a_verdict_is_written_whole_to_the_file_of_out() {
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("runs-message-verdict.json");
+    let _ = std::fs::remove_file(&path);
+    let reply = violated("/order", &"e".repeat(9_000));
+    let answering = Answering::with(&reply);
+    let description = Leaf::Message.description().unwrap();
+    let tree = Tree::new(vec![vec![description.clone()]], &[FIRST_WORD]).unwrap();
+    let words = [
+        "runs",
+        "message",
+        RUN,
+        "--id",
+        "m-1",
+        "--receive",
+        "paid",
+        "--payload",
+        "null",
+        "--out",
+        path.to_str().unwrap(),
+        "--server",
+        &answering.address,
+        "--space",
+        "shop",
+    ]
+    .map(OsString::from);
+    let asked = read(&tree, &words).unwrap();
+    let Asked::Run {
+        leaf: _,
+        args: Ok(args),
+    } = asked.asked()
+    else {
+        panic!("the words do not run the leaf");
+    };
+
+    let line = line_of(Leaf::Message, &description, &Value::Object(args.clone()));
+
+    let written = std::fs::read(&path).unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&written).unwrap(), reply);
+    assert_eq!(
+        (&line["ok"], line.get("result_cut")),
+        (&json!(true), None),
+        "{line}"
+    );
+    assert_eq!(
+        (&line["result"]["out"], &line["result"]["bytes"]),
+        (&json!(path), &json!(written.len()))
+    );
+    assert_eq!(line["next_actions"].as_array().map(Vec::len), Some(1));
 }
 
 /// A message whose run is not in the space is the line of the server's problem.

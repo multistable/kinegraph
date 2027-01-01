@@ -38,7 +38,7 @@ impl LeafResult for StartReply {
     const SCHEMA: &'static str = "start.v1.json#/$defs/StartReply";
 }
 
-/// What `runs message` gives: the reply of the call `message` (API §7.1).
+/// What `runs message` gives: the reply of the call `message` (API §7.1), whole where its line fits, and otherwise its verdict and its violation with `at` and `expected` each cut, which passes the same schema (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`.
 impl LeafResult for MessageReply {
     const SCHEMA: &'static str = "message.v1.json#/$defs/MessageReply";
 }

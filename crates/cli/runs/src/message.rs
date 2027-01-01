@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `runs message <run>`: the call `message` (API §7.1), to a run, with the message's id, the receive that it is for and what it carries, each as its option gives it, and the reply, the verdict with the violation beside `violated`, as its result.
 //!
+//! A violation holds the schema's own words and the payload's keys, neither of which has a bound. A verdict whose line would be past its bound for one is given in part: the verdict, and of the violation `at` and `expected`, each cut to its first 128 characters, and `found`, with `result_cut`; and the program writes the reply whole to the file that `--out` names, in its place (command line §8, §10). The part passes the schema that the whole does, so `at` is a JSON Pointer in it too.
+//!
 //! A verdict is an answer and no refusal (API §7.1), so the leaf exits 0 by each of the seven. `--payload` takes any JSON value, as JSON text, `@<path>` or `@-`: a text is given in its quotes. `--id` makes the message one that is sent again as itself: a message that the run admitted is answered `duplicate` where it is sent again with its id, so that an invocation made again delivers nothing twice (foundations §2.5, command line §6).
 
 use std::num::NonZeroU32;
@@ -10,7 +12,7 @@ use cli_client::{
     ANY_VALUE_DESCRIBED, ASKED, AnyValue, Client, Files, Met, Passed, parameters, reply_unread,
     template,
 };
-use cli_runtime::{Expected, shell_word};
+use cli_runtime::{Expected, cut, shell_word};
 use output::{
     Asks, Context, Effect, Lasting, Leaf as Fields, NextAction, PROGRAM, ProgramReason,
     ResultSchema,
@@ -36,6 +38,7 @@ pub(crate) fn described() -> Fields {
         "id": {"type": "string", "description": "The message's id, which the sender chooses, of 1 to 128 characters: a message sent again with it is taken once (foundations §2.5)."},
         "receive": {"type": "string", "description": "The name of the receive that the message is for, as the run's workflow states it."},
         "payload": {"type": "string", "description": format!("What the message carries. {ANY_VALUE_DESCRIBED}")},
+        "out": {"type": "string", "description": "A file to write the whole reply to, as one JSON value, in place of the result."},
     });
     let of_a_run = format!(
         "{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --id approval-7 --receive approved --payload"
@@ -47,12 +50,13 @@ pub(crate) fn described() -> Fields {
                 .to_owned(),
         template: template(
             PATH,
-            "<run> --id <id> --receive <receive> --payload <payload>",
+            "<run> --id <id> --receive <receive> --payload <payload> [--out <out>]",
         ),
         parameters: parameters(properties, &["run", "id", "receive", "payload"]),
         examples: vec![
             format!("{of_a_run} '{{\"by\":\"Ada\"}}'{ASKED}"),
             format!("{of_a_run} @approval.json{ASKED}"),
+            format!("{of_a_run} @approval.json --out verdict.json{ASKED}"),
         ],
         effect: Effect::Write,
         untrusted: false,
@@ -68,6 +72,7 @@ pub(crate) fn described() -> Fields {
                 ProgramReason::NoFile,
                 ProgramReason::ReadRefused,
                 ProgramReason::FileUnreadable,
+                ProgramReason::WriteRefused,
             ],
             &[],
         ),
@@ -87,7 +92,7 @@ pub(crate) fn judged(member: &str, value: &str) -> Result<Value, Expected> {
     }
 }
 
-/// Returns what the leaf passes back when it runs with `words`, its arguments but `--server` and `--space`, through `client`, with the caller's `files`, from which the payload that `--payload` names is read: the reply, whole and as it is cut, and the next action that reads the record of the run that it was sent to, which the server found, since it answered with a reply (command line §10 item 6); or what it met.
+/// Returns what the leaf passes back when it runs with `words`, its arguments but `--server`, `--space` and `--out`, through `client`, with the caller's `files`, from which the payload that `--payload` names is read: the reply whole, the reply cut to what fits a line, and the next action that reads the record of the run that it was sent to, which the server found, since it answered with a reply (command line §10 item 6); or what it met.
 ///
 /// # Errors
 ///
@@ -117,10 +122,34 @@ pub(crate) async fn ran(
         command: format!("{PROGRAM} runs read {run}{}", client.asking()),
         description: "Read the run's record.".to_owned(),
     };
-    let result = Value::Object(reply);
     Ok(Passed {
-        cut: result.clone(),
-        result,
+        cut: in_part(&reply),
+        result: Value::Object(reply),
         next_actions: vec![read],
     })
+}
+
+/// Returns `reply` cut to what fits a line (command line §8): its verdict, and, where it holds a violation, of that `at` and `expected`, each no longer than its first 128 characters and followed by `…` where it was cut, and `found`, whole.
+fn in_part(reply: &Map<String, Value>) -> Value {
+    let mut part = reply.clone();
+    part.retain(|member, _| ["verdict", "violation"].contains(&member.as_str()));
+    if let Some(Value::Object(violation)) = part.get_mut("violation") {
+        violation.retain(|member, _| ["at", "expected", "found"].contains(&member.as_str()));
+        if let Some(Value::String(at)) = violation.get_mut("at") {
+            *at = cut_pointer(at);
+        }
+        if let Some(Value::String(expected)) = violation.get_mut("expected") {
+            *expected = cut(expected);
+        }
+    }
+    Value::Object(part)
+}
+
+/// Returns `at`, the text of a JSON Pointer, cut as [`cut`] cuts a text, and before a `~` that the cut would part from the `0` or the `1` that it escapes with, so that what is kept is a JSON Pointer too.
+fn cut_pointer(at: &str) -> String {
+    let kept = cut(at);
+    match kept.strip_suffix("~…") {
+        Some(before) => format!("{before}…"),
+        None => kept,
+    }
 }

@@ -71,7 +71,7 @@ fn reasons(leaf: &Value) -> Vec<&str> {
 /// Scenario: each example of each leaf of runs is read from its description; then `runs start refunds --event [1]` is run, which its words refuse.
 ///
 /// Expected behavior:
-/// - each of the nine examples holds `--server http://127.0.0.1:5463` and `--space`;
+/// - each of the ten examples holds `--server http://127.0.0.1:5463` and `--space`;
 /// - the refusal's first next action is the leaf's first example, whose description says that it asks the server in development.
 #[test]
 fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
@@ -80,7 +80,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
         .collect();
     let (refused, _) = line(&["runs", "start", "refunds", "--event", "[1]"]);
 
-    assert_eq!(examples.len(), 9);
+    assert_eq!(examples.len(), 10);
     for example in &examples {
         assert!(
             example.contains(" --server http://127.0.0.1:5463 "),
