@@ -173,13 +173,13 @@ fn a_credential_whose_keys_cannot_be_read_says_so_and_nothing_of_its_claims() {
 fn what_a_credential_writes_is_refused_at_the_check_that_reads_it() {
     let good = claims().to_string();
     let whole = credential_of(&header().to_string(), &good);
-    let (two, _) = whole.rsplit_once('.').unwrap();
+    let (two, signature) = whole.rsplit_once('.').unwrap();
     let by_header = |header: &str| credential_of(header, &good);
     let by_claims = |claims: &str| credential_of(&header().to_string(), claims);
     let rows = [
         ("short".to_owned(), Check::Form),
         (two.to_owned(), Check::Form),
-        (format!("{two}.{whole}"), Check::Form),
+        (format!("{whole}.{signature}"), Check::Form),
         (format!("{whole}="), Check::Form),
         (by_header("no JSON"), Check::Form),
         (by_header("[]"), Check::Form),

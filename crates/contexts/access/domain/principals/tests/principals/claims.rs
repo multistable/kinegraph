@@ -321,10 +321,13 @@ fn a_credential_s_role_is_the_first_that_the_settings_give_for_its_claim() {
     );
     for (groups, expected) in [
         (r#""releases""#, Role::Admin),
+        (r#"["releases"]"#, Role::Admin),
+        (r#""support""#, Role::Operator),
         (r#"["support"]"#, Role::Operator),
         ("7.0", Role::Worker),
         ("[7]", Role::Worker),
         ("true", Role::Viewer),
+        ("[true]", Role::Viewer),
         (r#"["support","releases"]"#, Role::Admin),
         (r#"["visitors",null,{"a":1},"support"]"#, Role::Operator),
     ] {
