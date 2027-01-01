@@ -12,6 +12,7 @@ mod answering;
 mod bodies;
 #[path = "../../../../../../formats/access/tests/access/by_name.rs"]
 mod by_name;
+#[cfg(test)]
 mod credentials;
 #[path = "../../../../domain/principals/tests/principals/jws.rs"]
 mod jws;
