@@ -259,14 +259,14 @@ fn a_call_whose_key_is_held_and_fresh_waits_for_no_read() {
     assert_eq!((waits, answered), (None, Some(proved(60))));
 }
 
-/// Where the clock is set back, keys that are held count from there on, and for no longer than they would have: an instant that the clock has yet to reach again makes none fresh for good.
+/// Where the clock is set back to before the read of the keys that are held, their age begins again there: they are read again five minutes on, and not first when the clock has come back.
 ///
 /// Scenario: a server gives a key, which is read at the beginning; the clock is set back by a day, and what the key signed is asked then, a second before five minutes have gone by since, and as they have.
 ///
 /// Expected behavior:
 /// - each is proved, and the server is asked again by the last alone.
 #[test]
-fn a_clock_that_is_set_back_keeps_no_key_for_longer() {
+fn a_clock_that_is_set_back_has_the_keys_read_again_after_five_minutes() {
     let key = Signing::new();
     let (signed, reply) = (signed(&key, "first"), gives(&[key.public("first")]));
     let giving = Giving::replying(move |_| reply.clone());
