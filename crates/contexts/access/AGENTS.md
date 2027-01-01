@@ -22,4 +22,4 @@
 
 Owns, as its page defines them: **space**, **principal**, **credential**, **identity provider**, **role**, **permission**, **act**, **secret name** and **connection**; and, as its contract defines them, **signed credential**, **session**, **listed credential**, **development identity** and a credential's **check**.
 
-Reads from below: nothing. What it never says, and what it says at a boundary instead, are its page's.
+Reads from below: a value's bound (bounds §1), which graphs' format states for every value of the program, and which `api/requests` reads. What it never says, and what it says at a boundary instead, are its page's.
