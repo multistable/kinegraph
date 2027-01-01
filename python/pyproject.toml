@@ -204,8 +204,8 @@ Written from `contracts/schemas/read.v1.json`, and never by hand, by:
 """
 '''
 
-# Writes the models of a client's call `message` of the runs in the same way: its body, `MessageBody`,
-# and each case of its reply, which carries its name as its title.
+# Writes the models of a client's call `message` of the runs in the same way: its body,
+# `MessageBody`, and each case of its reply, which carries its name as its title.
 [tool.datamodel-codegen.profiles.message]
 input = "../contracts/schemas/message.v1.json"
 output = "kinegraph/src/kinegraph/formats/runs/message.py"
