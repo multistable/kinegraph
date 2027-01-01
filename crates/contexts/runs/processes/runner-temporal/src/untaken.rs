@@ -14,8 +14,8 @@ pub(crate) enum Untaken {
     NoTime,
     /// Nothing is open, and the run has not ended.
     NothingOpen,
-    /// A write of the record was asked for, and nothing is open that answers it.
-    WriteLost,
+    /// The run has ended, a write of its record, or a start or a cancel of a mounted process's program, is not answered, and nothing is open that answers it.
+    AnswerLost,
     /// The answer of a write of the record cannot be read.
     WriteUnread,
     /// A timer was cancelled, which the program never asks.
@@ -24,6 +24,8 @@ pub(crate) enum Untaken {
     JobUnwritten,
     /// How an activity ended cannot be read.
     EndUnread,
+    /// Temporal refused the start of a mounted process's program, as where one of its id is there, live or ended, while the run takes occurrences: once it takes none, the refusal is an answer that the program's end waits for.
+    NotMounted,
 }
 
 impl Untaken {
@@ -35,11 +37,12 @@ impl Untaken {
             Self::Refused => "the machine refuses its occurrence",
             Self::NoTime => "Temporal gives no time for it",
             Self::NothingOpen => "nothing is open for it",
-            Self::WriteLost => "a write of its record is lost",
+            Self::AnswerLost => "an answer that its end waits for is lost",
             Self::WriteUnread => "a write of its record cannot be read",
             Self::TimerCancelled => "a timer of its is cancelled",
             Self::JobUnwritten => "a job's argument cannot be written",
             Self::EndUnread => "an activity's end cannot be read",
+            Self::NotMounted => "Temporal refuses the start of a mounted process's program",
         }
     }
 }
