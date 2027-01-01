@@ -114,32 +114,14 @@ fn an_effect_states_main_alone_with_its_schema() {
         ]
     );
     let given = json!({"main": schema, "error": schema, "failed": schema, "Failed": schema});
-    let message = |name: &str| {
-        format!(
+    let reserved = ["error", "failed", "Failed"].map(|name| {
+        let message = format!(
             "This port is named \"{name}\", and no port of a manifest is named \"error\" or \
              \"failed\", the case of letters ignored."
-        )
-    };
-    assert_eq!(
-        refused_with(at, Some(given)),
-        [
-            found(
-                "/kinds/0/ports/error",
-                Rule::PortReserved,
-                &message("error")
-            ),
-            found(
-                "/kinds/0/ports/failed",
-                Rule::PortReserved,
-                &message("failed")
-            ),
-            found(
-                "/kinds/0/ports/Failed",
-                Rule::PortReserved,
-                &message("Failed")
-            ),
-        ]
-    );
+        );
+        found(&format!("{at}/{name}"), Rule::PortReserved, &message)
+    });
+    assert_eq!(refused_with(at, Some(given)), reserved);
     let main = json!({"main": {"schema": {"type": "object"}, "closes": true, "cap": 2}});
     let message =
         |field: &str| format!("A port of an effect takes no \"{field}\", since it emits once.");
