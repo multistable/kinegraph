@@ -152,8 +152,9 @@ async fn handed(
     (replies.into_iter().collect(), told)
 }
 
-/// Waits until the history of the program of `run` holds an update that the program was handed.
-async fn updated(rig: &Rig, run: &RunId) {
+/// Waits until the history of the program of `run` holds an update that the program took.
+pub(crate) async fn updated(rig: &Rig, run: &RunId) {
+    begins("the wait for an update that a run's program took");
     let accepted = EventType::WorkflowExecutionUpdateAccepted;
     while !(rig.history(run).await.iter()).any(|event| event.event_type() == accepted) {
         tokio::time::sleep(Duration::from_millis(100)).await;

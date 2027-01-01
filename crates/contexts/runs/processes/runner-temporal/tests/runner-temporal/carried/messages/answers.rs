@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run's program answers a message with, and that it goes on after each (Temporal runner §3): an update that comes alone, one that comes once Temporal was asked to cancel the program, one whose argument cannot be read, and one whose sender went away.
+//! What a run's program answers a message with, and that it goes on after each (Temporal runner §3): an update that comes alone, one that comes once Temporal was asked to cancel the program, one whose argument cannot be read, and one whose sender leaves, once the program took it or before.
 
 use kinegraph_runner::Runner;
 use kinegraph_runner_temporal::{RECORD_WRITE, raw};
-use kinegraph_runs::{MessageReply, MessageVerdict, Sender};
+use kinegraph_runs::{MessageReply, MessageVerdict, RunId, Sender};
 use log::Level;
 use serde_json::{Value, json};
 use temporalio_common::data_converters::RawValue;
@@ -13,9 +13,10 @@ use temporalio_common::protos::temporal::api::history::v1::history_event::Attrib
 
 use super::{AN_HOUR, LIMIT, given, message, nudged, said_of_messages, sent, updates};
 use crate::carried::mounted::{failures, places, seen};
+use crate::driver::updated;
 use crate::said::listen;
 use crate::shop;
-use crate::temporal::{carried, graphs};
+use crate::temporal::{Rig, carried, graphs};
 
 /// A message that comes alone wakes the run's program, which makes its step and answers it in one task; it goes as the one argument of the update `kinegraph.message`, as the run's occurrence writes it, under an id that is not its own.
 ///
@@ -184,43 +185,98 @@ fn an_argument_that_cannot_be_read_is_answered_null_and_changes_nothing() {
     });
 }
 
-/// A message whose sender went away before the program took it is taken all the same, its answer goes to nobody, and the run goes on to its end; though the program's task failed once meanwhile, for a graph that its server did not hold.
+/// A message whose sender leaves once the program took its update, and before the program answers it, is taken all the same, its answer goes to nobody, and the run goes on to its end.
 ///
-/// Scenario: a run that waits an hour is carried until its first step's write is made, and its worker stops; a message is sent to its program, and its sender goes away once Temporal holds it; a second worker, whose map of checked graphs is empty, serves, and time is skipped once the message's write is made.
+/// Scenario: the store does not serve the reading of a run's start, so that the run's program makes no step; a message is sent to the program, which takes its update, and the sender leaves; the store then serves the start, and the time of the run's wait of an hour is skipped once the message's write is made.
 ///
 /// Expected behavior:
-/// - the run completes, and its record holds the message as admitted;
-/// - the program's history holds one update, with its answer.
+/// - as the sender leaves, the program's history holds the update, with no answer;
+/// - the run completes, and its record holds the message, as admitted;
+/// - the history holds that one update, answered `admitted`, and no task of the program failed.
 ///
-/// It breaks where the program waits for a sender that is gone, and where a message of a task that failed is lost with it.
+/// It breaks where what the program took before its first step is dropped.
 #[test]
-fn a_message_whose_sender_went_away_is_taken_and_the_run_goes_on() {
+fn a_message_whose_sender_leaves_once_the_program_took_it_is_admitted_and_the_run_goes_on() {
     carried(LIMIT, |rig| async move {
         let document = nudged(&rig, AN_HOUR);
-        let first = graphs();
-        let start = async {
-            let run = rig.start_of(&document, &json!({}), &first).await;
-            rig.store.made(2).await;
-            run
-        };
-        let run = rig.serving(&first, Box::pin(start)).await;
-        let message = given(&message("m1", &json!("o1")));
-        sent(&rig, &run, "u1", message).await.abort();
-        let second = async {
+        let graphs = graphs();
+        rig.store.hold_starts();
+        let body = async {
+            let run = rig.start_of(&document, &json!({}), &graphs).await;
+            let caller = sent(&rig, &run, "u1", given(&message("m1", &json!("o1")))).await;
+            updated(&rig, &run).await;
+            let taken = updates(&rig.history(&run).await);
+            assert!(taken[0].answer.is_none(), "{taken:?}");
+            caller.abort();
+            rig.store.let_starts_go();
             rig.store.made(3).await;
             rig.skip_time(&run).await;
             rig.ended(&run).await;
+            run
         };
-        rig.serving(&graphs(), Box::pin(second)).await;
-        let record = rig.record(&run).await;
-        let taken: Vec<(&str, MessageVerdict)> = (record.messages.iter())
-            .map(|message| (message.id.0.as_str(), message.verdict))
-            .collect();
-        assert_eq!(taken, [("m1", MessageVerdict::Admitted)]);
+        let run = rig.serving(&graphs, Box::pin(body)).await;
+        assert_eq!(verdicts(&rig, &run).await, [admitted("m1")]);
         let history = rig.history(&run).await;
         let answers: Vec<Option<Result<Value, String>>> = (updates(&history).into_iter())
             .map(|update| update.answer.map(|(_, answer)| answer))
             .collect();
         assert_eq!(answers, [Some(Ok(json!({"verdict": "admitted"})))]);
+        assert_eq!(failures(&history), []);
     });
+}
+
+/// A message whose sender left before a task of the program took it, and which is sent again with its id, counts once, and the run goes on to its end: whether Temporal kept the first sending is Temporal's, which holds an update in its memory alone until a task takes it.
+///
+/// Scenario: a run that waits an hour is carried until the program took the answer to its first step's write, and its worker stops; a message is sent to its program, and its sender leaves once Temporal holds it; a second worker, whose map of checked graphs is empty, so that the program's next task fails for a graph that its server does not hold, serves while the runner hands the run the same message; the time of the wait is skipped once a message's write is made.
+///
+/// Expected behavior:
+/// - the second sending is answered `admitted`, or `duplicate` where the first was taken;
+/// - the run completes, and its record holds the message as admitted once, and as nothing else but `duplicate`;
+/// - a task of the program failed meanwhile, so the case is the one that it says.
+///
+/// It breaks where each sending counts as a message of its own.
+#[test]
+fn a_message_sent_again_after_its_sender_left_counts_once_and_the_run_goes_on() {
+    carried(LIMIT, |rig| async move {
+        let document = nudged(&rig, AN_HOUR);
+        let first = graphs();
+        let start = async {
+            let run = rig.start_of(&document, &json!({}), &first).await;
+            let _ = seen(&rig, &run, EventType::ActivityTaskCompleted, 2).await;
+            run
+        };
+        let run = rig.serving(&first, Box::pin(start)).await;
+        let m1 = message("m1", &json!("o1"));
+        sent(&rig, &run, "u1", given(&m1)).await.abort();
+        let second = async {
+            let reply = rig.runner().message(&shop(), &run, m1).await;
+            let counted = [Ok(MessageReply::Admitted), Ok(MessageReply::Duplicate)];
+            assert!(counted.contains(&reply), "{reply:?}");
+            rig.store.made(3).await;
+            rig.skip_time(&run).await;
+            rig.ended(&run).await;
+        };
+        rig.serving(&graphs(), Box::pin(second)).await;
+        let (once, again) = verdicts(&rig, &run)
+            .await
+            .into_iter()
+            .partition::<Vec<_>, _>(|(_, verdict)| *verdict == MessageVerdict::Admitted);
+        assert_eq!(once, [admitted("m1")]);
+        let duplicate = ("m1".to_owned(), MessageVerdict::Duplicate);
+        assert!(again.iter().all(|taken| *taken == duplicate), "{again:?}");
+        assert_ne!(failures(&rig.history(&run).await), []);
+    });
+}
+
+/// Returns the id and the verdict of each message that the record of `run` holds, in their order.
+async fn verdicts(rig: &Rig, run: &RunId) -> Vec<(String, MessageVerdict)> {
+    let record = rig.record(run).await;
+    (record.messages.into_iter())
+        .map(|message| (message.id.0, message.verdict))
+        .collect()
+}
+
+/// Returns what [`verdicts`] gives of the message `id` where it was admitted.
+fn admitted(id: &str) -> (String, MessageVerdict) {
+    (id.to_owned(), MessageVerdict::Admitted)
 }
