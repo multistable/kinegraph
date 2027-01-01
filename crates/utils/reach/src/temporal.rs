@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a program that has not reached Temporal tries again, as the Temporal runner does (Temporal runner §1): the waits between two tries, the longest that one takes to connect, the reading of the files that a try hands over, and what a try that failed met, in fixed words.
+//! How a program that has not reached Temporal tries again, as the Temporal runner does (Temporal runner §1): the waits between two tries, the longest that one takes to connect, the reading of the files that a try hands over, and what a try that failed met, in fixed words, with what tells a certificate that is not verified from any other failure to connect.
 //!
-//! Nothing of Temporal's library stands here: whoever names the library makes the try itself, waits on a clock of its own, and says the words in its own log.
+//! Nothing of Temporal's library stands here: whoever names the library makes the try itself, reads from the library's error whether Temporal answered, waits on a clock of its own, and says the words in its own log.
 
+use std::error::Error;
 use std::fmt;
+use std::io;
+use std::iter::successors;
 use std::path::Path;
 use std::time::Duration;
 
@@ -16,8 +19,8 @@ pub const MOST_APART: Duration = Duration::from_mins(1);
 /// The longest that one try takes to connect, whole, so that a try against an address that answers nothing ends: whoever makes the try puts it around all of the connecting. Temporal's library is given it too, for the opening of its socket, which by itself does not bound TLS's opening; and the library's first call has a longer limit of its own.
 pub const TRY_LIMIT: Duration = Duration::from_secs(10);
 
-/// What a try that fails met, said in a program's line in fixed words: none names a file's contents, a path or an address that the program is told, or a text that the system or Temporal's library gave (security §4).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a try that fails met, said in a program's line in fixed words: none names a file's contents, a path or an address that the program is told, or a text that the system, Temporal or its library gave (security §4). Of what Temporal answered, the status's code alone is said.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Met {
     /// `whose` file, which the program is told, cannot be read.
     Unread {
@@ -28,7 +31,16 @@ pub enum Met {
     NoText,
     /// The API key holds a byte that no request's header may hold: no key is handed over, since Temporal's library would ask with none.
     NoHeader,
-    /// Temporal was not reached.
+    /// Temporal answered the library's first call with a status that is no success, as where it does not take the API key.
+    Refused {
+        /// The status's code, as gRPC names it, such as `Unauthenticated`, and never its message, which is the server's own text.
+        code: String,
+    },
+    /// The certificate of the server at Temporal's address, or the name in it, is not verified.
+    Unverified,
+    /// Temporal's address holds a name, and looking the name up gave no address.
+    NameNotFound,
+    /// Temporal was not reached, for any other cause, a try that ended at [`TRY_LIMIT`] among them.
     NotReached,
     /// Temporal's library made no client of the Temporal namespace.
     NotMade,
@@ -42,9 +54,28 @@ impl fmt::Display for Met {
             Self::NoHeader => {
                 formatter.write_str("the API key is no text that a request's header may hold")
             }
+            Self::Refused { code } => write!(formatter, "Temporal answers {code}"),
+            Self::Unverified => {
+                formatter.write_str("Temporal's certificate, or its name, is not verified")
+            }
+            Self::NameNotFound => formatter.write_str("its name is not found"),
             Self::NotReached => formatter.write_str("no connection was made"),
             Self::NotMade => formatter.write_str("Temporal's library made no client"),
         }
+    }
+}
+
+/// Returns what a try met that made no connection, by the types of `error` and of each error that caused it, and never by their words: [`Met::Unverified`] where rustls refused the server's certificate, or the name in it, and [`Met::NotReached`] otherwise.
+#[must_use]
+pub fn unconnected(error: &(dyn Error + 'static)) -> Met {
+    let unverified = successors(Some(error), |&error| error.source())
+        .filter_map(|error| error.downcast_ref::<io::Error>()?.get_ref())
+        .filter_map(|error| error.downcast_ref::<rustls::Error>())
+        .any(|error| matches!(error, rustls::Error::InvalidCertificate(_)));
+    if unverified {
+        Met::Unverified
+    } else {
+        Met::NotReached
     }
 }
 

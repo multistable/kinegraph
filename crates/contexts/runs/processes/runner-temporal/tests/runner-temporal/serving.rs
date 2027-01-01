@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The Temporal runner made from plain values, on Temporal's development server: its serving connects by itself, looks at its runs and wakes held `read`s. Each test serves on tokio's runtime of one thread, as a host serves, with the server's clock one that the test moves (`moved.rs` of the runner port's tests), so that no test waits for a look's 5 minutes or a try's wait.
+//! The Temporal runner made from plain values, on Temporal's development server: its serving connects by itself, looks at its runs and wakes held `read`s. Each test serves on tokio's runtime of one thread, as a host serves, with the server's clock one that the test moves (`moved.rs` of the runner port's tests), so that no test waits for a look's 5 minutes or a try's wait. What the serving says of a try that fails, by its cause, `serving/unreached.rs` holds, with no development server.
+
+mod refusing;
+mod unreached;
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};

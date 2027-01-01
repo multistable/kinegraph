@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tries to reach Temporal (Temporal runner §1): the waits between them, the API key as its file holds it, and the words of a try that failed.
+//! The tries to reach Temporal (Temporal runner §1): the waits between them, the API key as its file holds it, what a try met that made no connection, and the words of a try that failed.
 
+use std::error::Error;
+use std::fmt;
+use std::io;
 use std::time::Duration;
 
-use kinegraph_reach::temporal::{Met, keyed, read, tried_again_after};
+use kinegraph_reach::temporal::{Met, keyed, read, tried_again_after, unconnected};
+use rustls::CertificateError::{NotValidForName, UnknownIssuer};
+use rustls::Error::{HandshakeNotComplete, InvalidCertificate};
 
 /// Each wait between two tries doubles, from a second, and stops at a minute.
 ///
@@ -82,25 +87,84 @@ fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
 
 /// Each failure that a try meets is said in a fixed sentence of its own, whole.
 ///
-/// Scenario: what a try met is said of a key's file with no text, of a key that no header may hold, of a Temporal that is not reached, and of a client that Temporal's library did not make.
+/// Scenario: what a try met is said of a key's file with no text, of a key that no header may hold, of a Temporal that answers that a call is not authenticated, of a certificate that is not verified, of a name that is not found, of a Temporal that is not reached, and of a client that Temporal's library did not make.
 ///
 /// Expected behavior:
 /// - "the API key's file holds no text";
 /// - "the API key is no text that a request's header may hold";
+/// - "Temporal answers Unauthenticated";
+/// - "Temporal's certificate, or its name, is not verified";
+/// - "its name is not found";
 /// - "no connection was made";
 /// - "Temporal's library made no client".
 #[test]
 fn each_failure_that_a_try_meets_is_said_in_its_fixed_sentence() {
-    let said =
-        [Met::NoText, Met::NoHeader, Met::NotReached, Met::NotMade].map(|met| met.to_string());
+    let code = "Unauthenticated".to_owned();
+    let said = [
+        Met::NoText,
+        Met::NoHeader,
+        Met::Refused { code },
+        Met::Unverified,
+        Met::NameNotFound,
+        Met::NotReached,
+        Met::NotMade,
+    ]
+    .map(|met| met.to_string());
 
     assert_eq!(
         said,
         [
             "the API key's file holds no text",
             "the API key is no text that a request's header may hold",
+            "Temporal answers Unauthenticated",
+            "Temporal's certificate, or its name, is not verified",
+            "its name is not found",
             "no connection was made",
             "Temporal's library made no client",
         ]
     );
+}
+
+/// An error of a library's that another caused.
+#[derive(Debug)]
+struct Caused(Box<dyn Error>);
+
+impl fmt::Display for Caused {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("transport error")
+    }
+}
+
+impl Error for Caused {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(&*self.0)
+    }
+}
+
+/// A try that made no connection is told by the type of what caused its failure, however many errors of a library's stand around it, and never by its words.
+///
+/// Scenario: what a try met is asked of a certificate of an issuer that is not known and of one that is not valid for the name, each as the system's error that rustls's stands in, alone and as what caused an error of a library's that caused another; then, as what caused one, of a handshake that is not complete, of a connection that the system refused, and of an error whose words are those of a certificate that is refused.
+///
+/// Expected behavior:
+/// - each certificate is met as one that is not verified;
+/// - each of the three others, that no connection was made.
+#[test]
+fn a_certificate_that_is_refused_is_told_by_the_type_of_its_error() {
+    let caused = |error: io::Error| Caused(Box::new(Caused(Box::new(error))));
+    for why in [UnknownIssuer, NotValidForName] {
+        let refused =
+            || io::Error::new(io::ErrorKind::InvalidData, InvalidCertificate(why.clone()));
+
+        assert_eq!(unconnected(&refused()), Met::Unverified, "{why:?}");
+        assert_eq!(unconnected(&caused(refused())), Met::Unverified, "{why:?}");
+    }
+    for error in [
+        io::Error::new(io::ErrorKind::InvalidData, HandshakeNotComplete),
+        io::Error::from(io::ErrorKind::ConnectionRefused),
+        io::Error::other(InvalidCertificate(UnknownIssuer).to_string()),
+    ] {
+        let words = error.to_string();
+
+        assert_eq!(unconnected(&caused(error)), Met::NotReached, "{words}");
+    }
 }

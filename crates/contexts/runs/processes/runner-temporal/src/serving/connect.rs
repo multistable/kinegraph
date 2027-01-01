@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How the serving connects to Temporal by itself: one try after another, each reading the files of the CA and of the API key where they are named, the waits between them growing on the server's clock, and the limit of each try on tokio's, as the library's own is. What each try reads, how long it may take, the waits and the words of one that failed are `reach`'s ([`reach::temporal`]).
 
-use reach::temporal::{FIRST_TRY_AGAIN, Met, TRY_LIMIT, keyed, read, tried_again_after};
+use std::error::Error;
+
+use reach::temporal::{
+    FIRST_TRY_AGAIN, Met, TRY_LIMIT, keyed, read, tried_again_after, unconnected,
+};
 use runner::Clock;
 use temporalio_client::errors::{ClientConnectError, ClientNewError};
 use temporalio_client::{Client, ClientOptions, Connection, ConnectionOptions, TlsOptions, Url};
@@ -53,11 +57,34 @@ async fn tried(temporal: &ServerTemporal, target: &Url) -> Result<Client, Met> {
     let connection = timeout(TRY_LIMIT, Connection::connect(options))
         .await
         .map_err(|_: Elapsed| Met::NotReached)?
-        .map_err(|_: ClientConnectError| Met::NotReached)?;
+        .map_err(|error| met(&error))?;
     let options = ClientOptions::new(temporal.namespace.clone()).build();
     // The library fails so only by a plugin of its feature `experimental`, which this build leaves off; its type of the error is no empty one that a match could leave out.
     Client::new(connection, options).map_err(|_: ClientNewError| Met::NotMade)
 }
+
+/// Returns what a try met whose connecting ended with `error`. Where the address holds a name other than `localhost`, the library looks the name up itself, and opens the connection only at its first call: what fails on the way is then that call's status too, one of the library's own, which holds what caused it, where a status that Temporal answers holds nothing.
+fn met(error: &ClientConnectError) -> Met {
+    if let ClientConnectError::DnsResolutionError { host: _, source: _ } = error {
+        return Met::NameNotFound;
+    }
+    let ClientConnectError::SystemInfoCallError(status) = error else {
+        return unconnected(error);
+    };
+    match status.source() {
+        Some(cause) => unconnected(cause),
+        None => Met::Refused {
+            code: format!("{:?}", status.code()),
+        },
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/runner-temporal/serving/named.rs"]
+mod named;
+#[cfg(test)]
+#[path = "../../tests/runner-temporal/serving/refusing.rs"]
+mod refusing;
 
 #[cfg(test)]
 mod tests {
@@ -75,7 +102,9 @@ mod tests {
     use tokio::net::TcpListener;
     use tokio::sync::Notify;
 
-    use super::{connected, tried};
+    use super::named::first_call;
+    use super::refusing::{Answer, Folder, certified, refusing};
+    use super::{connected, met, tried};
 
     /// The longest that the test of the tries runs.
     const LIMIT: Duration = Duration::from_secs(30);
@@ -204,6 +233,58 @@ mod tests {
             api_key_file: None,
         };
         let ended = [Some(no_file), None].map(unanswered);
-        assert_eq!(ended, [(Some(Met::NotReached), 10); 2]);
+        let given_up = || (Some(Met::NotReached), 10);
+        assert_eq!(ended, [given_up(), given_up()]);
+    }
+
+    /// What fails on the way to an address that holds a name is told by its cause, though Temporal's library gives it as the status of its first call, as it gives what Temporal answers.
+    ///
+    /// Scenario: the library's first call is made, as it makes one to an address that holds a name, over TLS, to a server whose certificate names `t.example`: with the name `t.example` and the server's own certificate for the CA's, where the server answers that it is unavailable; with the name `other.example`; with another certificate for the CA's; and with the first two at an address at which nothing listens.
+    ///
+    /// Expected behavior:
+    /// - the first meets what the server answered, by its code;
+    /// - the next two meet a certificate that is not verified;
+    /// - the last meets that no connection was made.
+    ///
+    /// It breaks where each status of the first call is taken for an answer of Temporal's.
+    #[test]
+    fn a_failure_on_the_way_to_a_name_is_no_answer_of_temporal_s() {
+        let (folder, other) = (Folder::new(), Folder::new());
+        let (tls, own) = certified(&folder, "DNS:t.example");
+        let (_, another) = certified(&other, "DNS:t.example");
+        let answer = Answer {
+            code: 14,
+            message: "the server's own words",
+        };
+        let listens = refusing(answer, Some(tls));
+        let nothing = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|listener| listener.local_addr())
+            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+
+        let calls = [
+            (listens, "t.example", &own),
+            (listens, "other.example", &own),
+            (listens, "t.example", &another),
+            (nothing, "t.example", &own),
+        ];
+        let met = calls.map(|(address, name, ca)| {
+            let ca = std::fs::read(ca).unwrap();
+            met(&runtime.block_on(first_call(address, name, &ca)))
+        });
+
+        let code = "Unavailable".to_owned();
+        assert_eq!(
+            met,
+            [
+                Met::Refused { code },
+                Met::Unverified,
+                Met::Unverified,
+                Met::NotReached,
+            ]
+        );
     }
 }

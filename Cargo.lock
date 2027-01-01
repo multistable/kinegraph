@@ -1963,6 +1963,9 @@ dependencies = [
 [[package]]
 name = "kinegraph-reach"
 version = "0.1.0-alpha.0"
+dependencies = [
+ "rustls",
+]
 
 [[package]]
 name = "kinegraph-rehearsal"
@@ -2198,6 +2201,7 @@ dependencies = [
  "kinegraph-runs-clock",
  "kinegraph-starting",
  "log",
+ "rustls",
  "serde_json",
  "temporalio-client",
  "temporalio-common",
@@ -2303,6 +2307,7 @@ dependencies = [
  "kinegraph-reach",
  "kinegraph-runs",
  "log",
+ "rustls",
  "serde_json",
  "temporalio-client",
  "temporalio-common",
