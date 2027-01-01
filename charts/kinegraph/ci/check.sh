@@ -200,8 +200,8 @@ elif [[ $said != *"required.level is a whole number of 2^53"* ]]; then
   finding templates/_helpers.tpl "-2^53 is refused, and not since Helm may have rounded it: ${said//$'\n'/ }"
 fi
 
-# Each Secret's own volume, mounted read-only by `migrate` and by the server, and nothing
-# else mounted in its place. A mount and its volume share a name, and stand here on one
+# Each Secret's own volume, mounted read-only by `migrate` and by the server, and no other
+# volume mounted at its path. A mount and its volume share a name, and stand here on one
 # line.
 flat=$(tr -s ' \n' ' ' <<< "$deployment")
 at=0
