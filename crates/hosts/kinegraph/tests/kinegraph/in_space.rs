@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::running::{Answer, DEVELOPMENT, Running, declared, posted, take, thin, thin_big};
 use crate::settings::LISTED;
+use crate::settings::trusting::Trusted;
 use crate::shared::folder;
 use crate::starting::migrated_in;
 use crate::walked::IN_SPACE;
@@ -166,17 +167,18 @@ fn a_deployment_is_stamped_with_the_server_s_clock_as_it_is_taken() {
 
 /// Each call in a space is judged before it is answered (API §3): a caller with no credential is `unauthenticated`, a credential for another space finds no space, and each call needs its permission.
 ///
-/// Scenario: a server in production over the store that `migrate` made lists a viewer and a worker in `shop`, and an operator in `north`; each call in a space is asked in `shop` with no credential, and with each of the three.
+/// Scenario: a server in production over the store that `migrate` made lists a viewer and a worker in `shop`, and an operator in `north`, and trusts an identity provider, which signed a credential for each of the same three; each call in a space is asked in `shop` with no credential, and with each of the six.
 ///
 /// Expected behavior:
 /// - with no credential, each is 401 `unauthenticated`;
-/// - with the operator in `north`, each is 404 `not_found`;
-/// - with the viewer, each but `read`, `plan` and `deployment` is 403 `forbidden`, and those are answered by their routes: `read` 404 `not_found`, the run not being there, `plan` 200, and `deployment` 404 `not_found`, no deployment being there;
-/// - with the worker, `start`, `read`, `deploy`, `plan` and `deployment` are 403 `forbidden`, and `take`, `beat` and `settle` are 200.
+/// - with the operator in `north`, listed or signed, each is 404 `not_found`;
+/// - with each viewer, each but `read`, `plan` and `deployment` is 403 `forbidden`, and those are answered by their routes: `read` 404 `not_found`, the run not being there, `plan` 200, and `deployment` 404 `not_found`, no deployment being there;
+/// - with each worker, `start`, `read`, `deploy`, `plan` and `deployment` are 403 `forbidden`, and `take`, `beat` and `settle` are 200.
 #[test]
 fn each_call_in_a_space_is_judged_before_it_is_answered() {
     let at = folder("in-space-judged");
-    let settings = listing(&at);
+    let trusted = Trusted::new();
+    let settings = listing(&at, &trusted);
     assert!(migrated_in(&at, &["--config", &settings]).status.success());
     let (_running, address) =
         Running::ready_in(&at, &["--config", &settings, "--listen", "127.0.0.1:0"]);
@@ -196,28 +198,35 @@ fn each_call_in_a_space_is_judged_before_it_is_answered() {
     );
 
     assert_eq!(asked(""), [0; 8].map(|_| unauthenticated.clone()));
-    assert_eq!(asked(&bearer(LISTED)), [0; 8].map(|_| not_found.clone()));
-    assert_eq!(
-        asked(&bearer(VIEWER)),
-        [
-            &forbidden, &not_found, &forbidden, &forbidden, &forbidden, &forbidden, &ok,
-            &not_found,
-        ]
-        .map(Clone::clone)
-    );
-    assert_eq!(
-        asked(&bearer(WORKER)),
-        [
-            &forbidden, &forbidden, &ok, &ok, &ok, &forbidden, &forbidden, &forbidden,
-        ]
-        .map(Clone::clone)
-    );
+    let signed = |role, space| trusted.credential(role, space);
+    for elsewhere in [LISTED, &signed("operator", "north")] {
+        assert_eq!(asked(&bearer(elsewhere)), [0; 8].map(|_| not_found.clone()));
+    }
+    for viewer in [VIEWER, &signed("viewer", "shop")] {
+        assert_eq!(
+            asked(&bearer(viewer)),
+            [
+                &forbidden, &not_found, &forbidden, &forbidden, &forbidden, &forbidden, &ok,
+                &not_found,
+            ]
+            .map(Clone::clone)
+        );
+    }
+    for worker in [WORKER, &signed("worker", "shop")] {
+        assert_eq!(
+            asked(&bearer(worker)),
+            [
+                &forbidden, &forbidden, &ok, &ok, &ok, &forbidden, &forbidden, &forbidden,
+            ]
+            .map(Clone::clone)
+        );
+    }
 }
 
-/// Writes [`LISTING`] in the folder `at`, and returns the file's path.
-fn listing(at: &Path) -> String {
+/// Writes [`LISTING`], with the table of the identity provider `trusted` after it, in the folder `at`, and returns the file's path.
+fn listing(at: &Path, trusted: &Trusted) -> String {
     let path = at.join("listing.toml");
-    fs::write(&path, LISTING).unwrap();
+    fs::write(&path, format!("{LISTING}{}", trusted.table())).unwrap();
     path.display().to_string()
 }
 

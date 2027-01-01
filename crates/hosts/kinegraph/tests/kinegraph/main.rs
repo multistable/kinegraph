@@ -37,6 +37,9 @@ mod developing;
 #[path = "authoring/first_session.rs"]
 mod first_session;
 #[cfg(test)]
+#[path = "../../../../utils/exchange/tests/exchange/giving.rs"]
+mod giving;
+#[cfg(test)]
 mod going_on;
 #[cfg(test)]
 mod in_space;
@@ -104,6 +107,9 @@ mod shared;
     reason = "the file is shared; the program's tests carry its kind, `refund`, alone"
 )]
 mod shop;
+#[cfg(test)]
+#[path = "../../../../contexts/access/infrastructure/identity-provider-keys-http/tests/identity-provider-keys-http/signing.rs"]
+mod signing;
 #[cfg(test)]
 mod starting;
 #[cfg(test)]
