@@ -20,24 +20,28 @@ fn later() -> SystemTime {
     read() + Duration::from_mins(50)
 }
 
-/// Returns what is signed for the identity provider `prefix`: a signature that is the word `signed`.
-fn signed(prefix: &str) -> Signed {
+/// Returns what the key `kid` signed for the identity provider `prefix`: its signature is the key's `kid`.
+fn signed(prefix: &str, kid: &str) -> Signed {
     Signed {
         prefix: prefix.parse().unwrap(),
-        kid: "first".to_owned(),
+        kid: kid.to_owned(),
         algorithm: Algorithm::Es256,
         bytes: b"bytes".to_vec(),
-        signature: b"signed".to_vec(),
+        signature: kid.as_bytes().to_vec(),
     }
 }
 
-/// Answers, as its clock stands at `at`, as an adapter that keeps to the port does, of an identity provider `ci` whose one key is `first`, on the curve P-256, and signed `bytes`; the keys of any other cannot be read.
+/// Answers, as its clock stands at `at`, as an adapter that keeps to the port does, of two identity providers with a key each on the curve P-256, which signed `bytes`: `ci`, whose key is `first`, and `other`, whose key is `second`. It can read the keys of no other.
 fn keeping(asked: &Signed, at: SystemTime) -> Proof {
-    if asked.prefix.as_str() != "ci" {
-        Proof::Unread
-    } else if asked.kid != "first" {
+    let prefix = asked.prefix.as_str();
+    let kid = match prefix {
+        "ci" => "first",
+        "other" => "second",
+        _ => return Proof::Unread,
+    };
+    if asked.kid != kid {
         Proof::NoSuchKey
-    } else if *asked == signed("ci") {
+    } else if *asked == signed(prefix, kid) {
         Proof::Proved { at }
     } else {
         Proof::NotProved
@@ -51,6 +55,15 @@ fn keeping_of(asked: &Signed, at: SystemTime, change: fn(&mut Signed)) -> Proof 
     keeping(&asked, at)
 }
 
+/// Answers `proof` of the identity provider `prefix`, and of each other as [`keeping`] does.
+fn but_of(prefix: &str, proof: Proof, asked: &Signed, at: SystemTime) -> Proof {
+    if asked.prefix.as_str() == prefix {
+        proof
+    } else {
+        keeping(asked, at)
+    }
+}
+
 /// What an adapter answers by: what it is asked, and the instant at which its clock stands then.
 type Answer = fn(&Signed, SystemTime) -> Proof;
 
@@ -59,9 +72,10 @@ fn held(answer: Answer) -> Option<Result<(), Broken>> {
     let clock = Cell::new(read());
     let adapter = Answering(|asked: &Signed| answer(asked, clock.get()));
     let arranged = Arranged {
-        signed: signed("ci"),
+        signed: signed("ci", "first"),
         read: read(),
-        unreadable: signed("gone"),
+        other: signed("other", "second"),
+        unreadable: signed("gone", "first"),
     };
     at_once(suite(&adapter, &arranged, || {
         clock.set(later());
@@ -71,7 +85,7 @@ fn held(answer: Answer) -> Option<Result<(), Broken>> {
 
 /// An adapter that keeps to the port passes.
 ///
-/// Scenario: the suite is run over an adapter that proves what its key signed at the instant at which it found the signature to be the key's, and answers the port's answer of each other.
+/// Scenario: the suite is run over an adapter that proves what a key of each of two identity providers signed, at the instant at which it found the signature to be the key's, and answers the port's answer of each other.
 ///
 /// Expected behavior:
 /// - it passes.
@@ -82,22 +96,31 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 
 /// An adapter that answers one question otherwise than the port is caught at that question.
 ///
-/// Scenario: the suite is run over adapters that keep to the port but for one answer each: one proves nothing; one looks at no bytes, one at no signature and one at no algorithm; one says of a `kid` that is not held that it does not prove; and one says of keys that cannot be read that they hold no such key.
+/// Scenario: the suite is run over adapters that keep to the port but for one answer each: one proves nothing, and one nothing of the other identity provider; one looks at no bytes, one at no signature and one at no algorithm; one says of a `kid` that is not held that it does not prove; one looks a `kid` up among the keys of both identity providers; one says of keys that cannot be read that they hold no such key, and one says it of an identity provider that it does not know.
 ///
 /// Expected behavior:
 /// - each breaks `Answered`, with what it was asked there and what it answered.
 #[test]
 fn an_adapter_that_answers_otherwise_is_caught_at_its_answer() {
     let proved = Proof::Proved { at: later() };
-    let rows: [(Answer, Asked, Proof); 6] = [
+    let rows: [(Answer, Asked, Proof); 9] = [
         (|_, _| Proof::Unread, Asked::Signed, Proof::Unread),
+        (
+            |asked, at| but_of("other", Proof::Unread, asked, at),
+            Asked::Other,
+            Proof::Unread,
+        ),
         (
             |asked, at| keeping_of(asked, at, |asked| asked.bytes = b"bytes".to_vec()),
             Asked::OtherBytes,
             proved,
         ),
         (
-            |asked, at| keeping_of(asked, at, |asked| asked.signature = b"signed".to_vec()),
+            |asked, at| {
+                keeping_of(asked, at, |asked| {
+                    asked.signature = asked.kid.as_bytes().to_vec();
+                })
+            },
             Asked::OtherSignature,
             proved,
         ),
@@ -116,10 +139,22 @@ fn an_adapter_that_answers_otherwise_is_caught_at_its_answer() {
         ),
         (
             |asked, at| match keeping(asked, at) {
-                Proof::Unread => Proof::NoSuchKey,
-                other @ (Proof::Proved { at: _ } | Proof::NotProved | Proof::NoSuchKey) => other,
+                Proof::NoSuchKey => {
+                    keeping_of(asked, at, |asked| asked.prefix = "other".parse().unwrap())
+                }
+                other @ (Proof::Proved { at: _ } | Proof::NotProved | Proof::Unread) => other,
             },
+            Asked::OtherProvider,
+            proved,
+        ),
+        (
+            |asked, at| but_of("gone", Proof::NoSuchKey, asked, at),
             Asked::Unreadable,
+            Proof::NoSuchKey,
+        ),
+        (
+            |asked, at| but_of("unknown", Proof::NoSuchKey, asked, at),
+            Asked::Unknown,
             Proof::NoSuchKey,
         ),
     ];
@@ -156,17 +191,24 @@ fn a_proof_of_before_the_keys_were_read_is_caught() {
 
 /// An adapter that gives each proof the instant at which it read its keys is caught: a credential that ended since would be taken for as long as they are held.
 ///
-/// Scenario: the suite is run over an adapter that proves what its key signed at the instant at which its keys were read, wherever its clock stands.
+/// Scenario: the suite is run over an adapter that proves what a key signed at the instant at which its keys were read, wherever its clock stands; and over one that does so of the other identity provider alone.
 ///
 /// Expected behavior:
-/// - it breaks `Early` once its clock was moved on, with the instant of the reading and the one that the clock had reached.
+/// - each breaks `Early` once its clock was moved on, with the instant of the reading and the one that the clock had reached.
 #[test]
 fn a_proof_that_carries_the_instant_of_the_keys_reading_is_caught() {
-    assert_eq!(
-        held(|asked, _| keeping(asked, read())),
-        Some(Err(Broken::Early {
-            at: read(),
-            reached: later(),
-        }))
-    );
+    let answers: [Answer; 2] = [
+        |asked, _| keeping(asked, read()),
+        |asked, at| but_of("other", keeping(asked, read()), asked, at),
+    ];
+
+    for answer in answers {
+        assert_eq!(
+            held(answer),
+            Some(Err(Broken::Early {
+                at: read(),
+                reached: later(),
+            }))
+        );
+    }
 }
