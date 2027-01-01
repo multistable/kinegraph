@@ -312,7 +312,7 @@ fn a_clock_that_is_set_back_has_the_keys_read_again_after_five_minutes() {
     }
 }
 
-/// Where the clock is set back and no keys are held, the minute since the last read begins again there: they are read a minute on, and not first when the clock has come back.
+/// Where the clock is set back to before the last read and no keys are held, the minute since that read begins again there: they are read a minute on, and not first when the clock has come back.
 ///
 /// Scenario: a server replies with status 503 at first, and gives a key from its second reply on; what the key signed is asked at the beginning; the clock is set back by a day, and it is asked then, a second before a minute has gone by since, and as it has.
 ///
