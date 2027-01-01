@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The calls in a space of a server that the built program runs: runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, each answered by its route once the judge admitted it, and judged before it is answered; a deployment stamped with the server's clock; and `deploy`'s body, read to its own bound through the program, and read whole where it is refused.
+//! The calls in a space of a server that the built program runs: runs' `start`, `read` and `message`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, each answered by its route once the judge admitted it, and judged before it is answered; a deployment stamped with the server's clock; and `deploy`'s body, read to its own bound through the program, and read whole where it is refused.
 //!
 //! Each server is in a folder of the test's own, so its store is its own. A deployment is the thin workflow of the runner port's cases, with the manifest of its refund, which states a `timeout_seconds` of a day.
 
@@ -61,7 +61,7 @@ fn each_call() -> Vec<(&'static str, Value)> {
     IN_SPACE.iter().map(|&call| (call, body_of(call))).collect()
 }
 
-/// Returns a body that `call`, a context and its call's name, takes: a `start` of a workflow that is not deployed, a `read` of a run that is not there, a `take` that waits for nothing, a `beat` and a `settle` of an attempt that was never handed out, a `deploy` and a `plan` of the thin workflow, and a `deployment` of the number 1.
+/// Returns a body that `call`, a context and its call's name, takes: a `start` of a workflow that is not deployed, a `read` of a run that is not there, a `message` to one, a `take` that waits for nothing, a `beat` and a `settle` of an attempt that was never handed out, a `deploy` and a `plan` of the thin workflow, and a `deployment` of the number 1.
 ///
 /// # Panics
 ///
@@ -71,6 +71,9 @@ fn body_of(call: &str) -> Value {
     match call {
         "runs/start" => json!({"workflow": "orders"}),
         "runs/read" => json!({"run": "never-started"}),
+        "runs/message" => {
+            json!({"run": "never-started", "id": "m-1", "receive": "paid", "payload": null})
+        }
         "runs/take" => take(0),
         "runs/beat" => never,
         "runs/settle" => {
@@ -91,12 +94,12 @@ fn judged(answer: &Answer) -> (u16, String) {
 
 /// Each call in a space is answered by its route: none is `unknown_route`, and each answers what its use case gives.
 ///
-/// Scenario: a server in development is asked, in `shop`, as the development identity: `start` of a workflow that is not deployed; `read` of a run that is not there; `take` of `shop.refund@1`, which waits for nothing; `beat` and `settle` of an attempt that was never handed out; `deploy` of the thin workflow; `plan` of it again; and `deployment` of the number 1.
+/// Scenario: a server in development is asked, in `shop`, as the development identity: `start` of a workflow that is not deployed; `read` of a run that is not there, and `message` to one; `take` of `shop.refund@1`, which waits for nothing; `beat` and `settle` of an attempt that was never handed out; `deploy` of the thin workflow; `plan` of it again; and `deployment` of the number 1.
 ///
 /// Expected behavior:
 /// - `deploy` is 200 with the deployment's number, 1;
 /// - `plan` is 200 with no change, and `deployment` 200 with the deployment numbered 1, made by `dev`;
-/// - `start` is 422 `start_refused`, and `read` 404 `not_found`;
+/// - `start` is 422 `start_refused`, and `read` and `message` 404 `not_found`;
 /// - `take` is 200 with no job;
 /// - `beat` and `settle` are 200 `unknown`.
 #[test]
@@ -105,8 +108,17 @@ fn each_call_in_a_space_is_answered_by_its_route() {
     let answers: Vec<_> = (each_call().into_iter())
         .map(|(call, body)| posted(address, call, "", body.to_string().as_bytes()))
         .collect();
-    let [start, read, take, beat, settle, deploy, plan, deployment]: [Answer; 8] =
-        answers.try_into().unwrap();
+    let [
+        start,
+        read,
+        message,
+        take,
+        beat,
+        settle,
+        deploy,
+        plan,
+        deployment,
+    ]: [Answer; 9] = answers.try_into().unwrap();
 
     assert_eq!((deploy.status, &deploy.json()["number"]), (200, &json!(1)));
     assert_eq!((plan.status, plan.json()), (200, json!({"changes": []})));
@@ -120,7 +132,9 @@ fn each_call_in_a_space_is_answered_by_its_route() {
         (200, &json!(1), &json!("dev"))
     );
     assert_eq!(judged(&start), (422, "start_refused".to_owned()));
-    assert_eq!(judged(&read), (404, "not_found".to_owned()));
+    for answer in [read, message] {
+        assert_eq!(judged(&answer), (404, "not_found".to_owned()));
+    }
     assert_eq!((take.status, take.json()), (200, json!({"jobs": []})));
     for answer in [beat, settle] {
         assert_eq!(
@@ -173,7 +187,7 @@ fn a_deployment_is_stamped_with_the_server_s_clock_as_it_is_taken() {
 /// - with no credential, each is 401 `unauthenticated`;
 /// - with the operator in `north`, listed or signed, each is 404 `not_found`;
 /// - with each viewer, each but `read`, `plan` and `deployment` is 403 `forbidden`, and those are answered by their routes: `read` 404 `not_found`, the run not being there, `plan` 200, and `deployment` 404 `not_found`, no deployment being there;
-/// - with each worker, `start`, `read`, `deploy`, `plan` and `deployment` are 403 `forbidden`, and `take`, `beat` and `settle` are 200.
+/// - with each worker, `start`, `read`, `message`, `deploy`, `plan` and `deployment` are 403 `forbidden`, and `take`, `beat` and `settle` are 200.
 #[test]
 fn each_call_in_a_space_is_judged_before_it_is_answered() {
     let at = folder("in-space-judged");
@@ -197,17 +211,17 @@ fn each_call_in_a_space_is_judged_before_it_is_answered() {
         (200, String::new()),
     );
 
-    assert_eq!(asked(""), [0; 8].map(|_| unauthenticated.clone()));
+    assert_eq!(asked(""), [0; 9].map(|_| unauthenticated.clone()));
     let signed = |role, space| trusted.credential(role, space);
     for elsewhere in [LISTED, &signed("operator", "north")] {
-        assert_eq!(asked(&bearer(elsewhere)), [0; 8].map(|_| not_found.clone()));
+        assert_eq!(asked(&bearer(elsewhere)), [0; 9].map(|_| not_found.clone()));
     }
     for viewer in [VIEWER, &signed("viewer", "shop")] {
         assert_eq!(
             asked(&bearer(viewer)),
             [
-                &forbidden, &not_found, &forbidden, &forbidden, &forbidden, &forbidden, &ok,
-                &not_found,
+                &forbidden, &not_found, &forbidden, &forbidden, &forbidden, &forbidden, &forbidden,
+                &ok, &not_found,
             ]
             .map(Clone::clone)
         );
@@ -216,7 +230,8 @@ fn each_call_in_a_space_is_judged_before_it_is_answered() {
         assert_eq!(
             asked(&bearer(worker)),
             [
-                &forbidden, &forbidden, &ok, &ok, &ok, &forbidden, &forbidden, &forbidden,
+                &forbidden, &forbidden, &forbidden, &ok, &ok, &ok, &forbidden, &forbidden,
+                &forbidden,
             ]
             .map(Clone::clone)
         );

@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Values of the two calls that a client makes of runs, `start` and `read`, each body with what may be left out left out and with every member given, and each reply, built once for the two crates whose tests write them: the runs crate asserts their JSON and reads the bodies back, and the output crate the schema's verdict on them.
+//! Values of the three calls that a client makes of runs, `start`, `read` and `message`, each body with what may be left out left out and with every member given, and each reply, built once for the two crates whose tests write them: the runs crate asserts their JSON and reads the bodies back, and the output crate the schema's verdict on them.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
+use found::Found;
 use graphs::{Name, WorkflowName};
 use kinegraph_runs::record::Status;
 use kinegraph_runs::{
-    Labels, NotYetWritten, Read, ReadReply, RunId, Start, StartKey, StartReply, StartVerdict,
-    WaitSeconds,
+    ArrivalId, Labels, MessageBody, MessageReply, NotYetWritten, Read, ReadReply, RunId, Start,
+    StartKey, StartReply, StartVerdict, Violation, WaitSeconds,
 };
-use serde_json::json;
+use pointer::Pointer;
+use serde_json::{Value, json};
 
 use crate::record_values;
 
@@ -97,4 +99,43 @@ pub(crate) fn read_replies() -> [ReadReply; 2] {
         ..whole.clone()
     };
     [whole, nothing]
+}
+
+/// Returns what a message may carry, one of each form of a JSON value that a payload is read as: an object, a list, a text, a number and null.
+pub(crate) fn payloads() -> [Value; 5] {
+    [
+        json!({"cents": 150}),
+        json!([1, 2]),
+        json!("paid"),
+        json!(1.5),
+        Value::Null,
+    ]
+}
+
+/// Returns a `message` `m-1` to the run [`RUN`], for the receive `payment`, that carries `payload`.
+pub(crate) fn message(payload: Value) -> MessageBody {
+    MessageBody {
+        run: RunId(RUN.to_owned()),
+        id: ArrivalId("m-1".to_owned()),
+        receive: Name("payment".to_owned()),
+        payload,
+    }
+}
+
+/// Returns what `message` answers with each verdict, in the order of foundations §2.5, `violated` with the violation of a payload that holds no `cents`.
+pub(crate) fn message_replies() -> [MessageReply; 7] {
+    let violation = Violation {
+        at: Pointer::root().key("cents"),
+        expected: "\"type\": \"integer\"".to_owned(),
+        found: Found::Missing,
+    };
+    [
+        MessageReply::RunEnded,
+        MessageReply::NoReceive,
+        MessageReply::Violated { violation },
+        MessageReply::Duplicate,
+        MessageReply::Taken,
+        MessageReply::Full,
+        MessageReply::Admitted,
+    ]
 }

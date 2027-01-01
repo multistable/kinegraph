@@ -19,7 +19,7 @@ const ARGS_BYTES: usize = 1_024;
 /// The item with which a list in `args` that was cut ends.
 const CUT: &str = "…";
 
-/// Returns `text`, a text that the caller gave, as a line carries it: whole where it is no longer than 128 characters, and otherwise its first 128, followed by `…`.
+/// Returns `text`, a text that the caller gave, or one that a leaf gives in part so, as a line carries it: whole where it is no longer than 128 characters, and otherwise its first 128, followed by `…`.
 #[must_use]
 pub fn cut(text: &str) -> String {
     if text.chars().count() <= CARRIED {

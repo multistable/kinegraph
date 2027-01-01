@@ -128,7 +128,7 @@ fn the_tests_walk_each_call_in_a_space_of_the_program() {
 /// Scenario: the calls of a server of the Temporal runner, in a space and outside every space, are compared with those of a server of the local runner.
 ///
 /// Expected behavior:
-/// - in a space, the Temporal runner's are runs' `start` and `read` and releases' `deploy`, `plan` and `deployment`: the local runner's, in their order, without `take`, `beat` and `settle`;
+/// - in a space, the Temporal runner's are runs' `start`, `read` and `message` and releases' `deploy`, `plan` and `deployment`: the local runner's, in their order, without `take`, `beat` and `settle`;
 /// - outside every space, the two serve the same calls.
 #[test]
 fn a_server_of_the_temporal_runner_serves_each_call_but_the_worker_s_three() {
@@ -150,6 +150,7 @@ fn a_server_of_the_temporal_runner_serves_each_call_but_the_worker_s_three() {
         [
             "runs/start",
             "runs/read",
+            "runs/message",
             "releases/deploy",
             "releases/plan",
             "releases/deployment",

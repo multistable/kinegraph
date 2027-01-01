@@ -149,7 +149,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, `init`'s result, `convert`'s, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `init`'s of a folder and two files, `convert`'s of a document and of a scenario of the old format and of a document of this format, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, `init`'s result, `convert`'s, the results of `kinds lock`, `kinds list` and `kinds show`, the reply of `start` that `runs start` gives, the reply of `message` that `runs message` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `init`'s of a folder and two files, `convert`'s of a document and of a scenario of the old format and of a document of this format, `kinds lock`'s that wrote a file, `kinds list`'s of two items, one with no description, with `next` and of none, `kinds show`'s with its manifest and with none, `start`'s reply with each verdict, `message`'s with each, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
@@ -192,6 +192,7 @@ fn each_leaf_result_names_a_published_schema() {
     .chain(converted().iter().map(named))
     .chain(kinds_results())
     .chain(crate::client_values::start_replies().iter().map(named))
+    .chain(crate::client_values::message_replies().iter().map(named))
     .chain(
         (crate::client_values::read_replies().into_iter())
             .map(|reply| named(&ReadResult::Whole(Box::new(reply)))),
@@ -204,18 +205,17 @@ fn each_leaf_result_names_a_published_schema() {
         assert_eq!(complaints_of_named(name, value), Ok(Vec::new()), "{name}");
     }
     let reply = serde_json::to_value(&reply).unwrap();
-    assert_ne!(
-        complaints_of_named(NoneFailed::SCHEMA, &reply),
-        Ok(Vec::new())
-    );
-    assert_ne!(
-        complaints_of_named(Checked::SCHEMA, &json!({"documents": "2"})),
-        Ok(Vec::new())
-    );
-    assert_ne!(
-        complaints_of_named(Tested::SCHEMA, &json!({"passed": "2"})),
-        Ok(Vec::new())
-    );
+    for (schema, unlike) in [
+        (NoneFailed::SCHEMA, reply),
+        (Checked::SCHEMA, json!({"documents": "2"})),
+        (Tested::SCHEMA, json!({"passed": "2"})),
+    ] {
+        assert_ne!(
+            complaints_of_named(schema, &unlike),
+            Ok(Vec::new()),
+            "{schema}"
+        );
+    }
     for unlike in [
         json!({"number": 3}),
         json!({"number": 3, "counts": {"firings": "2"}}),
