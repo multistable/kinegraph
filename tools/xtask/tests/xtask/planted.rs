@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The planted faults: the real tools, with the repository's own settings and the commands of its `members.toml`, over files that each hold one fault.
+//! The planted faults: the real tools, with the repository's own settings and the commands of its `members.toml`, clippy's and rustdoc's for one crate alone, over files that each hold one fault.
 //!
 //! `planted/<faults>/<rule>/` holds such files, for a rule that a tool's settings switch on. No check of a member reads that folder, so no fault in it is one of the repository's. The fault is on the line after the comment that opens with `The fault: `, and on the first line where no comment does. A file that says `No fault: ` holds none: it stands at its rule's limit, where any finding fails the test. A line that ends with `// <n> times`, or `# <n> times`, is put there so often, without these words. The fault of the rule `folder-size` is its folder, where its one file is put 16 times, and 15 times in the folder `most` below it, which is none.
 
@@ -33,12 +33,12 @@ const PLACES: [(&str, &str, &[&str]); 10] = [
 
 /// Each planted fault is refused at its line, by the rule that its folder is named for and by no other.
 ///
-/// Scenario: in a copy of this repository, as it stands, the faults of a language are put beside the code of each member that is written in it, and every check that is no test runs.
+/// Scenario: in a copy of this repository, as it stands, the faults of a language are put beside the code of each member that is written in it, and every check that is no test runs, `clippy` and `rustdoc` over the one crate that holds their faults.
 ///
 /// Expected behavior:
 /// - the run exits 1, and no tool fails;
 /// - no file of the repository silences our own rules: ast-grep reads its own comment on a first line as one for the whole file, where no rule can refuse it;
-/// - its findings are the planted ones, each with its rule, its file and its line, and nothing else. So a setting that is loosened, a check that is dropped and a fault in the copied code each fail here.
+/// - its findings are the planted ones, each with its rule, its file and its line, and nothing else. So a setting that is loosened, a check that is dropped and a fault in the copied code each fail here, but for a fault of clippy's or rustdoc's in another crate, which the checks of the member `crates` refuse.
 #[test]
 fn each_planted_fault_is_refused_by_its_own_rule_alone() {
     let tree = Tree::copy("planted");
@@ -79,6 +79,18 @@ fn each_planted_fault_is_refused_by_its_own_rule_alone() {
             }
         }
     }
+    // The faults of clippy and of rustdoc stand in this one crate, and the checks of the member `crates` read the others.
+    let members = tree
+        .read("members.toml")
+        .replace(
+            "cargo clippy --locked --workspace",
+            "cargo clippy --locked --package kinegraph-listen",
+        )
+        .replace(
+            "cargo doc --locked --workspace",
+            "cargo doc --locked --package kinegraph-listen",
+        );
+    tree.write("members.toml", &members);
 
     let said = tree.xtask("verify --fast --format json");
 
