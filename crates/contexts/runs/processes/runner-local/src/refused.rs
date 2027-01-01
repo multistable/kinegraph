@@ -5,7 +5,8 @@ use deploying::NotChecked;
 use graphs::Digest;
 use kept_live_runs::NotStepped;
 use kept_runs::NotRead;
-use runner::Clock;
+use runner::{Clock, NotAnswered};
+use runs::MessageReply;
 use starting::not_given;
 
 use crate::task::{RunOf, Task};
@@ -65,9 +66,15 @@ impl Case {
 }
 
 impl<S, D, C: Clock> Task<S, D, C> {
-    /// Answers what befell `run`, as [`Befell`] says of each case, and drops what the task held of it. A run that was not served is said so at `warn` as it comes to wait to be read again, and what is not served of it while it waits says nothing more. A run that is set aside is said so once, at `error`, as it is set aside: what befalls it again says nothing more.
+    /// Answers what befell `run`, as [`Befell`] says of each case, and drops what the task held of it. Each message of the run that waits for its step is answered: `run_ended` where the run is gone; unreadable where it is set aside; and unavailable where it is read again, since what the store holds of it is then not known: what is recorded of the message is taken once the run is read again. A run that was not served is said so at `warn` as it comes to wait to be read again, and what is not served of it while it waits says nothing more. A run that is set aside is said so once, at `error`, as it is set aside: what befalls it again says nothing more.
     pub(crate) fn befall(&mut self, run: &RunOf, befell: Befell) {
         self.runs.pop(run);
+        let answer = match befell {
+            Befell::Gone => Ok(MessageReply::RunEnded),
+            Befell::Behind | Befell::Unavailable => Err(NotAnswered::Unavailable),
+            Befell::Aside(_) => Err(NotAnswered::Unreadable),
+        };
+        self.messages.answer(run, &answer);
         match befell {
             Befell::Gone => {}
             Befell::Behind => self.queue(run.clone()),

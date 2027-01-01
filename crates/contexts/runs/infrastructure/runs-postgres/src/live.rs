@@ -12,10 +12,10 @@ use access::Space;
 use graphs::KindAndVersion;
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
-    NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
+    NotRecorded, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
 };
 use kept_runs::NotRead;
-use runs::{AttemptKey, Instant, MaxJobs, RunId, Settled, TimerKey};
+use runs::{AttemptKey, Instant, MaxJobs, Message, RunId, Settled, TimerKey};
 
 use crate::Tables;
 
@@ -53,6 +53,16 @@ impl KeptLiveRuns for Tables {
         now: Instant,
     ) -> Result<NonZeroU64, NotFired> {
         writing::fired(&self.gate, &self.names, space, run, key, now).await
+    }
+
+    async fn record_message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        message: &Message,
+        now: Instant,
+    ) -> Result<NonZeroU64, NotRecorded> {
+        writing::messaged(&self.gate, &self.names, space, run, message, now).await
     }
 
     async fn timers(&self, until: Instant) -> Result<Timers, NotRead> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! [`LocalRunner`]: the runner through which a start is carried out and a worker's `take`, `beat` and `settle` are answered, which puts each call on the task's queue, and what it asks the task.
+//! [`LocalRunner`]: the runner through which a start is carried out, a run is handed a message, and a worker's `take`, `beat` and `settle` are answered, which puts each call on the task's queue, and what it asks the task.
 
 use std::future::{Future, ready};
 use std::sync::Arc;
@@ -14,7 +14,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::Task;
 
-/// The local runner, through which a start is carried out and a worker's `take`, `beat` and `settle` are answered: each call puts what it asks on its [`Task`]'s queue as it is made, before its future is first polled, and the task does what each asks in the order asked. It is cloned for each caller, and each clone asks the one task.
+/// The local runner, through which a start is carried out, a run is handed a message, and a worker's `take`, `beat` and `settle` are answered: each call puts what it asks on its [`Task`]'s queue as it is made, before its future is first polled, and the task does what each asks in the order asked. It is cloned for each caller, and each clone asks the one task.
 #[derive(Clone, Debug)]
 pub struct LocalRunner {
     /// The task's queue.
@@ -162,23 +162,36 @@ impl Runner for LocalRunner {
         ready(self.asked.send(asked).map_err(|_| Unavailable))
     }
 
-    /// Hands the run `run` of `space` no message, and says so at `warn`, with nothing of the message.
+    /// Hands the run `run` of `space` the message `message` (local §2): the task records it as the run's next occurrence, at the server's clock, after each limit and each timer that came at or before that instant, makes the run's steps in the order of its occurrences, and answers once the step that took the message is kept, with what the machine made of it. A message of a run that has ended, before it is recorded or by a step before its own, is answered `run_ended`.
     ///
     /// # Errors
     ///
-    /// [`NotAnswered::Unavailable`], of every message: nothing was taken.
+    /// [`NotAnswered::Unavailable`] where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded, and nothing of the message is recorded; where the store did not serve the record of the message, which it may have kept; where, before the step that takes the message is made, the store, or what keeps the deployments, did not serve a read or a write of the run, or the store held another record of it than the task, so that the run is read again; or where the task has ended.
+    ///
+    /// [`NotAnswered::Unreadable`] where the run is set aside, and nothing of the message is recorded; where this call sets it aside, since the store cannot read back what it holds of the run as it records the message; and where the run is set aside before the step that takes the message is made, whatever set it aside (local §7).
+    ///
+    /// Of a message that was recorded and has no answer, the task makes the step once it reads the run again, and the next server's task where the run is set aside or the task has ended (local §6, §7); so the same message sent again is answered `duplicate` where the first was admitted and the run has not ended.
     fn message(
         &self,
         space: &Space,
         run: &RunId,
-        _message: Message,
+        message: Message,
     ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
-        log::warn!(
-            "a message for the run {} of the space {} is not taken: the local runner hands a run no message",
-            run.0,
-            space.as_str()
-        );
-        ready(Err(NotAnswered::Unavailable))
+        let (reply, answer) = oneshot::channel();
+        let sent = (self.asked)
+            .send(Asked::Message(Messaging {
+                space: space.clone(),
+                run: run.clone(),
+                message,
+                reply,
+            }))
+            .is_ok();
+        async move {
+            if !sent {
+                return Err(NotAnswered::Unavailable);
+            }
+            answer.await.unwrap_or(Err(NotAnswered::Unavailable))
+        }
     }
 }
 
@@ -198,6 +211,8 @@ pub(crate) enum Asked {
     Beat(Beating),
     /// A worker's `settle`.
     Settle(Settling),
+    /// A message for a run.
+    Message(Messaging),
     /// That it says, once it is idle, when it next wakes of itself.
     Idle(oneshot::Sender<Option<Instant>>),
 }
@@ -233,4 +248,17 @@ pub(crate) struct Beating {
     pub(crate) body: Beat,
     /// Where the answer goes.
     pub(crate) reply: oneshot::Sender<Result<BeatReply, NotAnswered>>,
+}
+
+/// A message for a run, with where its answer goes.
+#[derive(Debug)]
+pub(crate) struct Messaging {
+    /// The run's space.
+    pub(crate) space: Space,
+    /// The run.
+    pub(crate) run: RunId,
+    /// The message.
+    pub(crate) message: Message,
+    /// Where the answer goes.
+    pub(crate) reply: oneshot::Sender<Result<MessageReply, NotAnswered>>,
 }

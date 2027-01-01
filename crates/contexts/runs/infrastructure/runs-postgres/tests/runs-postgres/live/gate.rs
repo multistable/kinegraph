@@ -89,6 +89,9 @@ async fn dropped<T>(call: impl Future, until: impl Future<Output = T>) -> T {
     .await
 }
 
+/// Tables of which each write of the port writes a row of one: an attempt, a timer, or, of a message, the progress.
+const WRITTEN: [&str; 3] = ["runs_attempts", "runs_timers", "runs_progress"];
+
 /// A live write whose caller drops it while the database commits it lets no call through until it is over, whichever write of the port it is.
 ///
 /// Scenario: for each write of the port, in a schema of its own as `kept` leaves it, a transaction of another's holds what the write's commit waits for; the write is made and dropped as it waits there; each read of the port is asked for; the other lets go, and once the write is over, each read is asked for again.
@@ -105,7 +108,7 @@ fn a_live_write_dropped_at_its_commit_lets_no_call_through_until_it_is_over() {
         run(async {
             let (pool, tables) = store(&place).await;
             let asks = kept(&tables, &kit()).await;
-            commits_wait(&place, &pool, &["runs_attempts", "runs_timers"], "").await;
+            commits_wait(&place, &pool, &WRITTEN, "").await;
             let apart = Pool::new(&place).unwrap();
             let holder = standing(&apart, &[&placed(&place, HELD)]).await;
 

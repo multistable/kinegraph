@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runner's cases over a store in Postgres, each the case over SQLite that has its name but for `_over_postgres`, whose body is written once, beside that one: J1 and J2 of local §8, the runners' suite, how many times a run calls its store, two runs that go on in turn, and a run whose mounted work no runner does. A server has the store through a pool of its own over the schema, and a server that starts again through another. A call of the store waits for the database there, so the test and the runtime's other tasks go on while the runner's task awaits one.
+//! The runner's cases over a store in Postgres, each the case over SQLite that has its name but for `_over_postgres`, whose body is written once, beside that one: J1 and J2 of local §8, the runners' suite, how many times a run calls its store, two runs that go on in turn, a run whose mounted work no runner does, and the messages that a run is sent: each verdict, and a server ended at a message's writes. One case holds what is so over Postgres alone: a message whose id is long. A server has the store through a pool of its own over the schema, and a server that starts again through another. A call of the store waits for the database there, so the test and the runtime's other tasks go on while the runner's task awaits one.
 //!
 //! Each case has a schema of its own, in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and says at its end what the schema holds, which a case whose servers had another store would not find there. The sessions of a server that is ended by force stay open, with no transaction in them, for as long as the server after it runs: so no case turns on when the database finds that a client is gone.
 
@@ -14,6 +14,9 @@ use super::{
 };
 use crate::ended::mounted::ends_with_no_runner;
 use crate::kept::{Over, calls_as_the_table_says};
+use crate::messages::ended::ended_at_a_message;
+use crate::messages::long_id::a_long_id_holds_its_run_up;
+use crate::messages::verdicts::{each_verdict_is_answered, messages_of_a_run_that_has_ended};
 use crate::order::two_runs_go_on_in_turn;
 use crate::place::{Place, database, moving, row, run};
 use crate::plants::Ending;
@@ -214,4 +217,72 @@ fn two_runs_whose_occurrences_come_at_once_go_on_in_turn_over_postgres() {
     };
     two_runs_go_on_in_turn(&Over::Postgres(&place));
     assert_eq!(kept(&place), (2, 2));
+}
+
+/// A message is answered, once its step is kept in Postgres, with what the machine made of it, and the record then holds it with its sender, its verdict and its payload.
+///
+/// Scenario: a run with a receive of any number of messages, one of one and one of two is sent ten messages in turn, by two senders, each once the one before it is answered, through a server over one schema.
+///
+/// Expected behavior:
+/// - each is answered as the case over `SQLite` that has this one's name but for `_over_postgres` says, and so is the record that is read at each answer;
+/// - the schema keeps the one run, which goes on.
+#[test]
+fn a_message_is_answered_with_what_the_machine_made_of_it_over_postgres() {
+    let Some(place) = made("runner_verdicts") else {
+        return;
+    };
+    each_verdict_is_answered(&Over::Postgres(&place));
+    assert_eq!(kept(&place), (1, 1));
+}
+
+/// A message of a run that has ended is answered `run_ended`, and a store in Postgres keeps nothing of it, whether the run had ended before the message was recorded or ended at a step before the message's own.
+///
+/// Scenario: a run is sent a message, whose refund a worker is handed, and its wait's timer fires; the worker settles the refund, which ends the run, and a second message is sent before the runner's task goes on; once the run has ended, a third is sent.
+///
+/// Expected behavior:
+/// - the settle is answered `accepted`, and the second message and the third `run_ended`;
+/// - the run's record holds the first message alone;
+/// - the schema keeps the one run, which has ended.
+#[test]
+fn a_message_of_a_run_that_has_ended_is_run_ended_over_postgres() {
+    let Some(place) = made("runner_late") else {
+        return;
+    };
+    messages_of_a_run_that_has_ended(&Over::Postgres(&place));
+    assert_eq!(kept(&place), (1, 0));
+}
+
+/// A message whose server is ended at either of its two writes, before a store in Postgres keeps it or after, is taken once where it was recorded and not at all where it was not, and the same message sent to the next server is answered as that says.
+///
+/// Scenario: for each of the two writes, the message's record and the step that takes it, and each of the two endings, in one schema: a run's first server is ended by force there as it takes a message; a second server starts over the schema, through a pool of its own, and is sent the same message.
+///
+/// Expected behavior:
+/// - the first sender is answered unavailable;
+/// - the second is answered `admitted` where the record was not kept, and `duplicate` where it was;
+/// - the record holds the message as admitted once, and the run has one refund of it;
+/// - the schema keeps the four runs, each of which goes on.
+#[test]
+fn a_message_whose_server_is_ended_is_taken_once_over_postgres() {
+    let Some(place) = made("runner_message") else {
+        return;
+    };
+    ended_at_a_message(&Over::Postgres(&place));
+    assert_eq!(kept(&place), (4, 4));
+}
+
+/// Over a store in Postgres, a message whose id is long is recorded, and the step that takes it is refused each time that it is made, since a name of what the run keeps of the message is longer than a row of an index holds: the run takes nothing after it. No page states a bound of an id.
+///
+/// Scenario: a run is sent a message whose id is 4,096 digits and letters, and then one of a short id; then the clock is moved a minute on, and to an hour on, past the wait that the run is in.
+///
+/// Expected behavior:
+/// - each message is answered unavailable, and is the run's next occurrence, which no step has taken;
+/// - the step that takes the first is made, and refused, as each message is sent and as the clock moves;
+/// - the record is, an hour on, the one from before the first message: running, with no message and the wait not ended.
+#[test]
+fn a_message_of_a_long_id_holds_its_run_up_over_postgres() {
+    let Some(place) = made("runner_long_id") else {
+        return;
+    };
+    a_long_id_holds_its_run_up(&Over::Postgres(&place));
+    assert_eq!(kept(&place), (1, 1));
 }
