@@ -125,19 +125,19 @@ fn a_message_is_answered_after_a_request_to_cancel_the_program() {
     });
 }
 
-/// An update whose argument cannot be read as a message fails, and changes nothing of the run: the server says so once, at `error`, with nothing of what it holds, and not again at a replay.
+/// An update whose argument cannot be read as a message is answered `null`, and changes nothing of the run: the server says so once, at `error`, with nothing of what it holds, and not again at a replay.
 ///
 /// Scenario: a run that waits an hour is handed three updates `kinegraph.message`, whose arguments are a text, a message with no receive, and two values, each of which holds the word `unspoken`; the server's worker stops, and another carries the program on from its history and is handed the message `m1`.
 ///
 /// Expected behavior:
-/// - each of the three updates fails, with the message that the message cannot be read;
+/// - each of the three updates is answered `null`, and none fails;
 /// - the server says one line of each, at `error`, with the space, the run and the update's name, and none holds `unspoken`; and none again once the second worker has carried the program on;
 /// - `m1` is answered `admitted`, and the record holds that message alone;
 /// - no task of the program failed.
 ///
 /// It breaks where such an argument is taken as a message, and where it is what the program cannot take, as a fault of the run's: each of its tasks then fails.
 #[test]
-fn an_argument_that_cannot_be_read_fails_its_update_and_changes_nothing() {
+fn an_argument_that_cannot_be_read_is_answered_null_and_changes_nothing() {
     listen();
     carried(LIMIT, |rig| async move {
         let document = nudged(&rig, AN_HOUR);
@@ -155,8 +155,7 @@ fn an_argument_that_cannot_be_read_fails_its_update_and_changes_nothing() {
             let run = rig.start_of(&document, &json!({}), &graphs).await;
             for (number, given) in unread.into_iter().enumerate() {
                 let caller = sent(&rig, &run, &format!("u{number}"), given).await;
-                let failed = caller.await.unwrap();
-                assert_eq!(failed, Err("the message cannot be read".to_owned()));
+                assert_eq!(caller.await.unwrap(), Ok(Value::Null));
             }
             run
         };

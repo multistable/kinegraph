@@ -3,9 +3,6 @@
 //!
 //! Temporal's library runs the handler of each update beside the program, and polls the handlers of a task before the program: each keeps its message among what the program was handed, under a number of its own, and waits for the answer to that number. The library runs the handler of each signal of a task before it polls any update's, so the program takes the messages of a task after its signals, and before what ends of what is open, each in the order in which Temporal handed them; a program that is carried on from its history takes them so again. It answers a message in the task in which it takes it, once its step's commands are issued.
 
-use std::error::Error;
-use std::fmt::{self, Display, Formatter};
-
 use access::Space;
 use runs::{Message, MessageReply, Occurrence, RunId};
 use temporalio_common::data_converters::RawValue;
@@ -20,20 +17,8 @@ use crate::untaken::Untaken;
 /// The name of the update by which a run's program is handed a message: `kinegraph.message`.
 pub(crate) const MESSAGE: &str = "kinegraph.message";
 
-/// What the program answers a message with: what the machine made of it, or that it cannot be read.
-pub(super) type Answer = Result<MessageReply, NoMessage>;
-
-/// That the argument of an update cannot be read as a message: the update fails with it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct NoMessage;
-
-impl Display for NoMessage {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str("the message cannot be read")
-    }
-}
-
-impl Error for NoMessage {}
+/// What the program answers a message with: what the machine made of it, or none where the argument of its update cannot be read as a message.
+pub(super) type Answer = Option<MessageReply>;
 
 /// A message that a run's program was handed, as Temporal handed it.
 pub(super) struct Sent {
@@ -55,15 +40,8 @@ impl Sent {
     }
 }
 
-/// Keeps the message that `given`, an update's argument, holds, until the program `ctx` takes it, and returns what the program answers it with, as [`MessageReply`] is written. Temporal's request that the program be cancelled does not end the wait.
-///
-/// # Errors
-///
-/// Where `given` is no message: nothing was taken.
-pub(super) async fn answered(
-    ctx: &WorkflowContext<Program>,
-    given: RawValue,
-) -> Result<RawValue, NoMessage> {
+/// Keeps the message that `given`, an update's argument, holds, until the program `ctx` takes it, and returns what the program answers it with: what the machine made of it, as [`MessageReply`] is written, or `null` where `given` is no message, of which nothing was taken. Temporal's request that the program be cancelled does not end the wait.
+pub(super) async fn answered(ctx: &WorkflowContext<Program>, given: RawValue) -> RawValue {
     let number = ctx.state_mut(|program| {
         let number = program.sent;
         program.sent = number.saturating_add(1);
@@ -75,8 +53,7 @@ pub(super) async fn answered(
         .wait_condition_with_options(|program| program.answers.contains_key(&number), own())
         .await;
     let answer = ctx.state_mut(|program| program.answers.remove(&number));
-    let reply = answer.unwrap_or(Err(NoMessage))?;
-    Ok(raw_of(&serde_json::to_value(reply).unwrap_or_default()))
+    raw_of(&serde_json::to_value(answer.flatten()).unwrap_or_default())
 }
 
 /// Answers each message that the program `ctx` of the run `run` of `space` was handed, as [`over`] does, until each of its updates is answered: what a program that carries no run, since the store keeps no such start, does before it ends (Temporal runner §8). A signal changes nothing of it.
@@ -100,16 +77,16 @@ pub(super) async fn all_over(ctx: &WorkflowContext<Program>, space: &Space, run:
 /// Answers `sent`, a message for the run `run` of `space`, which takes nothing more, with `run_ended` (foundations §2.5), and one that cannot be read as [`unread`] does.
 pub(super) fn over(ctx: &WorkflowContext<Program>, space: &Space, run: &RunId, sent: &Sent) {
     match sent.read() {
-        Some(_) => sent.answer(ctx, Ok(MessageReply::RunEnded)),
+        Some(_) => sent.answer(ctx, Some(MessageReply::RunEnded)),
         None => unread(ctx, space, run, sent),
     }
 }
 
-/// Fails the update of `sent`, which cannot be read as a message: the server's own runner wrote it, so the server says so at `error`, with nothing of what it holds, and nothing of the run `run` of `space` changes.
+/// Answers `sent`, which cannot be read as a message, with none: the server's own runner wrote it, so the server says so at `error`, with nothing of what it holds, and nothing of the run `run` of `space` changes.
 fn unread(ctx: &WorkflowContext<Program>, space: &Space, run: &RunId, sent: &Sent) {
     let what = format!("takes nothing of an update `{MESSAGE}`: it cannot be read");
     says(ctx, space, run, &what);
-    sent.answer(ctx, Err(NoMessage));
+    sent.answer(ctx, None);
 }
 
 /// Returns the options of a wait of the program's whose cancellation is its own, which Temporal's request that the program be cancelled does not reach.
@@ -133,7 +110,7 @@ impl Carried {
         let now = self.now()?;
         let stepped = self.take(&Occurrence::Message(message), now)?;
         let reply = stepped.message.ok_or(Untaken::Refused)?;
-        sent.answer(&self.ctx, Ok(reply));
+        sent.answer(&self.ctx, Some(reply));
         Ok(stepped.ends)
     }
 }

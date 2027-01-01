@@ -49,7 +49,7 @@ async fn answered_before_the_end(rig: &Rig, run: &RunId) -> Vec<Result<Value, St
 /// Scenario: a run whose one wait is over at once is carried to its end, with the answers to the writes of its record held back from its program until it is handed two updates; once the write of its last step is made, its program is handed an update whose argument is the text `unspoken`, and then, through the runner, the message `m1`, with which the answers to the writes come; and once the program has ended, the runner hands the run the message `m2`.
 ///
 /// Expected behavior:
-/// - the first update fails, and the server says so at `error`, as it does while a run is open;
+/// - the first update is answered `null`, and the server says at `error` that it cannot be read, as it does while a run is open;
 /// - `m1` and `m2` are each answered `run_ended`;
 /// - the program's history holds both updates with their answers, before the program's end, and nothing of `m2`;
 /// - the record holds no message.
@@ -66,8 +66,8 @@ fn a_program_ends_once_each_message_that_it_took_is_answered() {
             let run = (rig.start_by(&document, &json!({}), &graphs, &Behind(BEHIND))).await;
             rig.store.made(3).await;
             let unread = raw(&json!("unspoken")).unwrap();
-            let failed = sent(&rig, &run, "u0", unread).await.await.unwrap();
-            assert_eq!(failed, Err("the message cannot be read".to_owned()));
+            let answer = sent(&rig, &run, "u0", unread).await.await.unwrap();
+            assert_eq!(answer, Ok(Value::Null));
             let m1 = message("m1", &json!("o1"));
             let reply = rig.runner().message(&shop(), &run, m1).await;
             assert_eq!(reply, Ok(MessageReply::RunEnded));
@@ -79,11 +79,10 @@ fn a_program_ends_once_each_message_that_it_took_is_answered() {
         };
         let run = rig.serving(&graphs, Box::pin(body)).await;
         let answers = answered_before_the_end(&rig, &run).await;
-        let expected = [
-            Err("the message cannot be read".to_owned()),
-            Ok(json!({"verdict": "run_ended"})),
-        ];
-        assert_eq!(answers, expected);
+        assert_eq!(
+            answers,
+            [Ok(Value::Null), Ok(json!({"verdict": "run_ended"}))]
+        );
         let record = rig.record(&run).await;
         assert!(record.run.status.has_ended());
         assert_eq!(record.messages, []);

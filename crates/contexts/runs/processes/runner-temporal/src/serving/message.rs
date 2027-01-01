@@ -32,9 +32,9 @@ pub(super) enum Unserved {
     Unwritten,
     /// Temporal has no program of the run's id, live or ended.
     NoProgram,
-    /// The program failed the update.
+    /// Temporal failed the update, as where the program ended before it answered.
     Failed,
-    /// What the program answered is no answer of a message.
+    /// What the program answered is no reply, as the `null` with which it answers what it cannot read as a message.
     Unread,
     /// Temporal did not take the update or did not give its answer, for the cause that its status names, as where too many of the program's updates are open.
     Refused(Code),
@@ -50,8 +50,8 @@ impl Display for Unserved {
             Self::NotConnected => formatter.write_str("the serving has not connected to Temporal"),
             Self::Unwritten => formatter.write_str("it cannot be written"),
             Self::NoProgram => formatter.write_str("Temporal has no program of the run's"),
-            Self::Failed => formatter.write_str("the run's program did not take it"),
-            Self::Unread => formatter.write_str("the answer of the run's program cannot be read"),
+            Self::Failed => formatter.write_str("Temporal failed its update"),
+            Self::Unread => formatter.write_str("the run's program answered with no verdict"),
             Self::Refused(code) => write!(formatter, "Temporal answers {code:?}"),
             Self::Unsent => formatter.write_str("Temporal's client did not carry it"),
             Self::Late => write!(
@@ -147,13 +147,13 @@ mod tests {
 
     /// What a run's program answers a message with is read back as the reply that it is, each of the seven (foundations §2.5), and what is none is not read as one.
     ///
-    /// Scenario: each reply is written as the port writes it, and read back; and then a text, an object with no verdict, one of a verdict that there is not, and a `violated` with no violation.
+    /// Scenario: each reply is written as the port writes it, and read back; and then the `null` with which the program answers what it cannot read as a message, a text, an object with no verdict, one of a verdict that there is not, and a `violated` with no violation.
     ///
     /// Expected behavior:
     /// - each reply is read back as it was written, `violated` with its violation;
-    /// - none of the four others is read.
+    /// - none of the five others is read.
     ///
-    /// It breaks where one verdict is read as another, such as `duplicate` as `taken`.
+    /// It breaks where one verdict is read as another, such as `duplicate` as `taken`, and where `null` is read as a reply.
     #[test]
     fn each_reply_is_read_back_as_the_program_writes_it() {
         let violation = Violation {
@@ -174,7 +174,8 @@ mod tests {
             let written = raw(&serde_json::to_value(&reply).unwrap()).unwrap();
             assert_eq!(reply_of(&written), Some(reply));
         }
-        let none: [Value; 4] = [
+        let none: [Value; 5] = [
+            Value::Null,
             json!("admitted"),
             json!({}),
             json!({"verdict": "lost"}),

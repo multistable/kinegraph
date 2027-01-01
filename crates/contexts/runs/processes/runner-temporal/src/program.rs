@@ -10,7 +10,6 @@ mod mounts;
 mod tests;
 
 use std::collections::{BTreeMap, VecDeque};
-use std::error::Error;
 use std::sync::Arc;
 
 use access::Space;
@@ -51,9 +50,6 @@ pub(crate) struct Load {
     /// The revision's digest.
     pub(crate) revision: Digest,
 }
-
-/// The failure of an update's handler as the trait of Temporal's library has it: the library gives the update's sender its text. The program's own failure, whose type says what it is, is [`NoMessage`](messages::NoMessage).
-type Failure = Box<dyn Error + Send + Sync>;
 
 /// What Temporal handed a run's program beside the ends of what it asked for.
 enum Handed {
@@ -105,17 +101,10 @@ impl Program {
         (self.handed).push_back(Handed::Signal(Heard::Ended(given)));
     }
 
-    /// Takes a message for the run, and answers it with what the step that took it made of it.
-    ///
-    /// # Errors
-    ///
-    /// Where `given` is no message: nothing was taken.
+    /// Takes a message for the run, and answers it with what the step that took it made of it, or with `null` where `given` is no message, of which nothing is taken.
     #[update(name = "kinegraph.message")]
-    pub(crate) async fn message(
-        ctx: &mut WorkflowContext<Self>,
-        given: RawValue,
-    ) -> Result<RawValue, Failure> {
-        messages::answered(ctx, given).await.map_err(Failure::from)
+    pub(crate) async fn message(ctx: &mut WorkflowContext<Self>, given: RawValue) -> RawValue {
+        messages::answered(ctx, given).await
     }
 }
 
