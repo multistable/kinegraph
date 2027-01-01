@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runner's cases over a store in Postgres, each the case over SQLite that has its name but for `_over_postgres`, whose body is written once, beside that one: J1 and J2 of local §8, the runners' suite, two runs that go on in turn, and a run whose mounted work no runner does. A server has the store through a pool of its own over the schema, and a server that starts again through another. A call of the store waits for the database there, so the test and the runtime's other tasks go on while the runner's task awaits one.
+//! The runner's cases over a store in Postgres, each the case over SQLite that has its name but for `_over_postgres`, whose body is written once, beside that one: J1 and J2 of local §8, the runners' suite, how many times a run calls its store, two runs that go on in turn, and a run whose mounted work no runner does. A server has the store through a pool of its own over the schema, and a server that starts again through another. A call of the store waits for the database there, so the test and the runtime's other tasks go on while the runner's task awaits one.
 //!
 //! Each case has a schema of its own, in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and says at its end what the schema holds, which a case whose servers had another store would not find there. The sessions of a server that is ended by force stay open, with no transaction in them, for as long as the server after it runs: so no case turns on when the database finds that a client is gone.
 
@@ -13,7 +13,7 @@ use super::{
     limits_that_came_while_none_ran,
 };
 use crate::ended::mounted::ends_with_no_runner;
-use crate::kept::Over;
+use crate::kept::{Over, calls_as_the_table_says};
 use crate::order::two_runs_go_on_in_turn;
 use crate::place::{Place, database, moving, row, run};
 use crate::plants::Ending;
@@ -180,6 +180,23 @@ fn the_local_runner_passes_the_runners_suite_over_postgres() {
         return;
     };
     passes(&Over::Postgres(&place));
+    assert_eq!(kept(&place), (5, 0));
+}
+
+/// A run calls each method of its store in Postgres as many times as the table says, the methods that it never calls among them.
+///
+/// Scenario: each of the runners' five cases is run on a server of its own, one after another over one schema, each through a pool of its own: started by starting's `start`, its jobs handed to a worker that waits a minute and settled as the case says, and the clock moved to each instant at which the runner next wakes, until the run has ended; then, once the task is idle, the wrapper's counts are read.
+///
+/// Expected behavior:
+/// - the table's cases are the suite's, in its order;
+/// - of each case, each method was called as many times as the table of `kept/calls.rs` says, with nothing added, and no method that the table does not name was called;
+/// - the schema keeps the five runs, each ended.
+#[test]
+fn a_run_calls_its_store_as_many_times_as_the_table_says_over_postgres() {
+    let Some(place) = made("runner_counted") else {
+        return;
+    };
+    calls_as_the_table_says(&Over::Postgres(&place));
     assert_eq!(kept(&place), (5, 0));
 }
 

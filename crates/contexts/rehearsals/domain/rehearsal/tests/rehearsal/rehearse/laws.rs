@@ -35,13 +35,13 @@ fn the_same_scenario_gives_the_same_each_time_it_is_rehearsed() {
     }
 }
 
-/// Law N2, a rehearsal stops. Each generated scenario is rehearsed, and stops in one of the ways that this build writes, after no more occurrences than its document's waits and its effects' attempts allow (scenario §7, foundations §2.6): the start, one for each wait's timer, and one for each attempt, of which `shop.refund`'s retry makes up to [`most_attempts`]. Every occurrence that the rehearsal gave the machine is counted, one that changes nothing among them.
+/// Law N2, a rehearsal stops. Each generated scenario is rehearsed, and stops in one of scenario §6's four ways, after no more occurrences than its document's waits, its effects' attempts and its stand-ins' emissions allow (scenario §7, foundations §2.6): the start, one for each wait's timer, one for each attempt, of which `shop.refund`'s retry makes up to [`most_attempts`], and one for each emission of a mounted process, its stand-in's or its example's. Every occurrence that the rehearsal gave the machine is counted, one that changes nothing among them.
 ///
 /// Scenario: 256 generated cases (see [`cases`]), each rehearsed once.
 ///
 /// Expected behavior:
-/// - each stops as `ended`, `unanswered` or `refused`, and none is answered as not carried out or as a fault;
-/// - the steps that it made, one for each occurrence that it gave the machine, are none where its start was refused, and else at most one for the start, one for each wait and [`most_attempts`] for each effect.
+/// - each stops as `ended`, `waiting`, `unanswered` or `refused`, and none is answered as not carried out or as a fault;
+/// - the steps that it made, one for each occurrence that it gave the machine, are none where its start was refused, and else at most one for the start, one for each wait, [`most_attempts`] for each effect and one for each emission.
 #[test]
 fn a_rehearsal_stops_after_no_more_occurrences_than_its_document_allows() {
     let attempts = most_attempts();
@@ -65,12 +65,17 @@ fn a_rehearsal_stops_after_no_more_occurrences_than_its_document_allows() {
                     record: _,
                     differences: _,
                 }
+                | Rehearsed::Waiting {
+                    scenario: _,
+                    record: _,
+                    differences: _,
+                }
                 | Rehearsed::Unanswered {
                     scenario: _,
                     node: _,
                     record: _,
                     differences: _,
-                } => 1 + case.waits + attempts * case.effects,
+                } => 1 + case.waits + attempts * case.effects + case.emissions,
             };
             let made = u64::try_from(steps.made.len()).unwrap();
             prop_assert!(made <= most, "{made} > {most}");

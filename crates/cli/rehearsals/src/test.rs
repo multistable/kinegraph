@@ -74,9 +74,6 @@ impl fmt::Display for NotTested {
                     }
                     match thing {
                         Uncarried::Graph(thing) => write!(formatter, "{thing}")?,
-                        Uncarried::Mounted { node } => {
-                            write!(formatter, "the mounted work of the node `{}`", node.0)?;
-                        }
                         Uncarried::Arrival { at } => write!(formatter, "the arrival at `{at}`")?,
                     }
                 }
@@ -115,7 +112,6 @@ impl fmt::Display for Said<'_> {
                     node.0
                 )
             }
-            Fault::NothingDue => formatter.write_str("the run is live and nothing more is due"),
         }
     }
 }
@@ -355,10 +351,15 @@ fn rehearsed(fits: Vec<Fits>) -> Result<Tested, NotTested> {
     })))
 }
 
-/// Returns whether a scenario whose rehearsal gave `rehearsed` passes: its rehearsal stopped as `ended`, or as `waiting`, which this build does not write, and found no difference (scenario §6).
+/// Returns whether a scenario whose rehearsal gave `rehearsed` passes: its rehearsal stopped as `ended` or as `waiting`, and found no difference (scenario §6).
 fn passes(rehearsed: &Rehearsed) -> bool {
     match rehearsed {
         Rehearsed::Ended {
+            scenario: _,
+            record: _,
+            differences,
+        }
+        | Rehearsed::Waiting {
             scenario: _,
             record: _,
             differences,

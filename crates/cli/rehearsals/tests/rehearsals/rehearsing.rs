@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, and of two the first taken, a scenario that a link reaches read and refused at its path as the system resolves it, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `unanswered` and `refused` among them, and their differences.
+//! What `test` judges and rehearses of the scenarios that it took (command line §5, §8, scenario §1, §6): each held to its document, checked beside the lock file of the document's own folder, the folder of its path as the system resolves it, none rehearsed where one does not fit, a lock file that is not read before any scenario is said not to fit, and of two the first taken, a scenario that a link reaches read and refused at its path as the system resolves it, each rehearsed against its own document, and those that do not pass by their files, with how they stopped, `waiting`, `unanswered` and `refused` among them, and their differences.
 
 use kinegraph_cli_rehearsals::NotTested;
 use output::{FileUnreadable, ProgramRefusal, Tested};
@@ -275,6 +275,69 @@ fn a_scenario_that_does_not_pass_is_not_passed_with_its_differences() {
     );
 }
 
+/// A scenario whose rehearsal stops as `waiting` passes or does not by its differences alone, as one whose run ended does, and one that does not pass stands in `not_passed` as `waiting`, with no record.
+///
+/// Scenario: a folder holds a document that names the mounted process `shop.pack@1`, with the lock file that states it, and two scenarios of it whose stand-in closes nothing: `a.scenario.json`, which expects the run to be `running`; and, once `test` was given the folder, `b.scenario.json`, which expects it to complete, and `test` is given the folder again.
+///
+/// Expected behavior:
+/// - given the first alone, it rehearsed one scenario, which passed;
+/// - given both, it is refused as `not_passed`, of 1 passed and 1 not, whose one scenario is `b`'s, by its file, stopped as `waiting`, with the difference of `/expect/status`, `completed` expected and `running` found.
+#[test]
+fn a_scenario_whose_rehearsal_stops_waiting_passes_by_its_differences_alone() {
+    let folder = folder("aswrswpbida");
+    let document = json!({
+        "kinegraph": 1,
+        "name": "p",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "pack", "kind": "shop.pack@1"}
+        ],
+        "edges": [{"from": "start", "to": "pack"}]
+    });
+    written(&folder, "p.workflow.json", document.to_string());
+    let mounted = json!({"lock": 1, "kinds": [{
+        "manifest": 1,
+        "kind": "shop.pack",
+        "version": "1",
+        "shape": "process",
+        "description": "Pack an order.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"packed": {"closes": true, "schema": {"type": "object"}}},
+        "runner": "temporal",
+        "timeout_seconds": 60
+    }]});
+    written(&folder, "kinds.lock.json", mounted.to_string());
+    let closing_nothing = |name: &str, status: &str| {
+        json!({
+            "scenario": 1,
+            "name": name,
+            "document": "p.workflow.json",
+            "stand_ins": {"pack": {"emits": []}},
+            "expect": {"status": status}
+        })
+        .to_string()
+    };
+    written(&folder, "a.scenario.json", closing_nothing("a", "running"));
+    let alone = tested(&[&folder], &folder);
+    let other = written(
+        &folder,
+        "b.scenario.json",
+        closing_nothing("b", "completed"),
+    );
+    let refused = refusal(tested(&[&folder], &folder));
+
+    assert_eq!(alone, Ok(Tested { passed: 1 }));
+    assert_eq!(
+        details(&refused),
+        json!({"passed": 1, "not_passed": 1, "scenarios": [{
+            "stopped": "waiting",
+            "file": file(&other),
+            "scenario": "b",
+            "differences": [{"at": "/expect/status", "expected": "completed", "found": "running"}],
+        }]})
+    );
+}
+
 /// A scenario whose rehearsal stops as `unanswered` does not pass, and stands in `not_passed` with the node that nothing answered.
 ///
 /// Scenario: a folder holds a document that names `shop.refund@1`, whose manifest in the lock file beside it has no example, and a scenario of it with no stand-in; `test` is given the folder.
@@ -402,7 +465,7 @@ fn a_scenario_reached_through_a_link_names_its_document_from_where_it_stands() {
 
 /// A fault of the program's own is said in fixed words, with the scenario's file: no text that another part of the program or a library wrote stands in it.
 ///
-/// Scenario: the scenario `a.scenario.json` meets a scenario that passes its schema and is not read by its type, whose reading says "words of the reader"; then a run that is live with nothing more due.
+/// Scenario: the scenario `a.scenario.json` meets a scenario that passes its schema and is not read by its type, whose reading says "words of the reader"; then a word for a field left out that is not read.
 ///
 /// Expected behavior:
 /// - each is said as a fault of the program's own as it read or rehearsed the scenario `a.scenario.json`, then its case in fixed words, and the reader's words stand nowhere.
@@ -415,14 +478,14 @@ fn a_fault_of_the_program_s_own_is_said_in_fixed_words() {
     let opening = "the program met a fault of its own as it read or rehearsed the scenario `a.scenario.json`: ";
 
     let unread = said(Fault::NotReadByItsType("words of the reader".to_owned()));
-    let nothing_due = said(Fault::NothingDue);
+    let left_out = said(Fault::LeftOut);
 
     assert_eq!(
         unread,
         format!("{opening}a scenario that passes its schema was not read by its type")
     );
     assert_eq!(
-        nothing_due,
-        format!("{opening}the run is live and nothing more is due")
+        left_out,
+        format!("{opening}a word for a field left out was not read")
     );
 }

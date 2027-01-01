@@ -6,7 +6,7 @@ use std::fs;
 use output::ChangeWord;
 use serde_json::{Value, json};
 
-use crate::aids::{converted, new_of};
+use crate::aids::{New, PACK, beside, converted, new_of};
 use crate::shared::folder;
 
 /// An old document whose keys stand in no order of the page's, with a change or a thing left on most of its lines.
@@ -30,6 +30,45 @@ const MIXED: &str = r#"{
   "agent_spec_version": 4
 }
 "#;
+
+/// An old scenario whose process fails with an error type of one word, and which expects the firing that holds it, each of its words on a line of its own.
+const FAILING: &str = r#"{
+  "name": "late",
+  "expectations": {
+    "firings": [
+      {
+        "node": "pack",
+        "port": "failed",
+        "payload_matcher": {
+          "/type": "sold_out"
+        }
+      }
+    ]
+  },
+  "node_stubs": {
+    "pack": {
+      "terminal": {
+        "status": "failed",
+        "payload": {
+          "message": "None is left.",
+          "type": "sold_out"
+        }
+      }
+    }
+  }
+}
+"#;
+
+/// Returns the old line that the result names for the one line of `new` that holds `text`.
+fn old_line(new: &New, text: &str) -> u32 {
+    let lines = new.said.lines.as_ref().unwrap();
+    let mut found = (new.text.lines().zip(lines)).filter(|(line, _)| line.contains(text));
+    let (_, line) = found
+        .next()
+        .unwrap_or_else(|| panic!("{text} stands on no line"));
+    assert_eq!(found.next(), None, "{text}");
+    *line
+}
 
 /// The two lists are in the order of the old file, each item with the line and the pointer at which it stands there.
 ///
@@ -87,25 +126,13 @@ fn the_lists_are_in_the_order_of_the_old_file() {
 fn each_line_of_the_new_file_names_its_old_one() {
     let at = folder("lines");
     let new = new_of(MIXED, &at, &json!({}));
-    let lines = new.said.lines.unwrap();
+    let lines = new.said.lines.as_ref().unwrap();
     assert_eq!(lines.len(), new.text.lines().count());
     assert!(
         lines
             .iter()
             .all(|line| usize::try_from(*line).unwrap() <= MIXED.lines().count())
     );
-    let of = |text: &str| {
-        let mut found = new
-            .text
-            .lines()
-            .zip(&lines)
-            .filter(|(line, _)| line.contains(text));
-        let (_, line) = found
-            .next()
-            .unwrap_or_else(|| panic!("{text} stands on no line"));
-        assert_eq!(found.next(), None, "{text}");
-        *line
-    };
     for (text, line) in [
         (r#""name": "refunds""#, 17),
         (r#""kinegraph": 1"#, 18),
@@ -123,7 +150,7 @@ fn each_line_of_the_new_file_names_its_old_one() {
         (r#""port": "true""#, 0),
         (r#""scope": {"#, 0),
     ] {
-        assert_eq!(of(text), line, "{text}");
+        assert_eq!(old_line(&new, text), line, "{text}");
     }
 
     let args = json!({"file": "old.json"});
@@ -132,6 +159,22 @@ fn each_line_of_the_new_file_names_its_old_one() {
         None
     );
     fs::remove_file(at.join("refunds.workflow.json")).unwrap();
+}
+
+/// The line of an error's type that takes a namespace names the line on which the old file holds its one word.
+///
+/// Scenario: beside a document of the packing of an order, whose kind has the namespace `shop`, an old scenario is converted with `--out`; its process fails with an error type of one word, a firing expects that type, and each of its words stands on a line of its own.
+///
+/// Expected behavior:
+/// - in the stand-in, the line of the type that has the namespace names the line of the word in the stub's payload;
+/// - in the token, the line of that type names the line of the word in the matcher.
+#[test]
+fn the_line_of_a_type_that_takes_a_namespace_names_that_of_its_word() {
+    let at = folder("typed");
+    let document = beside(&at, PACK);
+    let new = new_of(FAILING, &at, &document);
+    assert_eq!(old_line(&new, r#""type": "shop.sold_out""#), 20);
+    assert_eq!(old_line(&new, r#""/type": "shop.sold_out""#), 9);
 }
 
 /// A part of a result holds the first items of its two lists, those of `changes` first, beside how many there are in all.

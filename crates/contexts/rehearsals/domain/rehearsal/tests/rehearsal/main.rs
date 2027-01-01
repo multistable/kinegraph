@@ -30,6 +30,7 @@ mod rehearsal_values;
 /// The reader, item by item.
 mod reader {
     mod document;
+    mod emissions;
     mod file;
     mod named;
     mod stand_ins;
@@ -41,6 +42,7 @@ mod rehearse {
     mod documents;
     mod expect;
     mod laws;
+    mod mounted;
     mod steps;
     mod stops;
 }
@@ -76,6 +78,53 @@ fn answer(settled: &Settled) -> Value {
 #[cfg(test)]
 fn refund() -> Value {
     serde_json::from_str(case("thin_big").manifests[0]).unwrap()
+}
+
+/// Returns the manifest of the mounted process `shop.pack`, with no example: it closes on `packed`, with the number of an order's `boxes`, or on `lost`, with any object; and it states two failures, `shop.busy`, with no details, and `shop.no_box`, whose details are the order's `size`, a text.
+#[cfg(test)]
+fn pack() -> Value {
+    json!({
+        "manifest": 1,
+        "kind": "shop.pack",
+        "version": "1",
+        "shape": "process",
+        "description": "Pack an order.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {
+            "lost": {"closes": true, "schema": {"type": "object"}},
+            "packed": {"closes": true, "schema": {
+                "type": "object",
+                "properties": {"boxes": {"type": "integer"}},
+                "required": ["boxes"]
+            }}
+        },
+        "failures": {
+            "shop.busy": {"description": "The bench is taken."},
+            "shop.no_box": {"description": "No box holds the order.", "details": {
+                "type": "object",
+                "properties": {"size": {"type": "string"}},
+                "required": ["size"],
+                "additionalProperties": false
+            }}
+        },
+        "runner": "temporal",
+        "timeout_seconds": 60
+    })
+}
+
+/// Returns the text of a document of a start and `pack`, a node of the mounted process `shop.pack@1`, after it.
+#[cfg(test)]
+fn packing() -> String {
+    json!({
+        "kinegraph": 1,
+        "name": "packing",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "pack", "kind": "shop.pack@1"}
+        ],
+        "edges": [{"from": "start", "to": "pack"}]
+    })
+    .to_string()
 }
 
 /// Returns the text of the document `returns`: two triggers, `start` and `again`; `start` leads to the effect `refund` of `shop.refund@1`, and `refund` to the transform `after`; `again` leads to the wait `pause`.
