@@ -63,18 +63,20 @@ impl Sent {
 pub(super) async fn answered(
     ctx: &WorkflowContext<Program>,
     given: RawValue,
-) -> Result<RawValue, Box<dyn Error + Send + Sync>> {
+) -> Result<RawValue, NoMessage> {
     let number = ctx.state_mut(|program| {
         let number = program.sent;
         program.sent = number.saturating_add(1);
         (program.handed).push_back(Handed::Message(Sent { number, given }));
         number
     });
-    ctx.wait_condition_with_options(|program| program.answers.contains_key(&number), own())
-        .await?;
+    // Its cancellation is its own, which nothing cancels, so the wait ends by its condition alone.
+    let _ = ctx
+        .wait_condition_with_options(|program| program.answers.contains_key(&number), own())
+        .await;
     let answer = ctx.state_mut(|program| program.answers.remove(&number));
     let reply = answer.unwrap_or(Err(NoMessage))?;
-    Ok(raw_of(&serde_json::to_value(reply)?))
+    Ok(raw_of(&serde_json::to_value(reply).unwrap_or_default()))
 }
 
 /// Answers each message that the program `ctx` of the run `run` of `space` was handed, as [`over`] does, until each of its updates is answered: what a program that carries no run, since the store keeps no such start, does before it ends (Temporal runner §8). A signal changes nothing of it.

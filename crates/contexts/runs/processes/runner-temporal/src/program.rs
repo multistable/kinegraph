@@ -52,6 +52,9 @@ pub(crate) struct Load {
     pub(crate) revision: Digest,
 }
 
+/// The failure of an update's handler as the trait of Temporal's library has it: the library gives the update's sender its text. The program's own failure, whose type says what it is, is [`NoMessage`](messages::NoMessage).
+type Failure = Box<dyn Error + Send + Sync>;
+
 /// What Temporal handed a run's program beside the ends of what it asked for.
 enum Handed {
     /// A signal of a mounted process's program.
@@ -111,8 +114,8 @@ impl Program {
     pub(crate) async fn message(
         ctx: &mut WorkflowContext<Self>,
         given: RawValue,
-    ) -> Result<RawValue, Box<dyn Error + Send + Sync>> {
-        messages::answered(ctx, given).await
+    ) -> Result<RawValue, Failure> {
+        messages::answered(ctx, given).await.map_err(Failure::from)
     }
 }
 
