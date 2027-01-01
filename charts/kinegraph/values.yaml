@@ -23,9 +23,9 @@ store:
     storageClassName: ""
 
 # The server's settings, under the names and in the shape of its own file, which
-# `docs/spec/settings.md` states: `settings.runner.kind`, and so on. Four are the pod's
-# own, and are refused here: `mode`, `listen`, `store.kind` and `store.data`. The server
-# runs in production, which does not start with no one to believe, so a listed credential
+# `docs/spec/settings.md` states: `settings.runner.kind`, and so on. `mode`, `listen` and
+# the store are the pod's own, and are refused here. The server runs in production, which
+# does not start with no one to believe, so a listed credential
 # (`settings.access.credentials`) or an identity provider
 # (`settings.access.identity_providers`) is required. No setting holds a secret: one that
 # needs a secret names a file of it, in a folder of `secrets`.

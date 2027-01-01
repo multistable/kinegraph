@@ -25,7 +25,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- end -}}
 
 {{- /* The server's settings, as its file writes them: those of the value `settings`,
-with the four that are the pod's own, which the schema refuses there. */ -}}
+with the pod's own `mode`, `listen` and `store`, which the schema refuses there. */ -}}
 {{- define "kinegraph.settings" -}}
 {{- include "kinegraph.files" . -}}
 {{- $own := dict "mode" "production" "listen" "0.0.0.0:5463" "store" (dict "kind" "sqlite" "data" "/data/kinegraph/store.db") -}}
@@ -67,7 +67,7 @@ a list by itself is left, since no setting takes one. */ -}}
 mounts: a name that is mistaken, or the secret's own text in its place, which is never
 repeated. The pod has no other file that a setting could name. */ -}}
 {{- define "kinegraph.files" -}}
-{{- range $setting := list "store.ca" "store.password_file" "runner.temporal.ca" "runner.temporal.api_key_file" -}}
+{{- range $setting := list "runner.temporal.ca" "runner.temporal.api_key_file" -}}
 {{- $file := $.Values.settings -}}
 {{- range splitList "." $setting -}}
 {{- $file = get (default dict $file) . -}}

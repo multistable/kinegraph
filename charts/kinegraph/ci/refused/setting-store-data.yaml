@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: Apache-2.0
-# The file of the server's store, which is the pod's own: it stands on the store's volume.
-# Helm says: at '/settings/store': additional properties 'data' not allowed
-settings:
-  store:
-    data: /tmp/store.db

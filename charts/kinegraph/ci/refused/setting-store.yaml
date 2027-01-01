@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# A setting of the server's store, which is the pod's own, whole: a SQLite file on the
+# store's volume.
+# Helm says: at '/settings': additional properties 'store' not allowed
+settings:
+  store:
+    timeout: 30

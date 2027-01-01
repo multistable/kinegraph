@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # The server's settings, which it reads once as it starts: those of the value
-# `settings`, and the four that are the pod's own. It runs in production, listens on
-# `0.0.0.0:5463`, the port of the container, and keeps its store in a SQLite file on the
-# store's volume. No setting holds a secret: a credential is listed by its SHA-256, and a
-# setting that needs a secret names a file of it.
+# `settings`, and the pod's own. It runs in production, listens on `0.0.0.0:5463`, the
+# port of the container, and keeps its store in a SQLite file on the store's volume. No
+# setting holds a secret: a credential is listed by its SHA-256, and a setting that
+# needs a secret names a file of it.
 apiVersion: v1
 kind: ConfigMap
 metadata:

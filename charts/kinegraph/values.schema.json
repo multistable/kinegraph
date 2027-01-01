@@ -88,7 +88,7 @@
       }
     },
     "settings": {
-      "description": "The server's settings, under the names and in the shape of its own file, as the program's schema of them says: `contracts/schemas/settings.v1.json`. Four are the pod's own and are refused here: `mode`, `listen`, `store.kind` and `store.data`. What a schema cannot say, the server says as it starts.",
+      "description": "The server's settings, under the names and in the shape of its own file, as the program's schema of them says: `contracts/schemas/settings.v1.json`. `mode`, `listen` and `store` are the pod's own, and are refused here. What a schema cannot say, the server says as it starts.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -96,45 +96,6 @@
           "description": "The server's own address, where a person's browser reaches it. It takes `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it, as `https://kinegraph.example.com`.",
           "type": "string",
           "pattern": "^https?://([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*|\\[[0-9A-Fa-f:.]+\\])(:[1-9][0-9]{0,4})?$"
-        },
-        "store": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "url": {
-              "description": "The database of a `postgres` store. It takes `postgresql://<user>@<host>:<port>/<database>`, with a user and a database of 1 to 63 bytes each, and with no password, no `%` and no query but `sslmode=disable`.",
-              "type": "string",
-              "pattern": "^postgresql://[^\\s:/?#\\[\\]@%]{1,63}@([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*|\\[[0-9A-Fa-f:.]+\\]):[1-9][0-9]{0,4}/[^\\s:/?#\\[\\]@%]{1,63}(\\?sslmode=disable)?$"
-            },
-            "ca": {
-              "description": "A file of certificates, in PEM, against which the database's certificate is verified, in place of the system's own. It takes a path.",
-              "type": "string",
-              "minLength": 1
-            },
-            "password_file": {
-              "description": "The file that holds the password of the user that `store.url` names. It takes a path.",
-              "type": "string",
-              "minLength": 1
-            },
-            "schema": {
-              "description": "The schema of the database in which the store's tables are. It takes a text of 1 to 63 bytes in UTF-8, with no U+0000.",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 63
-            },
-            "pool": {
-              "description": "How many connections to the database the server holds. It takes an integer from 1 to 64.",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 64
-            },
-            "timeout": {
-              "description": "The most seconds that one call to the database may take. It takes an integer from 1 to 300.",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 300
-            }
-          }
         },
         "runner": {
           "type": "object",

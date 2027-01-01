@@ -25,7 +25,7 @@
 #   ones that the server takes as it starts.
 # - A whole number of the settings is written as one, and never as `8.0`, which the
 #   server does not take where a setting is a whole number: one that a values' file
-#   gives, inside a list, and one that `--set` gives.
+#   gives, inside a list, and one that `--set` gives, each of whose digits is kept.
 # - Each of the two containers mounts the Secret that `secrets` lists, read-only, where
 #   the settings name its files.
 # - A credential's `name`, `space` and `role` are written in the schema as the
@@ -33,10 +33,10 @@
 #   chart `ci/words/`, which no one installs, reads both schemas and says where
 #   they differ.
 # - The schema of `settings` is the program's own schema of its settings,
-#   `contracts/schemas/settings.v1.json`, word for word, less the four settings that
-#   are the pod's own. The chart `ci/settings/`, which no one installs, reads both and
-#   says where they differ. Each setting of the program's that takes a path is refused
-#   where it names a file of a Secret that `secrets` does not list.
+#   `contracts/schemas/settings.v1.json`, word for word, less `mode`, `listen` and the
+#   table `store`, which are the pod's own. The chart `ci/settings/`, which no one
+#   installs, reads both and says where they differ. Each of these settings that takes a
+#   path is refused where it names a file of a Secret that `secrets` does not list.
 # - Each file of `ci/refused/`, laid over those values, is refused with the words
 #   that its line "Helm says" gives, so that it is refused for its own fault.
 #
@@ -158,9 +158,11 @@ if ! cmp -s <(printf '%s\n' "$settings") "$root/$read_by_tests"; then
   fi
 fi
 
-# Each whole number, given by the values' file inside a list, and by `--set`.
-numbers=$(helm template kinegraph "$chart" --values "$values" --set settings.store.pool=7 --show-only templates/configmap.yaml)
-for number in "tier = 8" "pool = 7"; do
+# Each whole number, given by the values' file inside a list, and by `--set`: this one
+# is 2^53 and one more, which a fraction's type does not hold.
+numbers=$(helm template kinegraph "$chart" --values "$values" \
+  --set 'settings.access.identity_providers[0].required.level=9007199254740993' --show-only templates/configmap.yaml)
+for number in "tier = 8" "level = 9007199254740993"; do
   if ! grep --quiet --extended-regexp "^ *$number$" <<< "$numbers"; then
     finding templates/_helpers.tpl "its settings.toml does not write a whole number as '$number'"
   fi
@@ -189,7 +191,7 @@ while read -r differs; do
 done < <(sed -n 's/^# differs: //p' <<< "$said")
 files=$(sed -n 's/^# file: //p' <<< "$said")
 if [ -z "$files" ]; then
-  finding ci/settings/ "no setting of the program's takes a path, so none is held to name a file of a Secret"
+  finding ci/settings/ "no setting that the chart takes is one that takes a path, so none is held to name a file of a Secret"
 fi
 for setting in $files; do
   if said=$(helm template kinegraph "$chart" --values "$values" --set "settings.$setting=/etc/kinegraph/secrets/another-secret/a-file" 2>&1); then

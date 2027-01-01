@@ -1,24 +1,20 @@
 {{- /*
 SPDX-License-Identifier: Apache-2.0
 
-The chart's `settings` are the program's, less the four that are the pod's own: the
-chart's schema states there what the program's schema of its settings states, key for
-key and word for word. What each says of itself at its root is its own. Each
-difference is a line `# differs:`, by its place in the program's file, and the same
-schemas write none. Then each setting that takes a path is a line `# file:`.
+The chart's `settings` are the program's, less `mode`, `listen` and the table `store`,
+which are the pod's own: the chart's schema states there what the program's schema of
+its settings states, key for key and word for word. What each says of itself at its
+root is its own. Each difference is a line `# differs:`, by its place in the program's
+file, and the same schemas write none. Then each of these settings that takes a path is
+a line `# file:`.
 */ -}}
 {{- $program := omit (fromJson .Values.program) "$schema" "title" "description" }}
 {{- $chart := omit (fromJson .Values.chart).properties.settings "description" }}
-{{- range $own := list "mode" "listen" "store.kind" "store.data" }}
-{{- $table := $program.properties }}
-{{- $keys := splitList "." $own }}
-{{- range initial $keys }}
-{{- $table = (get $table .).properties }}
+{{- range $own := list "mode" "listen" "store" }}
+{{- if not (hasKey $program.properties $own) }}
+# differs: the program's settings have no `{{ $own }}`, which the chart writes as the pod's own
 {{- end }}
-{{- if not (hasKey $table (last $keys)) }}
-# differs: the program has no setting `{{ $own }}`, which the chart writes as the pod's own
-{{- end }}
-{{- $_ := unset $table (last $keys) }}
+{{- $_ := unset $program.properties $own }}
 {{- end }}
 {{- include "settings.differs" (dict "at" "" "program" $program "chart" $chart) }}
 {{- include "settings.files" (dict "at" "" "piece" $program) }}
