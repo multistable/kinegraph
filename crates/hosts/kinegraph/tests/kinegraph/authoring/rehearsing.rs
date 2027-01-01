@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` and `test` say through the built program of a document that holds the work of a mounted process, and of one that holds a receive, each of which this build checks and does not rehearse; and what `test` says where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); what both say of a project whose effect takes a template (document §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
+//! What `check` and `test` say through the built program of a document that holds the work of a mounted process, checked by its kind's manifest and rehearsed from its stand-in, and of one that holds a receive, which this build checks and does not rehearse; what `test` says where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); what both say of a project whose effect takes a template (document §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
 
 use std::process::Command;
 
@@ -13,18 +13,18 @@ use crate::shared::folder;
 /// A document whose run completes: a start, then a wait of a minute.
 const PLAIN: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"pause","kind":"wait@1","with":{"duration_seconds":60}}],"edges":[{"from":"start","to":"pause"}]}"#;
 
-/// A document that holds a node of a mounted process: a start, then `pack`, of `shop.pack@1`.
-const PACKING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"pack","kind":"shop.pack@1"}],"edges":[{"from":"start","to":"pack"}]}"#;
+/// A document that holds a node of a mounted process: a start, then `pack`, of `shop.pack@1`, then, on its port `packed`, the transform `sent`, whose `value` is what `pack` emitted.
+const PACKING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"pack","kind":"shop.pack@1"},{"id":"sent","kind":"transform@1","with":{"value":{"$expr":"steps.pack.output"}}}],"edges":[{"from":"start","to":"pack"},{"from":"pack","port":"packed","to":"sent"}]}"#;
 
-/// The lock file of `shop.pack@1`, a mounted process that closes on `packed`.
-const PACKS: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.pack","version":"1","shape":"process","description":"Pack an order.","config":{"type":"object","additionalProperties":false},"ports":{"packed":{"closes":true,"schema":{"type":"object"}}},"runner":"temporal","timeout_seconds":60}]}"#;
+/// The lock file of `shop.pack@1`, a mounted process that closes on `packed` and states the failure `shop.no_box`.
+const PACKS: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.pack","version":"1","shape":"process","description":"Pack an order.","config":{"type":"object","additionalProperties":false},"ports":{"packed":{"closes":true,"schema":{"type":"object"}}},"failures":{"shop.no_box":{"description":"No box holds the order."}},"runner":"temporal","timeout_seconds":60}]}"#;
 
 /// A document that holds a receive: a start, then `sent`, a transform; and `asked`, a receive of a customer's message, then `told`, a transform of what the message says.
 const ASKING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"sent","kind":"transform@1","with":{"value":{"$expr":"input"}}},{"id":"asked","kind":"receive@1","with":{"name":"question","data_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]},"cap":20}},{"id":"told","kind":"transform@1","with":{"value":{"$expr":"steps.asked.output.text"}}}],"edges":[{"from":"start","to":"sent"},{"from":"asked","to":"told"}]}"#;
 
 /// A document that holds a node of a mounted process is checked by its kind's manifest in the lock file beside it.
 ///
-/// Scenario: from a folder that holds the lock file of `shop.pack@1`, a mounted process, and a document of a node of that kind, `check` is run; and run again once the node states a `retry`, which such a node takes none of.
+/// Scenario: from a folder that holds the lock file of `shop.pack@1`, a mounted process, and a document of a node of that kind and a transform of what it emits on `packed`, `check` is run; and run again once the node states a `retry`, which such a node takes none of.
 ///
 /// Expected behavior:
 /// - the first passes, and exits 0;
@@ -60,47 +60,109 @@ fn a_document_of_a_mounted_process_is_checked_by_its_manifest() {
     assert_eq!(found, [(&place, &rule)]);
 }
 
-/// A scenario of a document that holds a node of a mounted process is not rehearsed, and the program says so with the node named, whether the scenario has a stand-in for it or none.
+/// Returns the text of [`PACKING`] with the transform `told` after `pack`'s port `failed`, whose `value` is what `pack` emitted there.
+fn told() -> String {
+    let mut told: Value = serde_json::from_str(PACKING).unwrap();
+    let node = json!({
+        "id": "told",
+        "kind": "transform@1",
+        "with": {"value": {"$expr": "steps.pack.output"}}
+    });
+    let edge = json!({"from": "pack", "port": "failed", "to": "told"});
+    for (list, more) in [("nodes", node), ("edges", edge)] {
+        told[list].as_array_mut().unwrap().push(more);
+    }
+    told.to_string()
+}
+
+/// The work of a mounted process is rehearsed from its stand-in through the program: the run goes on by the port that closed the node, and a run that waits for nothing that the scenario gives passes where its scenario expects it `running`, and else is told its difference (scenario §2, §6, command line §5).
 ///
-/// Scenario: from a folder that holds the lock file of `shop.pack@1`, a mounted process, a document of a node `pack` of that kind, and a scenario of it with no stand-in, `test` is run; and from another, whose scenario has a stand-in that closes `pack` on `packed`.
+/// Scenario: a folder holds the lock file of `shop.pack@1`, a mounted process, and two documents of a start, a node `pack` of that kind and the transform `sent` on `packed`, the second with the transform `told` on `failed` too; and four scenarios, whose stand-in for `pack` closes it on `packed` after a day, expecting `sent` to hold what was emitted; on `failed`, by the second document, expecting `told` to hold the error; on `failed`, by the first, expecting the run to fail; and closes nothing, expecting the run to be `running`. `check` is run of each document, then `test` of the folder; and `test` again, once a fifth scenario, whose stand-in closes nothing either, expects the run to complete.
 ///
 /// Expected behavior:
-/// - each writes nothing on standard output, and on standard error one line of the log, at `error`, whose text says that the scenario is not rehearsed and names the mounted work of `pack`;
-/// - each exits 1.
+/// - `check` passes each document, and `test` answers that four scenarios passed, and each exits 0;
+/// - with the fifth, `test` is refused as `not_passed`, of 4 passed and 1 not, whose one scenario is the fifth's, stopped as `waiting`, with the difference of `/expect/status`, `completed` expected and `running` found, and exits 1.
 #[test]
-fn a_scenario_of_a_mounted_process_is_said_not_to_be_rehearsed() {
-    for (name, stand_ins) in [
-        ("authoring-mounted-alone", "{}"),
-        (
-            "authoring-mounted-stood-in",
-            r#"{"pack":{"emits":[{"port":"packed","payload":{}}]}}"#,
-        ),
-    ] {
-        let at = folder(name);
-        std::fs::write(at.join("kinds.lock.json"), PACKS).unwrap();
-        std::fs::write(at.join("d.workflow.json"), PACKING).unwrap();
-        let scenario = at.join("a.scenario.json");
-        let text = format!(
-            r#"{{"scenario":1,"name":"a","document":"d.workflow.json","stand_ins":{stand_ins}}}"#
-        );
-        std::fs::write(&scenario, text).unwrap();
+fn the_work_of_a_mounted_process_is_rehearsed_from_its_stand_in() {
+    let at = folder("authoring-mounted-rehearsed");
+    std::fs::write(at.join("kinds.lock.json"), PACKS).unwrap();
+    std::fs::write(at.join("d.workflow.json"), PACKING).unwrap();
+    std::fs::write(at.join("told.workflow.json"), told()).unwrap();
+    let scenario = |name: &str, document: &str, emits: &Value, expect: &Value| {
+        let scenario = json!({
+            "scenario": 1,
+            "name": name,
+            "document": document,
+            "stand_ins": {"pack": {"emits": emits}},
+            "expect": expect
+        });
+        let file = at.join(format!("{name}.scenario.json"));
+        std::fs::write(file, scenario.to_string()).unwrap();
+    };
+    let no_box =
+        json!([{"port": "failed", "payload": {"type": "shop.no_box", "message": "No box."}}]);
+    scenario(
+        "a-day",
+        "d.workflow.json",
+        &json!([{"port": "packed", "payload": {"boxes": 2}, "after_seconds": 86_400}]),
+        &json!({"status": "completed", "tokens": [{"node": "sent", "holds": {"/value/boxes": 2}}]}),
+    );
+    scenario(
+        "failed-answered",
+        "told.workflow.json",
+        &no_box,
+        &json!({"status": "completed", "tokens": [{"node": "told", "holds": {"/value/type": "shop.no_box"}}]}),
+    );
+    scenario(
+        "failed",
+        "d.workflow.json",
+        &no_box,
+        &json!({"status": "failed"}),
+    );
+    scenario(
+        "open",
+        "d.workflow.json",
+        &json!([]),
+        &json!({"status": "running"}),
+    );
 
-        let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
-            .arg("test")
-            .env_clear()
-            .current_dir(&at)
-            .output()
-            .unwrap();
-
-        let file = std::fs::canonicalize(&scenario).unwrap();
-        let says = format!(
-            "the scenario `{}` is not rehearsed, since it holds what this build does not carry out: the mounted work of the node `pack`.",
-            file.display()
-        );
-        assert_eq!(String::from_utf8_lossy(&ran.stdout), "", "{name}");
-        assert_eq!(logged(&ran.stderr), [("error".to_owned(), says)], "{name}");
-        assert_eq!(ran.status.code(), Some(1), "{name}");
+    for document in ["d.workflow.json", "told.workflow.json"] {
+        let (checked, exit) = ran(&["check", document], &at, &[]);
+        assert_eq!((&checked["ok"], exit), (&json!(true), Some(0)), "{checked}");
     }
+    let (passed, exit) = ran(&["test"], &at, &[]);
+    assert_eq!(
+        (&passed["ok"], &passed["result"], exit),
+        (&json!(true), &json!({"passed": 4}), Some(0)),
+        "{passed}"
+    );
+
+    scenario(
+        "open-too",
+        "d.workflow.json",
+        &json!([]),
+        &json!({"status": "completed"}),
+    );
+    let (refused, exit) = ran(&["test"], &at, &[]);
+    let file = std::fs::canonicalize(at.join("open-too.scenario.json")).unwrap();
+    assert_eq!(
+        (
+            &refused["error"]["reason"],
+            &refused["error"]["details"],
+            exit
+        ),
+        (
+            &json!("not_passed"),
+            &json!({"passed": 4, "not_passed": 1, "scenarios": [{
+                "stopped": "waiting",
+                "file": file.to_str().unwrap(),
+                "scenario": "open-too",
+                "differences": [{"at": "/expect/status", "expected": "completed", "found": "running"}]
+            }]}),
+            Some(1)
+        ),
+        "{refused}"
+    );
 }
 
 /// A document that holds a receive is checked, with the region that the receive opens (kinds §5, foundations §2.5).

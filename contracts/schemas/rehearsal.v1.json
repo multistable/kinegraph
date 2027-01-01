@@ -50,6 +50,37 @@
           "properties": {
             "stopped": {
               "type": "string",
+              "const": "waiting"
+            },
+            "scenario": {
+              "$ref": "#/$defs/ScenarioName",
+              "description": "The scenario's name."
+            },
+            "record": {
+              "$ref": "#/$defs/Record",
+              "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
+            },
+            "differences": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Difference"
+              },
+              "description": "Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none."
+            }
+          },
+          "required": [
+            "stopped",
+            "scenario",
+            "record",
+            "differences"
+          ],
+          "description": "The run is live, and nothing more is due: its record says what it waits for (record §2.6). The expectations were read against its record."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "stopped": {
+              "type": "string",
               "const": "unanswered"
             },
             "scenario": {
@@ -116,6 +147,7 @@
               "not": {
                 "enum": [
                   "ended",
+                  "waiting",
                   "unanswered",
                   "refused"
                 ]

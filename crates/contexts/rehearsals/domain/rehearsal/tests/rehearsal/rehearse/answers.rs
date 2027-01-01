@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a rehearsal answers in place of a node's work (scenario §2, §4, §6): a stand-in's answer by the attempt's number, an error that the engine makes, the kind's first example, and a node with neither, at which the rehearsal stops; and the order in which what is owed is due.
+//! What a rehearsal answers in place of a node's work (scenario §2, §4, §6): a stand-in's answer by the attempt's number, an error that the engine makes, the kind's first example, and a node with neither, at which the rehearsal stops; what the work of a mounted process emits is [`super::mounted`]'s; and the order in which what is owed is due.
 
 use kinegraph_rehearsals::Rehearsed;
 use serde_json::{Value, json};

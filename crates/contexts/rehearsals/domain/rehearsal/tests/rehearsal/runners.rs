@@ -72,6 +72,11 @@ fn rehearsed(case: &Case) -> Result<Ran, Unfinished> {
             refusal: _,
             differences: _,
         }
+        | Rehearsed::Waiting {
+            scenario: _,
+            record: _,
+            differences: _,
+        }
         | Rehearsed::Unanswered {
             scenario: _,
             node: _,
