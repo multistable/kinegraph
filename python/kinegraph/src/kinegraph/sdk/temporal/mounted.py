@@ -30,16 +30,23 @@ Laws:
   error, or with `attempt.crashed` where the program was cancelled, or where the work ended in an
   exception that is no `Exception`. A `KeyboardInterrupt` and a `SystemExit`, with which Python
   stops a process, are no end of the work, and are let go;
+- an `Exception` that the work did not state, that is not the cancel that was asked of the program,
+  and that Temporal's library does not take for a failure (`workflow.is_failure_exception`), is a
+  fault of the code and no end of the work. It is raised as it came, and no word is said: Temporal
+  fails the program's task and hands it out again, so a build without the fault goes on from where
+  the program stood;
 - a `StatedFailure` is known by the name of the class, since there may be two: the class of a
   failure that the author has passed through the sandbox derives from the worker's own
   `StatedFailure`, which is another object than the one that the program imports;
 - a crash in an error of Temporal's library says each cause that the library holds of it too, since
   the error's own text says little, as "Activity task failed" does;
-- a cancel that comes while a signal waits for Temporal's answer is raised once the answer is there:
-  Temporal's library would take the cancel as the signal's own, and the work would not hear of it;
-- a program whose work ended with the cancel that was asked of it, or that is cancelled while its
-  last word waits, ends as cancelled; one whose argument is not read fails; and every other ends
-  with nothing, which nobody reads;
+- a cancel that comes while an emission waits for Temporal's answer is raised once the answer is
+  there: Temporal's library would take the cancel as the signal's own, and the work would not hear
+  of it. One that comes while the last word waits is not raised, since the work has ended by then;
+- a program whose work ended with the cancel that was asked of it ends as cancelled, and so does one
+  that was asked to cancel and whose work ended in a group that holds nothing but cancels, as
+  `asyncio.TaskGroup` raises of an activity that was cancelled in it; one whose argument is not read
+  fails; and every other that ends does so with nothing, which nobody reads;
 - it carries no program that continues as new, since the numbers of the program's emissions would
   begin again at 1, and the run would take them as duplicates: a work that asks for it, and a
   program that did, has failed with `attempt.crashed`;
@@ -56,7 +63,7 @@ again for each program, and the rest of the package that this module reads.
 import asyncio
 import json
 import logging
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TypeGuard, TypeVar
 
@@ -158,7 +165,13 @@ class _Line:
             emission = _Emission(job=key, id=f"[{key},{number}]", port=port, payload=payload)
             written = emission.written()
             self._emitted = number
-            await _whole(self._signal("kinegraph.emission", written))
+            sent = asyncio.create_task(self._signal("kinegraph.emission", written))
+            cancelled = await _done(sent)
+            refused = sent.exception()
+            # Where both came, the work hears the cancel, and nothing of what Temporal refused.
+            error = refused if cancelled is None else cancelled
+            if error is not None:
+                raise error
 
     async def ended(self, failure: Failure | None) -> None:
         """Says that the program ended, and returns once Temporal has answered.
@@ -193,6 +206,13 @@ class _Line:
 class Mounted(Job):
     """The job of a mounted process, which its work is handed: a `Job` with which it emits."""
 
+    space: str
+    """The run's space, by which the work of a program that serves several spaces knows whose it
+    is."""
+    run: str
+    """The run's id, by which the author's own records and log lines name the run."""
+    node: str
+    """The id of the run's node that the work is for, which tells two nodes of one kind apart."""
     _line: _Line = field(repr=False)
 
     async def emit(self, port: str, payload: BaseModel | JsonValue) -> None:
@@ -224,10 +244,19 @@ async def mounted(
 
     The program's `run` awaits it, and does nothing else. `argument` is what the runner started the
     program with, `config` is the model of the kind's configuration, and `work` is handed the job
-    and the configuration. What the work returns is read by nobody. A `StatedFailure` that it raises
-    is the attempt's failure, and any other error fails the attempt with `attempt.crashed`. The
-    program's worker may have any payload converter, and has no payload codec: the run's program
-    reads one plain JSON text (temporal §10).
+    and the configuration. What the work returns is read by nobody. The program's worker may have
+    any payload converter, and has no payload codec: the run's program reads one plain JSON text
+    (temporal §10).
+
+    A `StatedFailure` that the work raises is the attempt's failure. An error that Temporal's
+    library takes for a failure fails the attempt with `attempt.crashed`: one of Temporal's own,
+    such as an activity's, a time limit that passed (`asyncio.TimeoutError`), and one of a type that
+    the author names to that library, for the program in `failure_exception_types` or for its worker
+    in `workflow_failure_exception_types`. Any other `Exception` is a fault of the code, such as a
+    `KeyError`, or an `ExceptionGroup`, even one that holds a `StatedFailure`: no run is told, and
+    the program does not end. Temporal hands its task out again, and a build without the fault goes
+    on from where the program stood. Until then the job's deadline counts. Where the program was
+    cancelled, a group that holds nothing but cancels is the cancel, and no fault.
 
     What the program does outside `mounted` is not told to the run. Where a handler of a signal,
     which the author adds to the program, raises an error of Temporal's library, such as an
@@ -238,8 +267,10 @@ async def mounted(
         ApplicationError: Where the argument is no job of a mounted process: no run is told, the
             program fails, and the run that started it learns of it at the job's deadline.
         CancelledError: Where the program was cancelled and the work ended with it, or the error
-            of Temporal's that holds it, as the work raised it; and where the program was cancelled
-            after the work had ended, while its last word waited.
+            of Temporal's that holds it, as the work raised it; and an `asyncio.CancelledError` in
+            the place of a group of cancels, which Temporal's library does not take for one.
+        Exception: Where the code has a fault, the error as it came: Temporal fails the program's
+            task, and not the program.
 
     """
     asked = _read(argument)
@@ -252,13 +283,19 @@ async def mounted(
     except (GeneratorExit, KeyboardInterrupt, SystemExit):
         # None is an end of the work: Python drops the program, or the worker's process stops.
         raise
-    except BaseException as error:  # noqa: BLE001 -- every other error is said
+    except BaseException as error:
+        if isinstance(error, Exception) and not workflow.is_failure_exception(error):
+            # A fault of the code, which ends nothing.
+            raise
         failure = _crashed(error)
         if workflow.cancellation_reason() is not None and is_cancelled_exception(error):
             failure, cancelled = crash(_CANCELLED), error
+    # A cancel that comes while the word waits finds the work ended, and is not raised.
     # Of a program that Temporal's library drops from its memory nothing is said: the library
     # refuses every signal and every task of it, and this raises what the refusal is.
-    await _whole(line.ended(failure))
+    word = asyncio.create_task(line.ended(failure))
+    await _done(word)
+    word.result()
     if cancelled is not None:
         raise cancelled
 
@@ -282,7 +319,8 @@ async def _worked(
 ) -> Failure | None:
     """Does the work, unless it is refused, and returns its failure, or none where it returned.
 
-    It raises the work's own error where the work did not state it.
+    It raises the work's own error where the work did not state it, and a cancel in the place of a
+    group that holds nothing else, where the program was asked to cancel.
     """
     if workflow.info().continued_run_id is not None:
         return crash(_CONTINUED)
@@ -293,12 +331,26 @@ async def _worked(
         read = config.model_validate_json(json.dumps(given))
     except ValidationError as error:
         return given_violated(f"{asked.kind}@{asked.version}", error, given, config)
+    job = Mounted(
+        key=asked.key,
+        trace=asked.trace,
+        space=asked.space,
+        run=asked.run,
+        node=asked.node,
+        _line=line,
+    )
     try:
-        await work(Mounted(key=asked.key, trace=asked.trace, _line=line), read)
+        await work(job, read)
+    except BaseExceptionGroup as group:
+        _, rest = group.split(is_cancelled_exception)
+        if workflow.cancellation_reason() is None or rest is not None:
+            raise
+        # Temporal's library takes no group for a cancel.
+        raise asyncio.CancelledError from group
     except Exception as error:
         if not _stated(error):
             raise
-        return failure_of(error)
+        return _failure(error)
     return None
 
 
@@ -306,6 +358,17 @@ def _stated(error: Exception) -> TypeGuard[StatedFailure]:
     """Returns whether an error is a `StatedFailure`, of the program's class or the worker's."""
     name = (StatedFailure.__module__, StatedFailure.__qualname__)
     return any((each.__module__, each.__qualname__) == name for each in type(error).__mro__)
+
+
+def _failure(stated: StatedFailure) -> Failure:
+    """Returns the failure that the work stated, or a crash where the form of a failure holds none.
+
+    The work has ended with what it stated, so no error of it is left to Temporal as a fault.
+    """
+    try:
+        return failure_of(stated)
+    except Exception as error:  # noqa: BLE001 -- the work has ended, whatever its failure holds
+        return _crashed(error)
 
 
 def _crashed(error: BaseException) -> Failure:
@@ -344,17 +407,15 @@ def _unfound(name: str) -> Failure:
     )
 
 
-async def _whole(doing: Coroutine[object, object, None]) -> None:
-    """Does what is given to its end, and then raises the cancel that came meanwhile, if one did."""
-    done = asyncio.create_task(doing)
+async def _done(doing: asyncio.Task[None]) -> asyncio.CancelledError | None:
+    """Waits until a task is done, and returns the cancel that came meanwhile, if one did.
+
+    The cancel is kept from the task, and what the task ended in is the caller's to read.
+    """
     cancelled: asyncio.CancelledError | None = None
-    while not done.done():
+    while not doing.done():
         try:
-            await workflow.wait([done])
+            await workflow.wait([doing])
         except asyncio.CancelledError as cancel:
             cancelled = cancel
-    if cancelled is None:
-        done.result()
-    else:
-        done.exception()
-        raise cancelled
+    return cancelled

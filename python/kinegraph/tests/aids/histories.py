@@ -5,12 +5,15 @@ No server is started. Temporal's own `Replayer` runs a program over a history th
 the sandbox that its library sets for every program, and refuses a program that asks for another
 thing than the history holds. A test writes the history event by event (`History`), and reads each
 signal that the program sends over it, in order (`said`), as an interceptor of Temporal's hears it.
+Of a program that fails a task, it reads the signals up to there and the error that failed the task
+(`broken`).
 
-The program is `Pack` of `packing.py`, and its work is the one that the configuration of its
-argument names (`asked`).
+The program is one of the builds of `packing.py`, `Pack` where a test names none, and its work is
+the one that the configuration of its argument names (`asked`).
 """
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 
@@ -55,6 +58,10 @@ FAILS = EventType.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED
 NOT_FOUND = SignalExternalWorkflowExecutionFailedCause.Value(
     "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_EXTERNAL_WORKFLOW_EXECUTION_NOT_FOUND"
 )
+
+# What Temporal's library says of the error that failed a program's task: first the error's message,
+# and last, after what it says of each cause, the error's type.
+FAULT = re.compile(r'message: "((?:[^"\\]|\\.)*)".*r#type: "([^"]*)"', re.DOTALL)
 
 # A signal as a program sends it: its name, the program that it goes to, and the JSON value that it
 # carries.
@@ -152,6 +159,13 @@ class History:
         )
         return self._lost(EventType.EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT, error)
 
+    def rings(self) -> "History":
+        """The time of the timer that the program waits for has come."""
+        event = self._event(EventType.EVENT_TYPE_TIMER_FIRED)
+        fired = event.timer_fired_event_attributes
+        fired.timer_id, fired.started_event_id = "1", self._last(WAITS)
+        return self
+
     def cancelled(self) -> "History":
         """Somebody asks Temporal to cancel the program."""
         self._event(EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCEL_REQUESTED)
@@ -198,22 +212,25 @@ class History:
 class _Hearing(Interceptor):
     """What hears each signal that a program sends, before Temporal's library sends it."""
 
-    def __init__(self, heard: list[Said]) -> None:
-        """Holds where each signal is written."""
+    def __init__(self, heard: list[Said], *, breaks_on: str = "") -> None:
+        """Holds where each signal is written, and the name of one that it breaks on, if it does."""
         self._heard = heard
+        self._breaks_on = breaks_on
 
     def workflow_interceptor_class(
         self,
         input: WorkflowInterceptorClassInput,  # noqa: A002, ARG002 -- as Temporal's library names it
     ) -> type[WorkflowInboundInterceptor]:
         """Returns what Temporal's library makes for each program."""
-        written = self._heard
+        written, breaks_on = self._heard, self._breaks_on
 
         class Outbound(WorkflowOutboundInterceptor):
             async def signal_external_workflow(
                 self,
                 input: SignalExternalWorkflowInput,  # noqa: A002 -- as Temporal's library names it
             ) -> None:
+                if input.signal == breaks_on:
+                    raise LookupError(breaks_on)
                 [carried] = input.args
                 assert isinstance(carried, RawValue)
                 written.append((input.signal, input.workflow_id, value(carried)))
@@ -231,24 +248,57 @@ def said(
     converter: DataConverter = DataConverter.default,
     *,
     passing: Sequence[str] = (),
+    failing: Sequence[type[Exception]] = (),
+    build: type = Pack,
 ) -> list[Said]:
     """Returns each signal that the program sends over a history, in order.
 
-    `converter` is the converter of values of the program's worker, and `passing` lists the modules
-    that its runner passes through the sandbox. It raises Temporal's own error where the program
-    asks for another thing than the history holds, or fails its task.
+    `converter` is the converter of values of the program's worker, `passing` lists the modules that
+    its runner passes through the sandbox, and `failing` the types of error that the worker names as
+    failures. `build` is the program that is run, one of `packing.py`. It raises Temporal's own
+    error where the program asks for another thing than the history holds, or fails a task that the
+    history holds as one that ended.
     """
     heard: list[Said] = []
     replayer = Replayer(
-        workflows=[Pack],
+        workflows=[build],
         interceptors=[_Hearing(heard)],
         data_converter=converter,
         workflow_runner=SandboxedWorkflowRunner(
             restrictions=SandboxRestrictions.default.with_passthrough_modules(*passing)
         ),
+        workflow_failure_exception_types=failing,
     )
-    asyncio.run(replayer.replay_workflow(WorkflowHistory(f"{RUN}/k1", history.events)))
+    failure = asyncio.run(_told(replayer, history))
+    if failure is not None:
+        raise failure
     return heard
+
+
+def broken(history: History, *, breaks_on: str = "") -> tuple[list[Said], str]:
+    """Returns each signal that the program sends before it fails its task, and the error of that.
+
+    The error is the one that the program raised, its type and its message, as Temporal's library
+    was given it. The history holds the task as one that ended, since the library says nothing of
+    one that has only begun. `breaks_on` names a signal that an interceptor of the program's worker
+    breaks on, as an author's own may. A program that fails no task, or that asks for another thing
+    than the history holds, is refused.
+    """
+    heard: list[Said] = []
+    replayer = Replayer(workflows=[Pack], interceptors=[_Hearing(heard, breaks_on=breaks_on)])
+    failure = asyncio.run(_told(replayer, history))
+    # A program that asks for another thing is told by an error of another class.
+    assert isinstance(failure, RuntimeError), f"no task of the program's failed: {failure}"
+    found = FAULT.search(str(failure))
+    assert found is not None, failure
+    message, name = found.groups()
+    return heard, f"{name}: {message}"
+
+
+async def _told(replayer: Replayer, history: History) -> Exception | None:
+    """Runs a program over a history, and returns Temporal's error where its library refuses it."""
+    ran = WorkflowHistory(f"{RUN}/k1", history.events)
+    return (await replayer.replay_workflow(ran, raise_on_replay_failure=False)).replay_failure
 
 
 def emission(number: int, payload: JsonValue) -> Said:
