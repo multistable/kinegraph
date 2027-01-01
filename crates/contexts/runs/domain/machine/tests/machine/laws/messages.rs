@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Law L12, and laws L3 and L4 of messages, over the generated cases of [`cases`](super::cases): under which tags the nodes of a run fire, and what a message that a receive does not admit leaves.
+//! Law L12, and law L4 of messages, over the generated cases of [`cases`](super::cases): under which tags the nodes of a run fire, and what a message that a receive does not admit leaves.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;

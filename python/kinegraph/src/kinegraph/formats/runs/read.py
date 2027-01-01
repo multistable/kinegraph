@@ -228,9 +228,9 @@ class Token(Model):
     id: str
     """The token's id."""
     node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
-    """The node of the firing that emitted it."""
+    """The node that emitted it."""
     tag: str
-    """The tag of the firing that emitted it."""
+    """The tag that it is under: that of the firing that emitted it or, of a message that a receive admitted, the tag that the token made."""
     port: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The port that it was emitted on."""
     payload: JsonValue
@@ -250,7 +250,7 @@ class Message(Model):
     """A message that arrived for the run while it was live, as a record holds it (record §2.5): one part of the record. It never changes, and the record holds every one, in the order in which the machine took them."""
 
     id: str
-    """The message's id, which its sender gave. Two messages of a record may hold one id: the second is then a duplicate, or got a verdict that comes before that one."""
+    """The message's id, which its sender gave. Several messages of a record may hold one id, since only one that is admitted takes it: one that was refused may be sent again under its id, and is then judged afresh."""
     for_: Annotated[MessageForReceive | dict[str, JsonValue], Field(alias="for")]
     """What the message is for."""
     sender: SenderPrincipal | dict[str, JsonValue]

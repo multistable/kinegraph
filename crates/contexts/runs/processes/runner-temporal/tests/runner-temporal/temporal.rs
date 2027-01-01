@@ -27,6 +27,7 @@ use temporalio_common::protos::temporal::api::workflowservice::v1::{
 };
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
+use temporalio_sdk::workflow_interceptors::WorkflowInterceptorConstructor;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::deployed::Deployed;
@@ -51,6 +52,8 @@ pub(crate) struct Rig {
     pub(crate) queues: Queues,
     /// Where each run's program tells each step that it makes, where the test watches.
     pub(crate) watcher: Option<UnboundedSender<StepTold>>,
+    /// What stands before each call of Temporal's library that a run's program makes, where the test, which then watches no step, puts one there.
+    pub(crate) interceptor: Option<WorkflowInterceptorConstructor>,
     /// The held `read`s, which each write of a record wakes.
     pub(crate) waiters: Arc<Waiters>,
 }
@@ -79,6 +82,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
                 deployments: Arc::new(Deployed::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
                 watcher: None,
+                interceptor: None,
                 waiters: Arc::default(),
             };
             test(rig).await;
@@ -118,6 +122,17 @@ impl Rig {
                 graphs,
                 waiters,
                 watcher,
+            )
+        } else if let Some(interceptor) = self.interceptor.clone() {
+            ServerWorker::intercepted(
+                &runtime,
+                client,
+                queues,
+                store,
+                deployments,
+                graphs,
+                waiters,
+                interceptor,
             )
         } else {
             ServerWorker::new(

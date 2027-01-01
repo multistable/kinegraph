@@ -138,10 +138,11 @@ fn the_mapping_that_counts_is_of_the_trigger_that_the_run_starts_from() {
 
 /// An effect's stub becomes an answer.
 ///
-/// Scenario: stubs of a refund, an effect, with an output; with one beside a `type` that is another word, and beside one that is a number; with an error, and with one whose type and message are `null`; with neither; with both; with a span of no time, in either form, and with another; with where it was recorded; with a field that no row names; and one stated as `null`, which is no stub.
+/// Scenario: stubs of a refund, an effect, with an output; with one beside a `type` that is another word, and beside one that is a number; with an error, with one whose type is one word, and with one whose type and message are `null`; with neither; with both; with a span of no time, in either form, and with another; with where it was recorded; with a field that no row names; and one stated as `null`, which is no stub.
 ///
 /// Expected behavior:
 /// - the answer holds the output, or the error, which no further attempt follows, or an empty output where there is neither;
+/// - an error's type of one word has the namespace of the refund's kind before it;
 /// - a stub's `type` goes without a word, whatever it holds;
 /// - a type and a message that are `null` stand so, each left as a value, since the old format required them;
 /// - of both the output goes, and so does a span of some time and where it was recorded, each said to be dropped;
@@ -155,6 +156,7 @@ fn an_effects_stub_becomes_an_answer() {
         a type of another word | {"type":"foo","output":{"refund_id":"r1"}} | {"output":{"refund_id":"r1"}} | |
         a type that is a number | {"type":5,"output":{"refund_id":"r1"}} | {"output":{"refund_id":"r1"}} | |
         an error | {"error":{"type":"shop.busy","message":"Closed."}} | {"error":{"type":"shop.busy","message":"Closed.","retryable":false}} | |
+        an error of one word | {"error":{"type":"sold_out","message":"Closed."}} | {"error":{"type":"shop.sold_out","message":"Closed.","retryable":false}} | |
         neither | {"type":"effect"} | {"output":{}} | |
         both | {"output":{"refund_id":"r1"},"error":{"type":"shop.busy","message":"Closed."}} | {"error":{"type":"shop.busy","message":"Closed.","retryable":false}} | dropped /node_stubs/refund/output |
         no time | {"output":{},"after":"PT0S"} | {"output":{}} | |
@@ -199,10 +201,11 @@ fn an_effect_with_no_stub_fails_or_is_said_to_be_answered_otherwise() {
 
 /// A process's stub becomes the emissions of its node, the last of them its `terminal`, and a process with no stub is given what `on_unstubbed` says of it (converting §6).
 ///
-/// Scenario: beside a document of the packing of an order, a mounted process, scenarios give it a stub of one emission and a `terminal` that completed, and one whose `terminal` failed; and give it no stub, under `fail`, under `park` and under `auto_complete`.
+/// Scenario: beside a document of the packing of an order, a mounted process, scenarios give it a stub of one emission and a `terminal` that completed, one whose `terminal` failed, and one that failed with a type of one word, beside a firing that expects it; and give it no stub, under `fail`, under `park` and under `auto_complete`.
 ///
 /// Expected behavior:
 /// - each stub becomes its emissions and then one on the port of its `terminal`, with nothing said;
+/// - the type of one word has the namespace of the packing's kind before it, in the stand-in and in the token;
 /// - under `fail` it closes on `failed` with `closing.missing`, and under `park` it emits nothing;
 /// - under `auto_complete` it has no stand-in, and is named as answered otherwise.
 #[test]
@@ -212,6 +215,7 @@ fn a_process_s_stub_and_a_process_with_no_stub_become_what_their_rows_say() {
     let cases = r#"
         completed | "node_stubs":{"pack":{"type":"process","emissions":[{"after":"PT1M","port":"boxed","payload":{"box":1}}],"terminal":{"status":"completed","payload":{"parcel":"p1"}}}} | {"stand_ins":{"pack":{"emits":[{"after_seconds":60,"port":"boxed","payload":{"box":1}},{"port":"completed","payload":{"parcel":"p1"}}]}}} | |
         failed | "node_stubs":{"pack":{"terminal":{"status":"failed","payload":{"type":"shop.lost","message":"Lost."}}}} | {"stand_ins":{"pack":{"emits":[{"port":"failed","payload":{"type":"shop.lost","message":"Lost."}}]}}} | |
+        failed, of one word | "node_stubs":{"pack":{"terminal":{"status":"failed","payload":{"type":"sold_out","message":"Lost."}}}},"expectations":{"firings":[{"node":"pack","port":"failed","payload_matcher":{"/type":"sold_out"}}]} | {"stand_ins":{"pack":{"emits":[{"port":"failed","payload":{"type":"shop.sold_out","message":"Lost."}}]}},"expect":{"tokens":[{"node":"pack","port":"failed","holds":{"/type":"shop.sold_out"}}]}} | |
         no stub, fail | "on_unstubbed":"fail" | {"stand_ins":{"pack":{"emits":[{"port":"failed","payload":{"type":"closing.missing","message":"The old rehearsal failed this node with an error of its own."}}]}}} | |
         no stub, park | "on_unstubbed":"park" | {"stand_ins":{"pack":{"emits":[]}}} | |
         no stub, auto_complete | "on_unstubbed":"auto_complete" | {} | answered_otherwise /on_unstubbed@pack |

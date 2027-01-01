@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run, or the judging of its start, works out, and the reads that name by their keys what this build gives no value of, which `apply` of a `started` refuses, whole, as not carried out. The check refuses each such read but that of a secret, whole, in the configuration of an effect or a mounted process (document §4, §7 items 11 and 14), so that read is the one that a checked graph brings here.
 //!
-//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a trigger's `key` is worked out by no trigger of this build (document §4). So an expression is given every source that it may read. That it reads no other is the check's to refuse (document §4, §7 items 14 and 15): every read of a checked graph names by its keys a source that its reader may read, and what that source holds, but a secret's, whole, in the configuration of an effect or a mounted process; so no checked graph can tell what a reader is given beyond what it names, and that a node is given no node but those before it is held by `a_node_is_given_of_steps_the_nodes_before_it_alone`, below.
+//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node of the root region (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a trigger's `key` is worked out by no trigger of this build (document §4). So an expression is given every source that it may read. That it reads no other is the check's to refuse (document §4, §7 items 14 and 15): every read of a checked graph names by its keys a source that its reader may read, and what that source holds, but a secret's, whole, in the configuration of an effect or a mounted process; so no checked graph can tell what a reader is given beyond what it names, and that a node is given no node but those before it is held by `a_node_is_given_of_steps_the_nodes_before_it_alone`, and that the output is given none of a receive's region by `the_output_is_given_of_steps_the_nodes_of_the_root_region_alone`, both below.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,7 +11,7 @@ use jsonata::{Expression, Path, Step};
 use runs::{Instant, Reached, State};
 use serde_json::{Map, Value, json};
 
-use crate::regions::{ReadUnder, Region, nodes_of};
+use crate::regions::{ReadUnder, Region};
 
 /// What reads: an expression of a node, or the document's output.
 #[derive(Clone, Copy, Debug)]
@@ -28,7 +28,7 @@ pub(crate) enum Reader<'r> {
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
     match reader {
         Reader::Node(node) => graph.readable(node).into_keys().cloned().collect(),
-        Reader::Output => nodes_of(graph, None).into_iter().cloned().collect(),
+        Reader::Output => Region::root(graph).nodes().cloned().collect(),
         Reader::Mapping => BTreeSet::new(),
     }
 }
@@ -198,37 +198,22 @@ fn fields<const N: usize>(names: &[&str; N], values: [Option<Value>; N]) -> Map<
 /// What a node is given of `steps`, over a run of a graph that the check took.
 #[cfg(test)]
 mod tests {
+    use check::Graph;
     use graphs::Name;
-    use runs::{Instant, Occurrence, RunId, Started};
-    use serde_json::json;
+    use runs::{Instant, Occurrence, RunId, Started, State};
+    use serde_json::{Value, json};
 
-    use super::node_sources;
+    use super::{node_sources, output_sources};
     use crate::apply;
     use crate::regions::Region;
 
-    /// A node is given, of `steps`, each node from which a path of edges leads to it, and no other (types §2.2, rule 1).
-    ///
-    /// Scenario: a start, a transform `a` after it and a transform `b` after `a`, and a transform `beside` after the start, from which no edge leads to `b`; the run starts and completes in that step, and what `b` is given is built at its end.
-    ///
-    /// Expected behavior:
-    /// - what `b` is given of `steps` holds `start` and `a`, in the document's order, and no other node.
-    #[test]
-    fn a_node_is_given_of_steps_the_nodes_before_it_alone() {
-        let document = json!({
-            "kinegraph": 1,
-            "name": "beside",
-            "nodes": [
-                {"id": "start", "kind": "on_start@1"},
-                {"id": "a", "kind": "transform@1", "with": {"value": 1}},
-                {"id": "b", "kind": "transform@1", "with": {"value": 2}},
-                {"id": "beside", "kind": "transform@1", "with": {"value": 3}}
-            ],
-            "edges": [
-                {"from": "start", "to": "a"},
-                {"from": "a", "to": "b"},
-                {"from": "start", "to": "beside"}
-            ]
-        });
+    /// Returns the instant at which each run here starts.
+    fn now() -> Instant {
+        "2026-12-21T09:30:00Z".parse().unwrap()
+    }
+
+    /// Returns the graph that the check makes of `document`, and the state of a run of it after its start, from its trigger `start`.
+    fn begun(document: &Value) -> (Graph, State) {
         let graph = check::check(
             &check::parse(&document.to_string(), None).unwrap(),
             &check::LockFile::empty(),
@@ -242,12 +227,64 @@ mod tests {
             input: json!({}),
             space: "shop".parse().unwrap(),
         });
-        let now: Instant = "2026-12-21T09:30:00Z".parse().unwrap();
-        let state = apply(&graph, &digest, None, &started, now).unwrap().state;
+        let step = apply(&graph, &digest, None, &started, now()).unwrap();
+        (graph, step.state)
+    }
+
+    /// Returns the ids of the nodes that `steps`, a reader's source, holds, in its order.
+    fn given(steps: Option<&Value>) -> Vec<&str> {
+        let steps = steps.and_then(Value::as_object).unwrap();
+        steps.keys().map(String::as_str).collect()
+    }
+
+    /// A node is given, of `steps`, each node from which a path of edges leads to it, and no other (types §2.2, rule 1).
+    ///
+    /// Scenario: a start, a transform `a` after it and a transform `b` after `a`, and a transform `beside` after the start, from which no edge leads to `b`; the run starts and completes in that step, and what `b` is given is built at its end.
+    ///
+    /// Expected behavior:
+    /// - what `b` is given of `steps` holds `start` and `a`, in the document's order, and no other node.
+    #[test]
+    fn a_node_is_given_of_steps_the_nodes_before_it_alone() {
+        let (graph, state) = begun(&json!({
+            "kinegraph": 1,
+            "name": "beside",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "a", "kind": "transform@1", "with": {"value": 1}},
+                {"id": "b", "kind": "transform@1", "with": {"value": 2}},
+                {"id": "beside", "kind": "transform@1", "with": {"value": 3}}
+            ],
+            "edges": [
+                {"from": "start", "to": "a"},
+                {"from": "a", "to": "b"},
+                {"from": "start", "to": "beside"}
+            ]
+        }));
         let root = Region::root(&graph);
-        let sources = node_sources(&graph, &state, &root, &Name("b".to_owned()), now);
-        let given: Vec<&str> = (sources.get("steps").and_then(|steps| steps.as_object()))
-            .map_or_else(Vec::new, |steps| steps.keys().map(String::as_str).collect());
-        assert_eq!(given, ["start", "a"]);
+        let sources = node_sources(&graph, &state, &root, &Name("b".to_owned()), now());
+        assert_eq!(given(sources.get("steps")), ["start", "a"]);
+    }
+
+    /// The output is given, of `steps`, each node of the root region, a receive among them, and no node of a receive's region (foundations §2.1, types §2.2).
+    ///
+    /// Scenario: a start, a receive `asked`, a transform `told` after the receive, and a transform `sent` after the start; the run starts and completes in that step, and what the output is given is built at its end.
+    ///
+    /// Expected behavior:
+    /// - what the output is given of `steps` holds `start`, `asked` and `sent`, in the document's order, and not `told`.
+    #[test]
+    fn the_output_is_given_of_steps_the_nodes_of_the_root_region_alone() {
+        let (graph, state) = begun(&json!({
+            "kinegraph": 1,
+            "name": "beside",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
+                {"id": "told", "kind": "transform@1", "with": {"value": 1}},
+                {"id": "sent", "kind": "transform@1", "with": {"value": 2}}
+            ],
+            "edges": [{"from": "asked", "to": "told"}, {"from": "start", "to": "sent"}]
+        }));
+        let sources = output_sources(&graph, &state);
+        assert_eq!(given(sources.get("steps")), ["start", "asked", "sent"]);
     }
 }

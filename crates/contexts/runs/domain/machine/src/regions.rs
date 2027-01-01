@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The regions of a graph (foundations §2.1): which nodes fire under a tag, and what a node that fires under it reads of another node.
 //!
-//! A tag's region is worked out from the graph by the port that made the tag, in one place, [`nodes_of`]: the start asks it for the nodes that fire under the root tag, a message's admission for those that fire under the tag that the message made, and what a join or an expression reads under a tag, and the nodes that the output may read, follow from it. Of the ports whose tokens make tags, this build knows a receive's `main`.
+//! The check worked the regions out, and a graph gives them, by [`Graph::holding`]; here [`Region`] alone asks it, and no edge is walked: the start asks it for the nodes that fire under the root tag, a message's admission for those that fire under the tag that the message made, and what a join or an expression reads under a tag, and the nodes that the output may read, follow from it. Of the ports whose tokens make tags, this build knows a receive's `main`.
 
 use std::collections::BTreeSet;
 
-use check::{Edge, Graph, Node, Shape};
+use check::{Graph, Node, Shape};
 use graphs::Name;
 use runs::{Firing, Phase, State, Tag};
 
@@ -24,42 +24,15 @@ pub(crate) fn port_that_makes_tags(node: &Node) -> Option<Name> {
     }
 }
 
-/// Returns the nodes of the region of a tag by the node whose port made it, `maker`: each node that a path of edges from that port reaches; or, where `maker` is none, as of the root tag, those of the root region, each node that no port of the graph whose tokens make tags reaches, a receive among them (foundations §2.1).
-pub(crate) fn nodes_of<'g>(graph: &'g Graph, maker: Option<&Node>) -> BTreeSet<&'g Name> {
-    let Some(maker) = maker else {
-        let within: BTreeSet<&Name> = (graph.nodes().iter())
-            .filter(|node| port_that_makes_tags(node).is_some())
-            .flat_map(|node| nodes_of(graph, Some(node)))
-            .collect();
-        return (graph.nodes().iter().map(Node::id))
-            .filter(|id| !within.contains(id))
-            .collect();
-    };
-    let mut reached = BTreeSet::new();
-    let mut next: Vec<&Edge> = (port_that_makes_tags(maker).iter())
-        .flat_map(|port| graph.out_edges(maker.id(), port))
-        .collect();
-    while let Some(edge) = next.pop() {
-        if reached.insert(edge.to())
-            && let Some(node) = graph.node(edge.to())
-        {
-            next.extend((node.ports().iter()).flat_map(|port| graph.out_edges(node.id(), port)));
-        }
-    }
-    reached
-}
-
 /// A tag, with the region whose nodes fire under it.
 #[derive(Clone, Debug)]
 pub(crate) struct Region<'g> {
+    /// The graph, which gives the region's nodes.
+    graph: &'g Graph,
     /// The tag.
     tag: Tag,
     /// The node whose port made the tag, or none for the root tag.
     maker: Option<&'g Name>,
-    /// The nodes of the tag's region.
-    nodes: BTreeSet<&'g Name>,
-    /// The nodes of the root region.
-    root: BTreeSet<&'g Name>,
 }
 
 /// What a node reads of another under a tag, by the port that the edge between them leaves (foundations §2.1).
@@ -76,28 +49,34 @@ pub(crate) enum ReadUnder {
 impl<'g> Region<'g> {
     /// Returns the root tag with the root region of `graph`.
     pub(crate) fn root(graph: &'g Graph) -> Self {
-        let root = nodes_of(graph, None);
         Self {
+            graph,
             tag: root_tag(),
             maker: None,
-            nodes: root.clone(),
-            root,
         }
     }
 
     /// Returns `tag`, which a token on the port of `maker` made, with the region that the port opens in `graph`.
     pub(crate) fn made_by(graph: &'g Graph, maker: &'g Node, tag: Tag) -> Self {
         Self {
+            graph,
             tag,
             maker: Some(maker.id()),
-            nodes: nodes_of(graph, Some(maker)),
-            root: nodes_of(graph, None),
         }
     }
 
-    /// Returns the ids of the nodes that fire under the tag, a receive of the root region, which has no firing, among them.
+    /// Returns whether the tag's region holds the node `id` of the graph. A tag that a port made has the region that the port opens, and the root tag has the root region, which holds each node that no such region does, a receive among them (foundations §2.1).
+    pub(crate) fn holds(&self, id: &Name) -> bool {
+        match (self.maker, self.graph.holding(id)) {
+            (None, None) => true,
+            (Some(maker), Some(receives)) => receives.contains(maker),
+            (None, Some(_)) | (Some(_), None) => false,
+        }
+    }
+
+    /// Returns the ids of the nodes that fire under the tag, in the document's order, a receive of the root region, which has no firing, among them.
     pub(crate) fn nodes(&self) -> impl Iterator<Item = &'g Name> {
-        self.nodes.iter().copied()
+        (self.graph.nodes().iter().map(Node::id)).filter(|id| self.holds(id))
     }
 
     /// Returns the firing of `node` under the tag.
@@ -118,15 +97,13 @@ impl<'g> Region<'g> {
                 ReadUnder::Nothing
             };
         }
-        if self.root.contains(id) {
-            ReadUnder::Firing(Firing {
+        match self.graph.holding(id) {
+            None => ReadUnder::Firing(Firing {
                 node: id.clone(),
                 tag: root_tag(),
-            })
-        } else if self.nodes.contains(id) {
-            ReadUnder::Firing(self.firing(id))
-        } else {
-            ReadUnder::Nothing
+            }),
+            Some(_) if self.holds(id) => ReadUnder::Firing(self.firing(id)),
+            Some(_) => ReadUnder::Nothing,
         }
     }
 }

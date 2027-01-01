@@ -155,7 +155,7 @@ pub struct Token {
     pub payload: Value,
 }
 
-/// A message that the run took, with its verdict (machine §7). Two may have one id: the second is then a duplicate, or was refused before its id was asked after (foundations §2.5).
+/// A message that the run took, with its verdict (machine §7). Several may have one id, since only one that is admitted takes it: one that was refused is judged afresh where it is sent again (foundations §2.5).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JudgedMessage {
     /// The message's id.
