@@ -17,7 +17,7 @@ use crate::{ArrivalId, RunId};
 pub struct MessageBody {
     /// The id of the run that the message is for.
     pub run: RunId,
-    /// The message's id, which its sender gives: a text of 1 to 128 characters (API §7.1). Sent again with the same id, a message that was admitted is a duplicate (API §8).
+    /// The message's id, which its sender gives: a text of 1 to 128 characters (API §7.1). A message sent again with the same id is given the first verdict that applies then: `duplicate` where the first was taken and the run has not ended and was not asked to stop, and `run_ended` where it has ended or was asked to stop since (API §8).
     #[schemars(extend("minLength" = 1, "maxLength" = MessageBody::MOST_ID_CHARACTERS))]
     pub id: ArrivalId,
     /// The name of the receive that the message is for.

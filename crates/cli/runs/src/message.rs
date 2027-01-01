@@ -3,7 +3,7 @@
 //!
 //! A violation holds the schema's own words and the payload's keys, neither of which has a bound. A verdict whose line would be past its bound for one is given in part: the verdict, and of the violation `at` and `expected`, each cut to its first 128 characters, and `found`, with `result_cut`; and the program writes the reply whole to the file that `--out` names, in its place (command line §8, §10). The part passes the schema that the whole does, so `at` is a JSON Pointer in it too.
 //!
-//! A verdict is an answer and no refusal (API §7.1), so the leaf exits 0 by each of the seven. `--payload` takes any JSON value, as JSON text, `@<path>` or `@-`: a text is given in its quotes. `--id` makes the message one that is sent again as itself: a message that the run admitted is answered `duplicate` where it is sent again with its id, so that an invocation made again delivers nothing twice (foundations §2.5, command line §6).
+//! A verdict is an answer and no refusal (API §7.1), so the leaf exits 0 by each of the seven. `--payload` takes any JSON value, as JSON text, `@<path>` or `@-`: a text is given in its quotes. `--id` makes the message one that is sent again as itself: sent again with its id, it is given the first verdict that applies then, `duplicate` where the first was taken and the run has not ended and was not asked to stop, and `run_ended` where it has ended or was asked to stop since (API §8), so that an invocation made again delivers nothing twice (command line §6).
 
 use std::num::NonZeroU32;
 
