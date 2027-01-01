@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The Temporal runner's side of [`Runner`] (Temporal runner §2): a written start is carried out by starting its run's program, which Temporal refuses a second of with the same id, whether the first is live or has ended; and none is, while the serving has not connected. It hands a run no message.
+//! The Temporal runner's side of [`Runner`] (Temporal runner §2): a written start is carried out by starting its run's program, which Temporal refuses a second of with the same id, whether the first is live or has ended; and a message is carried to that program as an update of Temporal's, and answered with what the program answers (`message.rs`). Neither is, while the serving has not connected.
 
-use std::future::{Future, ready};
 use std::sync::{Arc, OnceLock};
 
 use access::Space;
@@ -13,6 +12,7 @@ use temporalio_client::{
 };
 use temporalio_common::UntypedWorkflow;
 
+use super::message::{Unserved, answered};
 use crate::ProgramId;
 use crate::crossing::raw;
 use crate::program::{PROGRAM, argument};
@@ -80,22 +80,30 @@ impl Runner for TemporalRunner {
         }
     }
 
-    /// Hands the run `run` of `space` no message, and says so at `warn`, with nothing of the message.
+    /// Hands the run `run` of `space` the message: carries it to the run's program, and returns what the program answers, or `run_ended` where Temporal says that the program has ended.
     ///
     /// # Errors
     ///
-    /// [`NotAnswered::Unavailable`], of every message: nothing was taken.
-    fn message(
+    /// [`NotAnswered::Unavailable`] where the serving has not connected, where Temporal has no such program or refuses the update, as where too many of the program's are open, and where no answer came within the longest that a server holds a request ([`WaitSeconds::MOST`]), each said at `warn` with nothing of the message. Where Temporal was asked, the run may have taken the message. None other: no reading stands between the runner and the program.
+    ///
+    /// [`WaitSeconds::MOST`]: runs::WaitSeconds::MOST
+    async fn message(
         &self,
         space: &Space,
         run: &RunId,
-        _message: Message,
-    ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
-        log::warn!(
-            "a message for the run {} of the space {} is not taken: the Temporal runner hands a run no message",
-            run.0,
-            space.as_str()
-        );
-        ready(Err(NotAnswered::Unavailable))
+        message: Message,
+    ) -> Result<MessageReply, NotAnswered> {
+        let answer = match self.client.get() {
+            Some(client) => answered(client, space, run, &message).await,
+            None => Err(Unserved::NotConnected),
+        };
+        answer.map_err(|why| {
+            log::warn!(
+                "a message for the run {} of the space {} is not served: {why}",
+                run.0,
+                space.as_str()
+            );
+            NotAnswered::Unavailable
+        })
     }
 }
