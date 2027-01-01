@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The seven verdicts of a message (foundations §2.5), each the first that applies: what the step gives back, and what the run's state is after it.
+//! The seven verdicts of a message (foundations §2.5), each the first that applies: what the step gives back, and what the run's state is after it, which takes the next message alike where it was written and read back.
 
 use std::num::NonZeroU32;
 
@@ -9,9 +9,9 @@ use runs::{
     ArrivalId, JudgedMessage, Message, MessageReply, Occurrence, State, Status, Taken, Token,
     Violation,
 };
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-use super::{after, begun, message, tag};
+use super::{after, asking, begun, message, paying, tag};
 use crate::mounted::pack;
 use crate::{attempt_settled_as, emitted, graph, graph_beside, step, wait_timer};
 
@@ -330,4 +330,35 @@ fn an_emission_and_a_message_share_one_set_of_ids() {
     let settled = attempt_settled_as("pack", 1, runs::Settled::Nothing);
     let closed = step(&graph, Some(&after.state), &settled).unwrap();
     assert_ne!(closed.state, after.state);
+}
+
+/// A run's state written between two messages and read back gives the second message's step as the state that was not written does, so a snapshot loses nothing of a message (law L2).
+///
+/// Scenario: a run of `paying` takes `m1`; its state is written as JSON and read back; and `m2` arrives, and then `m1` again, for each of the two states.
+///
+/// Expected behavior:
+/// - what was read back is the state, and each step is the same from both.
+#[test]
+fn a_state_written_between_two_messages_takes_the_second_as_it_would_have() {
+    let graph = paying(&[], &[]);
+    let state = after(&graph, &begun(&graph).state, &[asking("m1", "o1", 5)]);
+    let kept: State = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+    assert_eq!(kept, state);
+    for occurrence in [asking("m2", "o2", 7), asking("m1", "o1", 5)] {
+        assert_eq!(
+            step(&graph, Some(&kept), &occurrence).unwrap(),
+            step(&graph, Some(&state), &occurrence).unwrap()
+        );
+    }
+    assert_eq!(
+        state
+            .jobs
+            .values()
+            .map(|job| &job.config)
+            .collect::<Vec<_>>(),
+        [&Map::from_iter([
+            ("order_id".to_owned(), json!("o1")),
+            ("cents".to_owned(), json!(5))
+        ])]
+    );
 }

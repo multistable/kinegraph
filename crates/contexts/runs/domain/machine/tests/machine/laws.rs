@@ -329,6 +329,10 @@ fn a_completed_run_has_every_firing_settled() {
             Ok(())
         })
         .unwrap();
+    assert!(
+        !seen.borrow().contains("run.stalled"),
+        "a generated run stalled"
+    );
     for outcome in [
         "completed",
         "expression.failed",

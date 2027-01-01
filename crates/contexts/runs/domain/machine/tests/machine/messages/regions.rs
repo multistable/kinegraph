@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use graphs::Name;
 use kinegraph_machine::{job_key, root_tag};
 use runs::{Attempt, Command, Occurrence, Reached, RunId, State};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::{
     after, asking, begun, due, emitted_by, message, paying, reached_under, refunded, settled_under,
@@ -242,6 +242,45 @@ fn a_node_that_a_trigger_and_two_receives_reach_fires_for_each_message() {
     );
 }
 
+/// Under a tag, a node of another region alone is read by nothing, and no join waits for it (foundations §2.1).
+///
+/// Scenario: `one` follows a receive `asked`, and `two` a receive `other`; `told` follows both by `all_done`, and a wait holds the run open; a message arrives for `asked`.
+///
+/// Expected behavior:
+/// - under the message's tag `told` has succeeded, and read of the two `one` alone.
+#[test]
+fn a_join_waits_for_no_node_of_another_region_alone() {
+    let graph = graph(&json!({
+        "kinegraph": 1,
+        "name": "apart",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "hold", "kind": "wait@1", "with": {"duration_seconds": 60}},
+            {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
+            {"id": "other", "kind": "receive@1", "with": {"name": "ping"}},
+            {"id": "one", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "two", "kind": "transform@1", "with": {"value": 2}},
+            {"id": "told", "kind": "transform@1", "join": "all_done", "with": {"value": {
+                "one": {"$expr": "steps.one.output.value"},
+                "two": {"$expr": "steps.two.output.value"}
+            }}}
+        ],
+        "edges": [
+            {"from": "start", "to": "hold"},
+            {"from": "asked", "to": "one"},
+            {"from": "other", "to": "two"},
+            {"from": "one", "to": "told"},
+            {"from": "two", "to": "told"}
+        ]
+    }));
+    let nudge = message("m1", "nudge", json!(1));
+    let state = after(&graph, &begun(&graph).state, &[nudge]);
+    assert_eq!(
+        emitted_by(&state, "told"),
+        [(tag("asked", "m1"), json!({"value": {"one": 1}}))]
+    );
+}
+
 /// Under the tag of its message, a receive's source holds what it emitted, and says of no phase that it settled so, since a receive has no firing (foundations §2.5, document §4).
 ///
 /// Scenario: `told`, after a receive, emits the source `steps.asked` field by field; and a message that holds 3 arrives.
@@ -456,36 +495,5 @@ fn a_wait_in_a_region_has_a_timer_under_each_tag() {
     assert_eq!(
         reached_under(&state, "done", &tag("asked", "m1")),
         Some(&Reached::Pending)
-    );
-}
-
-/// A run's state written between two messages and read back gives the second message's step as the state that was not written does, so a snapshot loses nothing of a message (law L3).
-///
-/// Scenario: a run of `paying` takes `m1`; its state is written as JSON and read back; and `m2` arrives, and then `m1` again, for each of the two states.
-///
-/// Expected behavior:
-/// - what was read back is the state, and each step is the same from both.
-#[test]
-fn a_state_written_between_two_messages_takes_the_second_as_it_would_have() {
-    let graph = paying(&[], &[]);
-    let state = after(&graph, &begun(&graph).state, &[asking("m1", "o1", 5)]);
-    let kept: State = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
-    assert_eq!(kept, state);
-    for occurrence in [asking("m2", "o2", 7), asking("m1", "o1", 5)] {
-        assert_eq!(
-            step(&graph, Some(&kept), &occurrence).unwrap(),
-            step(&graph, Some(&state), &occurrence).unwrap()
-        );
-    }
-    assert_eq!(
-        state
-            .jobs
-            .values()
-            .map(|job| &job.config)
-            .collect::<Vec<_>>(),
-        [&Map::from_iter([
-            ("order_id".to_owned(), json!("o1")),
-            ("cents".to_owned(), json!(5))
-        ])]
     );
 }
