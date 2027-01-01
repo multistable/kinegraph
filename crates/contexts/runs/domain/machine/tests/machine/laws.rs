@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over the generated cases of [`cases`]; L5 is in [`emissions`], and L12, with L4 of messages, in [`messages`].
+//! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over the generated cases of [`cases`]; L5 is in [`emissions`], and L12, with L4 of messages, in [`messages`]. Beside them, in [`left_ready`], that a step leaves nothing that could fire (foundations, statement 6).
 
 pub(crate) mod cases;
 mod emissions;
+mod left_ready;
 mod messages;
 
 use std::time::Duration;

@@ -28,9 +28,9 @@ fn replies() -> [(MessageReply, &'static str); 7] {
     ]
 }
 
-/// A message is written with the id that its sender gave, what it is for, its payload and who sent it; it is read back from that, past a member that it does not know, and refused where one of its own is not there, or where what it is for or who sent it is none that the build knows.
+/// A message is written with the id that its sender gave, what it is for, its payload and who sent it; it is read back from that, past a member that it does not know, and refused where one of its own is not there, or where what it is for or who sent it is none that the build knows, or has a second member beside the one that tells it apart.
 ///
-/// Scenario: a message `m1` for the receive `nudge`, from the principal `ana`, is written; its literal is read, and read with a member `note` added; it is read with each of its members but `occurrence` taken out in turn; and it is read with what it is for as a name alone, as a list and as an object of a member that no case has, and with its sender so.
+/// Scenario: a message `m1` for the receive `nudge`, from the principal `ana`, is written; its literal is read, and read with a member `note` added; it is read with each of its members but `occurrence` taken out in turn; and it is read with what it is for as a name alone, as a list, as an object of a member that no case has, and with a member `later` beside its own, and with its sender so.
 ///
 /// Expected behavior:
 /// - it is written as its literal, under `occurrence` as `message`;
@@ -72,9 +72,11 @@ fn a_message_is_written_as_its_literal_and_read_back_from_it() {
         with("for", json!("nudge")),
         with("for", json!(["receive", "nudge"])),
         with("for", json!({"firing": "nudge"})),
+        with("for", json!({"receive": "nudge", "later": 1})),
         with("sender", json!("ana")),
         with("sender", json!(["principal", "ana"])),
         with("sender", json!({"edge": "ana"})),
+        with("sender", json!({"principal": "ana", "later": 1})),
     ] {
         assert_eq!(read::<Occurrence>(&refused), None, "{refused}");
     }

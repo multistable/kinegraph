@@ -124,7 +124,7 @@ impl Record {
 }
 
 impl Record {
-    /// Returns the record numbered `number` whose parts are `parts`, the parts of one record as a store keeps them, in any order: its firings, its tokens and its messages stand in the order of their places, and a member of a part's text that no case holds is read past. Each part is held to what [`Record::parts`] writes of it beside its text, from what was read from the text: its name, its place and its `changed`. What it cannot tell: parts that are left out and leave no gap, such as a firing or the last tokens or messages, read as a smaller record; and a part of another run's record that stands where its own text says reads as a part of this one, since a part names no run.
+    /// Returns the record numbered `number` whose parts are `parts`, the parts of one record as a store keeps them, in any order: its firings, its tokens and its messages stand in the order of their places, and a member of a part's text that no case holds is read past, but for a second member of what a message is for or of who sent it: a [`MessageFor`](crate::MessageFor) and a [`Sender`](crate::Sender) are each told apart by their one member, so a part with a second is [`NotARecord::Unreadable`]. Each part is held to what [`Record::parts`] writes of it beside its text, from what was read from the text: its name, its place and its `changed`. What it cannot tell: parts that are left out and leave no gap, such as a firing or the last tokens or messages, read as a smaller record; and a part of another run's record that stands where its own text says reads as a part of this one, since a part names no run.
     ///
     /// # Errors
     ///
@@ -199,7 +199,7 @@ impl Record {
 pub enum NotARecord {
     /// A part of a kind that this build does not read: of a kind that a later build writes, or of one that this build names and no type of it holds.
     UnknownKind(PartKind),
-    /// A part whose text is no JSON object or does not read as its kind's type, a status or a phase that this build does not know among them, and a member that a type of this crate reads named twice in one object; and a run past `pending` with no edition, which it holds from its first step (record §2.1). A member that no type reads is read past, named twice or not. Within the object, a member is read as the crate's head says that a reader which serde derives here reads one, and a firing's work as its reader beside [`Firing`] says.
+    /// A part whose text is no JSON object or does not read as its kind's type, a status or a phase that this build does not know among them, and a member that a type of this crate reads named twice in one object; and a run past `pending` with no edition, which it holds from its first step (record §2.1). A member that no type reads is read past, named twice or not, but for the second one that [`Record::from_parts`] names. Within the object, a member is read as the crate's head says that a reader which serde derives here reads one, and a firing's work as its reader beside [`Firing`] says.
     Unreadable(PartKind),
     /// A part that is not kept as [`Record::parts`] writes it beside its text, by its name, its place or its `changed`; a part that changed after the record's number, which is that of the last write that changed the record (record §1); or two parts of a kind at one place.
     Misplaced(PartKind),

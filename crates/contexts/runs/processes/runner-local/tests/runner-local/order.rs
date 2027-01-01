@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The order in which the task goes on with runs (local §2): one step of a run at a time, the run then at the back of the queue, so that two runs go on in turn; as many runs as it holds in memory and more; and the thread given back to the runtime after each thing that it does.
+//! The order in which the task goes on with runs (local §2): one step of a run at a time, the run then at the back of the queue, so that two runs go on in turn; what comes at one instant, an attempt's limit before a timer; as many runs as it holds in memory and more; and the thread given back to the runtime after each thing that it does.
 
 use std::future::poll_fn;
 use std::num::NonZeroU64;
@@ -8,15 +8,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
-use kinegraph_runner::Runner;
+use kept_live_runs::KeptLiveRuns;
+use kinegraph_runner::{Case, Runner};
 use kinegraph_runner_local::RUNS_HELD;
 use runs::RunId;
 use runs::record::Status;
+use serde_json::json;
 
 use crate::driver::{handed, settle_each, take_of};
 use crate::kept::{Over, Store};
+use crate::limits::{after, made};
 use crate::plants::Method;
-use crate::{Server, case, on_one_thread, shop};
+use crate::{Server, case, on_one_thread, revision, shop};
 
 /// Returns the number `number` of an occurrence.
 fn number(number: u64) -> NonZeroU64 {
@@ -66,6 +69,60 @@ pub(crate) fn two_runs_go_on_in_turn(over: &Over<'_>) {
         .flat_map(|at| [(one.clone(), number(at)), (other.clone(), number(at))])
         .collect();
     assert_eq!(steps().into_iter().take(6).collect::<Vec<_>>(), expected);
+}
+
+/// A start, and after it `hold`, a wait of a minute, and `refund`, which a worker has a minute to take.
+const AT_ONE_INSTANT: &str = r#"{
+  "kinegraph": 1,
+  "name": "at-one-instant",
+  "nodes": [
+    {"id": "start", "kind": "on_start@1"},
+    {"id": "hold", "kind": "wait@1", "with": {"duration_seconds": 60}},
+    {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": "o1"}, "timeout_seconds": 60}
+  ],
+  "edges": [{"from": "start", "to": "hold"}, {"from": "start", "to": "refund"}]
+}"#;
+
+/// Of what comes at one instant, the limits of attempts are settled first, and then the timers fire.
+///
+/// Scenario: a run of [`AT_ONE_INSTANT`] is started, and no worker takes its refund; the clock is moved a minute on, where the attempt's wait for a worker ends and the run's own wait too.
+///
+/// Expected behavior:
+/// - the run's occurrences are its `started`, and then, both recorded at that instant, the `attempt_settled` and the `timer_fired`, in that order;
+/// - what settled the attempt is the failure that the engine makes at its limit, `attempt.no_worker`.
+#[test]
+fn a_limit_is_settled_before_a_timer_of_its_instant_fires() {
+    let server = Server::new();
+    let both = Case {
+        name: "at_one_instant",
+        document: AT_ONE_INSTANT,
+        // Its settlements and what it expects are those of `thin_big`, and nothing here reads them.
+        ..case("thin_big")
+    };
+    server.deployments.deploy(&shop(), &[revision(&both)]);
+    let started = server.now();
+    let came = after(started, 60);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &both).await;
+        let _ = runner.idle().await.unwrap();
+        server.move_to(came);
+        let _ = runner.idle().await.unwrap();
+        let kept = server.store.tables().occurrences(&shop(), &run).await;
+        let recorded: Vec<_> = (kept.unwrap().recorded.into_iter())
+            .map(|recorded| (json!(recorded.occurrence)["occurrence"].take(), recorded.at))
+            .collect();
+        assert_eq!(
+            recorded,
+            [
+                (json!("started"), started),
+                (json!("attempt_settled"), came),
+                (json!("timer_fired"), came),
+            ]
+        );
+        let failed = vec![("attempt.no_worker".to_owned(), came)];
+        assert_eq!(made(&server, &run), failed);
+    });
 }
 
 /// A run that the runner is asked to carry out again is in the queue once, and each of its occurrences is taken by one step.

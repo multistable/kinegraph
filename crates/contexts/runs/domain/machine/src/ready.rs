@@ -25,7 +25,7 @@ use crate::values::violation::past_the_bound;
 use crate::values::{Failed, resolve};
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, timer_key};
 
-/// Fires what is ready in the run of `state` at `now`, under every tag, and returns the commands that the firings ask for, in machine §6's order: those of the firings under the root tag, and then those under each other tag, tag by tag, in the order of foundations §2.4, as [`pending`] gives them. A firing under a tag that a message made is read by none under another, so no tag is fired twice.
+/// Fires what is ready in the run of `state` at `now`, under every tag, and returns the commands that the firings ask for, in machine §6's order: those of the firings under the root tag, and then those under each other tag, tag by tag, in the order of foundations §2.4, as [`pending`] gives them. A firing under a tag that a message made is read by none under another, so no tag is fired twice. It leaves no pending firing that a join can judge, under any tag, so a message that arrives next has its own tag alone to fire, by [`fire_under`].
 pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
     let mut commands = fire_under(graph, state, &Region::root(graph), now);
     for region in pending(graph, state) {
@@ -41,7 +41,12 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
 /// An effect and a mounted process each start their first attempt, through [`first_attempt`], and run until an attempt settles or, of a mounted process, until its work closes the firing. Where the configuration cannot be worked out or does not pass, an effect's firing fails at once, and a mounted process's closes at once on `failed` (machine §5.2, foundations §2.3).
 ///
 /// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, items 4 and 5): each node fires once under a tag, so its place in the document orders them.
-fn fire_under(graph: &Graph, state: &mut State, region: &Region<'_>, now: Instant) -> Vec<Command> {
+pub(crate) fn fire_under(
+    graph: &Graph,
+    state: &mut State,
+    region: &Region<'_>,
+    now: Instant,
+) -> Vec<Command> {
     let mut asked: Vec<(usize, Command)> = Vec::new();
     loop {
         let mut moved = false;
