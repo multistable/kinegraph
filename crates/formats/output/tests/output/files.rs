@@ -30,6 +30,13 @@ const DEPLOYMENT: &str = include_str!("../../../../../contracts/schemas/deployme
 /// The schema of `describe`, as the repository holds it.
 const DESCRIBE: &str = include_str!("../../../../../contracts/schemas/describe.v1.json");
 
+/// Returns every file that the generator writes: those of this crate, and the schema of a server's settings, which their own crate gives.
+fn written() -> Vec<Generated> {
+    let mut files = generated();
+    files.push(settings::generated());
+    files
+}
+
 /// Returns the file that the crate generates for `describe`.
 fn describe() -> Option<Generated> {
     (generated().into_iter()).find(|file| file.path == "contracts/schemas/describe.v1.json")
@@ -72,7 +79,7 @@ fn a_planted_schema_is_stale() {
 
 /// Every committed file is what its type says now, and each lies under `contracts/`.
 ///
-/// Scenario: each file that the crate generates is compared with the one at its path in the repository.
+/// Scenario: each file that the generator writes is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
 /// - the files are those of the list below, in its order, each under `contracts/`;
@@ -80,7 +87,7 @@ fn a_planted_schema_is_stale() {
 #[test]
 fn every_committed_file_is_what_its_type_says() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let files = generated();
+    let files = written();
 
     let paths: Vec<_> = files.iter().map(|file| file.path).collect();
     assert_eq!(
@@ -108,6 +115,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/worker.v1.json",
             "contracts/reasons.json",
             "contracts/rules.json",
+            "contracts/schemas/settings.v1.json",
         ]
     );
     for file in files {
@@ -177,14 +185,14 @@ fn examples(value: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
 
 /// No generated file carries an example of a doc comment, which a type's own doc comment would bring into the description that its schema states.
 ///
-/// Scenario: every text of every file that the crate generates is read for the marks of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab; and the heading `# Example` or `# Examples`. Then five descriptions are read the same way, each with one mark alone: a fence of backticks, a fence of tildes, an indented block, the heading, and a fence inside a list's item.
+/// Scenario: every text of every file that the generator writes is read for the marks of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab; and the heading `# Example` or `# Examples`. Then five descriptions are read the same way, each with one mark alone: a fence of backticks, a fence of tildes, an indented block, the heading, and a fence inside a list's item.
 ///
 /// Expected behavior:
 /// - no file holds a mark;
 /// - each of the five is found, at its place.
 #[test]
 fn no_generated_file_holds_an_example_of_a_doc_comment() {
-    for file in generated() {
+    for file in written() {
         let value: serde_json::Value = serde_json::from_str(&file.text).unwrap();
 
         assert_eq!(
@@ -216,13 +224,13 @@ fn no_generated_file_holds_an_example_of_a_doc_comment() {
 
 /// No generated schema asserts a `format`, which the engine never asserts.
 ///
-/// Scenario: every schema that the crate generates is searched for the keyword `format`.
+/// Scenario: every schema that the generator writes is searched for the keyword `format`.
 ///
 /// Expected behavior:
 /// - no schema holds it, at any depth.
 #[test]
 fn no_schema_asserts_a_format() {
-    for file in generated() {
+    for file in written() {
         let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
 
         assert_eq!(
@@ -436,14 +444,14 @@ fn numbered(schema: &serde_json::Value) -> Vec<String> {
 
 /// No definition of a published schema carries a number: the generator numbers a type whose name another type already took in the same file, so a number is a name that no page gives, and a definition that a reader takes by its name means something else.
 ///
-/// Scenario: the definitions of every file that the crate generates are read; then a schema with the definitions `Check` and `Check2` is read.
+/// Scenario: the definitions of every file that the generator writes are read; then a schema with the definitions `Check` and `Check2` is read.
 ///
 /// Expected behavior:
 /// - no definition's name ends in a digit;
 /// - of the planted schema, `Check2` is named.
 #[test]
 fn no_published_definition_carries_a_number() {
-    for file in generated() {
+    for file in written() {
         let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
         assert_eq!(numbered(&schema), Vec::<String>::new(), "{}", file.path);
     }

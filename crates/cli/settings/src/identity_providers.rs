@@ -11,19 +11,121 @@ use principals::{
     ClaimValue, Gives, IdentityProvider, IdentityProviders, NoPrefix, Prefix, Required, RoleGiven,
     Shared, SpaceGiven,
 };
-use serde_json::Number;
+use serde_json::{Number, json};
 use toml::Value;
 
 use crate::SettingRefusal;
-use crate::credentials::{roles, spaces};
+use crate::credentials::{role_taken, roles, spaces, spaces_named};
 use crate::file::as_written;
-use crate::item::{Item, refused};
+use crate::item::{Item, Key, Needed, refused};
 use crate::table::IDENTITY_PROVIDERS;
 use crate::takes::Takes as _;
+use crate::takes::schema::{Taken, item, taken as taken_by};
 
 /// The keys of an identity provider's table that are read, each once.
-const KEYS: [&str; 8] = [
-    "issuer", "keys", "audience", "prefix", "name", "required", "space", "role",
+const KEYS: [Key; 8] = [
+    Key {
+        name: "issuer",
+        needed: Needed::Always,
+        says: "What the `iss` of each credential that it signs equals.",
+        takes: taken_by::<String>,
+    },
+    Key {
+        name: "keys",
+        needed: Needed::Always,
+        says: "The address of its set of keys.",
+        takes: || Taken {
+            words: PLACE.into(),
+            keywords: json!({"type": "string", "pattern": r"^[Hh][Tt][Tt][Pp][Ss]?://[^\s#]+$"}),
+        },
+    },
+    Key {
+        name: "audience",
+        needed: Needed::Always,
+        says: "What the `aud` of each of its credentials holds.",
+        takes: taken_by::<String>,
+    },
+    Key {
+        name: "prefix",
+        needed: Needed::Always,
+        says: "What the name of each of its principals begins with.",
+        takes: || Taken {
+            words: PREFIX.into(),
+            keywords: json!({
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": Prefix::LONGEST,
+            }),
+        },
+    },
+    Key {
+        name: "name",
+        needed: Needed::No,
+        says: "The claim that names the principal, which is `sub` where it is left out.",
+        takes: claim_taken,
+    },
+    Key {
+        name: "required",
+        needed: Needed::No,
+        says: "The claims that each of its credentials has, and the value of each.",
+        takes: || Taken {
+            words: REQUIRED.into(),
+            keywords: json!({"type": "object", "additionalProperties": value_taken().keywords}),
+        },
+    },
+    Key {
+        name: "space",
+        needed: Needed::Always,
+        says: "The space that its credentials are for.",
+        takes: || Taken {
+            words: SPACE.into(),
+            keywords: json!({"anyOf": [spaces_named(), item(&[CLAIMED])]}),
+        },
+    },
+    Key {
+        name: "role",
+        needed: Needed::Always,
+        says: "The role that its credentials give.",
+        takes: || Taken {
+            words: role_words().into(),
+            keywords: json!({"anyOf": [role_taken().keywords, item(&[CLAIMED, GIVES])]}),
+        },
+    },
+];
+
+/// The key `claim` of the table that a `space` or a `role` may be.
+const CLAIMED: Key = Key {
+    name: "claim",
+    needed: Needed::Always,
+    says: "The claim that it is read from.",
+    takes: claim_taken,
+};
+
+/// The key `gives` of the table that a `role` may be.
+const GIVES: Key = Key {
+    name: "gives",
+    needed: Needed::Always,
+    says: "The role that each value of the claim gives, of which the first that the claim has counts.",
+    takes: || Taken {
+        words: "a list of tables that each hold a `value` and a `role`".into(),
+        keywords: json!({"type": "array", "items": item(&GIVEN)}),
+    },
+};
+
+/// The keys of an item of `gives`.
+const GIVEN: [Key; 2] = [
+    Key {
+        name: "value",
+        needed: Needed::Always,
+        says: "A value of the claim.",
+        takes: value_taken,
+    },
+    Key {
+        name: "role",
+        needed: Needed::Always,
+        says: "The role that it gives.",
+        takes: role_taken,
+    },
 ];
 
 /// The same keys, as a refusal says them.
@@ -43,6 +145,9 @@ const CLAIM: &str = "a claim's name, of one character or more";
 /// What the value of a claim takes.
 const VALUE: &str = "a text, a number, or `true` or `false`";
 
+/// What an identity provider's `required` takes.
+const REQUIRED: &str = "a table from a claim's name to the value that the claim must have";
+
 /// What an identity provider's `space` takes.
 const SPACE: &str = "a space's name, `\"*\"` for every space, or a table of the one key `claim`, the name of the claim that holds the space";
 
@@ -53,6 +158,39 @@ pub(crate) struct Named {
     pub(crate) providers: IdentityProviders,
     /// Where the keys of each are, by its prefix, in the same order.
     pub(crate) keys: Vec<(Prefix, Place)>,
+}
+
+/// Returns what `access.identity_providers` takes.
+pub(crate) fn taken() -> Taken {
+    let most = IdentityProviders::MOST;
+    Taken {
+        words: format!("a list of at most {most} tables, each of the keys {WRITTEN}").into(),
+        keywords: json!({"type": "array", "maxItems": most, "items": item(&KEYS)}),
+    }
+}
+
+/// Returns what a claim's name takes.
+fn claim_taken() -> Taken {
+    Taken {
+        words: CLAIM.into(),
+        ..taken_by::<String>()
+    }
+}
+
+/// Returns what the value of a claim takes.
+fn value_taken() -> Taken {
+    Taken {
+        words: VALUE.into(),
+        keywords: json!({"type": ["string", "number", "boolean"]}),
+    }
+}
+
+/// Returns what an identity provider's `role` takes, in words.
+fn role_words() -> String {
+    format!(
+        "{}, or a table of `claim`, a claim's name, and `gives`, a list of tables that each hold a `value` and a `role`",
+        roles()
+    )
 }
 
 /// Returns the identity providers that `value` names, in its order, or none where any of them is refused, with each refusal in `refusals`: that there are too many, then those of each one's keys, then those of two that may not stand together (principals §6.4), which [`IdentityProviders`] finds.
@@ -109,7 +247,7 @@ fn provider(
         refusals.push(refused(&IDENTITY_PROVIDERS, change));
         return None;
     };
-    for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
+    for key in (table.keys()).filter(|key| !KEYS.iter().any(|known| known.name == *key)) {
         let key = cli_runtime::cut(&as_written("", key));
         let change = format!(
             "Remove `{key}` from identity provider {ordinal}: this server reads the keys {WRITTEN} of an identity provider alone."
@@ -165,11 +303,10 @@ fn required(item: &Item<'_>, refusals: &mut Vec<SettingRefusal>) -> Option<Vec<R
     if !item.table.contains_key("required") {
         return Some(Vec::new());
     }
-    let takes = "a table from a claim's name to the value that the claim must have";
     let table = item.key(
         "required",
         |value| value.as_table().cloned(),
-        takes,
+        REQUIRED,
         refusals,
     )?;
     let before = refusals.len();
@@ -202,11 +339,7 @@ fn space(value: &Value) -> Option<SpaceGiven> {
 
 /// Returns the role that `item` gives: one of the four, or by a claim, or none where it is refused, each item of `gives` by its place.
 fn role(item: &Item<'_>, refusals: &mut Vec<SettingRefusal>) -> Option<RoleGiven> {
-    let takes = format!(
-        "{}, or a table of `claim`, a claim's name, and `gives`, a list of tables that each hold a `value` and a `role`",
-        roles()
-    );
-    let (claim, gives) = match item.key("role", RoleWritten::read, &takes, refusals)? {
+    let (claim, gives) = match item.key("role", RoleWritten::read, &role_words(), refusals)? {
         RoleWritten::Same(role) => return Some(RoleGiven::Same(role)),
         RoleWritten::Claim { claim, gives } => (claim, gives),
     };

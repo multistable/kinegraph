@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use reach::{Probed, probed};
+use serde_json::{Value, json};
 
 use crate::layer::Read;
 use crate::postgres::{self, Postgres};
@@ -38,7 +39,7 @@ pub enum AnyStore {
 
 /// What `store.kind` says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     /// `memory`.
     Memory,
     /// `sqlite`.
@@ -48,6 +49,9 @@ enum Kind {
 }
 
 impl Kind {
+    /// The three, in the order of settings §2.
+    const ALL: [Self; 3] = [Self::Memory, Self::Sqlite, Self::Postgres];
+
     /// Returns the kind's word.
     const fn name(self) -> &'static str {
         match self {
@@ -61,13 +65,12 @@ impl Kind {
 impl Takes for Kind {
     const TAKES: &'static str = "`memory`, `sqlite` or `postgres`";
 
+    fn schema() -> Value {
+        json!({"enum": Self::ALL.map(Self::name)})
+    }
+
     fn text(text: &str) -> Option<Self> {
-        match text {
-            "memory" => Some(Self::Memory),
-            "sqlite" => Some(Self::Sqlite),
-            "postgres" => Some(Self::Postgres),
-            _ => None,
-        }
+        Self::ALL.into_iter().find(|kind| kind.name() == text)
     }
 }
 

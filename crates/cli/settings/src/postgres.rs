@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use reach::is_host_and_port;
+use serde_json::{Value, json};
 
 use crate::layer::{Read, opened, or};
 use crate::read::{Reading, Refused};
@@ -17,7 +18,7 @@ use crate::table::{
     STORE_CA, STORE_KIND, STORE_PASSWORD_FILE, STORE_POOL, STORE_SCHEMA, STORE_TIMEOUT, STORE_URL,
     Setting,
 };
-use crate::takes::Takes;
+use crate::takes::{HOST, PORT, Takes};
 use crate::{Layer, Mode, SettingRefusal};
 
 /// The schema of a `postgres` store unless it is given another.
@@ -26,8 +27,14 @@ const SCHEMA: &str = "kinegraph";
 /// How many connections to its database are held unless the settings say another count.
 const POOL: u16 = 8;
 
+/// The most connections to its database that the settings may say.
+const MOST_CONNECTIONS: u16 = 64;
+
 /// How many seconds its database is waited for unless the settings say another number.
 const TIMEOUT: u16 = 10;
+
+/// The most seconds that the settings may say.
+const MOST_SECONDS: u16 = 300;
 
 /// The most bytes of the name of a user, of a database or of a schema: those that Postgres keeps of any name. It cuts a longer one there, so two names that begin alike would be one.
 const NAME_BYTES: usize = 63;
@@ -87,6 +94,15 @@ pub(crate) struct Url {
 impl Takes for Url {
     const TAKES: &'static str = "`postgresql://<user>@<host>:<port>/<database>`, with a user and a database of 1 to 63 bytes each, and with no password, no `%` and no query but `sslmode=disable`";
 
+    fn schema() -> Value {
+        let name = format!(r"[^\s:/?#\[\]@%]{{1,{NAME_BYTES}}}");
+        let query = DISABLED;
+        json!({
+            "type": "string",
+            "pattern": format!(r"^postgresql://{name}@{HOST}:{PORT}/{name}(\?{query})?$"),
+        })
+    }
+
     /// Returns what `text` names, where it is of the form of [`Url::TAKES`]: a user and a database, each a name that [`is_name`] takes; and a host and a port, as [`is_host_and_port`] takes them.
     fn text(text: &str) -> Option<Self> {
         let rest = text.strip_prefix("postgresql://")?;
@@ -128,6 +144,10 @@ pub(crate) struct SchemaName(String);
 impl Takes for SchemaName {
     const TAKES: &'static str = "a text of 1 to 63 bytes in UTF-8, with no U+0000";
 
+    fn schema() -> Value {
+        json!({"type": "string", "minLength": 1, "maxLength": NAME_BYTES})
+    }
+
     fn text(text: &str) -> Option<Self> {
         ((1..=NAME_BYTES).contains(&text.len()) && !text.contains('\0'))
             .then(|| Self(text.to_owned()))
@@ -139,6 +159,10 @@ pub(crate) struct Connections(u16);
 
 impl Takes for Connections {
     const TAKES: &'static str = "an integer from 1 to 64";
+
+    fn schema() -> Value {
+        json!({"type": "integer", "minimum": 1, "maximum": MOST_CONNECTIONS})
+    }
 
     fn text(text: &str) -> Option<Self> {
         whole(text).and_then(Self::counted)
@@ -152,7 +176,7 @@ impl Takes for Connections {
 impl Connections {
     /// Returns the count that `number` is, where the setting takes it.
     fn counted(number: i64) -> Option<Self> {
-        within(number, 64).map(Self)
+        within(number, MOST_CONNECTIONS).map(Self)
     }
 }
 
@@ -161,6 +185,10 @@ pub(crate) struct Seconds(u16);
 
 impl Takes for Seconds {
     const TAKES: &'static str = "an integer from 1 to 300";
+
+    fn schema() -> Value {
+        json!({"type": "integer", "minimum": 1, "maximum": MOST_SECONDS})
+    }
 
     fn text(text: &str) -> Option<Self> {
         whole(text).and_then(Self::counted)
@@ -174,7 +202,7 @@ impl Takes for Seconds {
 impl Seconds {
     /// Returns the seconds that `number` counts, where the setting takes it.
     fn counted(number: i64) -> Option<Self> {
-        within(number, 300).map(Self)
+        within(number, MOST_SECONDS).map(Self)
     }
 }
 

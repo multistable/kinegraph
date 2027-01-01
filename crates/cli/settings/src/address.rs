@@ -4,8 +4,9 @@
 use std::net::Ipv6Addr;
 
 use reach::{is_host, is_port};
+use serde_json::{Value, json};
 
-use crate::takes::Takes;
+use crate::takes::{HOST, PORT, Takes};
 
 /// The server's own address: `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it (settings §2). The origin rule compares a request's `Origin` header with this text as it is written, the case of letters apart (API §3), so an address is written as the browser shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,6 +22,10 @@ impl Address {
 
 impl Takes for Address {
     const TAKES: &'static str = "`https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it, as `https://kinegraph.example.com`";
+
+    fn schema() -> Value {
+        json!({"type": "string", "pattern": format!("^https?://{HOST}(:{PORT})?$")})
+    }
 
     fn text(text: &str) -> Option<Self> {
         let (rest, own) = (text.strip_prefix("https://").map(|rest| (rest, 443)))

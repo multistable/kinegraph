@@ -5,14 +5,51 @@ use std::str::FromStr as _;
 
 use access::{Role, Space};
 use principals::{Listed, ListedCredential, Repeated, Spaces};
+use schemars::{JsonSchema as _, SchemaGenerator};
+use serde_json::{Value, json};
 
 use crate::SettingRefusal;
 use crate::file::as_written;
-use crate::item::{Item, refused};
+use crate::item::{Item, Key, Needed, refused};
 use crate::table::CREDENTIALS;
+use crate::takes::schema::{Taken, item};
 
 /// The keys of a credential's table, each once.
-const KEYS: [&str; 4] = ["name", "role", "space", "sha256"];
+const KEYS: [Key; 4] = [
+    Key {
+        name: "name",
+        needed: Needed::Always,
+        says: "Its name. Its principal is `listed:<name>`.",
+        takes: || Taken {
+            words: format!("a text written as {}", names()).into(),
+            keywords: space_named(),
+        },
+    },
+    Key {
+        name: "role",
+        needed: Needed::Always,
+        says: "The role that it gives.",
+        takes: role_taken,
+    },
+    Key {
+        name: "space",
+        needed: Needed::Always,
+        says: "The space that it is for.",
+        takes: || Taken {
+            words: SPACE.into(),
+            keywords: spaces_named(),
+        },
+    },
+    Key {
+        name: "sha256",
+        needed: Needed::Always,
+        says: "What the credential is known by. It is no secret.",
+        takes: || Taken {
+            words: SHA256.into(),
+            keywords: json!({"type": "string", "pattern": "^[0-9a-f]{64}$"}),
+        },
+    },
+];
 
 /// What a credential's `space` takes.
 const SPACE: &str = "a space's name, or `\"*\"` for every space";
@@ -20,6 +57,38 @@ const SPACE: &str = "a space's name, or `\"*\"` for every space";
 /// What a credential's `sha256` takes.
 const SHA256: &str =
     "the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits";
+
+/// Returns what `access.credentials` takes.
+pub(crate) fn taken() -> Taken {
+    Taken {
+        words: "a list of tables, each of the keys `name`, `role`, `space` and `sha256`".into(),
+        keywords: json!({"type": "array", "items": item(&KEYS)}),
+    }
+}
+
+/// Returns what a `role` takes.
+pub(crate) fn role_taken() -> Taken {
+    Taken {
+        words: roles().into(),
+        keywords: json!({"enum": Role::ALL.map(Role::name)}),
+    }
+}
+
+/// Returns the keywords that hold a text that is written as a space's name is: those of the published type.
+fn space_named() -> Value {
+    let space = Space::json_schema(&mut SchemaGenerator::default());
+    json!({"type": "string", "pattern": space.get("pattern"), "maxLength": space.get("maxLength")})
+}
+
+/// Returns the keywords that hold what a `space` takes as a text: a space's name, or `*`.
+pub(crate) fn spaces_named() -> Value {
+    let mut named = space_named();
+    if let Some(Value::String(pattern)) = named.get_mut("pattern") {
+        let name = pattern.trim_start_matches('^').trim_end_matches('$');
+        *pattern = format!(r"^({name}|\*)$");
+    }
+    named
+}
 
 /// Returns the credentials that `value` lists, in its order, or none where any of them is refused, with each refusal in `refusals`: those of each credential's keys, then those of two that may not stand together (principals §6.4), which [`Listed`] finds.
 pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<SettingRefusal>) -> Option<Listed> {
@@ -69,7 +138,7 @@ fn credential(
         refusals.push(refused(&CREDENTIALS, change));
         return None;
     };
-    for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
+    for key in (table.keys()).filter(|key| !KEYS.iter().any(|known| known.name == *key)) {
         let key = cli_runtime::cut(&as_written("", key));
         let change = format!(
             "Remove `{key}` from credential {ordinal}: a credential has the keys `name`, `role`, `space` and `sha256` alone."

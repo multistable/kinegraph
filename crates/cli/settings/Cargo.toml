@@ -23,7 +23,8 @@ workspace = true
 # text is a queue's name; and
 # `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`. `reach` takes a host
 # and a port, and says what a path that a setting gives names. `exchange` takes the address
-# of an identity provider's keys, and `serde_json` holds a number that a claim must have.
+# of an identity provider's keys, and `serde_json` holds a number that a claim must have and
+# the schema of the file, for which `schemars` gives that of a space's name.
 [dependencies]
 access.workspace = true
 cli-runtime.workspace = true
@@ -33,9 +34,12 @@ output.workspace = true
 principals.workspace = true
 reach.workspace = true
 runs.workspace = true
+schemars = { version = "1.2.3", default-features = false, features = ["preserve_order", "std"] }
 serde_json.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 
-# The tests hash a listed credential with `sha2`.
+# The tests hash a listed credential with `sha2`, and hold files of settings to the schema.
+# `jsonschema` fetches nothing, since every feature is off.
 [dev-dependencies]
+jsonschema = { version = "0.65.0", default-features = false }
 sha2.workspace = true
