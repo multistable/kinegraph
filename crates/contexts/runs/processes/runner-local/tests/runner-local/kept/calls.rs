@@ -22,7 +22,7 @@ const CASES: [&str; 5] = [
 ];
 
 /// How many times each method of the store is called for one run of each of [`CASES`]: each call from the server's start, with the reads that it starts with, until the run has ended and the task is idle, those that the case's one worker causes by its `take`s and its settlements among them. Where a run calls a method another number of times, mend the runner, or change the number and say in the pull request what the call buys.
-const CALLS: [(Method, [u32; 5]); 15] = [
+const CALLS: [(Method, [u32; 5]); 16] = [
     (Method::Named, [0, 0, 0, 0, 0]),
     (Method::Start, [1, 1, 1, 1, 1]),
     (Method::Parts, [1, 1, 1, 1, 1]),
@@ -32,6 +32,7 @@ const CALLS: [(Method, [u32; 5]); 15] = [
     (Method::Step, [2, 2, 4, 4, 5]),
     (Method::RecordSettled, [1, 0, 3, 3, 0]),
     (Method::RecordFired, [0, 1, 0, 0, 4]),
+    (Method::RecordMessage, [0, 0, 0, 0, 0]),
     (Method::Timers, [1, 2, 1, 1, 5]),
     (Method::ReadyAttempts, [1, 1, 5, 5, 2]),
     (Method::Attempt, [1, 0, 3, 3, 0]),

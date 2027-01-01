@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runner-local"
-description = "The local runner: one task that carries out every run of one server with its store and nothing else, making each step of a live run, firing each timer whose instant came, handing out the attempts that a worker's `take` may be handed, writing each `beat`, recording what its `settle` gives once the machine has judged it, and settling as failed each attempt that no worker ended by its limits."
+description = "The local runner: one task that carries out every run of one server with its store and nothing else, making each step of a live run, firing each timer whose instant came, handing out the attempts that a worker's `take` may be handed, writing each `beat`, recording what its `settle` gives once the machine has judged it, recording each message that a run is sent and answering it with what the machine made of it, and settling as failed each attempt that no worker ended by its limits."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

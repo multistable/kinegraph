@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests add to the ports' adapters in memory and to the clock that the test moves, each included by its path: a wrapper of each adapter that counts the calls of each method and plants a fault from a later call on, with the faults that neither adapter gives; a clock that goes on by a millisecond at each `now` and counts them; and a runner that can be told to answer that it did not reach what it carries runs on.
+//! What the tests add to the ports' adapters in memory and to the clock that the test moves, each included by its path: a wrapper of each adapter that counts the calls of each method and plants a fault from a later call on, with the faults that neither adapter gives; a clock that goes on by a millisecond at each `now` and counts them; and a runner that is told how to answer, and keeps each run and each message that it is handed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
@@ -13,9 +13,9 @@ use graphs::{Digest, WorkflowName};
 use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept as NotDeployed};
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kinegraph_deployments::Kept;
-use kinegraph_runner::{Clock, Runner, Unavailable};
+use kinegraph_runner::{Clock, NotAnswered, Runner, Unavailable};
 use kinegraph_runs::record::RecordWrite;
-use kinegraph_runs::{Instant, RunId, StartKey};
+use kinegraph_runs::{Instant, Message, MessageReply, RunId, StartKey};
 use releases::Workflow;
 
 use crate::moved::MovedClock;
@@ -353,13 +353,17 @@ impl Clock for Ticking {
     }
 }
 
-/// A runner that is told how to answer, and keeps each run that it is asked to carry out.
+/// A runner that is told how to answer, and keeps each run that it is asked to carry out and each message that it is handed.
 #[derive(Debug, Default)]
 pub(crate) struct Told {
     /// Whether it answers that it did not reach what it carries runs on.
     unavailable: Mutex<bool>,
     /// Each run that it was asked to carry out, with its space, in the order asked.
     carried: Mutex<Vec<(Space, RunId)>>,
+    /// What it answers each message, where it was told: it was not served until it is.
+    reply: Mutex<Option<Result<MessageReply, NotAnswered>>>,
+    /// Each message that it was handed, with its run and the run's space, in the order handed.
+    messages: Mutex<Vec<(Space, RunId, Message)>>,
 }
 
 impl Told {
@@ -371,6 +375,16 @@ impl Told {
     /// Returns each run that it was asked to carry out, with its space, in the order asked.
     pub(crate) fn carried(&self) -> Vec<(Space, RunId)> {
         held(&self.carried).clone()
+    }
+
+    /// Tells it to answer each message with `reply`, from the next one on.
+    pub(crate) fn replies(&self, reply: Result<MessageReply, NotAnswered>) {
+        *held(&self.reply) = Some(reply);
+    }
+
+    /// Returns each message that it was handed, with its run and the run's space, in the order handed.
+    pub(crate) fn messages(&self) -> Vec<(Space, RunId, Message)> {
+        held(&self.messages).clone()
     }
 }
 
@@ -386,5 +400,19 @@ impl Runner for Told {
         } else {
             Ok(())
         })
+    }
+
+    fn message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        message: Message,
+    ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
+        held(&self.messages).push((space.clone(), run.clone(), message));
+        ready(
+            held(&self.reply)
+                .clone()
+                .unwrap_or(Err(NotAnswered::Unavailable)),
+        )
     }
 }

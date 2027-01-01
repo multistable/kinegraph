@@ -17,8 +17,9 @@ use starting::{CheckedGraphs, Waiters};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::yield_now;
 
-use crate::handle::{Asked, Beating, Settling, Taking};
+use crate::handle::{Asked, Beating, Messaging, Settling, Taking};
 use crate::held::HeldTake;
+use crate::messages::Messages;
 use crate::stepping::Known;
 use crate::{RUNS_HELD, TRIED_AGAIN};
 
@@ -57,10 +58,12 @@ pub struct Task<S, D, C> {
     pub(crate) next_timer: Option<Instant>,
     /// The instant at which the next attempt's limit comes, as far as the task knows, or at which the limits are read again after a read of them or a failure's record that was not served: a hand-out and a step's opened attempt lower it, those that were not served too, since they may have been kept, and nothing raises it but a read of the limits; none where none is kept.
     pub(crate) next_limit: Option<Instant>,
-    /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded, at the read of the limits made last: a `take`, a `settle` and a `beat` each read them again first, and are unavailable where this holds after it too.
+    /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded, at the read of the limits made last: a `take`, a `settle`, a `beat` and a message each read them again first, and are unavailable where this holds after it too.
     pub(crate) limits_owed: bool,
     /// Whether the store could not read back what it holds of the limits since a read of them last answered, which is said once.
     pub(crate) limits_unreadable: bool,
+    /// The messages that wait for the step that takes them.
+    pub(crate) messages: Messages,
     /// The `take`s that wait for an attempt.
     pub(crate) held: Vec<HeldTake>,
     /// Where to say, once the task is idle, when it next wakes of itself.
@@ -77,6 +80,8 @@ pub(crate) enum Work {
     Beat(Beating),
     /// A worker's `settle`.
     Settle(Settling),
+    /// A message for a run.
+    Message(Messaging),
 }
 
 /// What ended the task's wait.
@@ -115,6 +120,7 @@ impl<S, D, C> Task<S, D, C> {
             next_limit: None,
             limits_owed: false,
             limits_unreadable: false,
+            messages: Messages::default(),
             held: Vec::new(),
             idle: Vec::new(),
         }
@@ -127,7 +133,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Carries out the runs of the store until every [`LocalRunner`](crate::LocalRunner) of the task is dropped and it is idle (local §2 to §6). As it begins, it puts each live run of the store in its queue, settles as failed each attempt whose limit came and fires each timer whose instant came (local §6). Then it does one thing at a time, in the order of its queue, each awaited whole, and gives the thread back to the runtime after each: a settling of the attempts whose limits came, a step of one run, a firing of the timers whose instant came, a `take`, a `beat` or a `settle`. Before it answers a `take`, a `settle` or a `beat` of an instant, it settles as failed each attempt whose limit came at or before it, of a run that is not set aside. Where it has nothing to do, it says so to each [`LocalRunner::idle`](crate::LocalRunner::idle) that waits, and waits on its queue and on the server's clock for the instant at which it next wakes of itself.
+    /// Carries out the runs of the store until every [`LocalRunner`](crate::LocalRunner) of the task is dropped and it is idle (local §2 to §6). As it begins, it puts each live run of the store in its queue, settles as failed each attempt whose limit came and fires each timer whose instant came (local §6). Then it does one thing at a time, in the order of its queue, each awaited whole, and gives the thread back to the runtime after each: a settling of the attempts whose limits came, a step of one run, a firing of the timers whose instant came, a `take`, a `beat`, a `settle` or the record of a message. Before it answers a `take`, a `settle` or a `beat` of an instant, and before it records a message of one, it settles as failed each attempt whose limit came at or before it, of a run that is not set aside. Where it has nothing to do, it says so to each [`LocalRunner::idle`](crate::LocalRunner::idle) that waits, and waits on its queue and on the server's clock for the instant at which it next wakes of itself.
     pub async fn go_on(mut self) {
         self.list().await;
         let now = self.clock.now();
@@ -211,6 +217,7 @@ where
             Work::Take(taking, until) => self.take(taking, until, now).await,
             Work::Beat(beating) => self.beat(beating, now).await,
             Work::Settle(settling) => self.settle(settling, now).await,
+            Work::Message(messaging) => self.message(messaging, now).await,
         }
     }
 
@@ -237,6 +244,7 @@ impl<S, D, C> Task<S, D, C> {
             Asked::Take(taking) => self.work.push_back(Work::Take(taking, None)),
             Asked::Beat(beating) => self.work.push_back(Work::Beat(beating)),
             Asked::Settle(settling) => self.work.push_back(Work::Settle(settling)),
+            Asked::Message(messaging) => self.work.push_back(Work::Message(messaging)),
             Asked::Idle(reply) => self.idle.push(reply),
         }
     }

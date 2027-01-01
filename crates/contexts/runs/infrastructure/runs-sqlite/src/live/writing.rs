@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the module writes: a step, a settlement's recording, a timer's firing, a hand-out and a beat, each one transaction that takes the write lock at its start; and the clearing of a run as it ends, which the store's end of a run calls inside its own transaction.
+//! What the module writes: a step, a settlement's recording, a timer's firing, a message's recording, a hand-out and a beat, each one transaction that takes the write lock at its start; and the clearing of a run as it ends, which the store's end of a run calls inside its own transaction.
 
 use std::num::NonZeroU64;
 
 use access::Space;
 use kept_live_runs::instants::compared;
 use kept_live_runs::{
-    FirstLimit, HandOut, Marks, NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped,
-    Progress, StepWrite, Write,
+    FirstLimit, HandOut, Marks, NotBeaten, NotFired, NotHandedOut, NotRecorded, NotSettled,
+    NotStepped, Progress, StepWrite, Write,
 };
 use kept_runs::{NotRead, whole};
-use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
+use runs::{Attempt, AttemptKey, Instant, Message, Occurrence, RunId, Settled, TimerKey};
 use sqlite::{Connection, OptionalExtension, Transaction, params, write};
 
 use super::reading::attempt_of;
@@ -156,6 +156,29 @@ pub(super) fn fired(
         return Ok(Err(NotFired::NotSet));
     }
     let occurrence = Occurrence::TimerFired { key: key.clone() };
+    let number = recorded(&writing, space, run, &occurrence, now)?;
+    writing.commit().map_err(|error| failed(&error))?;
+    Ok(Ok(number))
+}
+
+/// Records `message`, sent to `run` in `space`, as the run's next occurrence, at `now`, or answers why it is not recorded; [`NotRead`] as [`stepped`] says.
+///
+/// The run's digest and ended mark; its progress, for the run's next number; the occurrence's `INSERT`; the progress, with that number as the last given; and the commit.
+pub(super) fn messaged(
+    connection: &mut Connection,
+    space: &Space,
+    run: &RunId,
+    message: &Message,
+    now: Instant,
+) -> Result<Result<NonZeroU64, NotRecorded>, NotRead> {
+    let writing = write(connection).map_err(|error| failed(&error))?;
+    let Some((_, ended)) = store::run_of(&writing, space, run)? else {
+        return Ok(Err(NotRecorded::NotKept));
+    };
+    if ended {
+        return Ok(Err(NotRecorded::Ended));
+    }
+    let occurrence = Occurrence::Message(message.clone());
     let number = recorded(&writing, space, run, &occurrence, now)?;
     writing.commit().map_err(|error| failed(&error))?;
     Ok(Ok(number))

@@ -14,8 +14,8 @@ workspace = true
 
 # `access` gives a space's name; `graphs` a digest, a kind and its version, a node's
 # name and the engine's error types; `runs` a run's id, an occurrence, an attempt, a
-# settlement with its failure and its error, a timer's key, an instant, the count of
-# jobs that a take asks for, a record's write and a worker. The suite is handed an
+# settlement with its failure and its error, a timer's key, a message, an instant, the
+# count of jobs that a take asks for, a record's write and a worker. The suite is handed an
 # adapter of `kept-runs` too, since it starts its runs through it, and the port's own
 # writes are made from `kept-runs`' `NextWrite`; it runs the documents, the settlements
 # and the graphs of the runners' fixture, which `runner` holds, as a normal dependency
