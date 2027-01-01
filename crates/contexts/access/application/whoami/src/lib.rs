@@ -22,7 +22,7 @@ pub async fn whoami(
         Standing::Development => Whoami::Development {
             deployed: deployed.spaces().await?,
         },
-        Standing::Listed {
+        Standing::Credential {
             role,
             spaces: Spaces::Every,
         } => Whoami::EverySpace {
@@ -30,7 +30,7 @@ pub async fn whoami(
             role: *role,
             deployed: deployed.spaces().await?,
         },
-        Standing::Listed {
+        Standing::Credential {
             role,
             spaces: Spaces::One(space),
         } => Whoami::Spaces {

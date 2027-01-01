@@ -3,8 +3,9 @@
 
 use access::Check;
 
-use crate::credential::{is_listed_form, presented, signed};
-use crate::{Listed, OwnAddresses, Principal};
+use crate::credential::{is_listed_form, presented};
+use crate::signed::unproved;
+use crate::{IdentityProviders, Listed, OwnAddresses, Principal, Unproved};
 
 /// The mode that a server runs in, as access reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,21 +34,34 @@ pub enum NoPrincipal {
     Unauthenticated,
     /// Its credential fails this check.
     CredentialRefused(Check),
+    /// The keys of its credential's identity provider cannot be read, so nothing is known of the credential.
+    KeysUnavailable,
     /// It would be given the development identity, and a page of another origin makes it.
     ForeignOrigin,
 }
 
-/// What a server knows of credentials: those that its settings list, and its mode.
+/// Who makes a request, as far as its headers alone say.
+#[derive(Debug)]
+pub enum Presented<'g> {
+    /// This principal.
+    Known(Principal),
+    /// The principal of this signed credential, once its identity provider's keys prove it.
+    Unproved(Unproved<'g>),
+}
+
+/// What a server knows of credentials: those that its settings list, the identity providers that they name, and its mode.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Gate {
     /// The listed credentials.
     pub listed: Listed,
+    /// The identity providers.
+    pub identity_providers: IdentityProviders,
     /// The mode.
     pub mode: Mode,
 }
 
 impl Gate {
-    /// Returns the principal of a request whose `Authorization` headers hold `authorization` and whose `Origin` header holds `origin`, where it has one.
+    /// Returns who makes a request whose `Authorization` headers hold `authorization` and whose `Origin` header holds `origin`, where it has one: its principal, or a signed credential whose signature is to be proved, by [`Unproved::principal`].
     ///
     /// A credential in the header is checked, and the origin rule does not judge it: a page of another origin holds no credential. A request with none is given the development identity in development mode where the rule lets it be.
     ///
@@ -58,14 +72,16 @@ impl Gate {
         &self,
         authorization: Authorization<'_>,
         origin: Option<&[u8]>,
-    ) -> Result<Principal, NoPrincipal> {
+    ) -> Result<Presented<'_>, NoPrincipal> {
         let header = match authorization {
             Authorization::One(header) => header,
             Authorization::Several => return Err(NoPrincipal::CredentialRefused(Check::Form)),
             Authorization::Absent => {
                 return match &self.mode {
                     Mode::Production => Err(NoPrincipal::Unauthenticated),
-                    Mode::Development(own) if own.admits(origin) => Ok(Principal::development()),
+                    Mode::Development(own) if own.admits(origin) => {
+                        Ok(Presented::Known(Principal::development()))
+                    }
                     Mode::Development(_) => Err(NoPrincipal::ForeignOrigin),
                 };
             }
@@ -75,8 +91,11 @@ impl Gate {
             return self
                 .listed
                 .find(credential)
+                .map(Presented::Known)
                 .ok_or(NoPrincipal::CredentialRefused(Check::Listed));
         }
-        Err(NoPrincipal::CredentialRefused(signed(credential)))
+        unproved(credential, &self.identity_providers)
+            .map(Presented::Unproved)
+            .map_err(NoPrincipal::CredentialRefused)
     }
 }
