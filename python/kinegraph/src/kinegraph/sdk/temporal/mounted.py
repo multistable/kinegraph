@@ -1,0 +1,283 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The work of a mounted process, as its author writes it in a program of Temporal's (temporal §6).
+
+The Temporal runner starts one program for each firing of a kind that is mounted, with one argument.
+The author's program hands `mounted` that argument, the model of the kind's configuration and the
+work, and says nothing to the run by itself:
+
+    @workflow.defn(name="shop.pack@1")
+    class Pack:
+        @workflow.run
+        async def run(self, argument: RawValue) -> None:
+            await mounted(argument, Order, self.pack)
+
+        async def pack(self, job: Mounted, order: Order) -> None:
+            boxes = await workflow.execute_activity(...)
+            await job.emit("packed", Packed(boxes=boxes))
+
+The program speaks to the run's program by two signals: `kinegraph.emission`, for each thing that
+the work emits, and `kinegraph.ended`, its last word.
+
+Laws:
+- a signal goes to the program whose id is made of the argument's `space` and `run`, and one goes
+  only once Temporal has answered the one before, so that the run is handed them in the order in
+  which the program made them;
+- an emission's id is made of the job's key and the emission's number in the program, from 1, and is
+  written as the machine writes a key of parts (machine §4), so a program that is carried on from
+  its history makes the same ids again;
+- `kinegraph.ended` is said once, however the work ends, and nothing is said after it: with nothing
+  where the work returned, and otherwise with the failure that `Effect.attempt` gives for the same
+  error, or with `attempt.crashed` where the program was cancelled;
+- a cancel that comes while a signal waits for Temporal's answer is raised once the answer is there:
+  Temporal's library would take the cancel as the signal's own, and the work would not hear of it;
+- a program that was cancelled ends as cancelled, and every other with nothing, which nobody reads;
+- it carries no program that continues as new, since the numbers of the program's emissions would
+  begin again at 1, and the run would take them as duplicates: a work that asks for it, and a
+  program that did, has failed with `attempt.crashed`;
+- it finds no secret's value, since what a program is given stands in Temporal's history: where the
+  configuration reads a secret the work is not run, and has failed with `secret.not_found`;
+- each value crosses as one JSON text in plain JSON, whatever converter of values the program's
+  worker has (temporal §10).
+
+It runs in the sandbox of Temporal's library as that library sets it, which imports this module
+again for each program, and the rest of the package that this module reads.
+"""
+
+import asyncio
+import hashlib
+import json
+from collections.abc import Awaitable, Callable, Coroutine
+from dataclasses import dataclass, field
+from typing import TypeVar
+
+from pydantic import BaseModel, JsonValue, ValidationError
+from temporalio import workflow
+from temporalio.api.common.v1 import Payload
+from temporalio.common import RawValue
+from temporalio.exceptions import ApplicationError, FailureError, is_cancelled_exception
+
+from kinegraph.formats.model import Model
+from kinegraph.formats.runs.calls import (
+    EffectGiven,
+    Failure,
+    SecretNotFound,
+    SecretRead,
+    SecretWhat,
+)
+from kinegraph.sdk.handlers import Job, StatedFailure, crash, failure_of, given_violated, said
+from kinegraph.sdk.temporal.activity import PLAIN_JSON
+
+ConfigT = TypeVar("ConfigT", bound=BaseModel)
+
+# Why a program whose argument is not read fails, which holds nothing of the argument.
+_UNREAD = (
+    "the program's argument is no job of a mounted process: the Temporal runner starts the "
+    "program, with one JSON object in plain JSON (temporal §6)"
+)
+
+# What is said of a program that continues as new, and what its author does.
+_CONTINUED = (
+    "The program called `continue_as_new`, and the numbers of its emissions would begin again at "
+    "1: keep the work of a mounted process within one execution of its program."
+)
+
+# What is said of a program that was cancelled.
+_CANCELLED = "The program was cancelled, and the kind's code ended with it."
+
+
+class _Argument(Model):
+    """What the library reads of a program's one argument, each field as a worker is handed it."""
+
+    key: str
+    space: str
+    kind: str
+    version: str
+    run: str
+    given: EffectGiven
+    secrets: list[SecretRead]
+    trace: str
+
+
+class _Emission(Model):
+    """What `kinegraph.emission` carries."""
+
+    job: str
+    id: str
+    port: str
+    payload: JsonValue
+
+
+class _Ended(Model):
+    """What `kinegraph.ended` carries."""
+
+    job: str
+    failure: Failure | None = None
+
+
+class _Line:
+    """What a program says to the run's program, one signal after another."""
+
+    def __init__(self, key: str, to: str) -> None:
+        """Holds the job's key and the id of the run's program."""
+        self._key = key
+        self._to = workflow.get_external_workflow_handle(to)
+        self._turn = asyncio.Lock()
+        self._emitted = 0
+
+    async def emission(self, port: str, payload: JsonValue) -> None:
+        """Says an emission, and returns once Temporal has it.
+
+        One that cannot be written is not said, and its number is the next one's.
+        """
+        async with self._turn:
+            number = self._emitted + 1
+            # The job's key is the list of its parts, and stands as that list in the id.
+            emission = _Emission(
+                job=self._key, id=f"[{self._key},{number}]", port=port, payload=payload
+            )
+            written = emission.written()
+            self._emitted = number
+            await _whole(self._signal("kinegraph.emission", written))
+
+    async def ended(self, failure: Failure | None) -> None:
+        """Says that the program ended, and returns once Temporal has it. The turn stays taken."""
+        await self._turn.acquire()
+        await self._signal("kinegraph.ended", _Ended(job=self._key, failure=failure).written())
+
+    async def _signal(self, name: str, written: str) -> None:
+        """Sends a signal, and returns once Temporal has it."""
+        payload = Payload(metadata={"encoding": PLAIN_JSON}, data=written.encode())
+        await self._to.signal(name, RawValue(payload))
+
+
+@dataclass(frozen=True, kw_only=True)
+class Mounted(Job):
+    """The job of a mounted process, which its work is handed: a `Job` with which it emits."""
+
+    _line: _Line = field(repr=False)
+
+    async def emit(self, port: str, payload: BaseModel | JsonValue) -> None:
+        """Emits a payload on a port of the kind, and returns once Temporal has the emission.
+
+        The payload is a model, which is written as an effect's result is, or a JSON value. The
+        engine holds the port and the payload to the kind's manifest as the emission arrives, and
+        nothing here does. An emission waits for those before it, and a cancel that comes once it
+        is on its way is raised when Temporal has answered.
+
+        Raises:
+            ValueError: Where the payload is no JSON value, such as `inf`, or a text that UTF-8 does
+                not write. Nothing is sent.
+            FailureError: Where Temporal refuses the emission, as it does once the run has ended:
+                nobody hears the program any more.
+
+        """
+        if isinstance(payload, BaseModel):
+            payload = payload.model_dump(mode="json", by_alias=True)
+        await self._line.emission(port, payload)
+
+
+async def mounted(
+    argument: RawValue,
+    config: type[ConfigT],
+    work: Callable[[Mounted, ConfigT], Awaitable[object]],
+) -> None:
+    """Does the work of a mounted process, and tells the run that it ended, however it ends.
+
+    The program's `run` awaits it, and does nothing else. `argument` is what the runner started the
+    program with, `config` is the model of the kind's configuration, and `work` is handed the job
+    and the configuration. What the work returns is read by nobody. A `StatedFailure` that it raises
+    is the attempt's failure, and any other error fails the attempt with `attempt.crashed`.
+
+    Raises:
+        ApplicationError: Where the argument is no job of a mounted process, which names no run to
+            tell: the program fails, and the run learns of it at the job's deadline.
+        CancelledError: Where the program was cancelled and the work ended with it, or the error
+            of Temporal's that holds it, as the work raised it.
+
+    """
+    asked = _read(argument)
+    line = _Line(asked.key, f"{asked.space}/{asked.run}")
+    cancelled: BaseException | None = None
+    try:
+        failure = await _worked(asked, config, work, line)
+    except workflow.ContinueAsNewError:
+        failure = crash(_CONTINUED)
+    except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001 -- every error is said
+        failure = crash(said(error))
+        if workflow.cancellation_reason() is not None and is_cancelled_exception(error):
+            failure, cancelled = crash(_CANCELLED), error
+    try:
+        await _whole(line.ended(failure))
+    except FailureError:
+        # The run has ended, and its program with it: what is said of the work changes nothing.
+        key = hashlib.sha256(asked.key.encode()).hexdigest()
+        workflow.logger.warning("the run does not hear that the job of key %s ended", key)
+    if cancelled is not None:
+        raise cancelled
+
+
+def _read(argument: RawValue) -> _Argument:
+    """Returns what the program was started with, or raises what fails the program."""
+    payload = argument.payload
+    if payload.metadata.get("encoding") == PLAIN_JSON:
+        try:
+            return _Argument.model_validate_json(payload.data)
+        except ValidationError:
+            pass
+    raise ApplicationError(_UNREAD, non_retryable=True)
+
+
+async def _worked(
+    asked: _Argument,
+    config: type[ConfigT],
+    work: Callable[[Mounted, ConfigT], Awaitable[object]],
+    line: _Line,
+) -> Failure | None:
+    """Does the work, unless it is refused, and returns its failure, or none where it returned.
+
+    It raises the work's own error where the work did not state it.
+    """
+    if workflow.info().continued_run_id is not None:
+        return crash(_CONTINUED)
+    if asked.secrets:
+        return _unfound(asked.secrets[0].name)
+    given = asked.given.config
+    try:
+        read = config.model_validate_json(json.dumps(given))
+    except ValidationError as error:
+        return given_violated(f"{asked.kind}@{asked.version}", error, given, config)
+    try:
+        await work(Mounted(key=asked.key, trace=asked.trace, _line=line), read)
+    except StatedFailure as stated:
+        return failure_of(stated)
+    return None
+
+
+def _unfound(name: str) -> Failure:
+    """Returns the failure of a configuration that reads a secret, of which a program finds none."""
+    return Failure(
+        type="secret.not_found",
+        message=(
+            f"No value of the secret `{name}` is found: the program of a mounted process is given "
+            "no secret's value, which would stand in Temporal's history. Do the work that needs "
+            "one in an activity, and take the read out of the node's `with`."
+        ),
+        details=SecretNotFound(name=name, what=SecretWhat.folder).model_dump(mode="json"),
+        retryable=False,
+    )
+
+
+async def _whole(doing: Coroutine[object, object, None]) -> None:
+    """Does what is given to its end, and then raises the cancel that came meanwhile, if one did."""
+    done = asyncio.create_task(doing)
+    cancelled: asyncio.CancelledError | None = None
+    while not done.done():
+        try:
+            await workflow.wait([done])
+        except asyncio.CancelledError as cancel:
+            cancelled = cancel
+    if cancelled is None:
+        done.result()
+    else:
+        done.exception()
+        raise cancelled

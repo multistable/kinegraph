@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The program of a mounted process that the tests run, `shop.pack@1`, and the works that it does.
+
+It is written as an author writes one (temporal §6), and passes nothing through the sandbox of
+Temporal's library, which imports this file again for each program. Its configuration names the work
+that it does, a function of this file, so that what a work is given and what it meets is seen in
+what it emits.
+"""
+
+import asyncio
+import math
+from datetime import datetime, timedelta
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from temporalio import workflow
+from temporalio.common import RawValue
+from temporalio.exceptions import ApplicationError
+
+from kinegraph import StatedFailure
+from kinegraph.sdk.temporal.mounted import Mounted, mounted
+
+# The type of the program, which is the kind as a node writes it.
+PROGRAM = "shop.pack@1"
+
+# Values that JSON's canonical form writes otherwise than Python does: a whole number with a
+# fraction, one that is large and one that is small, one past what a float holds, keys out of
+# order, and texts of more than ASCII.
+VALUES: dict[str, JsonValue] = {
+    "whole": 3.0,
+    "large": 1e21,
+    "small": 1e-7,
+    "past": 2**63 + 1,
+    "b": "a cost of 3 €\u2028",
+    "a": ["\U0001f4e6", "\x7f", "</", None, True],
+}
+
+
+class Order(BaseModel):
+    """What packing an order takes: the order, when it is due, and the work that the test asks."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    order_id: str
+    due: datetime
+    work: str
+
+
+class Packed(BaseModel):
+    """What packing an order emits."""
+
+    box_count: int = Field(alias="boxCount")
+
+
+class Window(BaseModel):
+    """When the packing desk opens again."""
+
+    opens_at: str = Field(alias="opensAt")
+
+
+# What a failure of the packing desk says.
+BUSY = "The desk is busy."
+
+# What an error that no work states says.
+LOST = "no such order"
+
+
+class Busy(StatedFailure):
+    """The packing desk is busy."""
+
+    error_type = "shop.busy"
+    Details = Window
+
+
+async def packs(job: Mounted, _order: Order) -> None:
+    """Emits a model, one field of which has another name in JSON."""
+    await job.emit("packed", Packed(boxCount=3))
+
+
+async def tells(job: Mounted, order: Order) -> None:
+    """Emits what it was handed."""
+    read: JsonValue = {"order_id": order.order_id, "year": order.due.year}
+    await job.emit("packed", {"key": job.key, "trace": job.trace, "order": read})
+
+
+async def twice(job: Mounted, _order: Order) -> None:
+    """Emits two things, one after the other."""
+    await job.emit("packed", 1)
+    await job.emit("packed", 2)
+
+
+async def at_once(job: Mounted, _order: Order) -> None:
+    """Emits two things at once."""
+    await asyncio.gather(job.emit("packed", 1), job.emit("packed", 2))
+
+
+async def writes(job: Mounted, _order: Order) -> None:
+    """Emits the values that the canonical form writes otherwise than Python does."""
+    await job.emit("packed", VALUES)
+
+
+async def spoils(job: Mounted, _order: Order) -> None:
+    """Emits what is no JSON value, a number and a text, and then a thing that is one."""
+    refused: list[JsonValue] = []
+    for spoilt in (math.inf, "s\udc80"):
+        try:
+            await job.emit("packed", {"weight": spoilt})
+        except ValueError as error:
+            refused.append(type(error).__name__)
+    await job.emit("packed", refused)
+
+
+async def persists(job: Mounted, _order: Order) -> None:
+    """Emits what Temporal refuses, and then why."""
+    try:
+        await job.emit("packed", 1)
+    except ApplicationError as refused:
+        await job.emit("packed", refused.message)
+
+
+async def busy(_job: Mounted, _order: Order) -> None:
+    """Ends in a failure that the kind states."""
+    details = Window(opensAt="9")
+    raise Busy(BUSY, retryable=False, details=details, retry_after_seconds=2.5)
+
+
+async def misstates(_job: Mounted, _order: Order) -> None:
+    """Ends in a failure of a wait that no failure holds."""
+    raise Busy(BUSY, retryable=True, retry_after_seconds=-1)
+
+
+async def breaks(job: Mounted, _order: Order) -> None:
+    """Emits, and ends in an error that it does not state."""
+    await job.emit("packed", 1)
+    raise LookupError(LOST)
+
+
+async def waits(_job: Mounted, _order: Order) -> None:
+    """Waits for an hour."""
+    await asyncio.sleep(3600)
+
+
+async def asks(_job: Mounted, _order: Order) -> None:
+    """Waits for an activity."""
+    await workflow.execute_activity("weigh", start_to_close_timeout=timedelta(hours=1))
+
+
+async def yields(_job: Mounted, _order: Order) -> None:
+    """Waits for an hour, and returns where it is cancelled."""
+    try:
+        await asyncio.sleep(3600)
+    except asyncio.CancelledError:
+        return
+
+
+async def falls(_job: Mounted, _order: Order) -> None:
+    """Waits for an hour, and where it is cancelled ends in an error that it does not state."""
+    try:
+        await asyncio.sleep(3600)
+    except asyncio.CancelledError:
+        raise LookupError(LOST) from None
+
+
+async def counts(job: Mounted, _order: Order) -> None:
+    """Emits, and where it is cancelled emits twice more, before it lets the cancel go on."""
+    try:
+        await job.emit("packed", 1)
+    except asyncio.CancelledError:
+        await job.emit("packed", "cancelled")
+        await job.emit("packed", "once")
+        raise
+
+
+async def gives_up(_job: Mounted, _order: Order) -> None:
+    """Ends as cancelled code ends, which nobody asked."""
+    raise asyncio.CancelledError
+
+
+async def continues(_job: Mounted, _order: Order) -> None:
+    """Continues as new."""
+    workflow.continue_as_new("another argument")
+
+
+async def leaves(job: Mounted, _order: Order) -> None:
+    """Returns, with a task of its own left that then emits."""
+
+    async def late() -> None:
+        await asyncio.sleep(0)
+        await job.emit("packed", "late")
+
+    LEFT.append(asyncio.create_task(late()))
+
+
+# The tasks that a work left, which would be dropped with nothing that holds them.
+LEFT: list[asyncio.Task[None]] = []
+
+
+WORKS = {
+    work.__name__: work
+    for work in (
+        packs,
+        tells,
+        twice,
+        at_once,
+        writes,
+        spoils,
+        persists,
+        busy,
+        misstates,
+        breaks,
+        waits,
+        asks,
+        yields,
+        falls,
+        counts,
+        gives_up,
+        continues,
+        leaves,
+    )
+}
+
+
+@workflow.defn(name=PROGRAM)
+class Pack:
+    """The program: it does the work that its configuration names."""
+
+    @workflow.run
+    async def run(self, argument: RawValue) -> None:
+        """Does the work of the mounted process."""
+        await mounted(argument, Order, self.pack)
+
+    async def pack(self, job: Mounted, order: Order) -> None:
+        """Packs an order."""
+        await WORKS[order.work](job, order)
