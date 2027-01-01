@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Writes the committed files that the published language's types state: the generator of `contracts/`.
+//! Writes the committed files that the published language's types state, and the schema of a server's settings, which their table states: the generator of `contracts/`.
 //!
 //! Run from anywhere in the repository:
 //!
@@ -23,7 +23,8 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut stdout = std::io::stdout().lock();
     let mut exit = ExitCode::SUCCESS;
-    for file in kinegraph_output::generated() {
+    let files = kinegraph_output::generated();
+    for file in files.into_iter().chain([settings::generated()]) {
         let place = root.join(file.path);
         let committed = match std::fs::read_to_string(&place) {
             Ok(text) => Some(text),

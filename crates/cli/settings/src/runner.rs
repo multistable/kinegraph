@@ -14,6 +14,7 @@ use reach::{HOST_AND_PORT, is_host_and_port};
 use runs::{
     DEFAULT_TEMPORAL_NAMESPACE, QUEUE_NAME, ServerRunner, ServerTemporal, TemporalTls, is_queue,
 };
+use serde_json::{Value, json};
 
 use crate::file::as_written;
 use crate::layer::{Read, opened, or};
@@ -24,7 +25,8 @@ use crate::table::{
     RUNNER_ADDRESS, RUNNER_API_KEY_FILE, RUNNER_CA, RUNNER_KIND, RUNNER_NAMESPACE, RUNNER_QUEUE,
     RUNNER_QUEUES, RUNNER_TLS, Setting,
 };
-use crate::takes::Takes;
+use crate::takes::schema::Taken;
+use crate::takes::{HOST, PORT, Takes};
 use crate::{Layer, Mode, SettingRefusal};
 
 /// The server's queue unless it is given another.
@@ -80,8 +82,24 @@ pub(crate) struct HostAndPort(String);
 impl Takes for HostAndPort {
     const TAKES: &'static str = HOST_AND_PORT;
 
+    fn schema() -> Value {
+        json!({"type": "string", "pattern": format!("^{HOST}:{PORT}$")})
+    }
+
     fn text(text: &str) -> Option<Self> {
         is_host_and_port(text).then(|| Self(text.to_owned()))
+    }
+}
+
+/// Returns what `runner.temporal.queues` takes: each key as [`is_namespace`] takes one, and each value as [`is_queue`] does.
+pub(crate) fn queues_taken() -> Taken {
+    Taken {
+        words: "a table from a namespace of kinds to a queue's name, in which `{space}` stands for the job's space".into(),
+        keywords: json!({
+            "type": "object",
+            "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+            "additionalProperties": {"type": "string", "pattern": r"^([^{}]|\{space\})+$"},
+        }),
     }
 }
 

@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use access::Role;
-use serde_json::{Value, json};
-use settings::{AnyStore, Given, Mode, Store};
+use principals::{ClaimValue, Required};
+use runs::{ServerTemporal, TemporalTls};
+use serde_json::{Number, Value, json};
+use settings::{AnyStore, Given, Mode, Runner, Store};
 
 use crate::lines::line;
 use crate::running::{Running, sent};
@@ -243,16 +245,27 @@ fn a_file_that_is_not_read_exits_with_its_class() {
 
 /// The settings that the chart writes are read as the program reads its settings, and pass: a server in production that the chart starts does not refuse them.
 ///
-/// Scenario: the settings file that the chart's `ConfigMap` writes with every value set is read through `settings::read`, with no option, no variable, and no folder that the program was started in. The program itself is not run: with these settings it would listen on `0.0.0.0:5463`.
+/// Scenario: the settings file that the chart's `ConfigMap` writes with every value set is read through `settings::read`, with no option, no variable, and no folder that the program was started in. The pod mounts a Secret at `/etc/kinegraph/secrets/the-secret`, and this machine has no such folder, so a copy of the file is read, in which a folder of the test's own, with the Secret's file in it, stands for `/etc/kinegraph/secrets`. The program itself is not run: with these settings it would listen on `0.0.0.0:5463`.
 ///
 /// Expected behavior:
 /// - it is read, in production, listening on `0.0.0.0:5463`;
 /// - the store is a SQLite file at `/data/kinegraph/store.db`;
+/// - the runner is Temporal's, at `temporal.example:7233`, in its namespace `the-namespace`, over TLS with the API key of the Secret's file, and with the queue of the namespace `shop`;
+/// - the one identity provider has the prefix `the-prefix`, and a credential of its own must have the claims `share`, of 0.5, and `tier`, of the whole number 8;
 /// - the one listed credential is `the-credential`, a viewer, and the text `the chart's test credential` is found as its principal.
 #[test]
 fn the_chart_s_settings_are_read_and_pass() {
+    let secrets = folder("the-chart-s-secrets");
+    let key = secrets.join("the-secret").join("the-key");
+    std::fs::create_dir(key.parent().unwrap()).unwrap();
+    std::fs::write(&key, "").unwrap();
+    let written = std::fs::read_to_string(CHART).unwrap();
+    let here = written.replace("/etc/kinegraph/secrets", secrets.to_str().unwrap());
+    assert_ne!(here, written);
+    let config = secrets.join("settings.toml");
+    std::fs::write(&config, here).unwrap();
     let given = Given {
-        config: Some(Path::new(CHART)),
+        config: Some(&config),
         options: &[],
         variables: &|_| None,
         folder: &|| None,
@@ -268,6 +281,29 @@ fn the_chart_s_settings_are_read_and_pass() {
             data: PathBuf::from("/data/kinegraph/store.db")
         })
     );
+    let temporal = ServerTemporal {
+        address: "temporal.example:7233".to_owned(),
+        namespace: "the-namespace".to_owned(),
+        tls: Some(TemporalTls {
+            ca: None,
+            api_key_file: Some(key),
+        }),
+        queue: "kinegraph".to_owned(),
+        queues: [("shop".to_owned(), "the-queue-{space}".to_owned())].into(),
+    };
+    assert_eq!(read.runner(), &Runner::Temporal(temporal));
+    let required = [
+        ("share", Number::from_f64(0.5).unwrap()),
+        ("tier", 8.into()),
+    ]
+    .map(|(claim, number)| Required {
+        claim: claim.to_owned(),
+        value: ClaimValue::Number(number),
+    });
+    let trusted: Vec<_> = (read.identity_providers().in_order().iter())
+        .map(|provider| (provider.prefix.as_str(), provider.required.as_slice()))
+        .collect();
+    assert_eq!(trusted, [("the-prefix", required.as_slice())]);
     let listed: Vec<_> = (read.credentials().in_order().iter())
         .map(|credential| (credential.name.as_str(), credential.role))
         .collect();

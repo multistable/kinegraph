@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# The address that the server listens on, which is the pod's own: its Service sends
+# calls to one port.
+# Helm says: at '/settings': additional properties 'listen' not allowed
+settings:
+  listen: 0.0.0.0:8080
