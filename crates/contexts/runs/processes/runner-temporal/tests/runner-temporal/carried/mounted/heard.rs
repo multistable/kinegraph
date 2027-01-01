@@ -134,22 +134,22 @@ fn a_mounted_process_s_failure_is_judged_against_what_its_kind_states() {
 
 /// A word that the work of a mounted process ended settles its attempt at once, whatever its form, so long as its job can be read: where the rest is not in its form, as the engine's `failure.violated` (errors §3.1, §4), since nothing more comes of a program that has said its last word.
 ///
-/// Scenario: a run of six mounted processes, whose work may each take 20 seconds, is carried to its end. The program of `text` says that it ended with a failure that is a text; that of `typeless` with one that has no `type`, and says that another attempt may follow after 3 seconds; that of `late` with one that the kind states, but for its wait before another attempt, which is past the most of a wait; that of `null` with a failure that is null; that of `more` with a failure that the kind states, and a member more beside it; and that of `bare` with no failure, and such a member. Those of `text`, `typeless`, `more` and `bare` hold the word `unspoken`.
+/// Scenario: a run of seven mounted processes, whose work may each take 20 seconds, is carried to its end. The program of `text` says that it ended with a failure that is a text; that of `typeless` with one that has no `type`, and says that another attempt may follow after 3 seconds; that of `late` with one that the kind states, but for its wait before another attempt, which is past the most of a wait; that of `inner` with one that the kind states, and a key more inside it, which a `settle` would refuse; that of `null` with a failure that is null; that of `more` with a failure that the kind states, which says that another attempt may follow, and a key more beside it; and that of `bare` with no failure, and two such keys. Those of `text`, `typeless`, `inner`, `more` and `bare` hold the word `unspoken`.
 ///
 /// Expected behavior:
 /// - each closes on `failed` with `failure.violated`, and none with `attempt.timed_out`;
-/// - the failure of each one's attempt is the engine's, whose violation is of the whole failure: what was expected there, and what was found, which is `missing` where there is none;
-/// - that of `typeless` says of another attempt what its program said; that of `late` allows one and keeps no wait; and the others allow none;
+/// - the failure of each one's attempt is the engine's; of the first five, its violation is of the whole failure, where a failure was expected, with the kind of value that was found; of `more` and `bare`, it is of the first key that the signal does not take, counted from the signal, with the kind of its value;
+/// - that of `typeless` says of another attempt what its program said; those of `late` and `more` allow one, and that of `late` keeps no wait; and the others allow none;
 /// - the timer of each deadline is cancelled, and no program is asked to be cancelled, since each ended by itself;
 /// - the server says nothing of the signals, and nothing of the record holds `unspoken`.
 ///
-/// It breaks where such a word is taken as a signal that cannot be read, so that the attempt waits for its deadline, and where one with a member more is taken as one that says nothing of a failure.
+/// It breaks where such a word is taken as a signal that cannot be read, so that the attempt waits for its deadline; where one with a key more is taken as one that says nothing of a failure; and where a failure is read past a key that a `settle` would refuse.
 #[test]
 fn a_word_that_the_work_ended_settles_its_attempt_whatever_its_form() {
     listen();
     carried(LIMIT, |rig| async move {
-        let nodes =
-            ["text", "typeless", "late", "null", "more", "bare"].map(|node| (node, "shop", 20));
+        let nodes = ["text", "typeless", "late", "inner", "null", "more", "bare"]
+            .map(|node| (node, "shop", 20));
         let acts = |node: &str| {
             let ended = match node {
                 "text" => json!({"failure": "unspoken"}),
@@ -159,12 +159,15 @@ fn a_word_that_the_work_ended_settles_its_attempt_whatever_its_form() {
                 "late" => json!({"failure": {
                     "type": "shop.torn", "message": "It tore.", "details": {"side": 1}, "retryable": true, "retry_after_seconds": 1e16,
                 }}),
+                "inner" => json!({"failure": {
+                    "type": "shop.torn", "message": "It tore.", "details": {"side": 1}, "retryable": false, "by": "unspoken",
+                }}),
                 "null" => json!({"failure": null}),
                 "more" => json!({
-                    "failure": {"type": "shop.torn", "message": "It tore.", "details": {"side": 1}, "retryable": false},
+                    "failure": {"type": "shop.torn", "message": "It tore.", "details": {"side": 1}, "retryable": true},
                     "by": "unspoken",
                 }),
-                _ => json!({"result": "unspoken"}),
+                _ => json!({"result": "unspoken", "took": 3}),
             };
             vec![Act::Says(ENDED, ended)]
         };
@@ -172,39 +175,43 @@ fn a_word_that_the_work_ended_settles_its_attempt_whatever_its_form() {
 
         let record = rig.record(&run).await;
         let closed = told(closings(&record, &nodes));
-        let expected = ["bare", "late", "more", "null", "text", "typeless"]
+        let expected = ["bare", "inner", "late", "more", "null", "text", "typeless"]
             .map(|node| (format!("{node} failed"), json!("failure.violated")));
         assert_eq!(closed, expected);
         let failure = |node: &str| {
             let firing = record.firing(&Name(node.to_owned()), &root_tag());
             json!(firing)["attempts"][0]["failure"].clone()
         };
-        let formless = ("it is not in the form of a failure", "a failure");
-        let more = (
-            "the signal that the work ended holds a member that it does not take",
-            "no member beside `job` and `failure`",
-        );
-        let violated = |(why, expected): (&str, &str), found: &str| {
+        let formless = |found: &str| {
             json!({
                 "type": "failure.violated",
-                "message": format!("The attempt's failure cannot be read: {why}."),
-                "details": {"at": "", "expected": expected, "found": found},
+                "message": "The attempt's failure cannot be read: it is not in the form of a failure.",
+                "details": {"at": "", "expected": "a failure", "found": found},
                 "retryable": false,
             })
         };
-        assert_eq!(failure("text"), violated(formless, "string"));
-        let mut typeless = violated(formless, "object");
+        let untaken = |at: &str, retryable: bool| {
+            json!({
+                "type": "failure.violated",
+                "message": "The signal that the attempt's work ended holds a key that it does not take.",
+                "details": {"at": at, "expected": "no key of this name", "found": "string"},
+                "retryable": retryable,
+            })
+        };
+        assert_eq!(failure("text"), formless("string"));
+        let mut typeless = formless("object");
         typeless["retryable"] = json!(true);
         typeless["retry_after_seconds"] = json!(3.0);
         assert_eq!(failure("typeless"), typeless);
-        let mut late = violated(formless, "object");
+        let mut late = formless("object");
         late["retryable"] = json!(true);
         assert_eq!(failure("late"), late);
-        assert_eq!(failure("null"), violated(formless, "null"));
-        assert_eq!(failure("more"), violated(more, "object"));
-        assert_eq!(failure("bare"), violated(more, "missing"));
+        assert_eq!(failure("inner"), formless("object"));
+        assert_eq!(failure("null"), formless("null"));
+        assert_eq!(failure("more"), untaken("/by", true));
+        assert_eq!(failure("bare"), untaken("/result", false));
         let history = rig.history(&run).await;
-        assert_eq!(places(&history, EventType::TimerCanceled).len(), 6);
+        assert_eq!(places(&history, EventType::TimerCanceled).len(), 7);
         assert_eq!(cancelled(&history), [] as [String; 0]);
         let said: Vec<(Level, String)> = (said_with(&run.0).into_iter())
             .filter(|(_, line)| line.contains("a signal"))

@@ -75,41 +75,41 @@ fn text(members: &mut Map<String, Value>, name: &str) -> Option<String> {
     }
 }
 
-/// Returns how the one attempt at `job` settles, whose work ended as `members` say, the members of its `kinegraph.ended` but `job`: with nothing where there is none, and with the failure where it is one; and else as the engine's `failure.violated`. A member that the signal does not take fails the attempt too, and is not read past: it may be what the program had to say of its end, so an end that holds one is not taken as one with nothing to say, nor its failure as all that it said.
+/// Returns how the one attempt at `job` settles, whose work ended as `members` say, the members of its `kinegraph.ended` but `job`: with nothing where there is none, and with the failure where it is one; and else as the engine's `failure.violated`, which keeps what can be read of what the failure said of another attempt. A key that the signal does not take fails the attempt too, and is not read past: its value may be what the program had to say of its end, so an end that holds one is not taken as one with nothing to say, nor its failure as all that it said. The violation is then of the first such key, counted from the signal; that of a failure is of the whole of it, since the reader of a `settle` names no place in it.
 fn ended(job: &JobKey, mut members: Map<String, Value>) -> Settled {
     let failure = members.shift_remove("failure");
-    if !members.is_empty() {
-        let why = "the signal that the work ended holds a member that it does not take";
-        return violated(
-            failure.as_ref(),
-            "no member beside `job` and `failure`",
-            why,
-        );
+    if let Some((name, value)) = members.iter().next() {
+        let message = "The signal that the attempt's work ended holds a key that it does not take.";
+        let violation = Violation {
+            at: Pointer::root().key(name),
+            expected: "no key of this name".to_owned(),
+            found: Found::of(value),
+        };
+        return failure_unread(message, &violation, of_another(failure.as_ref()));
     }
     let Some(failure) = failure else {
         return Settled::Nothing;
     };
     settled_with(job, &failure).unwrap_or_else(|| {
-        let why = "it is not in the form of a failure";
-        violated(Some(&failure), "a failure", why)
+        let message = "The attempt's failure cannot be read: it is not in the form of a failure.";
+        let violation = Violation {
+            at: Pointer::root(),
+            expected: "a failure".to_owned(),
+            found: Found::of(&failure),
+        };
+        failure_unread(message, &violation, of_another(Some(&failure)))
     })
 }
 
-/// Returns how an attempt settles whose work ended with `failure`, where there is one, for which `expected` was expected, as a message says `why`: as the engine's `failure.violated`, whose violation is of the whole failure, since the reader of a `settle` names no place in it. It keeps what can be read of what the failure said of another attempt, and allows none where nothing can.
-fn violated(failure: Option<&Value>, expected: &str, why: &str) -> Settled {
+/// Returns what can be read of what `failure` said of another attempt, where there is one: that none could help where it says nothing of it that can be read.
+fn of_another(failure: Option<&Value>) -> OfAnother {
     let member = |name: &str| failure.and_then(|failure| failure.get(name));
-    let violation = Violation {
-        at: Pointer::root(),
-        expected: expected.to_owned(),
-        found: failure.map_or(Found::Missing, Found::of),
-    };
     let retryable = member("retryable").and_then(Value::as_bool);
     let wait = member("retry_after_seconds").and_then(Value::as_f64);
-    let said = OfAnother {
+    OfAnother {
         retryable: retryable.unwrap_or(false),
         wait: wait.and_then(duration_of),
-    };
-    failure_unread(why, &violation, said)
+    }
 }
 
 /// Returns how an attempt at `job` settles with `failure`, read as the failure of a `settle` is (worker §3), through that call's own reader; none where that call would refuse it.

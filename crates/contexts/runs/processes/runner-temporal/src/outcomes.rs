@@ -143,12 +143,12 @@ pub(crate) struct OfAnother {
     pub(crate) wait: Option<Duration>,
 }
 
-/// Returns how an attempt settles whose failure cannot be read: as the engine's `failure.violated` (errors §3.1), whose message says `why`, and whose details are `violation`, with `at` counted from the failure. It says of another attempt what the failure `said`, and keeps its wait before one where that is within the most.
-pub(crate) fn failure_unread(why: &str, violation: &Violation, said: OfAnother) -> Settled {
+/// Returns how an attempt settles whose failure cannot be read: as the engine's `failure.violated` (errors §3.1), whose message is `message`, and whose details are `violation`, with `at` counted from the failure, or from the signal by which the work of a mounted process ended. It says of another attempt what the failure `said`, and keeps its wait before one where that is within the most.
+pub(crate) fn failure_unread(message: &str, violation: &Violation, said: OfAnother) -> Settled {
     made(Failure {
         error: Error {
             error_type: EngineErrorType::FailureViolated.error_type(),
-            message: format!("The attempt's failure cannot be read: {why}."),
+            message: message.to_owned(),
             details: Some(violation.details()),
         },
         retryable: said.retryable,
@@ -228,7 +228,8 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Settled {
         retryable: !failure.non_retryable,
         wait: failure.next_retry_delay,
     };
-    failure_unread(says(unread), &violation, said)
+    let message = format!("The attempt's failure cannot be read: {}.", says(unread));
+    failure_unread(&message, &violation, said)
 }
 
 /// Returns the steps from a failure, as it is written (errors §1), to its details: the one detail of an application failure.
