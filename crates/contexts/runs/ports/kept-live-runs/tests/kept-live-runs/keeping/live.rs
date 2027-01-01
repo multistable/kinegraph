@@ -216,6 +216,9 @@ impl KeptLiveRuns for Keeping {
             .or(over)
             .and_then(NonZeroU64::new)
             .unwrap_or_else(|| self.give(counters, space, kept_run, Occurred::Message));
+        if self.has(Fault::MessageTakesTheStart) {
+            kept_run.taken = kept_run.taken.max(1);
+        }
         if !self.has(Fault::MessageDropped) {
             kept_run.occurrences.insert(number.get(), (now, occurrence));
         }
