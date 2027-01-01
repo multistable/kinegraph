@@ -2,7 +2,29 @@
 //! One table of a list that the file writes, such as a listed credential or an identity provider (settings §3): its keys, each read once, and each refused by the place of its table in the list.
 
 use crate::table::Setting;
+use crate::takes::schema::Taken;
 use crate::{Layer, SettingRefusal};
+
+/// One key of the tables of a list.
+pub(crate) struct Key {
+    /// Its name.
+    pub(crate) name: &'static str,
+    /// Whether each table has it.
+    pub(crate) needed: Needed,
+    /// What it says, as a sentence.
+    pub(crate) says: &'static str,
+    /// What the file may write for it, as the schema of the file states it.
+    pub(crate) takes: fn() -> Taken,
+}
+
+/// Whether each table of a list has a key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Needed {
+    /// Each has it.
+    Always,
+    /// A table may leave it out.
+    No,
+}
 
 /// One table of the list that a setting is, and where it is in that list.
 pub(crate) struct Item<'i> {

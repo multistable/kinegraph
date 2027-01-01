@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a call takes of an admitted body (API §3, step 5; types §2.5): the body held to its call's definition, `malformed` at the first keyword that it does not meet, in the validator's words; read by its type; and the two faults of the program's own, `internal_error`.
+//! What a call takes of an admitted body (API §3, step 5; types §2.5): the body held to its call's definition, `malformed` at the first keyword that it does not meet, in the validator's words; a value that it carries held to a value's bound (bounds §1); read by its type; and the two faults of the program's own, `internal_error`.
 
-use kinegraph_requests::{definition, read_as, validated};
+use kinegraph_requests::{definition, read_as, validated, value_past_its_bound};
 use output::Refusal;
 use serde_json::{Map, Value, json};
 
@@ -51,6 +51,43 @@ fn a_body_that_its_definition_refuses_is_malformed_at_the_first_keyword_that_it_
         );
         assert_eq!((said.0.as_str(), said.2.as_str()), (at, found), "{body}");
     }
+}
+
+/// A value that a body's member carries is held to a value's bound, in bytes of its canonical form and in depth, and one past it is the details of that member; how deep it nests is said first (bounds §1).
+///
+/// Scenario: of a body's member `note`: a text that JSON writes in 1,048,576 bytes, a list of ones, each written `1.0`, whose canonical form is 1,048,575 bytes and whose text is almost twice as long, and a list that nests 128 deep; then a text one byte longer, a list one level deeper, and a list past both parts of the bound; and the first of these asked of a member that the body does not have.
+///
+/// Expected behavior:
+/// - each within the bound gives none, and so does the member that is not there;
+/// - each past it gives `/note`: the longer with "a value of at most 1048576 bytes, written in its canonical form" and `string`, and the two deeper with "a value that nests no deeper than 128" and `array`.
+#[test]
+fn a_value_past_its_bound_is_the_details_of_its_member() {
+    let past = |member: &str, value: Value| {
+        let body = json!({"note": value});
+        value_past_its_bound(body.as_object().unwrap(), member)
+            .map(|details| serde_json::to_value(details).unwrap())
+    };
+    let text = |bytes: usize| json!("a".repeat(bytes - 2));
+    let nested = |depth: usize, inner: Value| (1..depth).fold(inner, |inner, _| json!([inner]));
+    let ones = json!(vec![1.0; 524_287]);
+    assert!(ones.to_string().len() > 2_000_000);
+
+    for within in [text(1_048_576), ones, nested(128, json!([]))] {
+        assert_eq!(past("note", within), None);
+    }
+    let larger = "a value of at most 1048576 bytes, written in its canonical form";
+    let deeper = "a value that nests no deeper than 128";
+    for (value, expected, found) in [
+        (text(1_048_577), larger, "string"),
+        (nested(129, json!([])), deeper, "array"),
+        (nested(129, json!([text(1_048_577)])), deeper, "array"),
+    ] {
+        assert_eq!(
+            past("note", value),
+            Some(json!({"at": "/note", "expected": expected, "found": found}))
+        );
+    }
+    assert_eq!(past("other", text(1_048_577)), None);
 }
 
 /// A body that its definition passes is given back whole, and read by a type that takes it; one that the type does not read is `internal_error`, a fault of the program's own, since the definition and the type state the body apart.

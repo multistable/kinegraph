@@ -3,33 +3,28 @@
 
 use std::num::NonZeroU32;
 
-use found::Found;
 use graphs::Name;
 use kinegraph_runs::{
     ArrivalId, JudgedMessage, Message, MessageFor, MessageReply, MessageVerdict, Occurrence,
-    Sender, State, Violation,
+    Sender, State,
 };
-use pointer::Pointer;
 use serde_json::{Value, json};
 
 use crate::arrivals::NO_ARRIVAL;
+use crate::client::values::message_replies;
 use crate::literals::{read, written};
 
 /// Returns what each verdict of foundations §2.5 is answered as, in the page's order, with the word that the page gives the verdict.
 fn replies() -> [(MessageReply, &'static str); 7] {
-    let violation = Violation {
-        at: Pointer::root().key("cents"),
-        expected: "\"type\": \"integer\"".to_owned(),
-        found: Found::Missing,
-    };
+    let [ended, none, violated, duplicate, taken, full, admitted] = message_replies();
     [
-        (MessageReply::RunEnded, "run_ended"),
-        (MessageReply::NoReceive, "no_receive"),
-        (MessageReply::Violated { violation }, "violated"),
-        (MessageReply::Duplicate, "duplicate"),
-        (MessageReply::Taken, "taken"),
-        (MessageReply::Full, "full"),
-        (MessageReply::Admitted, "admitted"),
+        (ended, "run_ended"),
+        (none, "no_receive"),
+        (violated, "violated"),
+        (duplicate, "duplicate"),
+        (taken, "taken"),
+        (full, "full"),
+        (admitted, "admitted"),
     ]
 }
 

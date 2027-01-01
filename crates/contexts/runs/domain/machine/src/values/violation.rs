@@ -2,6 +2,7 @@
 //! A value validated against a schema at a point of entry (types §2.5), and the violation that describes one that does not pass (errors §1); and a value held to a value's bound (bounds §1), which each point of entry asks before the schema.
 
 use found::Found;
+use graphs::ValueBound;
 use pointer::Pointer;
 use runs::Violation;
 use runs::{VALUE_DEEPEST, VALUE_MOST_BYTES};
@@ -98,7 +99,7 @@ pub fn past_the_bound(value: &Value) -> Option<Violation> {
     if deeper_than(value, VALUE_DEEPEST) {
         return Some(Violation {
             at: Pointer::root(),
-            expected: format!("a value that nests no deeper than {VALUE_DEEPEST}"),
+            expected: ValueBound::Depth.expected(),
             found,
         });
     }
@@ -110,9 +111,7 @@ pub fn past_the_bound(value: &Value) -> Option<Violation> {
 pub(crate) fn too_large(found: Found) -> Violation {
     Violation {
         at: Pointer::root(),
-        expected: format!(
-            "a value of at most {VALUE_MOST_BYTES} bytes, written in its canonical form"
-        ),
+        expected: ValueBound::Size.expected(),
         found,
     }
 }

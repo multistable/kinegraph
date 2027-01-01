@@ -3,17 +3,18 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 //!
-//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read`, of the worker's three calls, and of releases' call `deploy`, are given so in `calls`, from `replies`.
+//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start`, `read` and `message`, of the worker's three calls, and of releases' call `deploy`, are given so in `calls`, from `replies`.
 
 mod calls;
 pub(crate) mod most;
 
 use calls::{
-    DEPLOY_SENT, DEPLOYMENT_SENT, DeployCall, DeploymentCall, PLAN_SENT, PlanCall, ReadCall,
-    StartCall, WORKER_SENT, WorkerCalls,
+    DEPLOY_SENT, DEPLOYMENT_SENT, DeployCall, DeploymentCall, MessageCall, PLAN_SENT, PlanCall,
+    ReadCall, StartCall, WORKER_SENT, WorkerCalls,
 };
 pub use calls::{
-    deploy_schema, deployment_schema, plan_schema, read_schema, start_schema, worker_schema,
+    deploy_schema, deployment_schema, message_schema, plan_schema, read_schema, start_schema,
+    worker_schema,
 };
 
 use std::borrow::Cow;
@@ -103,20 +104,21 @@ pub(crate) struct Reply {
     pub(crate) sent: &'static [&'static str],
 }
 
+/// Returns the schema of a call, or of the calls, that `T` states, whose file stands at `path`: what a server replies, read past, beside the definitions that `sent` names, of what a client sends.
+fn call<T: JsonSchema>(path: &'static str, sent: &'static [&'static str]) -> Reply {
+    Reply {
+        path,
+        schema: read_past(&schema::<T>(), sent),
+        sent,
+    }
+}
+
 /// Returns the schema of each reply, line and event that a file states, before it is opened: each holds what a server or the program writes, which a later build may add a word to (versions §2).
 pub(crate) fn replies() -> Vec<Reply> {
     let reply = |path, schema, sent| Reply { path, schema, sent };
     vec![
-        reply(
-            "contracts/schemas/deploy.v1.json",
-            read_past(&schema::<DeployCall>(), DEPLOY_SENT),
-            DEPLOY_SENT,
-        ),
-        reply(
-            "contracts/schemas/deployment.v1.json",
-            read_past(&schema::<DeploymentCall>(), DEPLOYMENT_SENT),
-            DEPLOYMENT_SENT,
-        ),
+        call::<DeployCall>("contracts/schemas/deploy.v1.json", DEPLOY_SENT),
+        call::<DeploymentCall>("contracts/schemas/deployment.v1.json", DEPLOYMENT_SENT),
         reply(
             "contracts/schemas/describe.v1.json",
             schema::<Program>(),
@@ -137,11 +139,8 @@ pub(crate) fn replies() -> Vec<Reply> {
             read_past(&schema::<Line>(), &[]),
             &[],
         ),
-        reply(
-            "contracts/schemas/plan.v1.json",
-            read_past(&schema::<PlanCall>(), PLAN_SENT),
-            PLAN_SENT,
-        ),
+        call::<MessageCall>("contracts/schemas/message.v1.json", &["MessageBody"]),
+        call::<PlanCall>("contracts/schemas/plan.v1.json", PLAN_SENT),
         reply(
             "contracts/schemas/problem.v1.json",
             read_past(&schema::<Problem>(), &[]),
@@ -152,11 +151,7 @@ pub(crate) fn replies() -> Vec<Reply> {
             schema::<Reasons>(),
             &[],
         ),
-        reply(
-            "contracts/schemas/read.v1.json",
-            read_past(&schema::<ReadCall>(), &["Read"]),
-            &["Read"],
-        ),
+        call::<ReadCall>("contracts/schemas/read.v1.json", &["Read"]),
         reply(
             "contracts/schemas/record.v1.json",
             read_past(&schema::<RecordParts>(), &[]),
@@ -172,17 +167,9 @@ pub(crate) fn replies() -> Vec<Reply> {
             read_past(&schema::<Results>(), RESULTS_TOLD_APART),
             &[],
         ),
-        reply(
-            "contracts/schemas/start.v1.json",
-            read_past(&schema::<StartCall>(), &["Start"]),
-            &["Start"],
-        ),
+        call::<StartCall>("contracts/schemas/start.v1.json", &["Start"]),
         reply("contracts/schemas/whoami.v1.json", schema::<Whoami>(), &[]),
-        reply(
-            "contracts/schemas/worker.v1.json",
-            read_past(&schema::<WorkerCalls>(), WORKER_SENT),
-            WORKER_SENT,
-        ),
+        call::<WorkerCalls>("contracts/schemas/worker.v1.json", WORKER_SENT),
     ]
 }
 

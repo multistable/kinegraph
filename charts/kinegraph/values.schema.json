@@ -3,7 +3,39 @@
   "title": "The values of kinegraph's chart",
   "type": "object",
   "additionalProperties": false,
-  "required": ["image", "replicas", "store", "access"],
+  "required": ["image", "replicas", "store", "settings", "secrets"],
+  "allOf": [
+    {
+      "description": "In production a server believes the credentials and the identity providers that its settings name, and no other, so the settings name one of either at least.",
+      "properties": {
+        "settings": {
+          "required": ["access"],
+          "properties": {
+            "access": {
+              "anyOf": [
+                {
+                  "required": ["credentials"],
+                  "properties": {
+                    "credentials": {
+                      "minItems": 1
+                    }
+                  }
+                },
+                {
+                  "required": ["identity_providers"],
+                  "properties": {
+                    "identity_providers": {
+                      "minItems": 1
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
   "properties": {
     "image": {
       "description": "The image, by its digest alone: a tag can be pushed over, a digest cannot.",
@@ -55,45 +87,227 @@
         }
       }
     },
-    "access": {
-      "description": "Whom the server believes: in production, the credentials that its settings list, and no other.",
+    "settings": {
+      "description": "The server's settings, under the names and in the shape of its own file, as the program's schema of them says: `contracts/schemas/settings.v1.json`. `mode`, `listen` and `store` are the pod's own, and are refused here. What a schema cannot say, the server says as it starts.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["credentials"],
       "properties": {
-        "credentials": {
-          "description": "The listed credentials. A server in production that lists none does not start.",
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["name", "role", "space", "sha256"],
-            "properties": {
-              "name": {
-                "description": "Its name, written as a space's name is. Its principal is `listed:<name>`.",
-                "type": "string",
-                "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
-                "maxLength": 63
-              },
-              "role": {
-                "description": "The role that it gives.",
-                "enum": ["viewer", "operator", "admin", "worker"]
-              },
-              "space": {
-                "description": "The space that it is for, or `*` for every space.",
-                "type": "string",
-                "pattern": "^([a-z0-9]+([-_][a-z0-9]+)*|\\*)$",
-                "maxLength": 63
-              },
-              "sha256": {
-                "description": "The SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits. It is no secret.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
+        "address": {
+          "description": "The server's own address, where a person's browser reaches it. It takes `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it, as `https://kinegraph.example.com`.",
+          "type": "string",
+          "pattern": "^https?://([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*|\\[[0-9A-Fa-f:.]+\\])(:[1-9][0-9]{0,4})?$"
+        },
+        "runner": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "Which runner carries the server's runs. It takes `local` or `temporal`.",
+              "enum": ["local", "temporal"]
+            },
+            "temporal": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "address": {
+                  "description": "Where Temporal is reached. It takes a host and a port, as `127.0.0.1:7233`.",
+                  "type": "string",
+                  "pattern": "^([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*|\\[[0-9A-Fa-f:.]+\\]):[1-9][0-9]{0,4}$"
+                },
+                "namespace": {
+                  "description": "The Temporal namespace that the server works in. It takes a text of one character or more.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tls": {
+                  "description": "Whether the server speaks TLS to Temporal, and verifies its certificate and its name. It takes `true` or `false`.",
+                  "type": "boolean"
+                },
+                "ca": {
+                  "description": "A file of certificates, in PEM, against which Temporal's certificate is verified, in place of the system's own. It takes a path.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "api_key_file": {
+                  "description": "The file that holds the API key that proves the server to Temporal. It takes a path.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "queue": {
+                  "description": "The server's queue. It takes a text of one character or more.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "queues": {
+                  "description": "The queue of each namespace's jobs. A namespace that it leaves out has the queue of its own name. It takes a table from a namespace of kinds to a queue's name, in which `{space}` stands for the job's space.",
+                  "type": "object",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "pattern": "^([^{}]|\\{space\\})+$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "access": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "identity_providers": {
+              "description": "The identity providers that the server trusts. It takes a list of at most 8 tables, each of the keys `issuer`, `keys`, `audience`, `prefix`, `name`, `required`, `space` and `role`.",
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["issuer", "keys", "audience", "prefix", "space", "role"],
+                "properties": {
+                  "issuer": {
+                    "description": "What the `iss` of each credential that it signs equals. It takes a text of one character or more.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "keys": {
+                    "description": "The address of its set of keys. It takes an `https://` address, or an `http://` one at `127.0.0.1`, `[::1]` or `localhost`, with no user and no fragment, and with each character that an address does not hold written as `%` and its two hexadecimal digits.",
+                    "type": "string",
+                    "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s#]+$"
+                  },
+                  "audience": {
+                    "description": "What the `aud` of each of its credentials holds. It takes a text of one character or more.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "prefix": {
+                    "description": "What the name of each of its principals begins with. It takes a lower-case letter, and then lower-case letters, digits and `-`, 32 characters at most.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$",
+                    "maxLength": 32
+                  },
+                  "name": {
+                    "description": "The claim that names the principal, which is `sub` where it is left out. It takes a claim's name, of one character or more.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "required": {
+                    "description": "The claims that each of its credentials has, and the value of each. It takes a table from a claim's name to the value that the claim must have.",
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": ["string", "number", "boolean"]
+                    }
+                  },
+                  "space": {
+                    "description": "The space that its credentials are for. It takes a space's name, `\"*\"` for every space, or a table of the one key `claim`, the name of the claim that holds the space.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([a-z0-9]+([-_][a-z0-9]+)*|\\*)$",
+                        "maxLength": 63
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["claim"],
+                        "properties": {
+                          "claim": {
+                            "description": "The claim that it is read from. It takes a claim's name, of one character or more.",
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "role": {
+                    "description": "The role that its credentials give. It takes one of `viewer`, `operator`, `admin` and `worker`, or a table of `claim`, a claim's name, and `gives`, a list of tables that each hold a `value` and a `role`.",
+                    "anyOf": [
+                      {
+                        "enum": ["viewer", "operator", "admin", "worker"]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["claim", "gives"],
+                        "properties": {
+                          "claim": {
+                            "description": "The claim that it is read from. It takes a claim's name, of one character or more.",
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "gives": {
+                            "description": "The role that each value of the claim gives, of which the first that the claim has counts. It takes a list of tables that each hold a `value` and a `role`.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["value", "role"],
+                              "properties": {
+                                "value": {
+                                  "description": "A value of the claim. It takes a text, a number, or `true` or `false`.",
+                                  "type": ["string", "number", "boolean"]
+                                },
+                                "role": {
+                                  "description": "The role that it gives. It takes one of `viewer`, `operator`, `admin` and `worker`.",
+                                  "enum": ["viewer", "operator", "admin", "worker"]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "credentials": {
+              "description": "The listed credentials that the server believes. It takes a list of tables, each of the keys `name`, `role`, `space` and `sha256`.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "role", "space", "sha256"],
+                "properties": {
+                  "name": {
+                    "description": "Its name. Its principal is `listed:<name>`. It takes a text written as a space's name is written: lower-case letters and digits, in groups joined by one `-` or `_`, of 63 characters at most.",
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+                    "maxLength": 63
+                  },
+                  "role": {
+                    "description": "The role that it gives. It takes one of `viewer`, `operator`, `admin` and `worker`.",
+                    "enum": ["viewer", "operator", "admin", "worker"]
+                  },
+                  "space": {
+                    "description": "The space that it is for. It takes a space's name, or `\"*\"` for every space.",
+                    "type": "string",
+                    "pattern": "^([a-z0-9]+([-_][a-z0-9]+)*|\\*)$",
+                    "maxLength": 63
+                  },
+                  "sha256": {
+                    "description": "What the credential is known by. It is no secret. It takes the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits.",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
               }
             }
           }
         }
+      }
+    },
+    "secrets": {
+      "description": "The Secrets that the settings name files of, each by its name in the release's namespace, and each mounted read-only at `/etc/kinegraph/secrets/<name>/`. The chart makes none of them.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "description": "A Secret's name, as Kubernetes writes one.",
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
       }
     },
     "resources": { "type": "object" },

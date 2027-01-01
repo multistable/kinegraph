@@ -2,8 +2,8 @@
 //! The committed files against the types that they are written from, and what each case of a closed set in a generated schema takes of another case's members.
 
 use kinegraph_output::{
-    Generated, deploy_schema, deployment_schema, generated, plan_schema, read_schema,
-    scenario_schema, start_schema,
+    Generated, deploy_schema, deployment_schema, generated, message_schema, plan_schema,
+    read_schema, scenario_schema, start_schema,
 };
 use pointer::Pointer;
 
@@ -18,6 +18,9 @@ const START: &str = include_str!("../../../../../contracts/schemas/start.v1.json
 /// The schema of runs' call `read`, as the repository holds it.
 const READ: &str = include_str!("../../../../../contracts/schemas/read.v1.json");
 
+/// The schema of runs' call `message`, as the repository holds it.
+const MESSAGE: &str = include_str!("../../../../../contracts/schemas/message.v1.json");
+
 /// The schema of releases' call `deploy`, as the repository holds it.
 const DEPLOY: &str = include_str!("../../../../../contracts/schemas/deploy.v1.json");
 
@@ -29,6 +32,13 @@ const DEPLOYMENT: &str = include_str!("../../../../../contracts/schemas/deployme
 
 /// The schema of `describe`, as the repository holds it.
 const DESCRIBE: &str = include_str!("../../../../../contracts/schemas/describe.v1.json");
+
+/// Returns every file that the generator writes: those of this crate, and the schema of a server's settings, which their own crate gives.
+fn written() -> Vec<Generated> {
+    let mut files = generated();
+    files.push(settings::generated());
+    files
+}
 
 /// Returns the file that the crate generates for `describe`.
 fn describe() -> Option<Generated> {
@@ -72,7 +82,7 @@ fn a_planted_schema_is_stale() {
 
 /// Every committed file is what its type says now, and each lies under `contracts/`.
 ///
-/// Scenario: each file that the crate generates is compared with the one at its path in the repository.
+/// Scenario: each file that the generator writes is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
 /// - the files are those of the list below, in its order, each under `contracts/`;
@@ -80,7 +90,7 @@ fn a_planted_schema_is_stale() {
 #[test]
 fn every_committed_file_is_what_its_type_says() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let files = generated();
+    let files = written();
 
     let paths: Vec<_> = files.iter().map(|file| file.path).collect();
     assert_eq!(
@@ -95,6 +105,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/line.v1.json",
             "contracts/schemas/lock.v1.json",
             "contracts/schemas/manifest.v1.json",
+            "contracts/schemas/message.v1.json",
             "contracts/schemas/plan.v1.json",
             "contracts/schemas/problem.v1.json",
             "contracts/schemas/read.v1.json",
@@ -108,6 +119,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/worker.v1.json",
             "contracts/reasons.json",
             "contracts/rules.json",
+            "contracts/schemas/settings.v1.json",
         ]
     );
     for file in files {
@@ -177,14 +189,14 @@ fn examples(value: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
 
 /// No generated file carries an example of a doc comment, which a type's own doc comment would bring into the description that its schema states.
 ///
-/// Scenario: every text of every file that the crate generates is read for the marks of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab; and the heading `# Example` or `# Examples`. Then five descriptions are read the same way, each with one mark alone: a fence of backticks, a fence of tildes, an indented block, the heading, and a fence inside a list's item.
+/// Scenario: every text of every file that the generator writes is read for the marks of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab; and the heading `# Example` or `# Examples`. Then five descriptions are read the same way, each with one mark alone: a fence of backticks, a fence of tildes, an indented block, the heading, and a fence inside a list's item.
 ///
 /// Expected behavior:
 /// - no file holds a mark;
 /// - each of the five is found, at its place.
 #[test]
 fn no_generated_file_holds_an_example_of_a_doc_comment() {
-    for file in generated() {
+    for file in written() {
         let value: serde_json::Value = serde_json::from_str(&file.text).unwrap();
 
         assert_eq!(
@@ -216,13 +228,13 @@ fn no_generated_file_holds_an_example_of_a_doc_comment() {
 
 /// No generated schema asserts a `format`, which the engine never asserts.
 ///
-/// Scenario: every schema that the crate generates is searched for the keyword `format`.
+/// Scenario: every schema that the generator writes is searched for the keyword `format`.
 ///
 /// Expected behavior:
 /// - no schema holds it, at any depth.
 #[test]
 fn no_schema_asserts_a_format() {
-    for file in generated() {
+    for file in written() {
         let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
 
         assert_eq!(
@@ -246,9 +258,9 @@ fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     assert_eq!(scenario_schema(), committed);
 }
 
-/// The schemas that the bodies of runs' calls `start` and `read`, and of releases' calls `deploy`, `plan` and `deployment`, are held to as a server reads them are the ones that their committed files state.
+/// The schemas that the bodies of runs' calls `start`, `read` and `message`, and of releases' calls `deploy`, `plan` and `deployment`, are held to as a server reads them are the ones that their committed files state.
 ///
-/// Scenario: `start_schema`, `read_schema`, `deploy_schema`, `plan_schema` and `deployment_schema` are read, and the committed `contracts/schemas/start.v1.json`, `contracts/schemas/read.v1.json`, `contracts/schemas/deploy.v1.json`, `contracts/schemas/plan.v1.json` and `contracts/schemas/deployment.v1.json` are parsed as JSON.
+/// Scenario: `start_schema`, `read_schema`, `message_schema`, `deploy_schema`, `plan_schema` and `deployment_schema` are read, and the committed `contracts/schemas/start.v1.json`, `contracts/schemas/read.v1.json`, `contracts/schemas/message.v1.json`, `contracts/schemas/deploy.v1.json`, `contracts/schemas/plan.v1.json` and `contracts/schemas/deployment.v1.json` are parsed as JSON.
 ///
 /// Expected behavior:
 /// - each is the same value as its file.
@@ -257,6 +269,7 @@ fn a_call_s_body_is_read_against_the_schema_that_its_file_states() {
     for (schema, committed) in [
         (start_schema(), START),
         (read_schema(), READ),
+        (message_schema(), MESSAGE),
         (deploy_schema(), DEPLOY),
         (plan_schema(), PLAN),
         (deployment_schema(), DEPLOYMENT),
@@ -436,14 +449,14 @@ fn numbered(schema: &serde_json::Value) -> Vec<String> {
 
 /// No definition of a published schema carries a number: the generator numbers a type whose name another type already took in the same file, so a number is a name that no page gives, and a definition that a reader takes by its name means something else.
 ///
-/// Scenario: the definitions of every file that the crate generates are read; then a schema with the definitions `Check` and `Check2` is read.
+/// Scenario: the definitions of every file that the generator writes are read; then a schema with the definitions `Check` and `Check2` is read.
 ///
 /// Expected behavior:
 /// - no definition's name ends in a digit;
 /// - of the planted schema, `Check2` is named.
 #[test]
 fn no_published_definition_carries_a_number() {
-    for file in generated() {
+    for file in written() {
         let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
         assert_eq!(numbered(&schema), Vec::<String>::new(), "{}", file.path);
     }

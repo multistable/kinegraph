@@ -13,7 +13,7 @@ the same words write nothing.
 {{- range $defs.Role.oneOf }}
 {{- $roles = append $roles .const }}
 {{- end }}
-{{- $item := (fromJson .Values.chart).properties.access.properties.credentials.items.properties }}
+{{- $item := (fromJson .Values.chart).properties.settings.properties.access.properties.credentials.items.properties }}
 {{- $anySpace := printf "^(%s|\\*)$" (trimSuffix "$" (trimPrefix "^" $space.pattern)) }}
 {{- $differs := list }}
 {{- if ne $item.name.pattern $space.pattern }}
