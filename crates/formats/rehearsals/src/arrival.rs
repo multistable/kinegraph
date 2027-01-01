@@ -4,7 +4,7 @@
 //! Each of its three cases is named after a call of the API, and holds what that call takes (API §7.1), without `run`, and nothing of an approval that a process asked for: no `id` that names one, and neither a question's two answers nor its `value`, since a rehearsal takes no turn (§4). An arrival is held to its form, and a message's payload to a value's bound (bounds §1), and neither to anything else: the run judges it as it judges any (§3, §6). The schema cannot state the bound, so the reader of a scenario judges it.
 
 use graphs::Name;
-use runs::Tag;
+use runs::{MessageBody, Tag};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -56,7 +56,7 @@ pub enum Message {
         payload: Value,
         /// The message's id, of 1 to 128 characters. It is the arrival's number in the list, from 1 and as text, where left out.
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[schemars(length(min = 1, max = 128))]
+        #[schemars(extend("minLength" = 1, "maxLength" = MessageBody::MOST_ID_CHARACTERS))]
         id: Option<String>,
     },
     /// To a process's firing.
@@ -72,7 +72,7 @@ pub enum Message {
         payload: Value,
         /// The message's id, of 1 to 128 characters. It is the arrival's number in the list, from 1 and as text, where left out.
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[schemars(length(min = 1, max = 128))]
+        #[schemars(extend("minLength" = 1, "maxLength" = MessageBody::MOST_ID_CHARACTERS))]
         id: Option<String>,
     },
 }
