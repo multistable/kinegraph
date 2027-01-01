@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server's own worker of Temporal's (Temporal runner §2, §8): on the server's queue, it carries each run's program and the server's two activities, and puts in the map of checked graphs each graph that a program asks for; a watched worker's programs each tell its watcher each step that they make, the commands that they issued for it in the order issued, which the runners' suite holds a runner to (foundations §3, L13).
+//! The server's own worker of Temporal's (Temporal runner §2, §8): on the server's queue, it carries each run's program and the server's two activities, and puts in the map of checked graphs each graph that a program asks for; a watched worker's programs each tell its watcher each step that they make, the commands that they issued for it in the order issued, which the runners' suite holds a runner to (foundations §3, L13); and an intercepted worker's programs make each call of Temporal's library through what a test puts before it.
 
 use std::fmt;
 use std::num::NonZeroU64;
@@ -14,6 +14,7 @@ use kept_starts::KeptStarts;
 use runs::{Command, RunId};
 use starting::{CheckedGraphs, Waiters};
 use temporalio_client::Client;
+use temporalio_sdk::workflow_interceptors::WorkflowInterceptorConstructor;
 use temporalio_sdk::{Runtime, Worker, WorkerOptions, WorkerRunError};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
@@ -126,7 +127,7 @@ where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
     {
         let over = (store, deployments, graphs, waiters);
-        Self::made(runtime, client, queues, over, None)
+        Self::made(runtime, client, queues, over, None, None)
     }
 
     /// Returns the worker that [`ServerWorker::new`] returns, whose programs each tell `watcher` each step that it makes.
@@ -152,16 +153,43 @@ where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
     {
         let over = (store, deployments, graphs, waiters);
-        Self::made(runtime, client, queues, over, Some(watcher))
+        Self::made(runtime, client, queues, over, Some(watcher), None)
     }
 
-    /// Returns the worker that [`ServerWorker::new`] returns over `over`, its store, deployments, map of checked graphs and waiters, whose programs each tell `watcher` each step that it makes where it is given.
+    /// Returns the worker that [`ServerWorker::new`] returns, whose programs each make their calls of Temporal's library through the interceptor that `interceptor` makes, so that a test can hold back what Temporal answers.
+    ///
+    /// # Errors
+    ///
+    /// [`WorkerRefused`] where Temporal's library refuses the worker.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each port is its own argument, as `new` takes them, beside the interceptor"
+    )]
+    pub fn intercepted<S>(
+        runtime: &Runtime,
+        client: Client,
+        queues: &Queues,
+        store: Arc<S>,
+        deployments: Arc<D>,
+        graphs: Arc<CheckedGraphs>,
+        waiters: Arc<Waiters>,
+        interceptor: WorkflowInterceptorConstructor,
+    ) -> Result<Self, WorkerRefused>
+    where
+        S: KeptRuns + KeptStarts + Send + Sync + 'static,
+    {
+        let over = (store, deployments, graphs, waiters);
+        Self::made(runtime, client, queues, over, None, Some(interceptor))
+    }
+
+    /// Returns the worker that [`ServerWorker::new`] returns over `over`, its store, deployments, map of checked graphs and waiters, whose programs each tell `watcher` each step that it makes, and make their calls through what `interceptor` makes, where each is given.
     fn made<S>(
         runtime: &Runtime,
         client: Client,
         queues: &Queues,
         over: Over<S, D>,
         watcher: Option<UnboundedSender<StepTold>>,
+        interceptor: Option<WorkflowInterceptorConstructor>,
     ) -> Result<Self, WorkerRefused>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
@@ -188,6 +216,7 @@ where
                 )
             })
             .map_err(|error| WorkerRefused(error.to_string()))?
+            .register_workflow_interceptors(interceptor.into_iter().collect())
             .build();
         let worker = Worker::new(runtime, client, options)
             .map_err(|error| WorkerRefused(error.to_string()))?;

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The ids that the runner gives Temporal (Temporal runner §2, §4): a run's program's, an activity's from a key, a write of the record's from a step, and a write's or a reading's of a snapshot's piece.
+//! The ids that the runner gives Temporal (Temporal runner §2, §4, §6): a run's program's, a mounted process's program's, an activity's from a key, a write of the record's from a step, and a write's or a reading's of a snapshot's piece.
 
 use std::num::NonZeroU64;
 
 use kinegraph_runner_temporal::{ActivityId, ProgramId};
-use runs::{Command, Ended, FinishKey, RunId, TimerKey};
+use runs::{Command, Ended, FinishKey, JobKey, RunId, TimerKey};
 use serde_json::json;
 
 use crate::{attempt_of, instant, run, shop};
@@ -42,6 +42,22 @@ fn a_program_s_id_is_its_space_a_slash_and_its_run_s_id() {
     let second = ProgramId::of(&shop(), &other);
     assert_eq!(first.as_str(), "shop/0193f0a1-7c2e-7d4a-9b1e-2f6c8d0e4a51");
     assert_eq!(second.as_str(), "shop/0193f0a1-7c2e-7d4a-9b1e-2f6c8d0e4a52");
+}
+
+/// A mounted process's program's id is its run's program's id, `/`, and the SHA-256 of its job's key in lower-case hexadecimal, so that a key of any characters and of any length makes one.
+///
+/// Scenario: the ids are made of the empty key and of the key `abc`, of a run of the space `shop`.
+///
+/// Expected behavior:
+/// - each id is the id of the run's program, `/`, and the key's SHA-256, in 64 lower-case hexadecimal digits.
+#[test]
+fn a_mounted_process_s_program_s_id_is_its_run_s_program_s_a_slash_and_its_job_s_key_hashed() {
+    let rows = [("", OF_NOTHING), ("abc", OF_ABC)];
+    for (key, hashed) in rows {
+        let made = ProgramId::mounted(&shop(), &run(), &JobKey(key.to_owned()));
+        let id = format!("shop/0193f0a1-7c2e-7d4a-9b1e-2f6c8d0e4a51/{hashed}");
+        assert_eq!(made.as_str(), id, "{key:?}");
+    }
 }
 
 /// A command's activity's id is the SHA-256 of its key's text, in lower-case hexadecimal.

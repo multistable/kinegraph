@@ -66,6 +66,7 @@ async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
         deployments: Arc::new(Deployed::default()),
         queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
         watcher: Some(watcher),
+        interceptor: None,
         waiters: Arc::default(),
     };
     rig.deploy(case);
