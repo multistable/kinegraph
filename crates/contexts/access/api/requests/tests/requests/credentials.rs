@@ -5,7 +5,9 @@ use access::{Permission, Role};
 use output::Reason;
 use serde_json::json;
 
-use crate::served::{Asked, For, OWN, PORT, address, as_dev, bearer, in_production, problem_of};
+use crate::served::{
+    Asked, For, OWN, PORT, address, as_dev, bearer, in_production, problem_of, signed,
+};
 
 /// Returns every address that the suites' server has a call at, and one at which it has none.
 fn addresses() -> Vec<(&'static str, String)> {
@@ -71,6 +73,35 @@ fn production_refuses_a_request_without_a_good_credential_everywhere() {
             .with("authorization", &bearer(Role::Admin, For::Every));
         let replied = in_production(&twice).unwrap();
         assert_eq!(replied.json()["details"], json!({"check": "form"}));
+    }
+}
+
+/// A credential that an identity provider signed is judged by what that one's keys say, at every address alike, a call's or not: a request waits for them and learns nothing else of its call.
+///
+/// Scenario: a server in production mode is asked at the address of each of its calls, and at two that name no call, with the admin's credential for every space of an identity provider: where its key is not held, where the key does not prove it, and where the keys cannot be read.
+///
+/// Expected behavior:
+/// - the first two are `credential_refused` by `key` and by `signature`, with a challenge;
+/// - the last is `keys_unavailable`, with no detail and no challenge.
+#[test]
+fn a_signed_credential_is_refused_by_what_its_keys_say_everywhere() {
+    for (method, path) in addresses() {
+        for (signature, reason, details) in [
+            ("no key", Reason::CredentialRefused, json!({"check": "key"})),
+            (
+                "another",
+                Reason::CredentialRefused,
+                json!({"check": "signature"}),
+            ),
+            ("unread", Reason::KeysUnavailable, json!({})),
+        ] {
+            let credential = signed(Role::Admin, For::Every, signature);
+            let replied =
+                in_production(&asked(method, &path).with("authorization", &credential)).unwrap();
+
+            assert_eq!(problem_of(&replied), Some(reason), "{method} {path}");
+            assert_eq!(replied.json()["details"], details);
+        }
     }
 }
 

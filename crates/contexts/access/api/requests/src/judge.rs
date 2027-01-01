@@ -1,30 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The judge: one order for every request (API §3), over the calls that the program hands it.
 //!
+//! The first step may wait: a credential that an identity provider signed is judged once that one's keys have said whether they signed it, which the judge asks through a port, and nothing else of a request waits for the network.
+//!
 //! The first four steps read the head alone, so no byte of a body is read for a request that is refused by them: its body is read off and thrown away within the listener's bounds, and its caller reads the refusal. A refused body stays unparsed because `read_off` hands back no byte, which a reader holds: a suite sees no more than the reply. The fifth reads the body with the bound of the call that the request names. A request that fails two steps is refused by the earlier, and what a later step would say changes nothing of its reply (API §10, H1).
+
+use std::future::{Future, ready};
 
 use access::Space;
 use hyper::body::Body;
 use hyper::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue, ORIGIN};
 use hyper::http::request::Parts;
+use identity_provider_keys::IdentityProviderKeys;
 use listen::{Bounds, Came, Cut, read_off, whole};
 use output::{CredentialRefusedDetails, ForbiddenDetails, Refusal, TooLargeDetails};
-use principals::{Authorization, Denied, Gate, NoPrincipal, Principal};
+use principals::{Authorization, Denied, Gate, NoPrincipal, Presented, Principal, Proof, Signed};
 use serde_json::{Map, Value};
 
 use crate::Calls;
 use crate::body::{names_json, object};
 use crate::calls::Named;
 
-/// What judges every request that a server takes, but those of the routes that ask no credential (API §2), over calls of which those in a space are answered by `S` and those outside every space by `O`.
+/// What judges every request that a server takes, but those of the routes that ask no credential (API §2), over calls of which those in a space are answered by `S` and those outside every space by `O`, with the identity providers' keys that `K` reads.
 #[derive(Clone, Debug)]
-pub struct Judge<S, O> {
+pub struct Judge<S, O, K = NoKeys> {
     /// The calls that the server serves.
     calls: Calls<S, O>,
     /// What the server knows of credentials.
     gate: Gate,
+    /// What says whether an identity provider's key signed a credential.
+    keys: K,
     /// The listener's bounds, within which a refused request's body is read off.
     bounds: Bounds,
+}
+
+/// The keys of a judge that was given none: a credential that an identity provider signed is refused by them as `keys_unavailable`. A gate that trusts no identity provider asks them nothing.
+#[derive(Clone, Copy, Debug)]
+pub struct NoKeys;
+
+impl IdentityProviderKeys for NoKeys {
+    fn proof(&self, _: &Signed) -> impl Future<Output = Proof> + Send {
+        ready(Proof::Unread)
+    }
 }
 
 /// What a request comes to.
@@ -88,24 +105,44 @@ struct Passed<S, O> {
     admitted: Admitted<S, O>,
 }
 
-impl<S: Clone, O: Clone> Judge<S, O> {
-    /// Returns the judge of `calls`, which knows credentials by `gate` and reads a refused request's body off within `bounds`.
+impl<S, O> Judge<S, O> {
+    /// Returns the judge of `calls`, which knows credentials by `gate` and reads a refused request's body off within `bounds`. Where `gate` trusts an identity provider, its keys are given by [`Judge::with_keys`].
     #[must_use]
     pub const fn new(calls: Calls<S, O>, gate: Gate, bounds: Bounds) -> Self {
         Self {
             calls,
             gate,
+            keys: NoKeys,
             bounds,
         }
     }
 
+    /// Returns the judge with `keys`, which it asks whether an identity provider's key signed a credential.
+    #[must_use]
+    pub fn with_keys<K>(self, keys: K) -> Judge<S, O, K> {
+        let Self {
+            calls,
+            gate,
+            keys: NoKeys,
+            bounds,
+        } = self;
+        Judge {
+            calls,
+            gate,
+            keys,
+            bounds,
+        }
+    }
+}
+
+impl<S: Clone, O: Clone, K: IdentityProviderKeys> Judge<S, O, K> {
     /// Judges the request whose head is `head` and whose body is `body`, and reads its body, whole or off.
     ///
     /// # Errors
     ///
     /// [`Cut`] where the body does not come whole in its time, or its caller leaves: the connection is then closed with no reply.
     pub async fn judge<B: Body>(&self, head: &Parts, body: B) -> Result<Judged<S, O>, Cut> {
-        let passed = match self.named(head) {
+        let passed = match self.named(head).await {
             Ok(passed) => passed,
             Err(refusal) => return self.refused(head, body, refusal).await,
         };
@@ -145,19 +182,21 @@ impl<S: Clone, O: Clone> Judge<S, O> {
         Ok(Judged::Refused(refusal))
     }
 
+    /// Returns who asks, by the headers of a request: the principal that the gate knows, or, for a credential that an identity provider signed, the one that its claims give once that one's keys have proved it.
+    async fn principal(&self, headers: &HeaderMap) -> Result<Principal, NoPrincipal> {
+        let origin = headers.get(ORIGIN).map(HeaderValue::as_bytes);
+        match self.gate.principal(authorization(headers), origin)? {
+            Presented::Known(principal) => Ok(principal),
+            Presented::Unproved(unproved) => {
+                let proof = self.keys.proof(unproved.signed()).await;
+                unproved.principal(proof)
+            }
+        }
+    }
+
     /// Judges the first four steps, from the head alone: the credential, the route, the space and the permission.
-    fn named(&self, head: &Parts) -> Result<Passed<S, O>, Refusal> {
-        let origin = head.headers.get(ORIGIN).map(HeaderValue::as_bytes);
-        let principal = self
-            .gate
-            .principal(authorization(&head.headers), origin)
-            .map_err(|no| match no {
-                NoPrincipal::Unauthenticated => Refusal::Unauthenticated,
-                NoPrincipal::CredentialRefused(check) => {
-                    Refusal::CredentialRefused(CredentialRefusedDetails { check })
-                }
-                NoPrincipal::ForeignOrigin => Refusal::ForeignOrigin,
-            })?;
+    async fn named(&self, head: &Parts) -> Result<Passed<S, O>, Refusal> {
+        let principal = self.principal(&head.headers).await.map_err(no_principal)?;
         let named = self
             .calls
             .named(&head.method, head.uri.path())
@@ -190,6 +229,18 @@ impl<S: Clone, O: Clone> Judge<S, O> {
                 }
             }
         })
+    }
+}
+
+/// Returns the refusal of a request that has no principal.
+const fn no_principal(no: NoPrincipal) -> Refusal {
+    match no {
+        NoPrincipal::Unauthenticated => Refusal::Unauthenticated,
+        NoPrincipal::CredentialRefused(check) => {
+            Refusal::CredentialRefused(CredentialRefusedDetails { check })
+        }
+        NoPrincipal::KeysUnavailable => Refusal::KeysUnavailable,
+        NoPrincipal::ForeignOrigin => Refusal::ForeignOrigin,
     }
 }
 

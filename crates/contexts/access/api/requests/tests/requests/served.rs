@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suites serve: planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem; a reply is read, and a request judged within the listener's bounds, as `replied` says.
+//! What the suites serve: planted calls, a listed and a signed credential of each role for one space and for every space, and a reply checked as a problem; a reply is read, and a request judged within the listener's bounds, as `replied` says.
 
 use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::time::{Duration, UNIX_EPOCH};
 
 use access::{Permission, Role, Space};
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http_body_util::Full;
 use hyper::Request;
 use hyper::body::{Body, Bytes};
@@ -14,11 +17,15 @@ use kinegraph_requests::{
     problem,
 };
 use output::{Context, Reason};
-use principals::{Gate, Listed, ListedCredential, Mode, OwnAddresses, Spaces};
+use principals::{
+    ClaimValue, Gate, Gives, IdentityProvider, IdentityProviders, Listed, ListedCredential, Mode,
+    OwnAddresses, Proof, RoleGiven, Signed, SpaceGiven, Spaces,
+};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use crate::answering::Answering;
+use crate::keys;
 use crate::replied::{BOUNDS, Replied, on_one_thread, replied};
 
 /// The most bytes of a planted call's body.
@@ -43,7 +50,7 @@ pub(crate) enum Planted {
 }
 
 /// The judge of the suites' calls.
-pub(crate) type Judging = Judge<Permission, Planted>;
+pub(crate) type Judging = Judge<Permission, Planted, keys::Answering>;
 
 /// Returns the address of the planted call that needs `permission`, in `space`. Each planted call is named for the permission that it needs.
 pub(crate) fn address(space: &str, permission: Permission) -> String {
@@ -80,7 +87,7 @@ pub(crate) fn calls() -> Calls<Permission, Planted> {
     )
 }
 
-/// Where a listed credential gives its role.
+/// Where a credential gives its role.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum For {
     /// In [`OWN`] alone.
@@ -102,7 +109,62 @@ pub(crate) fn bearer(role: Role, spaces: For) -> String {
     format!("Bearer {}", credential(role, spaces))
 }
 
-/// Returns the judge of [`calls`] in `mode`, which lists a credential of each role for [`OWN`] and for every space.
+/// The instant of the suites' identity providers, in seconds from the first of 1970.
+const NOW: u32 = 1_800_000_000;
+
+/// Returns the identity provider whose credentials give a role in `spaces`, by their claim `role`: in [`OWN`] by their claim `space`, or in every space.
+fn provider(spaces: For) -> IdentityProvider {
+    let (prefix, space) = match spaces {
+        For::Own => ("own", SpaceGiven::Claim("space".to_owned())),
+        For::Every => ("every", SpaceGiven::Same(Spaces::Every)),
+    };
+    let gives = Role::ALL.iter().map(|&role| Gives {
+        value: ClaimValue::Text(role.name().to_owned()),
+        role,
+    });
+    IdentityProvider {
+        issuer: format!("https://{prefix}.example.com"),
+        audience: "kinegraph".to_owned(),
+        prefix: prefix.parse().unwrap(),
+        name: IdentityProvider::NAME.to_owned(),
+        required: Vec::new(),
+        space,
+        role: RoleGiven::Claim {
+            claim: "role".to_owned(),
+            gives: gives.collect(),
+        },
+    }
+}
+
+/// Says of a signature what its words are: it is proved where they are `signed`, its key's `kid` is not held where they are `no key`, its keys cannot be read where they are `unread`, and otherwise it is not proved.
+fn said(signed: &Signed) -> Proof {
+    match signed.signature.as_slice() {
+        b"signed" => Proof::Proved {
+            at: UNIX_EPOCH + Duration::from_secs(NOW.into()),
+        },
+        b"no key" => Proof::NoSuchKey,
+        b"unread" => Proof::Unread,
+        _ => Proof::NotProved,
+    }
+}
+
+/// Returns the `Authorization` header that presents a credential of `role` for `spaces` that an identity provider signed, by a signature of the words `signature`.
+pub(crate) fn signed(role: Role, spaces: For, signature: &str) -> String {
+    let claims = json!({
+        "iss": provider(spaces).issuer,
+        "aud": ["kinegraph"],
+        "sub": role.name(),
+        "exp": NOW + 300,
+        "iat": NOW,
+        "space": OWN,
+        "role": role.name(),
+    });
+    let header = r#"{"alg":"ES256","kid":"first"}"#;
+    let parts = [header, &claims.to_string(), signature].map(|part| URL_SAFE_NO_PAD.encode(part));
+    format!("Bearer {}", parts.join("."))
+}
+
+/// Returns the judge of [`calls`] in `mode`, which lists a credential of each role for [`OWN`] and for every space, and trusts an identity provider for each of the two, whose keys say what [`said`] does.
 pub(crate) fn judge(mode: Mode) -> Option<Judging> {
     let own: Space = OWN.parse().ok()?;
     let listed = Role::ALL.iter().flat_map(|&role| {
@@ -118,7 +180,12 @@ pub(crate) fn judge(mode: Mode) -> Option<Judging> {
         })
     });
     let listed = Listed::new(listed).ok()?;
-    Some(Judge::new(calls(), Gate { listed, mode }, BOUNDS))
+    let gate = Gate {
+        listed,
+        identity_providers: IdentityProviders::new([For::Own, For::Every].map(provider)).ok()?,
+        mode,
+    };
+    Some(Judge::new(calls(), gate, BOUNDS).with_keys(keys::Answering(said)))
 }
 
 /// Returns the judge of a server in production mode.
