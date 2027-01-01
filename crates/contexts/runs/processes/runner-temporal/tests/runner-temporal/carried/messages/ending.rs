@@ -281,6 +281,37 @@ fn a_program_with_no_start_to_read_answers_its_message_before_it_ends() {
     });
 }
 
+/// A program whose run's start the store does not keep answers the message that came before its end though Temporal was asked to cancel it.
+///
+/// Scenario: the runner starts the program of a run that the store does not keep, the answer to its reading of the start held back from it until it is handed a message; Temporal is asked to cancel the program, and the runner then hands that run the message `m1`.
+///
+/// Expected behavior:
+/// - `m1` is answered `run_ended`;
+/// - the program ends by its own end, and its history holds the request, and then the message's answer, before that end.
+///
+/// It breaks where the request ends the program's wait for the answer to its message's update.
+#[test]
+fn a_cancelled_program_with_no_start_to_read_answers_its_message_before_it_ends() {
+    carried(LIMIT, |mut rig| async move {
+        rig.interceptor = Some(until_handed(1, START_READ));
+        let body = async {
+            rig.runner().carry_out(&shop(), &run()).await.unwrap();
+            rig.cancel(&run()).await;
+            let m1 = message("m1", &json!("o1"));
+            let reply = rig.runner().message(&shop(), &run(), m1).await;
+            assert_eq!(reply, Ok(MessageReply::RunEnded));
+            rig.ended(&run()).await;
+        };
+        rig.serving(&graphs(), Box::pin(body)).await;
+        let answers = answered_before_the_end(&rig, &run()).await;
+        assert_eq!(answers, [Ok(json!({"verdict": "run_ended"}))]);
+        let history = rig.history(&run()).await;
+        let requested = places(&history, EventType::WorkflowExecutionCancelRequested);
+        assert_eq!(requested.len(), 1);
+        assert!(requested[0] < updates(&history)[0].taken_at);
+    });
+}
+
 /// Holds back the answer that a run's program gives to each message, for an hour.
 struct Silent;
 
