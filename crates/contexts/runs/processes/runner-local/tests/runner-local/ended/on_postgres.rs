@@ -221,7 +221,7 @@ fn two_runs_whose_occurrences_come_at_once_go_on_in_turn_over_postgres() {
 
 /// A message is answered, once its step is kept in Postgres, with what the machine made of it, and the record then holds it with its sender, its verdict and its payload.
 ///
-/// Scenario: a run with a receive of any number of messages, one of one and one of two is sent nine messages in turn, by two senders, each once the one before it is answered, through a server over one schema.
+/// Scenario: a run with a receive of any number of messages, one of one and one of two is sent ten messages in turn, by two senders, each once the one before it is answered, through a server over one schema.
 ///
 /// Expected behavior:
 /// - each is answered as the case over `SQLite` that has this one's name but for `_over_postgres` says, and so is the record that is read at each answer;

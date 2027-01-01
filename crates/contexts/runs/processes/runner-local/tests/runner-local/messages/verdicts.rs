@@ -16,7 +16,7 @@ use crate::shop;
 
 /// A message is answered, once its step is kept, with what the machine made of it, by each verdict that a live run gives, and the record read at the answer holds the message with who sent it, its verdict and its payload.
 ///
-/// Scenario: a run with a receive of any number of messages that hold an order, one of one message and one of two is sent ten messages in turn, each once the one before it is answered: an order's, and the same id again; one for no receive; one whose order is a number, by another sender, and the same id again with a text; two for the receive of one; and one, then another and a third, for the receive of two. The record is read at each answer, before the test gives the thread back to the runtime.
+/// Scenario: a run with a receive of any number of messages that hold an order, one of one message and one of two is sent ten messages in turn, each once the one before it is answered: an order's, and the same id again by another sender; one for no receive; one whose order is a number, by that other, and the same id again with a text; two for the receive of one; and one, then another and a third, for the receive of two. The record is read at each answer, before the test gives the thread back to the runtime.
 ///
 /// Expected behavior:
 /// - they are answered `admitted`, `duplicate`, `no_receive`, `violated` with where its order does not pass, `admitted`, `admitted`, `taken`, `admitted`, `admitted` and `full`;
