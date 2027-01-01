@@ -63,9 +63,17 @@ const TAKEN: &[(&str, &str)] = &[
         URL,
         r#"store.url = "postgresql://k@10.0.0.1:5432/a?sslmode=disable""#,
     ),
+    (
+        URL,
+        r#"store.url = "postgresql://a23456789012345678901234567890123456789012345678901234567890123@db.example.com:5432/a23456789012345678901234567890123456789012345678901234567890123""#,
+    ),
     (POSTGRES, r#"store.ca = "<file>""#),
     (POSTGRES, r#"store.password_file = "<file>""#),
     (POSTGRES, r#"store.schema = "flows of a shop""#),
+    (
+        POSTGRES,
+        r#"store.schema = "a23456789012345678901234567890123456789012345678901234567890123""#,
+    ),
     (POSTGRES, "store.pool = 1"),
     (POSTGRES, "store.pool = 64"),
     (POSTGRES, "store.timeout = 1"),
@@ -168,7 +176,14 @@ const REFUSED: &[(&str, &str)] = &[
 const CREDENTIAL: &str = r#"{ name = "ci", role = "viewer", space = "north", sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }"#;
 
 /// Changes of [`CREDENTIAL`] that a start takes: a text of it, and what stands in its place.
-const CREDENTIAL_TAKEN: &[(&str, &str)] = &[("north", "*"), ("viewer", "worker")];
+const CREDENTIAL_TAKEN: &[(&str, &str)] = &[
+    ("north", "*"),
+    ("viewer", "worker"),
+    (
+        r#""ci""#,
+        r#""a23456789012345678901234567890123456789012345678901234567890123""#,
+    ),
+];
 
 /// Changes of [`CREDENTIAL`] that a start does not take.
 const CREDENTIAL_REFUSED: &[(&str, &str)] = &[
@@ -212,6 +227,7 @@ const PROVIDER_TAKEN: &[(&str, &str)] = &[
         r#""viewer""#,
     ),
     (r#"value = "support""#, "value = 7"),
+    (r#""ci""#, r#""a2345678901234567890123456789012""#),
 ];
 
 /// Changes of [`PROVIDER`] that a start does not take.
@@ -249,6 +265,11 @@ const PROVIDER_REFUSED: &[(&str, &str)] = &[
         r#""owner""#,
     ),
     (r#"{ claim = "groups", "#, "{ "),
+    (
+        r#", gives = [{ value = "support", role = "operator" }]"#,
+        "",
+    ),
+    (r#"value = "support", "#, ""),
     (
         r#"gives = [{ value = "support", role = "operator" }]"#,
         "gives = 1",
@@ -288,9 +309,25 @@ fn changed(setting: &str, item: &str, changes: &[(&str, &str)]) -> Vec<(String, 
         .collect()
 }
 
-/// The schema of the file and a start agree of what each setting takes: the schema takes each file that a start takes, and refuses each that writes for a setting what it does not take, or a key that no setting, no credential and no identity provider has.
+/// Returns a file that names `count` identity providers, each [`PROVIDER`] with an `issuer` and a `prefix` of its own, with the setting.
+fn trusted(count: usize) -> (String, String) {
+    let setting = "access.identity_providers";
+    let named: Vec<String> = (1..=count)
+        .map(|at| {
+            PROVIDER
+                .replacen("//id.", &format!("//id-{at}."), 1)
+                .replacen(r#""ci""#, &format!(r#""ci-{at}""#), 1)
+        })
+        .collect();
+    (
+        setting.to_owned(),
+        format!("{setting} = [{}]\n", named.join(", ")),
+    )
+}
+
+/// The schema of the file and a start agree of what each setting takes: the schema takes each file that a start takes, and refuses each that writes for a setting what it does not take, that writes a key which no setting, no credential and no identity provider has, or that leaves out a key which a credential or an identity provider must have.
 ///
-/// Scenario: a start and the schema are asked of files that each write one setting, beside what a start asks with it, for every setting that the program reads: first with values that the setting takes, its bounds among them; then with values that it does not take, and with keys that name nothing. Each key of a credential and of an identity provider is asked the same way, by one change at a time of one that is whole.
+/// Scenario: a start and the schema are asked of files that each write one setting, beside what a start asks with it, for every setting that the program reads: first with values that the setting takes, and then with values that it does not take, and with keys that name nothing. Each key of a credential and of an identity provider, those of its tables among them, is asked the same way, by one change at a time of one that is whole. Where only so much is taken, the most is among the first, and one more among the others: the connections to a database and the seconds that it is waited for, the bytes of a schema's name, the characters of a prefix and of a credential's name, and the identity providers. A user and a database of the most bytes are among the first alone.
 ///
 /// Expected behavior:
 /// - each setting that the program reads is among the first;
@@ -301,9 +338,11 @@ fn the_schema_and_a_start_agree_of_what_each_setting_takes() {
     let providers = "access.identity_providers";
     let credentials = "access.credentials";
     let mut taken = files(TAKEN);
+    taken.push(trusted(8));
     taken.extend(changed(credentials, CREDENTIAL, CREDENTIAL_TAKEN));
     taken.extend(changed(providers, PROVIDER, PROVIDER_TAKEN));
     let mut refused = files(REFUSED);
+    refused.push(trusted(9));
     refused.extend(changed(credentials, CREDENTIAL, CREDENTIAL_REFUSED));
     refused.extend(changed(providers, PROVIDER, PROVIDER_REFUSED));
 
