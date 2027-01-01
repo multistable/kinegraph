@@ -84,7 +84,10 @@ impl fmt::Display for Unread {
             Self::Unreplied(Unreplied::NotHttp) => {
                 formatter.write_str("what came is not an HTTP reply")
             }
-            Self::Unreplied(Unreplied::Connection(why)) => formatter.write_str(why),
+            // What the connection says is the system's own text, which no line of the log holds.
+            Self::Unreplied(Unreplied::Connection(_)) => {
+                formatter.write_str("no connection was made, or it closed before the whole reply")
+            }
         }
     }
 }

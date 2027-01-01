@@ -3,7 +3,7 @@
 //!
 //! It reads an identity provider's keys at the address that the settings name when a credential first needs one, and never as it is made, so a server starts where an identity provider is not reached. It keeps them, reads them again as the page says, and gives each call that needs the same read that one. What it reads is bounded in time and in bytes, a redirect is a reply that gives no keys, and the connection is verified as `exchange` verifies one.
 //!
-//! Where keys cannot be read, one line of the log says so, at the warning level, as that begins: the identity provider by its prefix, and why, in words of this crate's and the connection's own, which hold nothing of a credential and nothing of what came.
+//! Where keys cannot be read, one line of the log says so, at the warning level, as that begins: the identity provider by its prefix, and why, in words of this crate's own, which hold nothing of a credential, of what came, or of what the system says.
 
 mod kept;
 mod keys;
