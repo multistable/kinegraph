@@ -10,6 +10,9 @@
 #   another chart, it renders a ConfigMap, a Deployment, a PersistentVolumeClaim and
 #   a Service and nothing else: so no Secret, above all. The Service is of the type
 #   `ClusterIP`.
+# - With the image alone, so with the chart's own default of `settings`, and with an
+#   empty `settings.access`, it is refused, with Helm's words for what is missing: a
+#   server in production would believe no one, and would not start.
 # - The Deployment's strategy is `Recreate`, the claim's one access mode is
 #   `ReadWriteOnce`, and the claim carries `helm.sh/resource-policy: keep`: so a
 #   rollout stops the pod before the next one starts, one node mounts the store, and
@@ -99,6 +102,25 @@ credential=(
 renders "every value set" --values "$values"
 renders "the image and a credential alone" "${image[@]}" "${credential[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
 renders "the values that Helm gives a part of another chart" --values "$values" --set global.any=thing
+
+# Holds that with the image and the other arguments, as $1 says, the chart is refused
+# with each line of $2.
+believes_no_one() {
+  local how=$1 lines=$2 said words
+  shift 2
+  if said=$(helm template kinegraph "$chart" "${image[@]}" --set image.repository=registry.example/kinegraph "$@" 2>&1); then
+    finding values.schema.json "with $how, the chart takes a server that would believe no one"
+    return
+  fi
+  while read -r words; do
+    if [[ $said != *"$words"* ]]; then
+      finding values.schema.json "with $how, the chart is refused, and not with '$words': ${said//$'\n'/ }"
+    fi
+  done <<< "$lines"
+}
+believes_no_one "the image alone" "at '/settings': missing property 'access'"
+believes_no_one "the image and an empty 'settings.access' alone" "at '/settings/access': missing property 'credentials'
+at '/settings/access': missing property 'identity_providers'" --set-json 'settings={"access":{}}'
 
 deployment=$(helm template kinegraph "$chart" --values "$values" --show-only templates/deployment.yaml)
 claim=$(helm template kinegraph "$chart" --values "$values" --show-only templates/persistentvolumeclaim.yaml)
