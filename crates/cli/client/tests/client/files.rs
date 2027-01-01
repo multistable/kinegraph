@@ -125,12 +125,13 @@ fn an_object_is_its_text_its_file_or_standard_input() {
 
 /// An option that takes a JSON value of any form takes each form, by the same three ways, and its word is judged as it is read.
 ///
-/// Scenario: `--payload` is given the JSON text of an object, a list, a text, a number, a boolean and null; then `@list.json` of a file that holds a list, and `@-` with a text on standard input; then `paid`, a word that is no JSON text, and a file that holds it; and a file that holds a list of 2,097,153 bytes.
+/// Scenario: `--payload` is given the JSON text of an object, a list, a text, a number, a boolean and null; then `@list.json` of a file that holds a list, and `@-` with a text on standard input; then `paid`, a word that is no JSON text, and a file that holds it; a file that holds a list of 2,097,153 bytes; and an object that nests 256 deep, as deep as anything read nests (bounds §1), and one that nests 257.
 ///
 /// Expected behavior:
 /// - each of the first eight is judged as it is written, and reads as its value;
 /// - `paid` is refused as its word is judged and as it is read, and so is its file, as `invalid_argument` of `--payload`, saying a JSON value and the three ways;
-/// - the long file is `invalid_argument` of `--payload`, saying a JSON value within the bound.
+/// - the long file is `invalid_argument` of `--payload`, saying a JSON value within the bound;
+/// - the object 256 deep is judged as it is written, and reads as its value, and the one 257 deep is refused as `paid` is.
 #[test]
 fn a_value_of_any_form_is_its_text_its_file_or_standard_input() {
     let folder = folder("a_value_of_any_form_is_its_text_its_file_or_standard_input");
@@ -174,8 +175,14 @@ fn a_value_of_any_form_is_its_text_its_file_or_standard_input() {
         assert_eq!(AnyValue::form(word), Ok(json!(word)));
         assert_eq!(read(word), Ok(value), "{word}");
     }
-    assert_eq!(AnyValue::form("paid"), Err(Expected(ways.to_owned())));
-    assert_eq!(read("paid"), refused(ways));
+    let deepest = nested(256);
+    let value: Value = nesting::read_json(deepest.as_bytes()).unwrap();
+    assert_eq!(AnyValue::form(&deepest), Ok(json!(deepest)));
+    assert_eq!(read(&deepest), Ok(value));
+    for word in ["paid", &nested(257)] {
+        assert_eq!(AnyValue::form(word), Err(Expected(ways.to_owned())));
+        assert_eq!(read(word), refused(ways));
+    }
     assert_eq!(read("@word.json"), refused(ways));
     assert_eq!(
         read("@long.json"),
