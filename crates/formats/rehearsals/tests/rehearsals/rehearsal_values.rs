@@ -5,11 +5,13 @@ use std::collections::BTreeMap;
 
 use graphs::{ErrorType, Finding, Name, Rule};
 use kinegraph_rehearsals::{
-    Answer, ApprovalAnswer, Arrival, ArrivedAnswer, Difference, Emission, Expect, ExpectedReceipt,
-    ExpectedToken, FoundToken, HoldAnswer, Message, Rehearsed, Scenario, ScenarioName,
-    ScenarioRefusal, StandIn, Stop, Unfit,
+    Answer, ApprovalAnswer, Arrival, ArrivalReply, ArrivedAnswer, Difference, Emission, Expect,
+    ExpectedReceipt, ExpectedToken, FoundToken, HoldAnswer, Message, Rehearsed, Scenario,
+    ScenarioName, ScenarioRefusal, StandIn, Stop, Unfit,
 };
-use kinegraph_runs::{Error, Failure, Found, StartRefusal, StartStep, Status, Tag, Violation};
+use kinegraph_runs::{
+    Error, Failure, Found, MessageReply, StartRefusal, StartStep, Status, Tag, Violation,
+};
 use pointer::Pointer;
 use serde_json::json;
 
@@ -199,13 +201,20 @@ fn violation() -> Violation {
     }
 }
 
-/// Returns what a rehearsal gives in each of the four ways in which it stops: ended, as the record's values' failed run, with a difference of `status`, one of an entry of `tokens` whose token did not fit, and one whose entry found no token; waiting, as the record's values' running run, with a difference of `status`; unanswered at `refund`, as the same running run, which waits for `refund`'s job; and refused at `event`.
+/// Returns what a rehearsal gives in each of the four ways in which it stops: ended, as the record's values' failed run, with three arrivals answered, the second as `violated`, and a difference of `status`, one of an entry of `tokens` whose token did not fit, and one whose entry found no token; waiting, as the record's values' running run, with an arrival answered and a difference of `status`; unanswered at `refund`, as the same running run, which waits for `refund`'s job; and refused at `event`.
 pub(crate) fn rehearsals() -> [Rehearsed; 4] {
     let [_, failed_run, ..] = record_values::ended_runs();
     let record = record_values::record(failed_run);
     [
         Rehearsed::Ended {
             scenario: scenario_name(),
+            arrivals: vec![
+                ArrivalReply::Message(MessageReply::RunEnded),
+                ArrivalReply::Message(MessageReply::Violated {
+                    violation: violation(),
+                }),
+                ArrivalReply::Message(MessageReply::Admitted),
+            ],
             record,
             differences: vec![
                 Difference::Status {
@@ -241,6 +250,7 @@ pub(crate) fn rehearsals() -> [Rehearsed; 4] {
         },
         Rehearsed::Waiting {
             scenario: scenario_name(),
+            arrivals: vec![ArrivalReply::Message(MessageReply::NoReceive)],
             record: record_values::record(record_values::running_run()),
             differences: vec![Difference::Status {
                 at: pointer("/expect/status"),
@@ -251,6 +261,7 @@ pub(crate) fn rehearsals() -> [Rehearsed; 4] {
         Rehearsed::Unanswered {
             scenario: scenario_name(),
             node: name("refund"),
+            arrivals: Vec::new(),
             record: record_values::record(record_values::running_run()),
             differences: [],
         },
@@ -260,6 +271,7 @@ pub(crate) fn rehearsals() -> [Rehearsed; 4] {
                 step: StartStep::Event,
                 violation: Some(violation()),
             },
+            arrivals: [],
             differences: [],
         },
     ]

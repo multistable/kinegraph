@@ -157,7 +157,7 @@ A scenario with no `expect` has no difference to find. It is rehearsed to see wh
 4. a stand-in is for a node that the document does not have (`unknown_node`), or for one that takes none (`stand_in_not_taken`); is an effect's where its node stays open, or the other way round (`stand_in_of_another_shape`); names a port that the node does not have (`unknown_port`); or holds a payload that does not pass its port's schema or a value's bound ([bounds](bounds.md) §1) (`payload_refused`), or an `error` that names an error type that an attempt of its node cannot fail with, that holds details that do not pass, or that says of another attempt what the row of its error type does not (`error_refused`; §2, errors §5);
 5. an expectation names a node (`unknown_node`), a port (`unknown_port`) or a message edge (`unknown_edge`) that the document does not have.
 
-An arrival is held to nothing but its form, since the run judges it (§3).
+An arrival is held to its form, and a message's payload to a value's bound ([bounds](bounds.md) §1), and neither to anything else, since the run judges it (§3).
 
 Of items 3 to 5 the refusal says each thing: in the order of the scenario's fields (§1), and within an object that this page states in the order of its fields; the entries of a list in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. Where the scenario names no trigger and the document has several, that is said where `trigger` would stand.
 

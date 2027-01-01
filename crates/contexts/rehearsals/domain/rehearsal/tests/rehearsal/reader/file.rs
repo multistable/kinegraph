@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Item 1 of scenario §6: a scenario's file read as the check reads one, held to the scenario's published schema, and read by its type.
+//! Item 1 of scenario §6: a scenario's file read as the check reads one, held to the scenario's published schema, and read by its type, with what a scenario's message may hold.
 
 use found::Found;
 use kinegraph_rehearsal::{NotRead, read};
 use kinegraph_rehearsals::{ScenarioRefusal, StandIn, Unfit};
 use kinegraph_runs::Violation;
+use machine::past_the_bound;
 use serde_json::{Value, json};
 
 use crate::instant_texts::{GIVEN, GIVEN_REFUSED_FOR_CALENDAR};
@@ -204,5 +205,101 @@ fn a_day_that_the_calendar_lacks_is_malformed_at_at() {
             })),
             "{text:?}"
         );
+    }
+}
+
+/// Returns the scenario whose `arrivals` are a request to stop and then `messages`, so that the first message is the list's second entry.
+#[cfg(test)]
+fn sending(messages: &[Value]) -> Value {
+    let sent = messages.iter().map(|message| json!({"message": message}));
+    let arrivals: Vec<Value> = [json!({"stop": {}})].into_iter().chain(sent).collect();
+    scenario(&json!({"arrivals": arrivals}))
+}
+
+/// Returns a message of each of the two forms, for a receive and for a process, with `field` holding `value`.
+#[cfg(test)]
+fn messages(field: &str, value: &Value) -> [Value; 2] {
+    [
+        json!({"receive": "nudge", "payload": {}}),
+        json!({"node": "pack", "name": "note", "payload": {}}),
+    ]
+    .map(|mut message| {
+        message[field] = value.clone();
+        message
+    })
+}
+
+/// A scenario's message has an id of 1 to 128 characters, as the call `message` takes one, and a character is a code point, however many bytes write it (scenario §3, §6 item 1).
+///
+/// Scenario: the scenario is read with a message for a receive, and with one for a process, each with an id of 128 characters of three bytes each, with one of 129 such characters, and with an empty one.
+///
+/// Expected behavior:
+/// - each message with the id of 128 characters, which is 384 bytes, is read as it is written;
+/// - each with the id of 129, and each with the empty one, is refused with `malformed` alone, at the message's entry of the list, `/arrivals/1`, as a value that a schema of "anyOf" takes, found an object, since an arrival is of one of three forms, and one with such a message is of none.
+#[test]
+fn a_message_s_id_is_of_1_to_128_characters() {
+    let longest = "\u{20ac}".repeat(128);
+    assert_eq!(longest.len(), 384);
+    for message in messages("id", &json!(longest)) {
+        let read_back = read(&sending(std::slice::from_ref(&message)).to_string()).unwrap();
+        let written = serde_json::to_value(&read_back).unwrap();
+        assert_eq!(written["arrivals"][1]["message"], message);
+    }
+    for id in ["\u{20ac}".repeat(129), String::new()] {
+        for message in messages("id", &json!(id)) {
+            assert_eq!(
+                refused(&sending(std::slice::from_ref(&message))),
+                Some(one(Unfit::Malformed {
+                    violation: Violation {
+                        at: pointer("/arrivals/1"),
+                        expected: "a value that a schema of \"anyOf\" takes".to_owned(),
+                        found: Found::Object,
+                    },
+                })),
+                "{message}"
+            );
+        }
+    }
+}
+
+/// A scenario's message has a payload within a value's bound, as the call `message` takes one, and one past it is refused where the scenario is read (bounds §1, scenario §3, §6).
+///
+/// Scenario: the scenario is read with a message for a receive, and with one for a process, whose payload is a text of 1,048,574 letters, which is 1,048,576 bytes in its canonical form, then one of a letter more; and lists that nest 128 deep, and then 129. And it is read with the two messages that hold what is past the bound, the one for a process first.
+///
+/// Expected behavior:
+/// - each message with the text of 1,048,576 bytes, and with the lists 128 deep, is read;
+/// - each with the larger text, and with the deeper lists, is refused with `malformed` alone, at the payload, `/arrivals/1/message/payload`, in the words that `machine::past_the_bound` gives of the same value: found a string, and expecting the bound of a value's size in its canonical form; and found an array, and expecting the bound of how deep a value nests;
+/// - with both messages, the first of the two alone is named.
+#[test]
+fn a_message_s_payload_past_a_value_s_bound_is_malformed_at_the_payload() {
+    let text = |letters: usize| json!("a".repeat(letters));
+    let lists = |depth: usize| (1..depth).fold(json!([]), |inner, _| json!([inner]));
+    assert_eq!(text(1_048_574).to_string().len(), 1_048_576);
+    for (within, past, found) in [
+        (text(1_048_574), text(1_048_575), Found::String),
+        (lists(128), lists(129), Found::Array),
+    ] {
+        for message in messages("payload", &within) {
+            assert_eq!(refused(&sending(&[message])), None, "{found} at the bound");
+        }
+        let bound = past_the_bound(&past).unwrap().expected;
+        let [to_receive, to_process] = messages("payload", &past);
+        for sent in [
+            vec![to_receive.clone()],
+            vec![to_process.clone()],
+            vec![to_process, to_receive],
+        ] {
+            assert_eq!(
+                refused(&sending(&sent)),
+                Some(one(Unfit::Malformed {
+                    violation: Violation {
+                        at: pointer("/arrivals/1/message/payload"),
+                        expected: bound.clone(),
+                        found,
+                    },
+                })),
+                "{found} past the bound"
+            );
+        }
     }
 }

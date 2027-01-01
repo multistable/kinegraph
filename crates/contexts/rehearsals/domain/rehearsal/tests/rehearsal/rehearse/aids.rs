@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the documents of [`super::documents`], beside the manifests of `shop.pack` and of `shop.refund`, each with two examples, after another kind's, or with none; and readers of what a rehearsal gives.
 
+mod arriving;
 mod packing;
 
 use std::num::NonZeroU32;
@@ -55,6 +56,8 @@ pub(super) fn suite() -> Vec<Rehearsal> {
         expecting(),
         packing::closing(),
         packing::waiting(),
+        arriving::answered(),
+        arriving::beside_work(),
         not_carried_out(),
     ]
     .into_iter()
@@ -365,23 +368,27 @@ pub(super) fn record_of(rehearsed: &Rehearsed) -> Value {
     match rehearsed {
         Rehearsed::Ended {
             scenario: _,
+            arrivals: _,
             record,
             differences: _,
         }
         | Rehearsed::Waiting {
             scenario: _,
+            arrivals: _,
             record,
             differences: _,
         }
         | Rehearsed::Unanswered {
             scenario: _,
             node: _,
+            arrivals: _,
             record,
             differences: _,
         } => serde_json::to_value(record).unwrap(),
         Rehearsed::Refused {
             scenario: _,
             refusal: _,
+            arrivals: _,
             differences: _,
         } => panic!("a refused start has no record"),
     }

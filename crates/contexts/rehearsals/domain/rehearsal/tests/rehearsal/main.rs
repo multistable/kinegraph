@@ -39,6 +39,7 @@ mod reader {
 mod rehearse {
     mod aids;
     mod answers;
+    mod arrivals;
     mod documents;
     mod expect;
     mod laws;
