@@ -8,13 +8,14 @@ use graphs::Digest;
 use runs::{Edition, Firing, Instant, Reached, Started, State, Status};
 use serde_json::json;
 
-use crate::{NoTrigger, NotApplied, ready, root_tag, triggered};
+use crate::regions::Region;
+use crate::{NoTrigger, NotApplied, ready, triggered};
 
 pub(crate) mod judging;
 
 /// Returns the first state of the run that `started` starts at `now` over `graph`, of edition 1, pinning `revision`: the digest that names the revision that releases made of `graph` (deployments §1).
 ///
-/// Every node of the root region that has a firing gets it under the root tag, by its shape: the trigger that the start names fires, succeeds and emits on `main` an object of two keys, `event`, the event as it was delivered, and `matched_at`, `now` as the instant at which it took it (document §5, machine §5.1), the other triggers settle as skipped (document §5), and every other is pending. Each settles before the run is quiet (foundations §2.2). A receive has no firing (foundations §2.5), and gets none. A graph that holds one starts no run, as [`carried_out`](crate::not_applied::carried_out) says, so every node of a graph that comes here is in the root region.
+/// Every node of the root region that has a firing gets it under the root tag, by its shape: the trigger that the start names fires, succeeds and emits on `main` an object of two keys, `event`, the event as it was delivered, and `matched_at`, `now` as the instant at which it took it (document §5, machine §5.1), the other triggers settle as skipped (document §5), and every other is pending. Each settles before the run is quiet (foundations §2.2). A receive has no firing (foundations §2.5), and gets none; and nor does a node that a receive's region reaches, which fires under the tag of each message that the receive admits, and never under the root tag (foundations §2.1).
 ///
 /// # Errors
 ///
@@ -34,16 +35,14 @@ pub(crate) fn start(
             });
         }
     }
-    let root = root_tag();
-    let matched = Firing {
-        node: started.trigger.clone(),
-        tag: root.clone(),
-    };
+    let root = Region::root(graph);
+    let matched = root.firing(&started.trigger);
     let payload = json!({"event": started.event, "matched_at": now});
     let (succeeded, token) = ready::succeeded_on_main(&matched, payload);
     let firings: BTreeMap<Firing, Reached> = graph
         .nodes()
         .iter()
+        .filter(|node| root.nodes().any(|id| id == node.id()))
         .filter_map(|node| {
             let reached = match node.shape() {
                 Shape::Trigger(_) if *node.id() == started.trigger => succeeded.clone(),
@@ -55,11 +54,7 @@ pub(crate) fn start(
                 | Shape::Mounted(_) => Reached::Pending,
                 Shape::Receive(_) => return None,
             };
-            let firing = Firing {
-                node: node.id().clone(),
-                tag: root.clone(),
-            };
-            Some((firing, reached))
+            Some((root.firing(node.id()), reached))
         })
         .collect();
     Ok(State {
@@ -75,6 +70,8 @@ pub(crate) fn start(
         taken: BTreeSet::new(),
         jobs: BTreeMap::new(),
         timers: BTreeMap::new(),
+        admitted: BTreeMap::new(),
+        messages: Vec::new(),
         status: Status::Running,
     })
 }
@@ -87,7 +84,7 @@ mod tests {
 
     use super::start;
 
-    /// A receive has no firing, so a run's first state holds none of it, beside the firing of each node of the root region that has one (foundations §2.5, machine §5.1). A start of a graph with a receive is refused before its state is made, so no occurrence brings one here, and the state is made in its place.
+    /// A receive has no firing, so a run's first state holds none of it, beside the firing of each node of the root region that has one (foundations §2.5, machine §5.1).
     ///
     /// Scenario: the first state is made of a run of a document of a start, a transform `sent` after it, and a receive `asked`, which no edge leaves.
     ///

@@ -148,7 +148,7 @@ fn a_read_that_the_server_finds_malformed_is_refused() {
 /// Scenario: what `read` answers with a whole record, and with an update in which nothing changed, is written as JSON.
 ///
 /// Expected behavior:
-/// - the whole record writes `number`, `run`, `firings` and `tokens` with their parts, and `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries` as `[]`;
+/// - the whole record writes `number`, `run`, `firings`, `tokens` and `messages` with their parts, and `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries` as `[]`;
 /// - the update writes `number` and the seven lists, each `[]`, and no member `run`.
 #[test]
 fn a_read_s_reply_writes_the_seven_lists_each_where_it_is_empty() {
@@ -170,11 +170,18 @@ fn a_read_s_reply_writes_the_seven_lists_each_where_it_is_empty() {
             &whole["number"],
             whole["run"]["status"].as_str(),
             whole["firings"].as_array().map(Vec::len),
-            whole["tokens"].as_array().map(Vec::len)
+            whole["tokens"].as_array().map(Vec::len),
+            whole["messages"][0]["verdict"].as_str()
         ),
-        (&json!(3), Some("running"), Some(1), Some(1))
+        (
+            &json!(3),
+            Some("running"),
+            Some(1),
+            Some(1),
+            Some("violated")
+        )
     );
-    for list in &lists[2..] {
+    for list in &lists[3..] {
         assert_eq!(whole[list], json!([]), "{list}");
     }
     let mut members: Vec<&str> = (nothing.as_object().unwrap().keys())

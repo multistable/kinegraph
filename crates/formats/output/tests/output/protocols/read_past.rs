@@ -147,7 +147,7 @@ fn reached(schema: &Value, name: &str) -> Vec<String> {
 /// Scenario: in the schema of runs' call `read` and in that of the results, the definitions that `ReadReply`, the reply of `read`, reaches are found by its name, and each is compared with the one of its name in the other file.
 ///
 /// Expected behavior:
-/// - each file holds `ReadReply`, and the two reach the same definitions, among them `Failure`, `Firing`, `Open` and `Run`;
+/// - each file holds `ReadReply`, and the two reach the same definitions, among them `Failure`, `Firing`, `Message`, `Open` and `Run`;
 /// - each of them is the same in the two files.
 #[test]
 fn the_results_state_a_runs_record_as_the_calls_file_does() {
@@ -156,7 +156,7 @@ fn the_results_state_a_runs_record_as_the_calls_file_does() {
     let reached_by_call = reached(&call, "ReadReply");
 
     assert_eq!(reached(&results, "ReadReply"), reached_by_call);
-    for name in ["Failure", "Firing", "Open", "ReadReply", "Run"] {
+    for name in ["Failure", "Firing", "Message", "Open", "ReadReply", "Run"] {
         assert!(reached_by_call.iter().any(|one| one == name), "{name}");
     }
     for name in &reached_by_call {

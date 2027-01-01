@@ -3,7 +3,7 @@
 //!
 //! The body is read as a server reads it, as `start`'s is, from an object alone: a member that the call does not take is refused, and so is one in another form, null among them; `after` and `wait_seconds` are each read as the whole number where they are written with a zero fraction (types §2.6), and the schema states the most of each: of `after`, a record's number, 2^53 − 1, the most of a published number not held in 32 bits (types §2.6), and its type reads every body that the schema passes. A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
 //!
-//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and no runner of this build writes one; where a store keeps one, the reply holds it as it was kept. In [`ReadReply`], each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is a [`NotYetWritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
+//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings, tokens and messages (record §2.2, §2.4, §2.5); receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and no runner of this build writes one; where a store keeps one, the reply holds it as it was kept. In [`ReadReply`], each of their four lists, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is a [`NotYetWritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
 //!
 //! A server writes the reply from the texts that its store keeps of the record's parts, [`ReadReply::written_from`], and never reads a part back: each text goes out as it was kept, so a member that a later build wrote in a part is passed on whole. [`ReadReply`] is the reply's schema, and the value that its writer's tests lay beside it.
 
@@ -16,7 +16,7 @@ use serde::ser::SerializeSeq as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
 
-use crate::record::{Firing, PartKind, PartText, Run, Token};
+use crate::record::{Firing, Message, PartKind, PartText, Run, Token};
 use crate::{RunId, WaitSeconds};
 
 /// The body of `read`.
@@ -79,8 +79,8 @@ pub struct ReadReply {
     pub firings: Vec<Firing>,
     /// The tokens that the reply holds (record §2.4).
     pub tokens: Vec<Token>,
-    /// The messages that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.
-    pub messages: NotYetWritten,
+    /// The messages that the reply holds (record §2.5).
+    pub messages: Vec<Message>,
     /// The receipts that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.
     pub receipts: NotYetWritten,
     /// The jobs that a process asked for, which the reply holds (record §2.7). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.

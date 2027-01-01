@@ -3,7 +3,7 @@
 //!
 //! The run's start is judged as any start is; a start that is refused makes no run. The run then takes, one at a time, what is due soonest, each as the occurrence that the machine is given with that instant as `now`, and stops where it ends, where it is live and nothing more is due, or where the machine asks for the work of a node that has neither a stand-in nor an example. The run's record is written first as the start is, numbered 1, and worked out after each step from the one before it, as a runner writes and works it out, and no job of it is handed out, since a rehearsal has no worker. A rehearsal that stops as `ended` or as `waiting` reads its expectations against the record: `status`, and `tokens` in order ([`expect`]).
 //!
-//! The start is judged first, and a start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared. Otherwise what this build does not carry out is answered once and whole, before anything after the start is applied: what the graph holds that the machine refuses at the start, and every arrival, since the machine takes none yet.
+//! The start is judged first, and a start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared. Otherwise what this build does not carry out is answered once and whole, before anything after the start is applied: what the graph holds that the machine refuses at the start, and every arrival, since a rehearsal gives the machine none.
 
 mod answer;
 mod due;
@@ -49,7 +49,7 @@ pub enum NotRehearsed {
 pub enum Uncarried {
     /// What the graph holds that the machine refuses at the run's start ([`NotApplied::NotCarriedOut`]).
     Graph(NotCarriedOut),
-    /// An arrival (scenario §3), which the machine takes none of yet: each of the three comes with the change that gives the machine its occurrence.
+    /// An arrival (scenario §3), which a rehearsal of this build gives the machine none of.
     Arrival {
         /// The arrival, under `/arrivals`.
         at: Pointer,

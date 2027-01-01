@@ -203,42 +203,39 @@ fn a_start_is_refused_with_the_mounted_work_of_a_port_that_does_not_close() {
     );
 }
 
-/// A start is refused where its graph holds a receive, whose messages this build does not take, before any state exists, with the node named (foundations §2.5).
+/// A receive is carried out, and what its region holds that this build does not carry out is refused at the start as it is of any node, before any message could reach it (foundations §2.5, machine §5.1).
 ///
-/// Scenario: a run is started of a document of a start, a transform `s` after it, a receive `asked` named `nudge` and a transform `told` after it, which reads what the receive emitted; and of one whose `told` states a `value_schema` too.
+/// Scenario: a run is started of a document of a start, a receive `asked` named `nudge`, and a transform `told` after it, which reads what the receive emitted; and of one whose `told` states a `value_schema`, and holds a guard at the edge that enters it, too.
 ///
 /// Expected behavior:
-/// - the first start is refused with the receive of `asked` alone, and says so in one sentence;
-/// - the second with that receive and then the `value_schema` of `told`, in the document's order.
+/// - the first start is taken;
+/// - the second is refused with the `value_schema` of `told` and the guard of the edge from `asked`, and with nothing of the receive.
 #[test]
-fn a_start_is_refused_with_the_receive_of_a_node() {
-    let refused = |told: Value| {
+fn a_start_is_refused_with_what_the_region_of_a_receive_holds() {
+    let refused = |told: Value, edge: Value| {
         let nodes = json!([
             {"id": "start", "kind": "on_start@1"},
-            {"id": "s", "kind": "transform@1", "with": {"value": 1}},
             {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
             {"id": "told", "kind": "transform@1", "with": told}
         ]);
-        let edges = json!([{"from": "start", "to": "s"}, {"from": "asked", "to": "told"}]);
-        refusal(&document(&nodes, &edges, None)).unwrap()
+        refusal(&document(&nodes, &json!([edge]), None))
     };
     let value = json!({"$expr": "steps.asked.output"});
-    let receive = NotCarriedOut::Receive {
-        node: name("asked"),
-    };
-    let alone = refused(json!({"value": value}));
-    assert_eq!(alone, NotApplied::NotCarriedOut(vec![receive.clone()]));
+    let edge = json!({"from": "asked", "to": "told"});
+    assert_eq!(refused(json!({"value": value}), edge), None);
     assert_eq!(
-        alone.to_string(),
-        "The run is not started, since its graph holds what this build does not carry out: \
-         the receive of the node `asked`."
-    );
-    assert_eq!(
-        refused(json!({"value": value, "value_schema": {"type": "object"}})),
-        NotApplied::NotCarriedOut(vec![
-            receive,
-            NotCarriedOut::ValueSchema { node: name("told") }
-        ])
+        refused(
+            json!({"value": value, "value_schema": {"type": "object"}}),
+            json!({"from": "asked", "to": "told", "when": {"$expr": "true"}})
+        ),
+        Some(NotApplied::NotCarriedOut(vec![
+            NotCarriedOut::ValueSchema { node: name("told") },
+            NotCarriedOut::EdgeGuard {
+                from: name("asked"),
+                port: name("main"),
+                to: name("told"),
+            },
+        ]))
     );
 }
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over the generated cases of [`cases`]; L5 is in [`emissions`].
+//! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over the generated cases of [`cases`]; L5 is in [`emissions`], and L12, with L4 of messages, in [`messages`].
 
 pub(crate) mod cases;
 mod emissions;
+mod messages;
 
 use std::time::Duration;
 
@@ -24,7 +25,7 @@ fn written(ended: &Ended) -> serde_json::Value {
 /// Scenario: 256 generated cases; each occurrence is applied twice to the state that the steps before it gave.
 ///
 /// Expected behavior:
-/// - the two steps are the same state and the same commands;
+/// - the two steps are the same state and the same commands, and make the same of a message;
 /// - each is written as the same JSON text, member for member in the same order, since a value's equality does not see the order of an object's members.
 #[test]
 fn the_same_arguments_give_the_same_step() {
@@ -36,8 +37,9 @@ fn the_same_arguments_give_the_same_step() {
             {
                 let again = step_at(&case.graph, before.as_ref(), occurrence, *at).ok();
                 prop_assert_eq!(again.as_ref(), Some(stepped));
-                let written =
-                    |step: &Step| serde_json::to_string(&(&step.state, &step.commands)).ok();
+                let written = |step: &Step| {
+                    serde_json::to_string(&(&step.state, &step.commands, &step.message)).ok()
+                };
                 prop_assert_eq!(again.as_ref().and_then(written), written(stepped));
             }
             Ok(())
@@ -116,7 +118,7 @@ fn the_log_only_grows_and_no_phase_moves_back() {
 /// Scenario: 256 generated cases; every occurrence after the start, among them starts of the same run with other events, timers and attempts of any key, the timers of its waits more than once, the settlements of its attempts more than once, and emissions of its mounted processes whose ids repeat, is applied to the state that the steps before it gave.
 ///
 /// Expected behavior:
-/// - each but the `timer_fired` of a timer that the state holds open, the `attempt_settled` of the newest attempt of a job that it holds open, and an `emitted` of the firing of such a job whose id was not taken, gives the state that it was applied to, and asks for no command.
+/// - each but a message, of which [`messages`] says what it adds, the `timer_fired` of a timer that the state holds open, the `attempt_settled` of the newest attempt of a job that it holds open, and an `emitted` of the firing of such a job whose id was not taken, gives the state that it was applied to, and asks for no command.
 #[test]
 fn a_duplicate_changes_nothing() {
     TestRunner::default()
@@ -132,6 +134,7 @@ fn a_duplicate_changes_nothing() {
                         !state.taken.contains(&Taken::Arrival { id })
                             && (state.jobs.values()).any(|job| job.firing == emitted.firing)
                     }
+                    Occurrence::Message(_) => true,
                     Occurrence::Started(Started {
                         run: _,
                         trigger: _,
@@ -289,7 +292,7 @@ fn tally_closings(
 /// Scenario: 1,024 generated cases; the state after each step, and after the last, once every wait's timer has fired, every effect's attempts have settled and every mounted process has closed.
 ///
 /// Expected behavior:
-/// - after the last step the run has ended, with a firing for each node, since every node is a trigger, a transform, a switch, a wait whose timer fired or that settled without one, an effect whose attempt settled or that settled without one, or a mounted process that closed or that settled without work; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
+/// - after the last step the run has ended, with a firing for each node of the root region and one for each node of a receive's region under the tag of each message that the receive admitted, since every node is a trigger, a transform, a switch, a wait whose timer fired or that settled without one, an effect whose attempt settled or that settled without one, or a mounted process that closed or that settled without work; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
 /// - in each state whose run has completed, every firing has settled;
 /// - over the cases, switches succeeded under each mode, with a default port and with none, one made a port active, one left a port of its own inactive and one made none active, and a switch failed; firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named; mounted processes closed on each port of their kind and on `failed`, with `emission.violated` and `closing.missing` among their errors, and a job was told to stop; and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
 #[test]
@@ -311,7 +314,7 @@ fn a_completed_run_has_every_firing_settled() {
                     .values()
                     .all(|reached| reached.phase().is_settled())
             );
-            prop_assert_eq!(last.firings.len(), case.nodes);
+            prop_assert_eq!(last.firings.len(), case.regions.firings(last).len());
             for (_, stepped) in &all {
                 if stepped.state.status == Status::Completed {
                     prop_assert!(

@@ -288,6 +288,7 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
             key: kinegraph_machine::finish_key(&RunId("r1".to_owned())),
             ended: Ended::Cancelled,
         }],
+        message: None,
     };
     let nothing = Occurrence::TimerFired {
         key: runs::TimerKey("nothing".to_owned()),

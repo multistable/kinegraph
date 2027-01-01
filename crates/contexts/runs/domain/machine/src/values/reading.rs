@@ -8,10 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use check::{Graph, NODE_FIELDS, RUN_FIELDS};
 use graphs::Name;
 use jsonata::{Expression, Path, Step};
-use runs::{Firing, Instant, Reached, State};
+use runs::{Instant, Reached, State};
 use serde_json::{Map, Value, json};
 
-use crate::root_tag;
+use crate::regions::{ReadUnder, Region, nodes_of};
 
 /// What reads: an expression of a node, or the document's output.
 #[derive(Clone, Copy, Debug)]
@@ -24,11 +24,11 @@ pub(crate) enum Reader<'r> {
     Mapping,
 }
 
-/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since a graph that starts a run holds no receive, and so no node outside the root region; of a mapping, none.
+/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node of the root region; of a mapping, none.
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
     match reader {
         Reader::Node(node) => graph.readable(node).into_keys().cloned().collect(),
-        Reader::Output => graph.nodes().iter().map(|node| node.id().clone()).collect(),
+        Reader::Output => nodes_of(graph, None).into_iter().cloned().collect(),
         Reader::Mapping => BTreeSet::new(),
     }
 }
@@ -88,10 +88,11 @@ fn not_given<'s>(
     }
 }
 
-/// Returns what an expression or a guard of `node` reads from in the run of `state`, in a step at `now`: an object of each source that it may read, in document §4's order. `input` is the run's input, and `steps` is as [`steps`] gives it; `now` is the time of the step; `run` holds its `id`, the `revision` that it runs, the instant at which it `started_at` and its `depth`, which is 0, since this build starts no run from a call; and `space` is the name of the run's space.
+/// Returns what an expression or a guard of `node` reads from under the tag of `region`, in the run of `state`, in a step at `now`: an object of each source that it may read, in document §4's order. `input` is the run's input, and `steps` is as [`steps`] gives it; `now` is the time of the step; `run` holds its `id`, the `revision` that it runs, the instant at which it `started_at` and its `depth`, which is 0, since this build starts no run from a call; and `space` is the name of the run's space.
 pub(crate) fn node_sources(
     graph: &Graph,
     state: &State,
+    region: &Region<'_>,
     node: &Name,
     now: Instant,
 ) -> Map<String, Value> {
@@ -105,7 +106,7 @@ pub(crate) fn node_sources(
         ("input".to_owned(), state.input.clone()),
         (
             "steps".to_owned(),
-            Value::Object(steps(graph, state, Reader::Node(node))),
+            Value::Object(steps(graph, state, region, Reader::Node(node))),
         ),
         ("now".to_owned(), json!(now)),
         ("run".to_owned(), Value::Object(fields(&RUN_FIELDS, run))),
@@ -118,15 +119,21 @@ pub(crate) fn mapping_sources(event: &Value) -> Value {
     json!({"event": event})
 }
 
-/// Returns what the output reads from in the run of `state`: an object of `input`, the run's input, and `steps`, as [`steps`] gives it (document §6).
+/// Returns what the output reads from in the run of `state`, under the root tag alone (types §2.2, rule 4): an object of `input`, the run's input, and `steps`, as [`steps`] gives it (document §6).
 pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
-    json!({"input": state.input, "steps": steps(graph, state, Reader::Output)})
+    let steps = steps(graph, state, &Region::root(graph), Reader::Output);
+    json!({"input": state.input, "steps": steps})
 }
 
-/// Returns the source `steps` as `reader` reads it in the run of `state`. It holds, for each node that `reader` may read, in the document's order, an object of its firing under the root tag: `output`, the payload of the token that the firing emitted, left out where it emitted none; `successful`, `skipped` and `upstream_failed`, whether it settled so; and `error`, the error of a firing that failed, and null of any other (document §4).
+/// Returns the source `steps` as `reader` reads it under the tag of `region`, in the run of `state`. It holds, for each node that `reader` may read, in the document's order, an object of the firing that is read under that tag (foundations §2.1), a node of the root region's one firing or, of a node of the tag's region, the one under the same tag: `output`, the payload of the token that the firing emitted, left out where it emitted none; `successful`, `skipped` and `upstream_failed`, whether it settled so; and `error`, the error of a firing that failed, and null of any other (document §4). Of the receive whose token made the tag, which has no firing, `output` is that token's payload, and none of the three is true and `error` is null; and so it is, with no `output`, of a node of which nothing is read under the tag, another receive or a node of another region alone.
 ///
 /// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). A port leads to a node's reader where one of its out-edges enters the reader or a node that the reader may read, as [`readable`] gives them; a token on any other port is not read, so a node that emitted on no port that leads gives no `output`. Nothing is emitted on `error` (foundations §2.3). A node of this build emits on more ports than one only as a choice, the same payload on each port that it made active (kinds §2), so the token read is the first of its firing on a port that leads. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
-fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value> {
+fn steps(
+    graph: &Graph,
+    state: &State,
+    region: &Region<'_>,
+    reader: Reader<'_>,
+) -> Map<String, Value> {
     let nodes = readable(graph, reader);
     let leading = match reader {
         Reader::Node(reader) => graph.readable(reader),
@@ -138,18 +145,22 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
         if !nodes.contains(id) {
             continue;
         }
-        let firing = Firing {
-            node: id.clone(),
-            tag: root_tag(),
+        // Of a receive that made the tag, the token under it is the one that made it, and no firing has its key.
+        let read = match region.read(node) {
+            ReadUnder::Token => Some(region.firing(id)),
+            ReadUnder::Firing(firing) => Some(firing),
+            ReadUnder::Nothing => None,
         };
         let leads = |port: &Name| match reader {
             Reader::Node(_) => leading.get(id).is_some_and(|ports| ports.contains(port)),
             Reader::Output => true,
             Reader::Mapping => false,
         };
-        let emitted = (state.tokens.iter())
-            .find(|token| token.node == *id && token.tag == firing.tag && leads(&token.port));
-        let reached = state.firings.get(&firing);
+        let emitted = read.as_ref().and_then(|read| {
+            (state.tokens.iter())
+                .find(|token| token.node == *id && token.tag == read.tag && leads(&token.port))
+        });
+        let reached = read.as_ref().and_then(|read| state.firings.get(read));
         let is = |phase: fn(&Reached) -> bool| Value::Bool(reached.is_some_and(phase));
         let error = match reached {
             Some(Reached::Failed { error }) => json!(error),
@@ -193,6 +204,7 @@ mod tests {
 
     use super::node_sources;
     use crate::apply;
+    use crate::regions::Region;
 
     /// A node is given, of `steps`, each node from which a path of edges leads to it, and no other (types §2.2, rule 1).
     ///
@@ -232,7 +244,8 @@ mod tests {
         });
         let now: Instant = "2026-12-21T09:30:00Z".parse().unwrap();
         let state = apply(&graph, &digest, None, &started, now).unwrap().state;
-        let sources = node_sources(&graph, &state, &Name("b".to_owned()), now);
+        let root = Region::root(&graph);
+        let sources = node_sources(&graph, &state, &root, &Name("b".to_owned()), now);
         let given: Vec<&str> = (sources.get("steps").and_then(|steps| steps.as_object()))
             .map_or_else(Vec::new, |steps| steps.keys().map(String::as_str).collect());
         assert_eq!(given, ["start", "a"]);
