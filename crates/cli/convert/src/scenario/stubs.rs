@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The stand-ins of a scenario (converting §6): what each stub of the old one becomes, by the work of its node's kind, and what stands for a node that it gives no stub, by its `on_unstubbed`.
 //!
-//! An effect's stub is one answer, and a process's or a call's a list of emissions, the last of them its `terminal`. A stub of a node that takes no stand-in is left as it stood. The type of an error that a stub states is written as [`Node::owned`] says. What an old rehearsal made up, an error of its own for a failure that states none, is an error of a type that this format's page gives for the node's work, with a message of this module's.
+//! An effect's stub is one answer, and a process's or a call's a list of emissions, the last of them its `terminal`. A stub of a node that takes no stand-in is left as it stood. The type of the error of an effect's stub, and of a `terminal` that failed, is written as [`Node::owned`] says, and an emission's payload is carried as it stands. What an old rehearsal made up, an error of its own for a failure that states none, is an error of a type that this format's page gives for the node's work, with a message of this module's.
 
 use cli_graphs::NodeWork;
 use output::{ChangeWord, LeftWhat};

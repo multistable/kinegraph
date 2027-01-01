@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A node of the converted document that a scenario is converted beside: its id, what the check says that it takes for a stand-in, and the namespace of its kind, with the one rule that reads it, on the type of an error (converting §6).
 //!
-//! The old format's error types named no owner, and a kind states its own with its namespace here. So a type of one word is written with the namespace of the node's kind before it, wherever an old scenario gives the error of a node: [`Node::owned`] is the rule, and each of its places asks it. The namespace is that of the kind in the converted document, and of no type of the old format, since `--kind` may have named the kind.
+//! The old format's error types named no owner, and a kind states its own with its namespace here. So a type of one word is written with the namespace of the node's kind before it, in the three places of an old scenario that converting §6 names: [`Node::owned`] is the rule, and each of these places asks it. The namespace is that of the kind in the converted document, and of no type of the old format, since `--kind` may have named the kind.
 
 use cli_graphs::NodeWork;
 use graphs::{KindAndVersion, is_namespace};
