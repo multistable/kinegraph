@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite catches an adapter that gives another answer than the port's, and one whose proof carries an instant of before its keys were read, or of before it was asked.
+//! The suite catches an adapter that gives another answer than the port's, and one whose proof carries another instant than the one at which it was found: of before its keys were read, of before it was asked, or that its clock has not reached.
 
 use std::cell::Cell;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -20,28 +20,28 @@ fn later() -> SystemTime {
     read() + Duration::from_mins(50)
 }
 
-/// Returns what the key `kid` signed for the identity provider `prefix`: its signature is the key's `kid`.
-fn signed(prefix: &str, kid: &str) -> Signed {
+/// Returns what the key `kid` signed by `algorithm` for the identity provider `prefix`: its signature is the key's `kid`.
+fn signed(prefix: &str, kid: &str, algorithm: Algorithm) -> Signed {
     Signed {
         prefix: prefix.parse().unwrap(),
         kid: kid.to_owned(),
-        algorithm: Algorithm::Es256,
+        algorithm,
         bytes: b"bytes".to_vec(),
         signature: kid.as_bytes().to_vec(),
     }
 }
 
-/// Answers, as its clock stands at `at`, as an adapter that keeps to the port does, of two identity providers with a key each on the curve P-256, which signed `bytes`: `ci`, whose key is `first`, and `other`, whose key is `second`. It can read the keys of no other.
+/// Answers, as its clock stands at `at`, as an adapter that keeps to the port does, of two identity providers with a key each, which signed `bytes`: `ci`, whose key is `first`, on the curve P-256, and `other`, whose key is `second`, an RSA key. It can read the keys of no other.
 fn keeping(asked: &Signed, at: SystemTime) -> Proof {
     let prefix = asked.prefix.as_str();
-    let kid = match prefix {
-        "ci" => "first",
-        "other" => "second",
+    let (kid, algorithm) = match prefix {
+        "ci" => ("first", Algorithm::Es256),
+        "other" => ("second", Algorithm::Rs256),
         _ => return Proof::Unread,
     };
     if asked.kid != kid {
         Proof::NoSuchKey
-    } else if *asked == signed(prefix, kid) {
+    } else if *asked == signed(prefix, kid, algorithm) {
         Proof::Proved { at }
     } else {
         Proof::NotProved
@@ -64,6 +64,15 @@ fn but_of(prefix: &str, proof: Proof, asked: &Signed, at: SystemTime) -> Proof {
     }
 }
 
+/// Answers that nothing signed by `algorithm` is proved, and each other question as [`keeping`] does.
+fn but_by(algorithm: Algorithm, asked: &Signed, at: SystemTime) -> Proof {
+    if asked.algorithm == algorithm {
+        Proof::NotProved
+    } else {
+        keeping(asked, at)
+    }
+}
+
 /// What an adapter answers by: what it is asked, and the instant at which its clock stands then.
 type Answer = fn(&Signed, SystemTime) -> Proof;
 
@@ -72,10 +81,10 @@ fn held(answer: Answer) -> Option<Result<(), Broken>> {
     let clock = Cell::new(read());
     let adapter = Answering(|asked: &Signed| answer(asked, clock.get()));
     let arranged = Arranged {
-        signed: signed("ci", "first"),
+        signed: signed("ci", "first", Algorithm::Es256),
         read: read(),
-        other: signed("other", "second"),
-        unreadable: signed("gone", "first"),
+        other: signed("other", "second", Algorithm::Rs256),
+        unreadable: signed("gone", "first", Algorithm::Es256),
     };
     at_once(suite(&adapter, &arranged, || {
         clock.set(later());
@@ -125,7 +134,13 @@ fn an_adapter_that_answers_otherwise_is_caught_at_its_answer() {
             proved,
         ),
         (
-            |asked, at| keeping_of(asked, at, |asked| asked.algorithm = Algorithm::Es256),
+            |asked, at| {
+                keeping_of(asked, at, |asked| {
+                    if asked.kid == "first" {
+                        asked.algorithm = Algorithm::Es256;
+                    }
+                })
+            },
             Asked::OtherAlgorithm,
             proved,
         ),
@@ -160,6 +175,35 @@ fn an_adapter_that_answers_otherwise_is_caught_at_its_answer() {
     ];
 
     for (answer, asked, proof) in rows {
+        assert_eq!(
+            held(answer),
+            Some(Err(Broken::Answered { asked, proof })),
+            "{asked:?}"
+        );
+    }
+}
+
+/// An adapter that proves nothing by one of the two algorithms is caught at what was signed by it, whichever of the two it is.
+///
+/// Scenario: the suite is run over an adapter that keeps to the port, but for what is signed by `ES256`, as the first identity provider's key signs, of which it says that it is not proved; and over one that says so of what is signed by `RS256`, as the other's key signs.
+///
+/// Expected behavior:
+/// - each breaks `Answered` with `NotProved`: the first at `Signed`, and the second at `Other`.
+#[test]
+fn an_adapter_that_proves_nothing_by_one_algorithm_is_caught() {
+    let rows: [(Answer, Asked); 2] = [
+        (
+            |asked, at| but_by(Algorithm::Es256, asked, at),
+            Asked::Signed,
+        ),
+        (
+            |asked, at| but_by(Algorithm::Rs256, asked, at),
+            Asked::Other,
+        ),
+    ];
+
+    for (answer, asked) in rows {
+        let proof = Proof::NotProved;
         assert_eq!(
             held(answer),
             Some(Err(Broken::Answered { asked, proof })),
@@ -211,4 +255,25 @@ fn a_proof_that_carries_the_instant_of_the_keys_reading_is_caught() {
             }))
         );
     }
+}
+
+/// An adapter that gives its proof an instant that its clock has not reached is caught: a credential whose `nbf` has not come would be taken.
+///
+/// Scenario: the suite is run over an adapter whose proof carries the instant a second after the one at which its clock stands.
+///
+/// Expected behavior:
+/// - it breaks `Late`, with both instants.
+#[test]
+fn a_proof_of_after_the_clock_s_instant_is_caught() {
+    let second = Duration::from_secs(1);
+
+    let held = held(|asked, at| keeping(asked, at + Duration::from_secs(1)));
+
+    assert_eq!(
+        held,
+        Some(Err(Broken::Late {
+            at: read() + second,
+            reached: read(),
+        }))
+    );
 }

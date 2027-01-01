@@ -151,12 +151,13 @@ fn an_instant_that_is_no_instant_fails_the_check_that_reads_it() {
     assert_eq!(fails(&with(&widest, "iat", "-62167219200")), None);
 }
 
-/// A required claim must be there with exactly the value that the settings give, of its type: a number is the same however it is written, and a whole one is compared exactly.
+/// Each required claim must be there with exactly the value that the settings give, of its type: a number is the same however it is written, and a whole one is compared exactly.
 ///
-/// Scenario: an identity provider requires a text, then `7`, then 2^53 + 1, then `0.5`, then `true`, of the claim `said`; to each, credentials are presented with that value, in each form that it has, and with others, a list of the value among them; then one with no such claim, and one with it twice.
+/// Scenario: an identity provider requires a text, then `7`, then 2^53 + 1, then `0.5`, then `true`, then `false`, of the claim `said`; to each, credentials are presented with that value, in each form that it has, and with others, a list of the value among them; then one with no such claim, and one with it twice. To an identity provider that requires a repository and then a branch, credentials are presented with both, with another branch, with no branch, and with another repository.
 ///
 /// Expected behavior:
-/// - the value is believed in each of its forms, and each other credential fails `claims`.
+/// - the value is believed in each of its forms, and each other credential fails `claims`;
+/// - of the two that are required, both are believed, and each other credential fails `claims`.
 #[test]
 fn a_required_claim_has_exactly_the_value_that_is_required() {
     let said = |value: ClaimValue, claim: &str| {
@@ -172,7 +173,7 @@ fn a_required_claim_has_exactly_the_value_that_is_required() {
     let text = |text: &str| ClaimValue::Text(text.to_owned());
     let number = |number: u64| ClaimValue::Number(Number::from(number));
     let half = ClaimValue::Number(Number::from_f64(0.5).unwrap());
-    let rows: [(ClaimValue, &[&str], &[&str]); 5] = [
+    let rows: [(ClaimValue, &[&str], &[&str]); 6] = [
         (
             text("main"),
             &[r#""main""#],
@@ -186,6 +187,7 @@ fn a_required_claim_has_exactly_the_value_that_is_required() {
         ),
         (half, &["0.5", "5e-1"], &["0", "1", "0.25"]),
         (ClaimValue::Boolean(true), &["true"], &["false", "1"]),
+        (ClaimValue::Boolean(false), &["false"], &["true", "0"]),
     ];
 
     for (value, same, others) in rows {
@@ -209,6 +211,28 @@ fn a_required_claim_has_exactly_the_value_that_is_required() {
         fails(&with(&claims(), "repository", twice)),
         Some(Check::Claims)
     );
+
+    let required = |claim: &str, value: &str| Required {
+        claim: claim.to_owned(),
+        value: text(value),
+    };
+    let two = IdentityProvider {
+        required: vec![
+            required("repository", "shop/orders"),
+            required("branch", "main"),
+        ],
+        ..provider()
+    };
+    let mut both = claims();
+    both["branch"] = json!("main");
+    for (claims, check) in [
+        (both.to_string(), None),
+        (with(&both, "branch", r#""other""#), Some(Check::Claims)),
+        (without(&both, "branch"), Some(Check::Claims)),
+        (with(&both, "repository", r#""other""#), Some(Check::Claims)),
+    ] {
+        assert_eq!(fails_of(two.clone(), &claims), check, "{claims}");
+    }
 }
 
 /// The principal is named by the text of the claim that the settings name, `sub` where they name none; a claim that is missing, is no text, is empty or holds U+0000 fails `claims`.

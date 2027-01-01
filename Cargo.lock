@@ -1412,6 +1412,7 @@ dependencies = [
 name = "kinegraph"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "base64 0.23.1",
  "futures-util",
  "http-body-util",
  "hyper",
@@ -1432,6 +1433,7 @@ dependencies = [
  "kinegraph-deployed-spaces",
  "kinegraph-deployments",
  "kinegraph-graphs",
+ "kinegraph-identity-provider-keys-http",
  "kinegraph-kept-deployments",
  "kinegraph-kept-live-runs",
  "kinegraph-kept-runs",
@@ -1459,6 +1461,7 @@ dependencies = [
  "kinegraph-ui-files",
  "kinegraph-worker-calls",
  "log",
+ "ring",
  "schemars",
  "serde",
  "serde_json",
@@ -1743,6 +1746,21 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-at-once",
  "kinegraph-principals",
+]
+
+[[package]]
+name = "kinegraph-identity-provider-keys-http"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "base64 0.23.1",
+ "kinegraph-at-once",
+ "kinegraph-exchange",
+ "kinegraph-identity-provider-keys",
+ "kinegraph-principals",
+ "log",
+ "ring",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -2305,6 +2323,7 @@ dependencies = [
  "kinegraph-principals",
  "kinegraph-reach",
  "kinegraph-runs",
+ "serde_json",
  "sha2",
  "toml",
 ]

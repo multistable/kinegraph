@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `serve` reads its settings first, and does not start on settings that do not pass (settings §4, principals §6): its line is the refusal, with every setting that does not pass, and it exits with its class (command line §4, §5).
 
+pub(crate) mod trusting;
+
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
@@ -44,13 +46,13 @@ fn served(words: &[&str], variables: &[(&str, &str)]) -> Output {
         .unwrap()
 }
 
-/// A server in production that lists no credential does not start: it would believe no one.
+/// A server in production that lists no credential and names no identity provider does not start: it would believe no one.
 ///
 /// Scenario: `serve` is given `--mode production`, a `sqlite` store by its variables, and no settings file.
 ///
 /// Expected behavior:
 /// - nothing on standard error, and exit 6, `invalid_input`;
-/// - standard output is the line of `settings_refused`, of one setting, `mode` from the option, with the change that lists a credential.
+/// - standard output is the line of `settings_refused`, of one setting, `mode` from the option, with the change that gives it whom to believe.
 #[test]
 fn a_production_server_with_no_credential_does_not_start() {
     let store = [
@@ -67,7 +69,7 @@ fn a_production_server_with_no_credential_does_not_start() {
             &json!({"count": 1, "settings": [{
                 "setting": "mode",
                 "layer": "option",
-                "change": "List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.",
+                "change": "List a credential in `access.credentials`, or name an identity provider in `access.identity_providers`: in production a server believes the credentials that its settings name and no other, so with none it would refuse every request.",
             }]})
         )
     );
@@ -143,7 +145,7 @@ fn settings_with_several_faults_are_refused_with_every_one() {
     );
 }
 
-/// A server in production believes the credentials that its settings list, and no other: a request with no credential is `unauthenticated`, and one whose credential is not listed is refused at the check `listed`.
+/// A server in production whose settings name no identity provider believes the credentials that they list, and no other: a request with no credential is `unauthenticated`, and one whose credential is not listed is refused at the check `listed`.
 ///
 /// Scenario: a server is started on the settings file of a server in production that lists the tests' credential for `north`, over the store that `migrate` made, and `whoami` is asked with that credential, with none, and with another of the listed form.
 ///
