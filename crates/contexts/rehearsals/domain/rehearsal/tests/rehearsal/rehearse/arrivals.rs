@@ -174,13 +174,13 @@ fn an_arrival_goes_before_what_a_step_calls_for_at_its_instant() {
     );
 }
 
-/// Where the run ends while arrivals are due, each is made at its instant and answered as of a run that has ended, and then the rehearsal stops; what a step called for is given to no step after the end, and the record stands as the run ended (scenario §6).
+/// Where the run ends while arrivals are due, each is made at its instant, which is counted from the run's own start, and answered as of a run that has ended, and then the rehearsal stops; what a step called for is given to no step after the end, and the record stands as the run ended (scenario §3, §6).
 ///
-/// Scenario: a run ends after a minute, while `pack`, which has closed, owes an emission after 120 seconds. The scenario lists a message after 200 seconds, one after 10.5 and one after 90; and a second scenario lists the one after 10.5 alone, with the same id.
+/// Scenario: a run starts at the scenario's `at`, `2026-12-21T09:30:00+00:00`, and ends after a minute, while `pack`, which has closed, owes an emission after 120 seconds. The scenario lists a message after 200 seconds, one after 10.5 and one after 90; and a second scenario, with the same `at`, lists the one after 10.5 alone, with the same id.
 ///
 /// Expected behavior:
 /// - the three are answered `run_ended`, `admitted` and `run_ended`;
-/// - the one that is admitted is given 10.5 seconds after the start;
+/// - the run starts at that instant, and the one that is admitted is given 10.5 seconds after it;
 /// - after the step that asks `finish`, two steps are made, of the messages after 90 seconds and after 200, each of which asks for nothing, and none of the emission;
 /// - the record is the one that the second scenario gives.
 #[test]
@@ -191,15 +191,16 @@ fn an_arrival_after_the_run_s_end_is_made_and_answered_as_of_an_ended_run() {
         given(name)["arrivals"],
         json!([{"verdict": "run_ended"}, {"verdict": "admitted"}, {"verdict": "run_ended"}])
     );
+    let start = "2026-12-21T09:30:00Z";
     assert_eq!(
         steps,
         [
-            shown("started", START, &["set_timer", "run pack 1"]),
-            shown("emitted", START, &["cancel"]),
-            shown("message", "2000-01-01T00:00:10.5Z", &[]),
-            shown("timer_fired", "2000-01-01T00:01:00Z", &["finish"]),
-            shown("message", "2000-01-01T00:01:30Z", &[]),
-            shown("message", "2000-01-01T00:03:20Z", &[]),
+            shown("started", start, &["set_timer", "run pack 1"]),
+            shown("emitted", start, &["cancel"]),
+            shown("message", "2026-12-21T09:30:10.5Z", &[]),
+            shown("timer_fired", "2026-12-21T09:31:00Z", &["finish"]),
+            shown("message", "2026-12-21T09:31:30Z", &[]),
+            shown("message", "2026-12-21T09:33:20Z", &[]),
         ]
     );
     let alone = self::rehearsed("one arrival, and none after the end").unwrap();

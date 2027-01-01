@@ -92,7 +92,7 @@ pub(super) fn answered() -> Vec<Rehearsal> {
     ]
 }
 
-/// Returns the scenarios of arrivals beside a mounted process: of which goes first at one instant, of how a rehearsal stops, and of the process that fires once for each message.
+/// Returns the scenarios of arrivals beside a mounted process: of which goes first at one instant, of how a rehearsal stops, two of them in a run that starts at an instant of its own, and of the process that fires once for each message.
 #[cfg(test)]
 pub(super) fn beside_work() -> Vec<Rehearsal> {
     let late = json!([nudge(200, "Cy"), nudge(10.5, "Ann"), nudge(90, "Bob")]);
@@ -101,6 +101,7 @@ pub(super) fn beside_work() -> Vec<Rehearsal> {
         {"port": "lost", "after_seconds": 120}
     ]}});
     let open = json!({"pack": {"emits": []}});
+    let at = "2026-12-21T09:30:00+00:00";
     vec![
         nudged(
             "arrivals at the instants at which a step's work is due",
@@ -112,13 +113,13 @@ pub(super) fn beside_work() -> Vec<Rehearsal> {
             "one arrival, and none after the end",
             3,
             Packed::BesideTheWait,
-            json!({"arrivals": [named(nudge(10.5, "Ann"), "2")], "stand_ins": packs}),
+            json!({"at": at, "arrivals": [named(nudge(10.5, "Ann"), "2")], "stand_ins": packs}),
         ),
         nudged(
             "one arrival, and two after the end",
             3,
             Packed::BesideTheWait,
-            json!({"arrivals": late, "stand_ins": packs}),
+            json!({"at": at, "arrivals": late, "stand_ins": packs}),
         ),
         nudged(
             "nothing closed beside a wait",
