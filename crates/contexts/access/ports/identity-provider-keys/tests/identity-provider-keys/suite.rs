@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite catches an adapter that gives another answer than the port's, and one whose proof carries an instant of before its keys were read.
+//! The suite catches an adapter that gives another answer than the port's, and one whose proof carries an instant of before its keys were read, or of before it was asked.
 
+use std::cell::Cell;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use at_once::at_once;
@@ -14,6 +15,11 @@ fn read() -> SystemTime {
     UNIX_EPOCH + Duration::from_hours(500_000)
 }
 
+/// Returns the instant to which the adapter's clock is moved on while its keys stay held.
+fn later() -> SystemTime {
+    read() + Duration::from_mins(50)
+}
+
 /// Returns what is signed for the identity provider `prefix`: a signature that is the word `signed`.
 fn signed(prefix: &str) -> Signed {
     Signed {
@@ -25,35 +31,47 @@ fn signed(prefix: &str) -> Signed {
     }
 }
 
-/// Answers as an adapter that keeps to the port does, of an identity provider `ci` whose one key is `first`, on the curve P-256, and signed `bytes`; the keys of any other cannot be read.
-fn keeping(asked: &Signed) -> Proof {
+/// Answers, as its clock stands at `at`, as an adapter that keeps to the port does, of an identity provider `ci` whose one key is `first`, on the curve P-256, and signed `bytes`; the keys of any other cannot be read.
+fn keeping(asked: &Signed, at: SystemTime) -> Proof {
     if asked.prefix.as_str() != "ci" {
         Proof::Unread
     } else if asked.kid != "first" {
         Proof::NoSuchKey
     } else if *asked == signed("ci") {
-        Proof::Proved { at: read() }
+        Proof::Proved { at }
     } else {
         Proof::NotProved
     }
 }
 
-/// What an adapter answers by.
-type Answer = fn(&Signed) -> Proof;
+/// Answers as [`keeping`] does of what `change` makes of `asked`.
+fn keeping_of(asked: &Signed, at: SystemTime, change: fn(&mut Signed)) -> Proof {
+    let mut asked = asked.clone();
+    change(&mut asked);
+    keeping(&asked, at)
+}
 
-/// Returns what the suite finds of an adapter that answers by `answer`.
+/// What an adapter answers by: what it is asked, and the instant at which its clock stands then.
+type Answer = fn(&Signed, SystemTime) -> Proof;
+
+/// Returns what the suite finds of an adapter that answers by `answer`, and whose clock stands at [`read`], since its keys were read, until the suite moves it on to [`later`].
 fn held(answer: Answer) -> Option<Result<(), Broken>> {
+    let clock = Cell::new(read());
+    let adapter = Answering(|asked: &Signed| answer(asked, clock.get()));
     let arranged = Arranged {
         signed: signed("ci"),
         read: read(),
         unreadable: signed("gone"),
     };
-    at_once(suite(&Answering(answer), &arranged))
+    at_once(suite(&adapter, &arranged, || {
+        clock.set(later());
+        clock.get()
+    }))
 }
 
 /// An adapter that keeps to the port passes.
 ///
-/// Scenario: the suite is run over an adapter that proves what its key signed at the instant at which its keys were read, and answers the port's answer of each other.
+/// Scenario: the suite is run over an adapter that proves what its key signed at the instant at which it found the signature to be the key's, and answers the port's answer of each other.
 ///
 /// Expected behavior:
 /// - it passes.
@@ -70,41 +88,26 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 /// - each breaks `Answered`, with what it was asked there and what it answered.
 #[test]
 fn an_adapter_that_answers_otherwise_is_caught_at_its_answer() {
-    let proved = Proof::Proved { at: read() };
+    let proved = Proof::Proved { at: later() };
     let rows: [(Answer, Asked, Proof); 6] = [
-        (|_| Proof::Unread, Asked::Signed, Proof::Unread),
+        (|_, _| Proof::Unread, Asked::Signed, Proof::Unread),
         (
-            |asked| {
-                keeping(&Signed {
-                    bytes: signed("ci").bytes,
-                    ..asked.clone()
-                })
-            },
+            |asked, at| keeping_of(asked, at, |asked| asked.bytes = b"bytes".to_vec()),
             Asked::OtherBytes,
             proved,
         ),
         (
-            |asked| {
-                keeping(&Signed {
-                    signature: signed("ci").signature,
-                    ..asked.clone()
-                })
-            },
+            |asked, at| keeping_of(asked, at, |asked| asked.signature = b"signed".to_vec()),
             Asked::OtherSignature,
             proved,
         ),
         (
-            |asked| {
-                keeping(&Signed {
-                    algorithm: Algorithm::Es256,
-                    ..asked.clone()
-                })
-            },
+            |asked, at| keeping_of(asked, at, |asked| asked.algorithm = Algorithm::Es256),
             Asked::OtherAlgorithm,
             proved,
         ),
         (
-            |asked| match keeping(asked) {
+            |asked, at| match keeping(asked, at) {
                 Proof::NoSuchKey => Proof::NotProved,
                 other @ (Proof::Proved { at: _ } | Proof::NotProved | Proof::Unread) => other,
             },
@@ -112,7 +115,7 @@ fn an_adapter_that_answers_otherwise_is_caught_at_its_answer() {
             Proof::NotProved,
         ),
         (
-            |asked| match keeping(asked) {
+            |asked, at| match keeping(asked, at) {
                 Proof::Unread => Proof::NoSuchKey,
                 other @ (Proof::Proved { at: _ } | Proof::NotProved | Proof::NoSuchKey) => other,
             },
@@ -140,18 +143,30 @@ fn an_adapter_that_answers_otherwise_is_caught_at_its_answer() {
 fn a_proof_of_before_the_keys_were_read_is_caught() {
     let second = Duration::from_secs(1);
 
-    let held = held(|asked| match keeping(asked) {
-        Proof::Proved { at } => Proof::Proved {
-            at: at - Duration::from_secs(1),
-        },
-        other @ (Proof::NotProved | Proof::NoSuchKey | Proof::Unread) => other,
-    });
+    let held = held(|asked, at| keeping(asked, at - Duration::from_secs(1)));
 
     assert_eq!(
         held,
         Some(Err(Broken::Early {
             at: read() - second,
-            read: read(),
+            reached: read(),
+        }))
+    );
+}
+
+/// An adapter that gives each proof the instant at which it read its keys is caught: a credential that ended since would be taken for as long as they are held.
+///
+/// Scenario: the suite is run over an adapter that proves what its key signed at the instant at which its keys were read, wherever its clock stands.
+///
+/// Expected behavior:
+/// - it breaks `Early` once its clock was moved on, with the instant of the reading and the one that the clock had reached.
+#[test]
+fn a_proof_that_carries_the_instant_of_the_keys_reading_is_caught() {
+    assert_eq!(
+        held(|asked, _| keeping(asked, read())),
+        Some(Err(Broken::Early {
+            at: read(),
+            reached: later(),
         }))
     );
 }

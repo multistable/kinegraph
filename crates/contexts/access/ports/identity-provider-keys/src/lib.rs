@@ -3,7 +3,7 @@
 //!
 //! The keys are an identity provider's own, at the address that the settings name, so they are fetched; access asks through this port, and a host hands it the adapter. The judge of a request waits for the answer, and for nothing else of the network.
 //!
-//! A credential's three instants are judged against the instant that [`Proof::Proved`] carries, and the judge reads no clock of its own: the instant is the one at which the signature was found to be the key's, after whatever reading of the keys the answer waited for. An instant of before that reading would take a credential that ended while it went on.
+//! A credential's three instants are judged against the instant that [`Proof::Proved`] carries, and the judge reads no clock of its own: the instant is the one at which the signature was found to be the key's, after whatever reading of the keys the answer waited for. An instant of before that reading would take a credential that ended while it went on, and the reading's own, given for as long as the keys are held, one that ended since.
 //!
 //! Each adapter passes [`suite`]. When its keys are read, how long they are kept, and that a read which fails empties nothing, its own tests hold, since only it can move its clock and stop its source. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
@@ -34,7 +34,7 @@ pub struct Arranged {
 /// What [`suite`] asks an adapter of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Asked {
-    /// What the key signed.
+    /// What the key signed, first and once the adapter's clock was moved on.
     Signed,
     /// The same with another byte at the end of what was signed.
     OtherBytes,
@@ -58,36 +58,34 @@ pub enum Broken {
         /// What it answered.
         proof: Proof,
     },
-    /// It gave its proof an instant of before its keys were read.
+    /// It gave its proof an instant of before the one at which it found it: of before its keys were read, or of before it was asked.
     Early {
         /// The instant that it gave.
         at: SystemTime,
-        /// The instant that its clock had reached as the keys were read.
-        read: SystemTime,
+        /// The instant that its clock had reached: as the keys were read, or as it was moved on.
+        reached: SystemTime,
     },
 }
 
-/// Holds an adapter to the port, in the state that its caller arranged, and returns how it breaks it, if it does: what the key signed is proved, at an instant no earlier than the keys' reading; the same with other bytes, another signature or the other algorithm is not; by a `kid` that the keys do not hold there is no such key; and of an identity provider whose keys cannot be read nothing is known.
+/// Holds an adapter to the port, in the state that its caller arranged, and returns how it breaks it, if it does: what the key signed is proved, at an instant no earlier than the keys' reading, and again at one no earlier than that of the second question; the same with other bytes, another signature or the other algorithm is not; by a `kid` that the keys do not hold there is no such key; and of an identity provider whose keys cannot be read nothing is known.
+///
+/// `later` moves the adapter's clock on while the keys that it read stay held, and returns the instant at which the clock then stands. An adapter that gives each proof the instant at which it read the keys is found by it: it would take a credential that ended since, for as long as it holds them.
 ///
 /// # Errors
 ///
 /// Returns the first [`Broken`] that is found.
-pub async fn suite(adapter: &impl IdentityProviderKeys, arranged: &Arranged) -> Result<(), Broken> {
+pub async fn suite(
+    adapter: &impl IdentityProviderKeys,
+    arranged: &Arranged,
+    later: impl FnOnce() -> SystemTime,
+) -> Result<(), Broken> {
     let Arranged {
         signed,
         read,
         unreadable,
     } = arranged;
-    match adapter.proof(signed).await {
-        Proof::Proved { at } if at < *read => return Err(Broken::Early { at, read: *read }),
-        Proof::Proved { at: _ } => {}
-        proof @ (Proof::NotProved | Proof::NoSuchKey | Proof::Unread) => {
-            return Err(Broken::Answered {
-                asked: Asked::Signed,
-                proof,
-            });
-        }
-    }
+    proves(adapter, Asked::Signed, signed, *read).await?;
+    proves(adapter, Asked::Signed, signed, later()).await?;
     let rows = [
         (
             Asked::OtherBytes,
@@ -133,6 +131,22 @@ pub async fn suite(adapter: &impl IdentityProviderKeys, arranged: &Arranged) -> 
         }
     }
     Ok(())
+}
+
+/// Holds that an adapter whose clock has reached the instant `reached` proves `signed`, which is what `asked` says, at no earlier an instant.
+async fn proves(
+    adapter: &impl IdentityProviderKeys,
+    asked: Asked,
+    signed: &Signed,
+    reached: SystemTime,
+) -> Result<(), Broken> {
+    match adapter.proof(signed).await {
+        Proof::Proved { at } if at < reached => Err(Broken::Early { at, reached }),
+        Proof::Proved { at: _ } => Ok(()),
+        proof @ (Proof::NotProved | Proof::NoSuchKey | Proof::Unread) => {
+            Err(Broken::Answered { asked, proof })
+        }
+    }
 }
 
 /// Returns `bytes` with its last byte changed in one bit.
