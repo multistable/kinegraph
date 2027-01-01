@@ -7,7 +7,7 @@ use std::sync::{Mutex, Once, PoisonError};
 use kinegraph_principals::{Proof, Signed};
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
-use crate::arranged::{Arranged, Moved, gives, proved, signed};
+use crate::arranged::{Arranged, Moved, gives, proved, signed, stopped};
 use crate::giving::{Giving, reply};
 use crate::signing::Signing;
 
@@ -136,6 +136,43 @@ fn a_connection_that_fails_is_said_in_fixed_words() {
         assert_eq!(arranged.at(0, &signed_for(prefix)), Proof::Unread);
 
         let why = "no connection was made, or it closed before the whole reply";
+        assert_eq!(said_of(prefix), [unread(prefix, why)]);
+    }
+}
+
+/// Each reason for which a reply gives no keys is said in words of its own: that it is none of HTTP's, that it is too long, and that it does not come.
+///
+/// Scenario: what a key signed is asked, once each, of an identity provider whose server answers in no HTTP, of one whose server gives a byte more than 64 KiB, and, with tokio's clock stopped, of one whose server takes connections and never answers.
+///
+/// Expected behavior:
+/// - the keys of each cannot be read;
+/// - the log holds one line of each, a warning, which whole is the identity provider's prefix and its own reason.
+#[test]
+fn a_reply_that_gives_no_keys_is_said_by_its_reason() {
+    listen();
+    let otherwise = Giving::replying(|_| b"no HTTP at all\r\n\r\n".to_vec());
+    let long = Giving::replying(|_| reply("200 OK", &[], &" ".repeat(65_537)));
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let asking = |prefix, address| Arranged::of(&[(prefix, address, "/keys")], Moved::new());
+    let waiting = Arranged {
+        runtime: stopped(),
+        ..asking("silent", silent.local_addr().unwrap())
+    };
+
+    for (prefix, arranged, why) in [
+        (
+            "otherwise",
+            asking("otherwise", otherwise.address()),
+            "what came is not an HTTP reply",
+        ),
+        (
+            "long",
+            asking("long", long.address()),
+            "the reply is longer than 64 KiB",
+        ),
+        ("silent", waiting, "no whole reply came within 5 seconds"),
+    ] {
+        assert_eq!(arranged.at(0, &signed_for(prefix)), Proof::Unread);
         assert_eq!(said_of(prefix), [unread(prefix, why)]);
     }
 }

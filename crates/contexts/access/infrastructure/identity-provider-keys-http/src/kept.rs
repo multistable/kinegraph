@@ -225,3 +225,24 @@ fn document(got: Result<Replied, NotGot>) -> Result<Keys, Unread> {
         Err(NotGot::Unreplied(why)) => Err(Unread::Unreplied(why)),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use exchange::Unreplied;
+
+    use super::Unread;
+
+    /// That an identity provider's server is not verified is said in words of its own. It stands here, since the crate's other tests have no server over TLS, whose certificate could be refused.
+    ///
+    /// Scenario: the reason is written, as the log's line ends with it.
+    ///
+    /// Expected behavior:
+    /// - it says that the certificate, or the name, is not verified.
+    #[test]
+    fn a_server_that_is_not_verified_is_said_to_be_so() {
+        assert_eq!(
+            Unread::Unreplied(Unreplied::Unverified).to_string(),
+            "the server's certificate, or its name, is not verified"
+        );
+    }
+}

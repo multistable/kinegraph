@@ -7,9 +7,8 @@ use std::sync::mpsc::channel;
 use at_once::at_once;
 use identity_provider_keys::IdentityProviderKeys as _;
 use kinegraph_principals::Proof;
-use tokio::runtime::Builder;
 
-use crate::arranged::{Arranged, Moved, gives, proved, signed};
+use crate::arranged::{Arranged, Moved, gives, proved, signed, stopped};
 use crate::giving::{Giving, reply};
 use crate::signing::Signing;
 
@@ -150,13 +149,8 @@ fn a_read_is_waited_for_five_seconds() {
     let places = [("ci", silent.local_addr().unwrap(), "/keys")];
     let arranged = Arranged::of(&places, Moved::new());
     let signed = signed(&Signing::new(), "first");
-    let stopped = Builder::new_current_thread()
-        .enable_all()
-        .start_paused(true)
-        .build()
-        .unwrap();
 
-    let waited = stopped.block_on(async {
+    let waited = stopped().block_on(async {
         let started = tokio::time::Instant::now();
         let proof = arranged.adapter.proof(&signed).await;
         (proof, started.elapsed().as_secs())
