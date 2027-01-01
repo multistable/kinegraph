@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The failure that the program of `packing.py` states, in a module of its own, as an author has it.
+"""The failures of the program of `packing.py`, in a module of their own, as an author has them.
 
 The program imports it as any module, so the sandbox of Temporal's library imports it again for
 each program, but for a worker whose runner passes it through by its list: there the program is
@@ -22,3 +22,7 @@ class Busy(StatedFailure):
 
     error_type = "shop.busy"
     Details = Window
+
+
+class Nameless(StatedFailure):
+    """A failure whose class names no error type."""

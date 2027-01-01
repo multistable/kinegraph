@@ -9,13 +9,14 @@ this file, so that what a work is given and what it meets is seen in what it emi
 
 import asyncio
 import math
+from contextlib import suppress
 from datetime import datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
-from stated import Busy, Window
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+from stated import Busy, Nameless, Window
 from temporalio import workflow
 from temporalio.common import RawValue
-from temporalio.exceptions import ActivityError, ApplicationError
+from temporalio.exceptions import ActivityError, ApplicationError, CancelledError
 
 from kinegraph.sdk.temporal.mounted import Mounted, mounted
 
@@ -46,6 +47,12 @@ class Order(BaseModel):
     order_id: str
     due: datetime
     work: str
+
+    @field_validator("work")
+    @classmethod
+    def known(cls, work: str) -> str:
+        """Looks the work up among those of this file, and lets Python's own error go."""
+        return WORKS[work].__name__
 
 
 class Packed(BaseModel):
@@ -86,6 +93,16 @@ async def tells(job: Mounted, order: Order) -> None:
     """Emits what it was handed."""
     read: JsonValue = {"order_id": order.order_id, "year": order.due.year}
     await job.emit("packed", {"key": job.key, "trace": job.trace, "order": read})
+
+
+async def places(job: Mounted, _order: Order) -> None:
+    """Emits whose work it does: the space, the run and the node that it was handed."""
+    await job.emit("packed", {"space": job.space, "run": job.run, "node": job.node})
+
+
+async def once(job: Mounted, _order: Order) -> None:
+    """Emits one thing."""
+    await job.emit("packed", 1)
 
 
 async def repeats(job: Mounted, order: Order) -> None:
@@ -155,10 +172,29 @@ async def misstates(_job: Mounted, _order: Order) -> None:
     raise Busy(BUSY, retryable=True, retry_after_seconds=-1)
 
 
+async def misnames(_job: Mounted, _order: Order) -> None:
+    """Ends in a failure whose class names no error type."""
+    raise Nameless(BUSY, retryable=True)
+
+
 async def breaks(job: Mounted, _order: Order) -> None:
     """Emits, and ends in an error that it does not state."""
     await job.emit("packed", 1)
     raise LookupError(LOST)
+
+
+async def joins(job: Mounted, _order: Order) -> None:
+    """Emits, and ends in a group that holds an error of Temporal's, as a group of tasks does."""
+    await job.emit("packed", 1)
+    group = "what the tasks met"
+    raise ExceptionGroup(group, [ApplicationError(LOST)])
+
+
+async def busy_in_a_group(job: Mounted, _order: Order) -> None:
+    """Emits, and ends in a group that holds a failure that it states."""
+    await job.emit("packed", 1)
+    group = "what the tasks met"
+    raise ExceptionGroup(group, [Busy(BUSY, retryable=True)])
 
 
 async def halts(_job: Mounted, _order: Order) -> None:
@@ -171,9 +207,44 @@ async def waits(_job: Mounted, _order: Order) -> None:
     await asyncio.sleep(3600)
 
 
+async def waits_in_a_group(job: Mounted, order: Order) -> None:
+    """Waits for an hour, and where it is cancelled raises the cancel in a group."""
+    try:
+        await waits(job, order)
+    except asyncio.CancelledError as cancel:
+        group = "what the tasks met"
+        raise BaseExceptionGroup(group, [cancel]) from None
+
+
+async def overruns(_job: Mounted, _order: Order) -> None:
+    """Waits for what never comes, for an hour at most, and ends in the limit that passed."""
+    await workflow.wait_condition(lambda: False, timeout=timedelta(hours=1))
+
+
 async def asks(_job: Mounted, _order: Order) -> None:
     """Waits for an activity."""
     await workflow.execute_activity("weigh", start_to_close_timeout=timedelta(hours=1))
+
+
+def tasks() -> asyncio.TaskGroup:
+    """Returns a group of tasks, past the sandbox's warning of the order in which it cancels them.
+
+    Each work here puts one task in its group, so there is one order.
+    """
+    with workflow.unsafe.sandbox_unrestricted():
+        return asyncio.TaskGroup()
+
+
+async def asks_in_a_group(job: Mounted, order: Order) -> None:
+    """Waits for an activity in a group of tasks."""
+    async with tasks() as group:
+        group.create_task(asks(job, order))
+
+
+async def asks_in_a_nested_group(job: Mounted, order: Order) -> None:
+    """Waits for an activity in a group of tasks that is itself a task of a group."""
+    async with tasks() as group:
+        group.create_task(asks_in_a_group(job, order))
 
 
 async def unwraps(job: Mounted, order: Order) -> None:
@@ -202,6 +273,19 @@ async def falls(_job: Mounted, _order: Order) -> None:
         raise LookupError(LOST) from None
 
 
+async def falls_in_a_group(job: Mounted, order: Order) -> None:
+    """Waits for an hour beside an activity, and ends in an error where the two are cancelled."""
+    async with tasks() as group:
+        group.create_task(asks(job, order))
+        await falls(job, order)
+
+
+async def takes(job: Mounted, order: Order) -> None:
+    """Waits as `falls_in_a_group` does, and returns where the two are cancelled."""
+    with suppress(ExceptionGroup):
+        await falls_in_a_group(job, order)
+
+
 async def counts(job: Mounted, _order: Order) -> None:
     """Emits, and where it is cancelled emits twice more, before it lets the cancel go on."""
     try:
@@ -215,6 +299,13 @@ async def counts(job: Mounted, _order: Order) -> None:
 async def gives_up(_job: Mounted, _order: Order) -> None:
     """Ends as cancelled code ends, which nobody asked."""
     raise asyncio.CancelledError
+
+
+async def gives_up_in_a_group(job: Mounted, _order: Order) -> None:
+    """Emits, and ends in a group that holds a cancel of Temporal's alone, which nobody asked."""
+    await job.emit("packed", 1)
+    group = "what the tasks met"
+    raise ExceptionGroup(group, [CancelledError()])
 
 
 async def continues(_job: Mounted, _order: Order) -> None:
@@ -255,6 +346,8 @@ WORKS = {
     for work in (
         packs,
         tells,
+        places,
+        once,
         repeats,
         twice,
         at_once,
@@ -266,15 +359,24 @@ WORKS = {
         garbles,
         quotes,
         misstates,
+        misnames,
         breaks,
+        joins,
+        busy_in_a_group,
         halts,
         waits,
+        waits_in_a_group,
+        overruns,
         asks,
+        asks_in_a_group,
+        asks_in_a_nested_group,
         unwraps,
         yields,
         falls,
+        falls_in_a_group,
         counts,
         gives_up,
+        gives_up_in_a_group,
         continues,
         continues_in_a_group,
         sends_off,
@@ -286,6 +388,45 @@ WORKS = {
 @workflow.defn(name=PROGRAM)
 class Pack:
     """The program: it does the work that its configuration names."""
+
+    @workflow.run
+    async def run(self, argument: RawValue) -> None:
+        """Does the work of the mounted process."""
+        await mounted(argument, Order, self.pack)
+
+    async def pack(self, job: Mounted, order: Order) -> None:
+        """Packs an order."""
+        await WORKS[order.work](job, order)
+
+
+# What the program's next build does in place of each work that has a fault, for the same argument.
+MENDED = {
+    breaks.__name__: once,
+    joins.__name__: once,
+    busy_in_a_group.__name__: once,
+    gives_up_in_a_group.__name__: once,
+    falls.__name__: yields,
+    falls_in_a_group.__name__: takes,
+}
+
+
+@workflow.defn(name=PROGRAM)
+class Mended:
+    """The program as its next build has it, whose works have no fault."""
+
+    @workflow.run
+    async def run(self, argument: RawValue) -> None:
+        """Does the work of the mounted process."""
+        await mounted(argument, Order, self.pack)
+
+    async def pack(self, job: Mounted, order: Order) -> None:
+        """Packs an order, without the fault."""
+        await MENDED[order.work](job, order)
+
+
+@workflow.defn(name=PROGRAM, failure_exception_types=[LookupError])
+class Naming:
+    """The program, whose definition names `LookupError` to Temporal's library as a failure."""
 
     @workflow.run
     async def run(self, argument: RawValue) -> None:
