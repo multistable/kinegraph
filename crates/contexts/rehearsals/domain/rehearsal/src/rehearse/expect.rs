@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a rehearsal finds of a scenario's expectations, where the run ended (scenario §5, §6): of `status`, the run's status where it is another; and of `tokens`, each entry that no token of the record fits, read against the record in order, with the token found in its stead.
+//! What a rehearsal finds of a scenario's expectations, where the rehearsal stopped as `ended` or as `waiting` (scenario §5, §6): of `status`, the run's status where it is another; and of `tokens`, each entry that no token of the record fits, read against the record in order, with the token found in its stead.
 
 use predicate::equal;
 use rehearsals::{Difference, Expect, ExpectedToken, FoundToken};
 use runs::Status;
 use runs::record::Token;
 
-/// Returns each way in which a run that ended with `status` and emitted `tokens`, as its record holds them in the order in which the machine took them, is not what `expect` expects, in the order of the expectations (scenario §5, §6): of `status`, then of each entry of `tokens`, in the list's order.
+/// Returns each way in which a run that stopped with `status` and emitted `tokens`, as its record holds them in the order in which the machine took them, is not what `expect` expects, in the order of the expectations (scenario §5, §6): of `status`, then of each entry of `tokens`, in the list's order.
 pub(super) fn differences(
     expect: Option<&Expect>,
     status: Status,

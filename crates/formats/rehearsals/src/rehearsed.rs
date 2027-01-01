@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a rehearsal gives (scenario §6): how it stopped, the run's record as it then stands, and each difference between what happened and what the scenario expected.
 //!
-//! Of the four ways in which a rehearsal stops, this build writes three: `waiting` comes with the first node that leaves a run live with nothing due, since every timer and every attempt that this build carries out is due at an instant. `arrivals`, what each arrival's call would have been answered, comes with the first arrival that the machine takes. Of the expectations, a difference of `status` and of an entry of `tokens` is written; one of an entry of `receipts` comes with the first message edge. The types are written, never read here.
+//! `arrivals`, what each arrival's call would have been answered, comes with the first arrival that the machine takes. Of the expectations, a difference of `status` and of an entry of `tokens` is written; one of an entry of `receipts` comes with the first message edge. The types are written, never read here.
 
 use graphs::Name;
 use own_members::own_members_only;
@@ -22,6 +22,15 @@ use crate::{ExpectedToken, ScenarioName};
 pub enum Rehearsed {
     /// The run ended. The expectations were read against its record.
     Ended {
+        /// The scenario's name.
+        scenario: ScenarioName,
+        /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`.
+        record: Record,
+        /// Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none.
+        differences: Vec<Difference>,
+    },
+    /// The run is live, and nothing more is due: its record says what it waits for (record §2.6). The expectations were read against its record.
+    Waiting {
         /// The scenario's name.
         scenario: ScenarioName,
         /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`.
