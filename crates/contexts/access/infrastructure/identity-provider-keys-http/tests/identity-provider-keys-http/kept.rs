@@ -284,3 +284,39 @@ fn a_clock_that_is_set_back_has_the_keys_read_again_after_five_minutes() {
         assert_eq!(giving.asked().len(), asked, "{back}");
     }
 }
+
+/// Where the clock is set back and no keys are held, the minute since the last read begins again there: they are read a minute on, and not first when the clock has come back.
+///
+/// Scenario: a server replies with status 503 at first, and gives a key from its second reply on; what the key signed is asked at the beginning; the clock is set back by a day, and it is asked then, a second before a minute has gone by since, and as it has.
+///
+/// Expected behavior:
+/// - its keys cannot be read until the minute is over, and it is then proved;
+/// - the server is asked again by the last alone.
+#[test]
+fn a_clock_that_is_set_back_with_no_keys_held_has_them_read_after_a_minute() {
+    let key = Signing::new();
+    let signed = signed(&key, "first");
+    let giving = Giving::replying(move |before| match before {
+        0 => reply("503 Service Unavailable", &[], ""),
+        _ => gives(&[key.public("first")]),
+    });
+    let arranged = Arranged::of(&[("ci", giving.address(), "/keys")], Moved::new());
+    let day = 86_400;
+    assert_eq!(arranged.at(0, &signed), Proof::Unread);
+
+    for back in [day, day - 59] {
+        arranged.clock.back(back);
+
+        let proof = arranged.runtime.block_on(arranged.adapter.proof(&signed));
+
+        assert_eq!(proof, Proof::Unread, "{back}");
+        assert_eq!(giving.asked().len(), 1, "{back}");
+    }
+    arranged.clock.back(day - 60);
+    let at = arranged.clock.now();
+
+    let proof = arranged.runtime.block_on(arranged.adapter.proof(&signed));
+
+    assert_eq!(proof, Proof::Proved { at });
+    assert_eq!(giving.asked().len(), 2);
+}
