@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A credential read from a request's `Authorization` header: its form, a listed one found by its SHA-256, and a signed one checked to its first failure (principals §2).
+//! A credential read from a request's `Authorization` header: its form, and a listed one found by its SHA-256 (principals §2, §2.3).
 
 use access::{Check, Role};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kinegraph_principals::{
-    Authorization, Gate, Listed, ListedCredential, Mode, NoPrincipal, Principal, Repeated, Spaces,
+    Authorization, Gate, IdentityProviders, Listed, ListedCredential, Mode, NoPrincipal, Principal,
+    Repeated, Spaces,
 };
 use sha2::{Digest as _, Sha256};
+
+use crate::trusted::known;
 
 /// A listed credential of 43 characters.
 const WORKER: &str = "w0rker-credential_of-forty-three-characters";
@@ -33,23 +34,14 @@ fn gate() -> Option<Gate> {
             listed("longer", Role::Operator, LONGER),
         ])
         .ok()?,
+        identity_providers: IdentityProviders::default(),
         mode: Mode::Production,
     })
 }
 
 /// Returns what the gate makes of a request whose one `Authorization` header is `header`, or none where the gate cannot be built.
 fn presented(header: &str) -> Option<Result<Principal, NoPrincipal>> {
-    Some(gate()?.principal(Authorization::One(header.as_bytes()), None))
-}
-
-/// Returns a compact JSON Web Signature whose header and claims are `header` and `claims`, with a signature of no meaning.
-fn signed(header: &str, claims: &str) -> String {
-    format!(
-        "{}.{}.{}",
-        URL_SAFE_NO_PAD.encode(header),
-        URL_SAFE_NO_PAD.encode(claims),
-        URL_SAFE_NO_PAD.encode(b"signature")
-    )
+    Some(known(&gate()?, Authorization::One(header.as_bytes()), None))
 }
 
 /// A listed credential is found by the SHA-256 of all of it, whatever case the word `Bearer` is written in, and one that the settings do not list is refused by the check `listed`.
@@ -156,13 +148,15 @@ fn a_header_of_another_form_fails_the_check_form() {
         );
     }
     assert_eq!(
-        gate()
-            .unwrap()
-            .principal(Authorization::One(b"Bearer \xff\xfe"), None),
+        known(
+            &gate().unwrap(),
+            Authorization::One(b"Bearer \xff\xfe"),
+            None
+        ),
         Err(NoPrincipal::CredentialRefused(Check::Form))
     );
     assert_eq!(
-        gate().unwrap().principal(Authorization::Several, None),
+        known(&gate().unwrap(), Authorization::Several, None),
         Err(NoPrincipal::CredentialRefused(Check::Form))
     );
 }
@@ -181,35 +175,6 @@ fn a_credential_at_its_bound_is_read() {
     );
 }
 
-/// A credential that is not of the listed form is checked as a signed one, to its first failure: its form, its algorithm, then its issuer, which no identity provider of the settings has yet.
-///
-/// Scenario: credentials are presented that are shorter than a listed one, hold two parts, hold a part that is not base64url, hold a header that is not a JSON object, name the algorithm `HS256` or none, and name `RS256` and `ES256`.
-///
-/// Expected behavior:
-/// - the first five fail `form`; the two of another algorithm fail `algorithm`; the last two fail `issuer`.
-#[test]
-fn a_signed_credential_is_checked_to_its_first_failure() {
-    let rs256 = signed(r#"{"alg":"RS256","kid":"a"}"#, r#"{"iss":"https://id"}"#);
-    let refused = |credential: &str| match presented(&format!("Bearer {credential}")).unwrap() {
-        Err(NoPrincipal::CredentialRefused(check)) => Some(check),
-        Ok(_) | Err(NoPrincipal::Unauthenticated | NoPrincipal::ForeignOrigin) => None,
-    };
-
-    for (credential, check) in [
-        ("short".to_owned(), Check::Form),
-        (rs256.rsplit_once('.').unwrap().0.to_owned(), Check::Form),
-        (format!("{rs256}!"), Check::Form),
-        (signed("[]", "{}"), Check::Form),
-        (signed(r#"{"alg":"RS256"}"#, "1"), Check::Form),
-        (signed(r#"{"alg":"HS256"}"#, "{}"), Check::Algorithm),
-        (signed(r#"{"typ":"JWT"}"#, "{}"), Check::Algorithm),
-        (rs256.clone(), Check::Issuer),
-        (signed(r#"{"alg":"ES256"}"#, "{}"), Check::Issuer),
-    ] {
-        assert_eq!(refused(&credential), Some(check), "{credential}");
-    }
-}
-
 /// A request with no credential is refused in production mode.
 ///
 /// Scenario: a request with no `Authorization` header and no `Origin` header comes to a server in production mode.
@@ -219,7 +184,7 @@ fn a_signed_credential_is_checked_to_its_first_failure() {
 #[test]
 fn production_refuses_a_request_with_no_credential() {
     assert_eq!(
-        gate().unwrap().principal(Authorization::Absent, None),
+        known(&gate().unwrap(), Authorization::Absent, None),
         Err(NoPrincipal::Unauthenticated)
     );
 }
