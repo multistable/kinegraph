@@ -12,4 +12,5 @@ metadata:
     {{- include "kinegraph.labels" . | nindent 4 }}
 data:
   settings.toml: |
-    {{- include "kinegraph.settings" . | nindent 4 }}
+    {{- /* An empty line is left empty, and not indented. */ -}}
+    {{- include "kinegraph.settings" . | nindent 4 | replace "\n    \n" "\n\n" }}

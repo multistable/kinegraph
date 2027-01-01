@@ -1,16 +1,13 @@
 listen = "0.0.0.0:5463"
 mode = "production"
 
-
 [access]
-
 
   [[access.credentials]]
     name = "the-credential"
     role = "viewer"
     sha256 = "04b8a65f934484e824b1ca62af4dcf8adc5b0e9ac61a075e2e81754a8b1589da"
     space = "the-space"
-
 
   [[access.identity_providers]]
     audience = "the-audience"
@@ -23,13 +20,11 @@ mode = "production"
     [access.identity_providers.role]
       claim = "the-groups"
 
-
       [[access.identity_providers.role.gives]]
         role = "operator"
         value = "the-group"
     [access.identity_providers.space]
       claim = "the-claim"
-
 
 [runner]
   kind = "temporal"
@@ -39,7 +34,6 @@ mode = "production"
     namespace = "the-namespace"
     [runner.temporal.queues]
       shop = "the-queue-{space}"
-
 
 [store]
   data = "/data/kinegraph/store.db"
