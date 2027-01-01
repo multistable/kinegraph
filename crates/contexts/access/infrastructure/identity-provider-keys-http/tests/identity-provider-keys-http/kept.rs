@@ -133,6 +133,33 @@ fn keys_that_cannot_be_read_again_count_for_an_hour() {
     }
 }
 
+/// The hour of keys is judged once the read that a call waits for has ended, and not as the call came: a read that fails past the hour leaves no key that counts.
+///
+/// Scenario: a server gives a key, and at its second request moves the clock to a second past the hour and replies with status 503; what the key signed is asked at the beginning, and a second before the hour is over.
+///
+/// Expected behavior:
+/// - it is proved at the beginning, and then its keys cannot be read;
+/// - the server was asked twice.
+#[test]
+fn the_hour_of_keys_is_judged_once_the_read_has_ended() {
+    let key = Signing::new();
+    let signed = signed(&key, "first");
+    let clock = Moved::new();
+    let moving = clock.clone();
+    let giving = Giving::replying(move |before| {
+        if before == 0 {
+            return gives(&[key.public("first")]);
+        }
+        moving.to(3_601);
+        reply("503 Service Unavailable", &[], "")
+    });
+    let arranged = Arranged::of(&[("ci", giving.address(), "/keys")], clock);
+
+    assert_eq!(arranged.at(0, &signed), proved(0));
+    assert_eq!(arranged.at(3_599, &signed), Proof::Unread);
+    assert_eq!(giving.asked().len(), 2);
+}
+
 /// Where a reply gives no set of keys, or gives more than 64 KiB, none is read: not one of another status, whatever it holds, a redirect among them, whose place is not asked.
 ///
 /// Scenario: servers give, for a key's document: the document padded to 64 KiB, and to one byte more; the document with status 404, and with status 302 and another path of the same server; a text that is no JSON, a list, and an object whose `keys` is no list. What the key signed is asked of each, and then once more.
