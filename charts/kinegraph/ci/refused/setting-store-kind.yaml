@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# The kind of the server's store, which is the pod's own.
+# Helm says: at '/settings/store': additional properties 'kind' not allowed
+settings:
+  store:
+    kind: memory

@@ -1,0 +1,54 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+
+The chart's `settings` are the program's, less the four that are the pod's own: the
+chart's schema states there what the program's schema of its settings states, key for
+key and word for word. What each says of itself at its root is its own. Each
+difference is a line `# differs:`, by its place in the program's file, and the same
+schemas write none. Then each setting that takes a path is a line `# file:`.
+*/ -}}
+{{- $program := omit (fromJson .Values.program) "$schema" "title" "description" }}
+{{- $chart := omit (fromJson .Values.chart).properties.settings "description" }}
+{{- range $own := list "mode" "listen" "store.kind" "store.data" }}
+{{- $table := $program.properties }}
+{{- $keys := splitList "." $own }}
+{{- range initial $keys }}
+{{- $table = (get $table .).properties }}
+{{- end }}
+{{- if not (hasKey $table (last $keys)) }}
+# differs: the program has no setting `{{ $own }}`, which the chart writes as the pod's own
+{{- end }}
+{{- $_ := unset $table (last $keys) }}
+{{- end }}
+{{- include "settings.differs" (dict "at" "" "program" $program "chart" $chart) }}
+{{- include "settings.files" (dict "at" "" "piece" $program) }}
+
+{{- /* Writes a line for each difference between `program` and `chart` from `at` down. */ -}}
+{{- define "settings.differs" }}
+{{- if and (kindIs "map" .program) (kindIs "map" .chart) }}
+{{- range $key := keys .program .chart | uniq | sortAlpha }}
+{{- $at := printf "%s/%s" $.at $key }}
+{{- if not (hasKey $.chart $key) }}
+# differs: `settings` has nothing of the program's `{{ $at }}`
+{{- else if not (hasKey $.program $key) }}
+# differs: `settings` has `{{ $at }}`, and the program's schema of its settings has not
+{{- else }}
+{{- include "settings.differs" (dict "at" $at "program" (get $.program $key) "chart" (get $.chart $key)) }}
+{{- end }}
+{{- end }}
+{{- else if ne (toRawJson .program) (toRawJson .chart) }}
+# differs: `settings` has {{ toRawJson .chart }} at `{{ .at }}`, and the program's schema of its settings {{ toRawJson .program }}
+{{- end }}
+{{- end }}
+
+{{- /* Writes a line for each setting of `piece` that takes a path, by its name. */ -}}
+{{- define "settings.files" }}
+{{- range $key, $piece := .piece.properties }}
+{{- $name := trimPrefix "." (printf "%s.%s" $.at $key) }}
+{{- if hasSuffix "It takes a path." (toString $piece.description) }}
+# file: {{ $name }}
+{{- else if hasKey $piece "properties" }}
+{{- include "settings.files" (dict "at" $name "piece" $piece) }}
+{{- end }}
+{{- end }}
+{{- end }}

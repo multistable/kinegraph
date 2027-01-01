@@ -15,18 +15,28 @@
 #   rollout stops the pod before the next one starts, one node mounts the store, and
 #   an uninstall leaves it. A class of the name `true` is written as that text, and
 #   not read as YAML's boolean.
-# - Rendered with two lists of credentials, the Deployment carries the settings'
-#   checksum both times, and the two differ: so a pod whose settings change is
-#   started again.
+# - Rendered with two lists of credentials, and with another setting changed, the
+#   Deployment carries the settings' checksum each time, and it differs from the first:
+#   so a pod whose settings change is started again.
 # - With every value set, the ConfigMap's `settings.toml` is, byte for byte,
 #   `crates/hosts/kinegraph/tests/kinegraph/chart.toml`, which the server's test
 #   `settings::the_chart_s_settings_are_read_and_pass` reads as the program reads
 #   its settings: so the settings that the chart writes with those values are
 #   ones that the server takes as it starts.
+# - A whole number of the settings is written as one, and never as `8.0`, which the
+#   server does not take: one that a values' file gives, inside a list, and one that
+#   `--set` gives.
+# - Each of the two containers mounts the Secret that `secrets` lists, read-only, where
+#   the settings name its files.
 # - A credential's `name`, `space` and `role` are written in the schema as the
 #   program writes a space and a role, in `$defs` of what `whoami` answers. The
 #   chart `ci/words/`, which no one installs, reads both schemas and says where
 #   they differ.
+# - The schema of `settings` is the program's own schema of its settings,
+#   `contracts/schemas/settings.v1.json`, word for word, less the four settings that
+#   are the pod's own. The chart `ci/settings/`, which no one installs, reads both and
+#   says where they differ. Each setting of the program's that takes a path is refused
+#   where it names a file of a Secret that `secrets` does not list.
 # - Each file of `ci/refused/`, laid over those values, is refused with the words
 #   that its line "Helm says" gives, so that it is refused for its own fault.
 #
@@ -80,11 +90,11 @@ while read -r value; do
 done < <(sed -nE 's/^[^#]*: ([^ ]+)$/\1/p' "$values")
 
 # The second repository is of the hardest form that a registry takes. A server in
-# production does not start with no credential, so one is required.
+# production does not start with no one to believe, so a credential is given.
 image=(--set "image.digest=sha256:$(printf '%064d' 0)")
 credential=(
-  --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer"
-  --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)"
+  --set "settings.access.credentials[0].name=ci" --set "settings.access.credentials[0].role=viewer"
+  --set "settings.access.credentials[0].space=*" --set "settings.access.credentials[0].sha256=$(printf '%064d' 0)"
 )
 renders "every value set" --values "$values"
 renders "the image and a credential alone" "${image[@]}" "${credential[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
@@ -114,11 +124,14 @@ checksum() {
     sed -n 's/^ *checksum\/settings: //p'
 }
 first=$(checksum)
-second=$(checksum --set "access.credentials[0].name=another")
+second=$(checksum --set "settings.access.credentials[0].name=another")
 if [ -z "$first" ] || [ -z "$second" ]; then
   finding templates/deployment.yaml "the Deployment carries no 'checksum/settings'"
 elif [ "$first" = "$second" ]; then
   finding templates/deployment.yaml "two lists of credentials give one 'checksum/settings', so a pod whose settings change is not started again"
+fi
+if [ "$(checksum --set settings.runner.temporal.namespace=another)" = "$first" ]; then
+  finding templates/deployment.yaml "two values of 'settings.runner.temporal.namespace' give one 'checksum/settings', so a pod whose settings change is not started again"
 fi
 
 # The settings that the ConfigMap writes, with every value set: its lines under
@@ -145,6 +158,20 @@ if ! cmp -s <(printf '%s\n' "$settings") "$root/$read_by_tests"; then
   fi
 fi
 
+# Each whole number, given by the values' file inside a list, and by `--set`.
+numbers=$(helm template kinegraph "$chart" --values "$values" --set settings.store.pool=7 --show-only templates/configmap.yaml)
+for number in "tier = 8" "pool = 7"; do
+  if ! grep --quiet --extended-regexp "^ *$number$" <<< "$numbers"; then
+    finding templates/_helpers.tpl "its settings.toml does not write a whole number as '$number'"
+  fi
+done
+
+# The Secret's volume, mounted read-only by `migrate` and by the server.
+mounted=$(sed -n '/^ *mountPath: \/etc\/kinegraph\/secrets\/the-secret$/{n;s/^ *readOnly: true$/mounted/p;}' <<< "$deployment" | xargs)
+if [ "$mounted" != "mounted mounted" ] || ! grep --quiet --line-regexp ' *secretName: "the-secret"' <<< "$deployment"; then
+  finding templates/deployment.yaml "the Secret 'the-secret' is not mounted read-only at /etc/kinegraph/secrets/the-secret by each of the two containers"
+fi
+
 if ! said=$(helm template words "$chart/ci/words" --set-file "program=$root/contracts/schemas/whoami.v1.json" \
   --set-file "chart=$chart/values.schema.json" 2>&1); then
   finding ci/words/ "the program's words and the chart's are not compared: ${said//$'\n'/ }"
@@ -152,6 +179,25 @@ fi
 while read -r differs; do
   finding values.schema.json "$differs"
 done < <(sed -n 's/^# differs: //p' <<< "$said")
+
+if ! said=$(helm template settings "$chart/ci/settings" --set-file "program=$root/contracts/schemas/settings.v1.json" \
+  --set-file "chart=$chart/values.schema.json" 2>&1); then
+  finding ci/settings/ "the program's settings and the chart's are not compared: ${said//$'\n'/ }"
+fi
+while read -r differs; do
+  finding values.schema.json "$differs"
+done < <(sed -n 's/^# differs: //p' <<< "$said")
+files=$(sed -n 's/^# file: //p' <<< "$said")
+if [ -z "$files" ]; then
+  finding ci/settings/ "no setting of the program's takes a path, so none is held to name a file of a Secret"
+fi
+for setting in $files; do
+  if said=$(helm template kinegraph "$chart" --values "$values" --set "settings.$setting=/etc/kinegraph/secrets/another-secret/a-file" 2>&1); then
+    finding templates/_helpers.tpl "the chart takes for 'settings.$setting' a file of a Secret that the pod does not mount"
+  elif [[ $said != *"settings.$setting names no file of a Secret"* ]]; then
+    finding templates/_helpers.tpl "a file for 'settings.$setting' is refused, and not since no Secret holds it: ${said//$'\n'/ }"
+  fi
+done
 
 for refused in "$chart"/ci/refused/*.yaml; do
   name=ci/refused/$(basename "$refused")

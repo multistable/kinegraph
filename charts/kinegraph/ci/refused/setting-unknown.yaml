@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# A key that no setting has, where `address` is meant.
+# Helm says: at '/settings/runner/temporal': additional properties 'adress' not allowed
+settings:
+  runner:
+    temporal:
+      adress: temporal.example:7233
