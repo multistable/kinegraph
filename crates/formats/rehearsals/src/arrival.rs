@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An arrival: what a scenario has reach the run from outside, at a stated time (scenario §3, §8).
 //!
-//! Each of its three cases is named after a call of the API, and holds what that call takes (API §7.1), without `run`, and nothing of an approval that a process asked for: no `id` that names one, and neither a question's two answers nor its `value`, since a rehearsal takes no turn (§4). An arrival is held to nothing but its form: the run judges it as it judges any (§3, §6).
+//! Each of its three cases is named after a call of the API, and holds what that call takes (API §7.1), without `run`, and nothing of an approval that a process asked for: no `id` that names one, and neither a question's two answers nor its `value`, since a rehearsal takes no turn (§4). An arrival is held to its form, and what it holds to a value's bound (bounds §1), and to nothing else: the run judges it as it judges any (§3, §6). The schema cannot state the bound, so the reader of a scenario holds a message's payload to it.
 
 use graphs::Name;
 use runs::Tag;
@@ -52,11 +52,11 @@ pub enum Message {
     ToReceive {
         /// The receive's name.
         receive: Name,
-        /// What the message carries.
+        /// What the message carries, within a value's bound (bounds §1).
         payload: Value,
-        /// The message's id. It is the arrival's number in the list, from 1 and as text, where left out.
+        /// The message's id, of 1 to 128 characters. It is the arrival's number in the list, from 1 and as text, where left out.
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[schemars(length(min = 1))]
+        #[schemars(length(min = 1, max = 128))]
         id: Option<String>,
     },
     /// To a process's firing.
@@ -68,11 +68,11 @@ pub enum Message {
         tag: Option<Tag>,
         /// The message's name.
         name: Name,
-        /// What the message carries.
+        /// What the message carries, within a value's bound (bounds §1).
         payload: Value,
-        /// The message's id. It is the arrival's number in the list, from 1 and as text, where left out.
+        /// The message's id, of 1 to 128 characters. It is the arrival's number in the list, from 1 and as text, where left out.
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[schemars(length(min = 1))]
+        #[schemars(length(min = 1, max = 128))]
         id: Option<String>,
     },
 }
