@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs' calls `start`, `read` and `message` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run and answers a message as it is told, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; a message's verdict and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits; each reply is read by `requests`' file of replies, included by its path.
+//! What runs' calls `start`, `read` and `message` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run and answers a message as it is told, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text and a message's payload to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; a message's verdict and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits; each reply is read by `requests`' file of replies, included by its path.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -277,15 +277,7 @@ impl Server {
         space: &'a Space,
         body: &'a Map<String, Value>,
     ) -> impl Future<Output = Response<Full<Bytes>>> + 'a {
-        answer_message(
-            &self.principal,
-            space,
-            body,
-            &self.runs,
-            &self.deployments,
-            &self.graphs,
-            &self.runner,
-        )
+        answer_message(&self.principal, space, body, &self.runs, &self.runner)
     }
 }
 
@@ -347,16 +339,7 @@ fn sent(server: &Server, path: &str, body: &str) -> Replied {
             }
             Asked::Read => server.answer_read(&space, &body).await,
             Asked::Message => {
-                answer_message(
-                    &principal,
-                    &space,
-                    &body,
-                    &server.runs,
-                    &server.deployments,
-                    &server.graphs,
-                    &server.runner,
-                )
-                .await
+                answer_message(&principal, &space, &body, &server.runs, &server.runner).await
             }
         },
     ))

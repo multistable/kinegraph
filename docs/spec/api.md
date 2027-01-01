@@ -146,7 +146,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 | `find` | `read` | what the runs are found by (below), and a list's members (§5) | a list of runs, newest first by the instant at which they started |
 | `read` | `read` | `run`; `after?`, a record's number; `wait_seconds?` | the record, or an update (below) |
 | `follow` | `read` | `run`; `after?`, a record's number | a stream of the run's updates (§6) |
-| `message` | `message` | `run`; `id`, the message's id, a text of at least one character; `receive`, a receive's name, or `node`, `tag` and `name`, a process's firing and the message's name; `payload` | `verdict`, by the name that the foundations give it (§2.5), and `violation` beside `violated` |
+| `message` | `message` | `run`; `id`, the message's id, a text of 1 to 128 characters; `receive`, a receive's name, or `node`, `tag` and `name`, a process's firing and the message's name; `payload`, held to a value's bound (bounds §1) | `verdict`, by the name that the foundations give it (§2.5), and `violation` beside `violated` |
 | `stop` | `stop` | `run` | `status`, the run's status as it then stands |
 | `answer` | `answer` | `run`; `node` and `tag`, the firing; `id?`, the id that the firing's turn gave an approval that it asked for, left out for an approval node's own; `answer`, which is `approve` or `reject` of an approval that is no question, `provide` or `decline` of a question, and `again` or `fail` of a held firing; `value`, with `provide` alone; `comment?`, with an approval's answer alone, a question's too | an empty object |
 | `label` | `label` | `run`; `labels`, an object of names with their texts | `labels`, all that the run then has |
@@ -355,6 +355,8 @@ Never said, with what is said instead:
 **Why graphs and rehearsals take no request.** A check that needed a server could not run where an author writes, and one more route to it would be one more way for the same document to be judged. A deployment and a plan already judge every document that a server is given.
 
 **Why a list holds no payload.** A list of fifty runs with their inputs, or of fifty deployments with their evidence, has no bound that anyone chose. The call that reads one thing answers one thing whole.
+
+**Why a message's id is bounded.** It stands in the names of what the run keeps of the message (machine §4), and a store's index holds no name of every length.
 
 **Why `find` says what an approval asks.** What waits for a person is the one list that a person opens to act on. Without it, that list would cost one request for each of its lines.
 

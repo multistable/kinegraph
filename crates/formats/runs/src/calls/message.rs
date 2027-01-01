@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `message`: whoever may sends a run a message for one of its receives, and is answered what the machine made of it, a [`MessageReply`](crate::MessageReply) (API §7.1, foundations §2.5).
 //!
-//! The body is read as a server reads it, as `start`'s is, from an object alone: a member that the call does not take is refused, and so is one in another form, null among them but for the payload, which is any JSON value. A message for a process, which names its firing and the message in place of a receive (API §7.1), is taken by nothing that a server of this build runs, so its `node`, `tag` and `name` are members that the call does not take. Who sent the message is no member: it is the principal that asks. Whether the payload is within a value's bound is not this reader's to say: one that is past it is no body out of form, and is answered by its verdict (types §2.5).
+//! The body is read as a server reads it, as `start`'s is, from an object alone: a member that the call does not take is refused, and so is one in another form, null among them but for the payload, which is any JSON value. A message for a process, which names its firing and the message in place of a receive (API §7.1), is taken by nothing that a server of this build runs, so its `node`, `tag` and `name` are members that the call does not take. Who sent the message is no member: it is the principal that asks. That a payload is within a value's bound (bounds §1) is the call's to judge, before it reads the body by this type: this reader takes one that is past it, as `deploy`'s takes its evidence.
 
 use graphs::Name;
 use schemars::JsonSchema;
@@ -17,13 +17,18 @@ use crate::{ArrivalId, RunId};
 pub struct MessageBody {
     /// The id of the run that the message is for.
     pub run: RunId,
-    /// The message's id, which its sender gives: a text of at least one character. Sent again with the same id, a message that was admitted is a duplicate (API §8).
-    #[schemars(extend("minLength" = 1))]
+    /// The message's id, which its sender gives: a text of 1 to 128 characters (API §7.1). Sent again with the same id, a message that was admitted is a duplicate (API §8).
+    #[schemars(extend("minLength" = 1, "maxLength" = MessageBody::MOST_ID_CHARACTERS))]
     pub id: ArrivalId,
     /// The name of the receive that the message is for.
     pub receive: Name,
     /// What the message carries: any JSON value, null among them.
     pub payload: Value,
+}
+
+impl MessageBody {
+    /// The most characters, each a Unicode code point, that a message's id may hold: it is "a text of 1 to 128 characters" (API §7.1). The id stands in the names of what the run keeps of the message, and the index of a store holds no name of every length.
+    pub const MOST_ID_CHARACTERS: usize = 128;
 }
 
 /// The body of `message` as it is read, before a [`MessageBody`] is made of its members.
@@ -60,11 +65,11 @@ impl<'de> Deserialize<'de> for MessageBody {
     }
 }
 
-/// Reads a message's id, and refuses an empty text, which is none (API §7.1).
+/// Reads a message's id, and refuses an empty text and one of more than [`MessageBody::MOST_ID_CHARACTERS`] characters, neither of which is one (API §7.1).
 fn id<'de, D: Deserializer<'de>>(deserializer: D) -> Result<ArrivalId, D::Error> {
     let text = String::deserialize(deserializer)?;
-    if text.is_empty() {
-        return Err(D::Error::custom("an empty message's id"));
+    if text.is_empty() || text.chars().count() > MessageBody::MOST_ID_CHARACTERS {
+        return Err(D::Error::custom("not a message's id"));
     }
     Ok(ArrivalId(text))
 }

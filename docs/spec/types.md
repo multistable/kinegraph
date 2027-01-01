@@ -187,7 +187,7 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 | The failure of a firing's attempt, or of an asked job's | what is stated for its error type: by the kind's manifest, or, for an error that a library or a provider makes, by its row ([errors](errors.md) §3.1, §4) | The attempt fails with `failure.violated` instead |
 | What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails, with `emission.violated` |
 | An emission that arrives as an occurrence of its own, from a mounted process or a called run | the schema of its port, and for what a mounted process closes on `failed` with, the errors that its kind states (errors §4) | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with `emission.violated` as its error |
-| A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes |
+| A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes. One whose payload is past a value's bound is refused before the run is handed it (bounds §1) |
 | A message of a process's own | the schema that the process's kind declares for it | It is refused, and the process takes no turn for it |
 | The value that a person gives a question ([machine](machine.md) §5.6) | the question's `answer_schema` | The answer is refused with the violation, and the question stays open |
 | The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt, with `result.violated` |

@@ -55,7 +55,7 @@ pub fn read_schema() -> Value {
 ///
 /// let schema = message_schema();
 /// assert_eq!(schema["$defs"]["MessageBody"]["additionalProperties"], false);
-/// assert_eq!(schema["$defs"]["MessageBody"]["properties"]["id"]["minLength"], 1);
+/// assert_eq!(schema["$defs"]["MessageBody"]["properties"]["id"]["maxLength"], 128);
 /// ```
 #[must_use]
 pub fn message_schema() -> Value {

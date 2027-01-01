@@ -21,8 +21,9 @@
         },
         "id": {
           "$ref": "#/$defs/ArrivalId",
-          "description": "The message's id, which its sender gives: a text of at least one character. Sent again with the same id, a message that was admitted is a duplicate (API §8).",
-          "minLength": 1
+          "description": "The message's id, which its sender gives: a text of 1 to 128 characters (API §7.1). Sent again with the same id, a message that was admitted is a duplicate (API §8).",
+          "minLength": 1,
+          "maxLength": 128
         },
         "receive": {
           "$ref": "#/$defs/Name",

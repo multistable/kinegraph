@@ -33,7 +33,7 @@ const TIMEOUT: NonZeroU32 = match NonZeroU32::new(90) {
 pub(crate) fn described() -> Fields {
     let properties = json!({
         "run": {"type": "string", "description": "The run's id."},
-        "id": {"type": "string", "description": "The message's id, which the sender chooses: a message sent again with it is taken once (foundations §2.5)."},
+        "id": {"type": "string", "description": "The message's id, which the sender chooses, of 1 to 128 characters: a message sent again with it is taken once (foundations §2.5)."},
         "receive": {"type": "string", "description": "The name of the receive that the message is for, as the run's workflow states it."},
         "payload": {"type": "string", "description": format!("What the message carries. {ANY_VALUE_DESCRIBED}")},
     });

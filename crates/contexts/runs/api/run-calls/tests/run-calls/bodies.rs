@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The bodies of `start`, `read` and `message` as the calls read them (API §1, §4; types §2.5): every body that the formats' readers refuse is refused first, `malformed` at its place, by the call's published schema in the validator's words, or, of a label's text past a value's bound, by the run's labels' own judgment; every body at a bound is read; and a label named twice is refused by access's judge before the call reads it (API §3, step 5).
+//! The bodies of `start`, `read` and `message` as the calls read them (API §1, §4; types §2.5): every body that the formats' readers refuse is refused first, `malformed` at its place, by the call's published schema in the validator's words, or, of a label's text past a value's bound, by the run's labels' own judgment; every body at a bound is read, and the two bounds of a message are in `messages.rs`; and a label named twice is refused by access's judge before the call reads it (API §3, step 5).
 
 use kinegraph_runs::{MessageBody, Read, Start};
 use output::{message_schema, read_schema, start_schema};

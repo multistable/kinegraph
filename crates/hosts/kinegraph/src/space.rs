@@ -107,7 +107,7 @@ impl runner::Runner for Runner {
 pub(crate) struct Served {
     /// The store: releases' tables, which keep the deployments and say in which spaces something was deployed, and runs', which keep the runs.
     pub(crate) kept: Kept,
-    /// The map of checked graphs, which a start and a message read, and the runner's steps.
+    /// The map of checked graphs, which a start reads and the runner's steps read.
     pub(crate) graphs: Arc<CheckedGraphs>,
     /// The waiters of a held `read`, which a step or a hand-out of their run wakes.
     pub(crate) waiters: Arc<Waiters>,
@@ -164,8 +164,7 @@ impl Served {
                 answer_read(space, body, runs, &served.waiters, clock, &served.holds).await
             }
             AnsweredInSpace::Message => {
-                let (graphs, runner) = (&served.graphs, &served.runner);
-                answer_message(principal, space, body, runs, releases, graphs, runner).await
+                answer_message(principal, space, body, runs, &served.runner).await
             }
             AnsweredInSpace::Take => match served.runner.local() {
                 Some(local) => answer_take(space, body, local, &served.holds).await,

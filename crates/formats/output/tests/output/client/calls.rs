@@ -29,6 +29,14 @@ fn every_value() -> Vec<(&'static str, &'static str, Value)> {
         let sent = written(&values::message(payload));
         (MESSAGE, "MessageBody", sent)
     }));
+    let longest = json!("\u{1d11e}".repeat(128));
+    let sent = with(
+        &written(&values::message(Value::Null)),
+        "",
+        "id",
+        Some(longest),
+    );
+    values.push((MESSAGE, "MessageBody", sent));
     values
         .extend(values::message_replies().map(|reply| (MESSAGE, "MessageReply", written(&reply))));
     values
@@ -36,7 +44,7 @@ fn every_value() -> Vec<(&'static str, &'static str, Value)> {
 
 /// What the types write passes the definition of its own, and its file's root.
 ///
-/// Scenario: a `start` bare and with every member given, what `start` answers with each verdict, a `read` of the whole record, of an update and of an update held, what `read` answers with a whole record and with an update in which nothing changed, a `message` that carries an object, a list, a text, a number and null, and what `message` answers with each verdict, are written as JSON and validated against their definitions in `contracts/schemas/start.v1.json`, `contracts/schemas/read.v1.json` and `contracts/schemas/message.v1.json`, each read alone, and against the file's root.
+/// Scenario: a `start` bare and with every member given, what `start` answers with each verdict, a `read` of the whole record, of an update and of an update held, what `read` answers with a whole record and with an update in which nothing changed, a `message` that carries an object, a list, a text, a number and null, one whose id is 128 characters, the most, each of which UTF-8 writes in four bytes, and what `message` answers with each verdict, are written as JSON and validated against their definitions in `contracts/schemas/start.v1.json`, `contracts/schemas/read.v1.json` and `contracts/schemas/message.v1.json`, each read alone, and against the file's root.
 ///
 /// Expected behavior:
 /// - each passes its definition;
@@ -98,7 +106,7 @@ fn replies_with_more() -> Vec<(&'static str, &'static str, Value)> {
     more
 }
 
-/// Returns the body of a `message` with one fault at a time, each by the file and the definition that state it: without each of its members; an empty id; a receive that is no name; a member more; and the members of a message for a process in place of its receive.
+/// Returns the body of a `message` with one fault at a time, each by the file and the definition that state it: without each of its members; an empty id, and one of 129 characters; a receive that is no name; a member more; and the members of a message for a process in place of its receive.
 fn planted_messages() -> Vec<(&'static str, &'static str, Value)> {
     let sent = written(&values::message(json!({"cents": 150})));
     let mut planted: Vec<Value> = ["run", "id", "receive", "payload"]
@@ -111,6 +119,7 @@ fn planted_messages() -> Vec<(&'static str, &'static str, Value)> {
     }
     planted.extend([
         with(&sent, "", "id", Some(json!(""))),
+        with(&sent, "", "id", Some(json!("m".repeat(129)))),
         with(&sent, "", "receive", Some(json!("the payment"))),
         with(&sent, "", "sender", Some(json!("dev"))),
         process,
@@ -122,7 +131,7 @@ fn planted_messages() -> Vec<(&'static str, &'static str, Value)> {
 
 /// A body holds no member that its call does not take, nor one in another form than its page gives; a reply is read past a member more.
 ///
-/// Scenario: bodies that the types write are planted with one fault at a time and validated against their definitions: a `start` with a member more, with no workflow, with a workflow `Refunds`, with an event that is a list, with an empty key, with a label named `Team`, with a label whose text is a number, with a trigger `by hand`, and with an event that is null; a `read` held with no `after`, one held for 61 seconds, one after 0, and one with a member more; a `message` without each of its members, with an empty id, with a receive `the payment`, with a member `sender`, and for a process, with `node`, `tag` and `name` in place of its receive. Then each reply is given a member more, and the run's own fields in what `read` answers too, and the failure of the first attempt of its first firing; and what `read` answers is given a receipt in `receipts`, a list that this build writes empty and a later one writes parts in.
+/// Scenario: bodies that the types write are planted with one fault at a time and validated against their definitions: a `start` with a member more, with no workflow, with a workflow `Refunds`, with an event that is a list, with an empty key, with a label named `Team`, with a label whose text is a number, with a trigger `by hand`, and with an event that is null; a `read` held with no `after`, one held for 61 seconds, one after 0, and one with a member more; a `message` without each of its members, with an empty id, with an id of 129 characters, with a receive `the payment`, with a member `sender`, and for a process, with `node`, `tag` and `name` in place of its receive. Then each reply is given a member more, and the run's own fields in what `read` answers too, and the failure of the first attempt of its first firing; and what `read` answers is given a receipt in `receipts`, a list that this build writes empty and a later one writes parts in.
 ///
 /// Expected behavior:
 /// - each planted body has a complaint;

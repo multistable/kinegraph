@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `runs message`, run as its caller runs it against a server that the built program runs: a run that waits is sent messages, the effect after the receive reads what the one that was admitted carries, and the run ends and is read with what became of each.
+//! `runs message`, run as its caller runs it against a server that the built program runs: a run that waits is sent messages, the effect after the receive reads what the one that was admitted carries, and the run ends and is read with what became of each; and a message past either of its bounds is refused with its place.
 
 use std::net::SocketAddr;
 
@@ -154,4 +154,62 @@ fn a_run_that_waits_takes_a_message_and_its_effect_reads_it() {
         (&missing["error"]["reason"], missing_exit),
         (&json!("not_found"), Some(3))
     );
+}
+
+/// A message past either of its bounds is the line of the server's problem, `malformed`, with its place in the body, whatever the run that it is for.
+///
+/// Scenario: a server in development, in which nothing was deployed, is sent by `runs message`, for a run that is not there, a message whose id is 129 characters, and one whose payload, in a file, is a text that JSON writes in 1,048,577 bytes.
+///
+/// Expected behavior:
+/// - each is no result but a refusal, `malformed` with the code `invalid_input`, and exits 6;
+/// - its details are the server's: at `/id`, in the words of the body's schema, and at `/payload`, a value of at most 1,048,576 bytes, each finding `string`.
+#[test]
+fn a_message_past_a_bound_is_refused_with_its_place() {
+    let at = folder("asking-message-past-a-bound");
+    let (_running, address) = Running::ready_in(&at, &DEVELOPMENT);
+    let server = format!("http://{address}");
+    let long = "m".repeat(129);
+    let payload = json!("p".repeat(1_048_575)).to_string();
+    std::fs::write(at.join("large.json"), payload).unwrap();
+
+    for (id, payload, details) in [
+        (
+            long.as_str(),
+            "null",
+            json!({"at": "/id", "expected": "text of at most 128 characters", "found": "string"}),
+        ),
+        (
+            "m-1",
+            "@large.json",
+            json!({
+                "at": "/payload",
+                "expected": "a value of at most 1048576 bytes, written in its canonical form",
+                "found": "string",
+            }),
+        ),
+    ] {
+        let words = [
+            "runs",
+            "message",
+            "never-started",
+            "--id",
+            id,
+            "--receive",
+            "approved",
+            "--payload",
+            payload,
+            "--server",
+            server.as_str(),
+            "--space",
+            "shop",
+        ];
+        let (line, exit) = ran(&at, &words, &[]);
+
+        assert_eq!(line["ok"], false);
+        assert_eq!(
+            (&line["error"]["code"], &line["error"]["reason"], exit),
+            (&json!("invalid_input"), &json!("malformed"), Some(6))
+        );
+        assert_eq!(line["error"]["details"], details);
+    }
 }

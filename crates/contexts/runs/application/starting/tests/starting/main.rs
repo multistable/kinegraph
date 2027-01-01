@@ -158,8 +158,6 @@ impl Server {
     fn message(&self, space: &Space, body: Value) -> Result<MessageReply, NotReplied> {
         at_once(message(
             &self.runs,
-            &self.deployments,
-            &self.graphs,
             &self.runner,
             space,
             PRINCIPAL,
@@ -208,8 +206,6 @@ fn what_start_read_and_message_give_can_be_sent_between_threads() {
     sent(server.read(&space, &asked));
     sent(message(
         &server.runs,
-        &server.deployments,
-        &server.graphs,
         &server.runner,
         &space,
         PRINCIPAL,

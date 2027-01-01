@@ -12,7 +12,7 @@ Most bounds are stated on the page of what they bound, and §3 says where. This 
 
 A run's output is a value too. One that does not pass the bound cannot be worked out, and the run ends as `failed` ([machine](machine.md) §5.10).
 
-**A call's body may be twice as long as a value** ([API](api.md) §1), so that a value at its bound reaches what validates it, whichever call carries it. A worker that settles over HTTP with a result past the bound, in a body that is within the call's own, is told `violated`, as of any result that does not pass ([worker](worker.md) §3). A body that is longer is `too_large` (API §4), whatever it holds. A request at the door has a bound of its own ([starts](starts.md) §4.3).
+**A call's body may be twice as long as a value** ([API](api.md) §1), so that a value at its bound reaches what validates it, whichever call carries it. A message whose payload is past the bound is refused as `malformed`, at `/payload`, as a deployment's evidence is ([deployments](deployments.md) §2), and its run is handed nothing of it. A worker that settles over HTTP with a result past the bound, in a body that is within the call's own, is told `violated`, as of any result that does not pass ([worker](worker.md) §3). A body that is longer is `too_large` (API §4), whatever it holds. A request at the door has a bound of its own ([starts](starts.md) §4.3).
 
 **Nothing that is read nests deeper than 256,** which is twice what a value may: a value stands inside what carries it, and one at its bound must be read there to be judged as a value. The check refuses a document (document §7), a manifest or a lock file that nests deeper, and gives its findings of a scenario's file that does, with which rehearsals refuses the scenario as `file_refused` (scenario §6). A request's body that does is `malformed` (API §4).
 
@@ -40,6 +40,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 | how long a wait and an approval may last | kinds §4, §6 |
 | how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
 | the id that a turn gives a job or an approval that it asks for | worker §3 |
+| a message's id | API §7.1 |
 | a request's body, a list's page, how long a request waits, how many requests a server holds open at one time, and the connections that it keeps beside them | API §1, §5, §6, settings §2 |
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how many turns an agent asks its model in, the most that the model may give back in one reply, the length of its window, and a tool's name for the model | [agent](agent.md) §1, §8 |
