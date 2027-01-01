@@ -38,6 +38,7 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
         let rehearsed = rehearse(&fitted).unwrap();
         let Rehearsed::Ended {
             scenario: _,
+            arrivals: _,
             record: _,
             differences,
         } = &rehearsed
@@ -97,6 +98,7 @@ fn a_rehearsed_record_is_numbered_from_the_start_s_write() {
     let rehearsed = rehearse(&fitted("small")).unwrap();
     let Rehearsed::Ended {
         scenario: _,
+        arrivals: _,
         record,
         differences: _,
     } = &rehearsed
@@ -171,6 +173,7 @@ fn a_start_that_is_refused_is_rehearsed_as_refused() {
     let Rehearsed::Refused {
         scenario: _,
         refusal,
+        arrivals: _,
         differences,
     } = rehearsed
     else {
@@ -201,6 +204,7 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
         let rehearsed = rehearsed(&format!("small, expecting {expected}")).unwrap();
         let Rehearsed::Ended {
             scenario: _,
+            arrivals: _,
             record: _,
             differences: found,
         } = rehearsed
@@ -211,7 +215,7 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
     }
 }
 
-/// What this build does not carry out is answered once the start is judged, once and whole, and nothing after the start is applied: what the machine refuses of the graph at the start, then each arrival, which a rehearsal gives the machine none of. A receive and an expectation of a token are no such things. A start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared.
+/// What this build does not carry out is answered once the start is judged, once and whole, and nothing after the start is applied: what the machine refuses of the graph at the start, then each arrival that is no message for a receive. A receive and an expectation of a token are no such things. A start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared.
 ///
 /// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, beside the receive `asked`, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then `thin` with no event, so its start is refused, with an arrival and an expectation of a token of `shape`.
 ///
@@ -241,6 +245,7 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     let Ok(Rehearsed::Refused {
         scenario: _,
         refusal,
+        arrivals: _,
         differences,
     }) = refused
     else {
@@ -279,60 +284,4 @@ fn a_mounted_process_of_a_port_that_does_not_close_is_not_carried_out() {
             "{stand_ins}"
         );
     }
-}
-
-/// A scenario whose document holds a receive is rehearsed as any other, with no firing of the receive's region; and one that sends the receive a message is not carried out, for the arrival alone.
-///
-/// Scenario: a document of a start, a transform after it, `asked`, a receive named `nudge`, and a transform after it, is rehearsed with no arrival; and with a message to `nudge` after 5 seconds.
-///
-/// Expected behavior:
-/// - the first stops as `ended`, its run completed, with the firings of the start and of the transform after it;
-/// - the second is not carried out, for the arrival at `/arrivals/0`, and for nothing more.
-#[test]
-fn a_scenario_of_a_receive_is_rehearsed_and_one_that_sends_it_a_message_is_not() {
-    let document = json!({
-        "kinegraph": 1,
-        "name": "nudged",
-        "nodes": [
-            {"id": "start", "kind": "on_start@1"},
-            {"id": "sent", "kind": "transform@1", "with": {"value": 1}},
-            {"id": "asked", "kind": "receive@1", "with": {"name": "nudge"}},
-            {"id": "told", "kind": "transform@1", "with": {"value": {"$expr": "steps.asked.output"}}}
-        ],
-        "edges": [{"from": "start", "to": "sent"}, {"from": "asked", "to": "told"}]
-    })
-    .to_string();
-    let rehearsed = |arrivals: serde_json::Value| {
-        let scenario = json!({
-            "scenario": 1,
-            "name": "a nudge",
-            "document": "nudged.json",
-            "arrivals": arrivals
-        });
-        let beside = Beside {
-            document: Some(&document),
-            lock_file: None,
-        };
-        rehearse(&fit(read(&scenario.to_string()).unwrap(), beside).unwrap())
-    };
-    let Ok(Rehearsed::Ended {
-        scenario: _,
-        record,
-        differences,
-    }) = rehearsed(json!([]))
-    else {
-        panic!("not ended with no arrival");
-    };
-    let fired: Vec<&str> = (record.firings.iter())
-        .map(|firing| firing.node.0.as_str())
-        .collect();
-    assert_eq!((fired, differences), (vec!["sent", "start"], Vec::new()));
-    let message =
-        json!([{"after_seconds": 5, "message": {"receive": "nudge", "payload": {"by": "Ann"}}}]);
-    assert_eq!(
-        rehearsed(message),
-        Err(NotRehearsed::NotCarriedOut(vec![Uncarried::Arrival {
-            at: pointer("/arrivals/0"),
-        }]))
-    );
 }

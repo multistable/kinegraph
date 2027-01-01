@@ -54,6 +54,7 @@ fn rehearsed(case: &Case) -> Result<Ran, Unfinished> {
     match steps.rehearsed {
         Rehearsed::Ended {
             scenario: _,
+            arrivals: _,
             record,
             differences: _,
         } => Ok(Ran {
@@ -70,16 +71,19 @@ fn rehearsed(case: &Case) -> Result<Ran, Unfinished> {
         Rehearsed::Refused {
             scenario: _,
             refusal: _,
+            arrivals: _,
             differences: _,
         }
         | Rehearsed::Waiting {
             scenario: _,
+            arrivals: _,
             record: _,
             differences: _,
         }
         | Rehearsed::Unanswered {
             scenario: _,
             node: _,
+            arrivals: _,
             record: _,
             differences: _,
         } => Err(Unfinished),
