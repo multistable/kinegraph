@@ -4,9 +4,9 @@
 //! (item 10). What a manifest states whatever its shape is judged in `stated.rs`, and here what a
 //! mounted process's alone does: that its `runner` is one that the format names, that it states
 //! `timeout_seconds`, and that it holds nothing of a process that takes turns and no `retry`; its
-//! ports, one at least of which closes; and its messages. Its `node_ports` are refused as not
-//! checked, and nothing inside them is read, so no example is refused for the port that it names
-//! where they stand.
+//! ports, no two of one name and one at least of which closes; and its messages. Its `node_ports`
+//! are refused as not checked, and nothing inside them is read, so no example is refused for the
+//! port that it names where they stand.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -97,8 +97,9 @@ pub(super) fn judge(
 }
 
 /// Judges what a process's `ports`, at `at`, holds, where the manifest states it: each by a name,
-/// none `error` or `failed`, and at least one that closes, asked where every port's `closes`
-/// was read (manifest §3, §7, 8).
+/// none `error` or `failed` and no two the same, the case of letters ignored in both, and at least
+/// one that closes, asked where every port's `closes` was read (manifest §3, §7, 8). Of ports that
+/// share a name, each after the first is refused at its name, and is judged as any other.
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
@@ -116,12 +117,25 @@ fn ports(
         return read;
     };
     let mut named = BTreeSet::new();
+    let mut firsts: BTreeMap<String, &str> = BTreeMap::new();
     for (name, value) in ports {
         let at = at.key(name);
         if stated::reserved(findings, &at, name) {
             continue;
         }
-        if let Ok(name) = findings.name(&at, &Value::from(name.as_str())) {
+        let written = name.as_str();
+        if let Ok(name) = findings.name(&at, &Value::from(written)) {
+            let first = *firsts
+                .entry(written.to_ascii_lowercase())
+                .or_insert(written);
+            if first != written {
+                let message = format!(
+                    "Another port has the name {}, and no two ports of a process share a name, the \
+                     case of letters ignored.",
+                    Value::from(first)
+                );
+                findings.add(at.clone(), Rule::StatedTwice, message);
+            }
             port(findings, &at, &name, value, config, &mut read);
             named.insert(name);
         }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The manifest of a mounted process, a process that names a `runner` (manifest §1, §3, §4, §7):
 //! its fields and their forms, none of a process that takes turns; its ports, what each leaves to
-//! a node, and which of them close; its messages; and its examples, each held to its own port.
+//! a node, and which of them close; its messages; and its examples, each held to its own port. What
+//! its ports may be named beside one another is in `mounted/port_names.rs`.
+
+mod port_names;
 
 use graphs::{KindName, KindVersion, Rule};
 use serde_json::{Value, json};
@@ -191,7 +194,7 @@ fn a_mounted_process_states_each_port_by_its_name_and_of_its_form() {
     let reserved = |name| {
         format!(
             "This port is named \"{name}\", and no port of a manifest is named \"error\" or \
-             \"failed\"."
+             \"failed\", the case of letters ignored."
         )
     };
     let cap = "\"cap\" is a whole number from 1 to 4,294,967,295, and this value is not one.";
@@ -292,7 +295,7 @@ fn a_mounted_process_states_at_least_one_port_that_closes() {
     let neither = "\"closes\" is true or false, and this value is neither.";
     let no_object = "A port of a process is an object, and this value is not one.";
     let reserved = "This port is named \"failed\", and no port of a manifest is named \"error\" or \
-                    \"failed\".";
+                    \"failed\", the case of letters ignored.";
     for (ports, place, rule, message) in [
         (
             json!({"boxed": schema, "spare": closing(json!(1))}),
