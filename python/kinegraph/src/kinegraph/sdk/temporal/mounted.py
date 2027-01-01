@@ -229,6 +229,11 @@ async def mounted(
     program's worker may have any payload converter, and has no payload codec: the run's program
     reads one plain JSON text (temporal §10).
 
+    What the program does outside `mounted` is not told to the run. Where a handler of a signal,
+    which the author adds to the program, raises an error of Temporal's library, such as an
+    `ApplicationError`, Temporal fails the program, and no last word is said. Where the handler of
+    an update does, the update alone fails, and the work goes on.
+
     Raises:
         ApplicationError: Where the argument is no job of a mounted process: no run is told, the
             program fails, and the run that started it learns of it at the job's deadline.
@@ -306,18 +311,23 @@ def _stated(error: Exception) -> TypeGuard[StatedFailure]:
 def _crashed(error: BaseException) -> Failure:
     """Returns the failure of an error that the work did not state, with what caused it.
 
-    The causes are those that Temporal's library holds of an error of its own, down to the last. One
-    that the code of an activity raised, which the library gives as an `ApplicationError`, is named
-    by the type that it had there, and any other as Python names it.
+    The causes are those that Temporal's library holds of an error of its own, down to the last, and
+    none is said twice: `raise error.cause from error` makes the two each other's cause. One that
+    the code of an activity raised, which the library gives as an `ApplicationError`, is named by
+    the type that it had there, and any other as Python names it.
     """
-    texts = [said(error)]
-    while isinstance(error, TemporalError) and error.cause is not None:
+    texts = {id(error): said(error)}
+    while (
+        isinstance(error, TemporalError)
+        and error.cause is not None
+        and id(error.cause) not in texts
+    ):
         error = error.cause
         text = said(error)
         if isinstance(error, ApplicationError) and error.type is not None:
             text = text.removeprefix("temporalio.exceptions.ApplicationError: ")
-        texts.append(text)
-    return crash(", caused by ".join(texts))
+        texts[id(error)] = text
+    return crash(", caused by ".join(texts.values()))
 
 
 def _unfound(name: str) -> Failure:

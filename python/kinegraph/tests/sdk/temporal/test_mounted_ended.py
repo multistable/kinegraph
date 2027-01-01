@@ -44,6 +44,7 @@ from packing import (
     packs,
     quotes,
     sends_off,
+    unwraps,
     waits,
     yields,
 )
@@ -210,9 +211,10 @@ def failed(history: History) -> History:
 
 
 @pytest.mark.parametrize(
-    ("lost", "message"),
+    ("work", "lost", "message"),
     [
         pytest.param(
+            asks,
             failed,
             (
                 "temporalio.exceptions.ActivityError: Activity task failed, caused by "
@@ -221,6 +223,16 @@ def failed(history: History) -> History:
             id="failed",
         ),
         pytest.param(
+            unwraps,
+            failed,
+            (
+                "temporalio.exceptions.ApplicationError: LookupError: no such order, caused by "
+                "temporalio.exceptions.ActivityError: Activity task failed"
+            ),
+            id="failed-and-raised-from-what-it-caused",
+        ),
+        pytest.param(
+            asks,
             History.times_out,
             (
                 "temporalio.exceptions.ActivityError: Activity task timed out, caused by "
@@ -230,19 +242,22 @@ def failed(history: History) -> History:
         ),
     ],
 )
-def test_a_crash_in_an_error_of_temporal_s_says_what_caused_it(lost: Answer, message: str) -> None:
-    """A crash in the error of an activity says each of its causes, down to the last.
+def test_a_crash_in_an_error_of_temporal_s_says_what_caused_it(
+    work: Work, lost: Answer, message: str
+) -> None:
+    """A crash in the error of an activity says each of its causes once, down to the last.
 
     Scenario: the work waits for an activity, whose code raises an error that another caused, or
-    which takes longer than it may. The work lets the error of Temporal's library go.
+    which takes longer than it may. The work lets the error of Temporal's library go, or raises the
+    error of the activity's code from it, so that each of the two is the other's cause.
 
     Expected behavior:
-    - the program says that it ended with `attempt.crashed`, and a message of that error, which says
-      nothing of the activity's by itself, and then of each cause;
+    - the program says that it ended with `attempt.crashed`, and a message of the error that the
+      work ended in, and then of each cause, none of them twice;
     - a cause that the activity's code raised is named by its own type, and one of Temporal's as
       Python names it.
     """
-    history = lost(History(asked(asks)).task(ASKS)).says(1).task(ENDS)
+    history = lost(History(asked(work)).task(ASKS)).says(1).task(ENDS)
 
     assert said(history) == [crashed(message)]
 

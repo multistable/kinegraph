@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from stated import Busy, Window
 from temporalio import workflow
 from temporalio.common import RawValue
-from temporalio.exceptions import ApplicationError
+from temporalio.exceptions import ActivityError, ApplicationError
 
 from kinegraph.sdk.temporal.mounted import Mounted, mounted
 
@@ -171,6 +171,16 @@ async def asks(_job: Mounted, _order: Order) -> None:
     await workflow.execute_activity("weigh", start_to_close_timeout=timedelta(hours=1))
 
 
+async def unwraps(job: Mounted, order: Order) -> None:
+    """Waits for an activity, and ends in the error of its code, raised from what held it."""
+    try:
+        await asks(job, order)
+    except ActivityError as error:
+        if error.cause is None:
+            raise
+        raise error.cause from error
+
+
 async def yields(_job: Mounted, _order: Order) -> None:
     """Waits for an hour, and returns where it is cancelled."""
     try:
@@ -254,6 +264,7 @@ WORKS = {
         halts,
         waits,
         asks,
+        unwraps,
         yields,
         falls,
         counts,
