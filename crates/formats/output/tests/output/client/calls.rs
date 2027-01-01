@@ -69,7 +69,7 @@ fn what_the_types_write_passes_its_definition() {
 /// - the titles of its cases are those of the seven verdicts, in the order of foundations §2.5, and then the later one's.
 #[test]
 fn each_answer_to_a_message_is_titled_by_its_verdict() {
-    let titles = [
+    let expected = [
         "MessageReplyRunEnded",
         "MessageReplyNoReceive",
         "MessageReplyViolated",
@@ -85,7 +85,7 @@ fn each_answer_to_a_message_is_titled_by_its_verdict() {
         let titled: Vec<Value> = (cases.iter().flatten())
             .map(|case| case["title"].clone())
             .collect();
-        assert_eq!(titled, titles.map(Value::from), "{file}");
+        assert_eq!(titled, expected.map(Value::from), "{file}");
     }
 }
 
