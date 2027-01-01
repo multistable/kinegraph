@@ -29,7 +29,7 @@ with the four that are the pod's own, which the schema refuses there. */ -}}
 {{- define "kinegraph.settings" -}}
 {{- include "kinegraph.files" . -}}
 {{- $own := dict "mode" "production" "listen" "0.0.0.0:5463" "store" (dict "kind" "sqlite" "data" "/data/kinegraph/store.db") -}}
-{{- $settings := dict "value" (mustMergeOverwrite (deepCopy .Values.settings) $own) -}}
+{{- $settings := dict "at" "settings" "value" (mustMergeOverwrite (deepCopy .Values.settings) $own) -}}
 {{- include "kinegraph.whole" $settings -}}
 {{- toToml $settings.value | trimSuffix "\n" -}}
 {{- end -}}
@@ -37,21 +37,26 @@ with the four that are the pod's own, which the schema refuses there. */ -}}
 {{- /* Writes each whole number that a table of `value` gives a key as one, at any depth
 and inside a list. Helm gives a template each number of a values' file as a fraction's
 type, which `toToml` writes as `8.0`, and the server takes no fraction where its setting
-is a whole number. One that `--set` gives is whole already. A template gives no value
+is a whole number. One that `--set` gives is whole already. From 2^53 on that type does
+not hold every whole number, and Helm has rounded such a number of a values' file to one
+that it holds, so the number is refused, by its place `at`. A template gives no value
 back, so the tables that the caller holds are changed in place; a number that stands in
 a list by itself is left, since no setting takes one. */ -}}
 {{- define "kinegraph.whole" -}}
 {{- if kindIs "map" .value -}}
 {{- range $key, $value := .value -}}
-{{- $held := dict "value" $value -}}
+{{- $held := dict "at" (printf "%s.%s" $.at $key) "value" $value -}}
 {{- include "kinegraph.whole" $held -}}
 {{- $_ := set $.value $key $held.value -}}
 {{- end -}}
 {{- else if kindIs "slice" .value -}}
-{{- range .value -}}
-{{- include "kinegraph.whole" (dict "value" .) -}}
+{{- range $index, $value := .value -}}
+{{- include "kinegraph.whole" (dict "at" (printf "%s[%d]" $.at $index) "value" $value) -}}
 {{- end -}}
 {{- else if kindIs "float64" .value -}}
+{{- if or (ge .value 9007199254740992.0) (le .value -9007199254740992.0) -}}
+{{- fail (printf "%s is a whole number of 2^53 (9007199254740992) or more, or as far below zero, and Helm rounds such a number as it reads it from a values' file: give it with `--set`" .at) -}}
+{{- end -}}
 {{- if eq .value (float64 (int64 .value)) -}}
 {{- $_ := set . "value" (int64 .value) -}}
 {{- end -}}
