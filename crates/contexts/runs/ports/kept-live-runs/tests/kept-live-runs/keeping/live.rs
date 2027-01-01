@@ -8,10 +8,10 @@ use access::Space;
 use graphs::KindAndVersion;
 use kinegraph_kept_live_runs::{
     HandOut, KeptAttempt, KeptLimit, KeptLiveRuns, KeptTimer, Limit, Limits, LiveRun, NotBeaten,
-    NotFired, NotHandedOut, NotRead, NotSettled, NotStepped, Occurrences, ReadyAttempt,
-    ReadyAttempts, Recorded, StepWrite, Timers,
+    NotFired, NotHandedOut, NotRead, NotRecorded, NotSettled, NotStepped, Occurrences,
+    ReadyAttempt, ReadyAttempts, Recorded, StepWrite, Timers,
 };
-use runs::{AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
+use runs::{AttemptKey, Instant, MaxJobs, Message, Occurrence, RunId, Settled, TimerKey};
 
 use super::{Call, Fault, Keeping, Kept, Occurred, Place, Run};
 
@@ -179,6 +179,46 @@ impl KeptLiveRuns for Keeping {
         let number = self.give(counters, space, kept_run, Occurred::Fired);
         let occurrence = Occurrence::TimerFired { key: key.clone() };
         kept_run.occurrences.insert(number.get(), (now, occurrence));
+        ready(Ok(number))
+    }
+
+    fn record_message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        message: &Message,
+        now: Instant,
+    ) -> impl Future<Output = Result<NonZeroU64, NotRecorded>> + Send {
+        if let Some(not) = self.unserved(Call::Writes) {
+            return ready(Err(not.into()));
+        }
+        let mut kept = self.kept.lock().unwrap();
+        let Kept { runs, counters, .. } = &mut *kept;
+        let any_space = self.has(Fault::MessageAnySpace);
+        let Some((_, kept_run)) =
+            (runs.iter_mut()).find(|((of, id), _)| id == run && (of == space || any_space))
+        else {
+            return ready(Err(if self.has(Fault::MessageEndedOfNone) {
+                NotRecorded::Ended
+            } else {
+                NotRecorded::NotKept
+            }));
+        };
+        if kept_run.ended && !self.has(Fault::MessageAfterTheEnd) {
+            return ready(Err(NotRecorded::Ended));
+        }
+        let occurrence = Occurrence::Message(message.clone());
+        let before = (kept_run.occurrences.iter())
+            .find(|(_, (_, kept))| *kept == occurrence && self.has(Fault::MessageOnce))
+            .map(|(number, _)| *number);
+        let over = (self.has(Fault::MessageOverLast)).then_some(kept_run.given.0);
+        let number = before
+            .or(over)
+            .and_then(NonZeroU64::new)
+            .unwrap_or_else(|| self.give(counters, space, kept_run, Occurred::Message));
+        if !self.has(Fault::MessageDropped) {
+            kept_run.occurrences.insert(number.get(), (now, occurrence));
+        }
         ready(Ok(number))
     }
 

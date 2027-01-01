@@ -450,6 +450,9 @@ fn raised(record: &Record) -> Option<Record> {
     for token in &mut raised.tokens {
         token.changed = token.changed.checked_add(1)?;
     }
+    for message in &mut raised.messages {
+        message.changed = message.changed.checked_add(1)?;
+    }
     Some(raised)
 }
 

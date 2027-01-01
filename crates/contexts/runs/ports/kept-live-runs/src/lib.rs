@@ -3,11 +3,11 @@
 //!
 //! Every write of a live run's record that the local runner makes is a [`NextWrite`](kept_runs::NextWrite), made from two records of one run, the one before and the one after, and naming that run: its number is the first's, `from`, and it holds no part, or its number is `from + 1` and it holds a part, and every part that it holds was changed at that number. [`NextWrite::after`](kept_runs::NextWrite::after) makes one; a step's write, [`StepWrite::new`], makes one from the records before and after the step, with a write for each `run` and `set_timer` that the step asks, each of that run and open in the record after it, and one for each attempt and each timer that the record after it opens, and with `finish` and no other write where the record's write ends the run, as the record ends it; of an attempt at the work of a mounted process, which nothing under the local runner runs, a step writes the settlement in place of the attempt, as failed with `attempt.no_runner`, and that is an occurrence that the step records ([`StepWrite::with_no_runner`], [`NoRunner`]); and [`HandOut::new`] makes a hand-out's from the record before it, by the machine's own function, so that its attempt, its instant, its write and the attempt's first limit are one; of an attempt handed to no worker, the server's own work, that limit is its deadline, since no beat is asked of it. An adapter reads what it is handed, takes the run from the write, and never holds whether the write is the next or of that run. The store keeps a call that carries one whole only where it still holds the record numbered `from`, and otherwise keeps nothing of it: not the record, not the taking of an occurrence, not a command's write and not a mark ([`NotStepped::OtherRecord`], [`NotHandedOut::OtherRecord`]). So a write that arrives late is refused here, where [`KeptRuns::write`](kept_runs::KeptRuns::write) answers it as made; on every write that the law lets through the two agree, since each part that it carries was changed after every part that the store holds.
 //!
-//! The store reads no clock: every instant is its caller's, read as the run's order reaches the call. It numbers a run's occurrences in the order in which it records them, never by their instants, with no gap and no repeat, also where two recordings of one run meet; the start's `started` is occurrence 1, at the instant at which the start was taken, which `KeptRuns` keeps. A runner starts from the record that the start wrote ([`record_at_start`](machine::record_at_start)), never from none: the run's first step is a write after record 1. The local runner makes no [`KeptRuns::write`](kept_runs::KeptRuns::write) of a live run: its writes are [`KeptLiveRuns::step`] and [`KeptLiveRuns::hand_out`]. [`KeptLiveRuns::live`], [`KeptLiveRuns::timers`] and [`KeptLiveRuns::limits`] have no bound in this build, since no page gives one; [`KeptLiveRuns::ready_attempts`] gives at most a take's [`MaxJobs`]. Which limit of an attempt comes first, and its instant, is [`FirstLimit`]'s alone, as a step opens the attempt, as it is handed out and at each beat (worker §4); an adapter keeps what it gives, and writes the limit by [`Limit::word`]. An instant that a statement of an adapter compares is written and read back by [`instants`]. A call that names a run that the space does not keep answers by its own refusal: a step [`NotStepped::NotNext`], a settlement [`NotSettled::Unknown`], a timer's firing [`NotFired::NotSet`], and a hand-out [`NotHandedOut::NotWaiting`]. A call judges first whether the space keeps the run and then whether a write ended it: a run that ended answers the call's `Ended`, whatever else the call would be refused for, but for a worker's settlement of an attempt that was never handed out, which answers [`NotSettled::Unknown`] whether the run is live or has ended, and also where the run never had the attempt (worker §3); the suite's clauses `Empty`, `NeverHandedOut` and `Ended` hold this. Where this port's rows and the record's number both refuse a call, an adapter may answer either refusal: the suite arranges no such call.
+//! The store reads no clock: every instant is its caller's, read as the run's order reaches the call. It numbers a run's occurrences in the order in which it records them, never by their instants, with no gap and no repeat, also where two recordings of one run meet; the start's `started` is occurrence 1, at the instant at which the start was taken, which `KeptRuns` keeps. A runner starts from the record that the start wrote ([`record_at_start`](machine::record_at_start)), never from none: the run's first step is a write after record 1. The local runner makes no [`KeptRuns::write`](kept_runs::KeptRuns::write) of a live run: its writes are [`KeptLiveRuns::step`] and [`KeptLiveRuns::hand_out`]. [`KeptLiveRuns::live`], [`KeptLiveRuns::timers`] and [`KeptLiveRuns::limits`] have no bound in this build, since no page gives one; [`KeptLiveRuns::ready_attempts`] gives at most a take's [`MaxJobs`]. Which limit of an attempt comes first, and its instant, is [`FirstLimit`]'s alone, as a step opens the attempt, as it is handed out and at each beat (worker §4); an adapter keeps what it gives, and writes the limit by [`Limit::word`]. An instant that a statement of an adapter compares is written and read back by [`instants`]. A call that names a run that the space does not keep answers by its own refusal: a step [`NotStepped::NotNext`], a settlement [`NotSettled::Unknown`], a timer's firing [`NotFired::NotSet`], a message [`NotRecorded::NotKept`], and a hand-out [`NotHandedOut::NotWaiting`]. A call judges first whether the space keeps the run and then whether a write ended it: a run that ended answers the call's `Ended`, whatever else the call would be refused for, but for a worker's settlement of an attempt that was never handed out, which answers [`NotSettled::Unknown`] whether the run is live or has ended, and also where the run never had the attempt (worker §3); the suite's clauses `Empty`, `NeverHandedOut` and `Ended` hold this. Where this port's rows and the record's number both refuse a call, an adapter may answer either refusal: the suite arranges no such call.
 //!
 //! A write of this port that is answered `Unavailable` was kept whole or not at all, and the answer does not say which. By the time that it is so answered, which of the two is settled, or no later call is served until it is: every later call that is served, of this port or of [`KeptRuns`](kept_runs::KeptRuns) over the same store, sees the write, or none ever does. So an adapter whose commit may be in flight waits for its outcome, or ends it, before it answers, or serves no later call of either port until it is known; and a caller that reads after that answer reads what was kept.
 //!
-//! One adapter crate gives this port and [`KeptRuns`](kept_runs::KeptRuns) over one store, each in a module of its own, and the module of this port writes no table of the other's. The write of a record has its one home in the other's module, which gives it over an open transaction, as a function that makes it or as the statements that do; and that module judges the number: where the store holds another than the one that the write was made from, it neither makes the write nor gives it, and says so. That module also reads whether the run had ended, and of a run that had, nothing is written. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. Beside it, [`walking`] gives the runs that the suite walks and each write as the suite makes it, so that an adapter's own tests make theirs so too. An adapter holds in its own tests what [`suite`] cannot: its `Unavailable` and its `Unreadable`, since only it can make its store stop or plant in it what it cannot read; against its store with two connections, two hand-outs of one attempt, two recordings of one run, two steps of one run over one occurrence, a step and a hand-out of one run made from one record, a settlement and a hand-out of one attempt, a beat and a settlement or a hand-out of one attempt, and a read during a step that writes what it reads; a step, a hand-out, a recording and a beat each stopped at each of its statements before its commit, which leaves nothing (local J1), where a lost answer to the commit itself may leave the whole; that no later call of either port is served before it is settled whether a write of this port that was answered `Unavailable` was kept; and that a run that ended keeps no occurrence, no timer and no attempt's text. The port's own tests keep in memory with an adapter that holds the one that `KeptRuns`' tests give its callers under one lock with what a runner goes on from, and checks a write's number under that lock.
+//! One adapter crate gives this port and [`KeptRuns`](kept_runs::KeptRuns) over one store, each in a module of its own, and the module of this port writes no table of the other's. The write of a record has its one home in the other's module, which gives it over an open transaction, as a function that makes it or as the statements that do; and that module judges the number: where the store holds another than the one that the write was made from, it neither makes the write nor gives it, and says so. That module also reads whether the run had ended, and of a run that had, nothing is written. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. Beside it, [`walking`] gives the runs that the suite walks and each write as the suite makes it, so that an adapter's own tests make theirs so too. An adapter holds in its own tests what [`suite`] cannot: its `Unavailable` and its `Unreadable`, since only it can make its store stop or plant in it what it cannot read; against its store with two connections, two hand-outs of one attempt, two recordings of one run, two messages and a message and a settlement among them, two steps of one run over one occurrence, a step and a hand-out of one run made from one record, a settlement and a hand-out of one attempt, a beat and a settlement or a hand-out of one attempt, and a read during a step that writes what it reads; a step, a hand-out, a recording and a beat each stopped at each of its statements before its commit, which leaves nothing (local J1), where a lost answer to the commit itself may leave the whole; that no later call of either port is served before it is settled whether a write of this port that was answered `Unavailable` was kept; and that a run that ended keeps no occurrence, no timer and no attempt's text. The port's own tests keep in memory with an adapter that holds the one that `KeptRuns`' tests give its callers under one lock with what a runner goes on from, and checks a write's number under that lock.
 
 pub mod instants;
 mod limits;
@@ -21,7 +21,7 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::{Digest, KindAndVersion};
-use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
+use runs::{Attempt, AttemptKey, Instant, MaxJobs, Message, Occurrence, RunId, Settled, TimerKey};
 
 /// Why nothing is read of what is kept: the one refusal of a read of both ports, since one store keeps what each keeps.
 pub use kept_runs::NotRead;
@@ -79,6 +79,19 @@ pub trait KeptLiveRuns {
         key: &TimerKey,
         now: Instant,
     ) -> impl Future<Output = Result<NonZeroU64, NotFired>> + Send;
+
+    /// Records `message`, sent to the run `run` of `space`, as the run's next occurrence, at `now`, in one transaction (local §2). Returns the occurrence's number: the last that the run was given, plus one. It judges nothing of the message, so a second of one id is recorded under a number of its own: what a message comes to is the machine's, as the step that takes it is made (foundations §2.5).
+    ///
+    /// # Errors
+    ///
+    /// In this order: [`NotRecorded::NotKept`] where the space does not keep the run; [`NotRecorded::Ended`] where the run has ended; and [`NotRecorded::Unavailable`] and [`NotRecorded::Unreadable`]. In each but [`NotRecorded::Unavailable`], nothing is recorded. At [`NotRecorded::Unavailable`], the message is recorded whole or not at all, and the answer does not say which, as where the answer to the store's commit is lost.
+    fn record_message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        message: &Message,
+        now: Instant,
+    ) -> impl Future<Output = Result<NonZeroU64, NotRecorded>> + Send;
 
     /// Returns each timer of the store, in every space, whose instant came at or before `until`, in the order of their instants and then of their keys, compared byte by byte; and the instant of the first timer after `until`, none where none is set (local §6: each timer whose instant came fires).
     fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send;
@@ -276,6 +289,19 @@ pub enum NotFired {
     Unreadable,
 }
 
+/// Why a message is not recorded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotRecorded {
+    /// The space keeps no run of that id.
+    NotKept,
+    /// The run has ended (foundations §2.5: `run_ended`, of which nothing is kept).
+    Ended,
+    /// The store did not serve the call, as [`NotRead::Unavailable`] says of a read: nothing is known of what was kept.
+    Unavailable,
+    /// What the store holds, of what the call reads, cannot be read back, as [`NotRead::Unreadable`] says of a read.
+    Unreadable,
+}
+
 /// Why an attempt is not handed out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotHandedOut {
@@ -326,6 +352,16 @@ impl From<NotRead> for NotSettled {
 
 /// Why a timer's firing is not recorded, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
 impl From<NotRead> for NotFired {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// Why a message is not recorded, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotRecorded {
     fn from(not_read: NotRead) -> Self {
         match not_read {
             NotRead::Unavailable => Self::Unavailable,

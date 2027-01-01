@@ -2,7 +2,8 @@
 //! A run's id, an attempt's key, a timer's key and a kind that hold U+0000, which no row can hold, are each one that the store does not keep, and each call answers so.
 
 use kept_live_runs::{
-    KeptLiveRuns, NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences,
+    KeptLiveRuns, NotBeaten, NotFired, NotHandedOut, NotRecorded, NotSettled, NotStepped,
+    Occurrences,
 };
 use runs::{AttemptKey, MaxJobs, TimerKey};
 
@@ -10,15 +11,15 @@ use super::kept;
 use crate::made::shop;
 use crate::place::{database, run};
 use crate::store::{run_of, store, unreached};
-use crate::walked::{Walking, at, begin, kit};
+use crate::walked::{Walking, at, begin, kit, told};
 
 /// A call that names a run whose id holds U+0000 answers what it answers for a run that is not kept, and asks the database nothing.
 ///
-/// Scenario: a run of the suite's own document whose id is `a`, U+0000 and `b` is walked past its first step, and nothing of it is kept; its occurrences, that step, a settlement of its attempt, the firing of its timer and the hand-out of its attempt are asked of an adapter whose pool's port no program listens on.
+/// Scenario: a run of the suite's own document whose id is `a`, U+0000 and `b` is walked past its first step, and nothing of it is kept; its occurrences, that step, a settlement of its attempt, the firing of its timer, a message sent to it and the hand-out of its attempt are asked of an adapter whose pool's port no program listens on.
 ///
 /// Expected behavior:
 /// - it holds no occurrence;
-/// - the step is answered as not the next, the settlement as unknown, the firing as of a timer that is not set, and the hand-out as of an attempt that does not wait.
+/// - the step is answered as not the next, the settlement as unknown, the firing as of a timer that is not set, the message as of a run that is not kept, and the hand-out as of an attempt that does not wait.
 #[test]
 fn a_live_call_of_a_run_whose_id_holds_u_0000_does_not_ask_the_database() {
     let Some(place) = database("live_run_nul") else {
@@ -45,6 +46,10 @@ fn a_live_call_of_a_run_whose_id_holds_u_0000_does_not_ask_the_database() {
         assert_eq!(
             tables.record_fired(&space, of, &timer, at(30)).await,
             Err(NotFired::NotSet)
+        );
+        assert_eq!(
+            (tables.record_message(&space, of, &told("m1"), at(1))).await,
+            Err(NotRecorded::NotKept)
         );
         assert_eq!(
             tables.hand_out(&space, &hand_out).await,

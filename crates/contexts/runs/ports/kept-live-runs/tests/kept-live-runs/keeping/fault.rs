@@ -150,6 +150,18 @@ pub(crate) enum Fault {
     BeatAnySpace,
     /// It answers a beat of an attempt that ended, and was never handed out, as ended.
     BeatEndedBeforeHandOut,
+    /// It answers a message of a run that it does not keep as of a run that has ended.
+    MessageEndedOfNone,
+    /// It records a message of a run that has ended.
+    MessageAfterTheEnd,
+    /// It answers a message as recorded, and drops it.
+    MessageDropped,
+    /// It records the first message of an id alone, and answers each after it by the first's number.
+    MessageOnce,
+    /// It records a message in the place of the run's last occurrence.
+    MessageOverLast,
+    /// It records a message for the first run of that id in any space.
+    MessageAnySpace,
     /// It keeps a step that settles an attempt at the work of a mounted process, and drops the settlement.
     NoRunnerDropped,
     /// It records that settlement numbered next after the occurrence that the step took, whatever was recorded since.
