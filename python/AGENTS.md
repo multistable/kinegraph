@@ -29,10 +29,10 @@
 - `python/kinegraph/src/kinegraph/sdk/temporal/`: the Temporal runner's worker, with the extra `kinegraph[temporal]`, which `worker.py` loads; and in `mounted.py` what the program of a mounted process is written with (temporal §6), which Temporal's sandbox imports again for each program.
 - `python/kinegraph/src/kinegraph/formats/access/space.py`: the form of a space's name (principals §1).
 - `python/kinegraph/src/kinegraph/server/__init__.py`: how a worker and a client reach their server: what each is told, each call, how long a refused call waits before it is asked again, and for how long a client asks. It stands below `sdk` and `client`, so that the worker's loop and the client write each body and each wait the same way.
-- `python/kinegraph/src/kinegraph/client/refusals.py`: the exception that a client raises for each class and each reason of `contracts/reasons.json`, and for the program's own three, whose titles `server/__init__.py` gives, written by hand.
+- `python/kinegraph/src/kinegraph/client/refusals.py`: the exception that a client raises for each class and each reason of `contracts/reasons.json`, and for the program's own three, `server_unverified`, `server_unreachable` and `reply_unread`, whose titles `server/__init__.py` gives, written by hand.
 - `python/kinegraph/src/kinegraph/server/credential.py`: a credential, read and judged (command line §5).
 - `python/kinegraph/src/kinegraph/server/received.py`: how a reply of HTTP/1.1 is read from a connection. It knows no word of kinegraph.
-- `python/kinegraph/src/kinegraph/client/runs.py`: `Runs`, which starts a space's runs, sends them messages, reads them and waits on them. Each law of its head is held by a test of `test_runs.py`, `test_runs_message.py` or `test_runs_asking.py`, in `python/kinegraph/tests/client/`.
+- `python/kinegraph/src/kinegraph/client/runs.py`: `Runs`, which starts a space's runs, sends them messages, reads them and waits on them. Each law that its head lists is held by a test of its files in `python/kinegraph/tests/client/`.
 - `python/kinegraph/src/kinegraph/sdk/secret.py`: how a worker's library finds a secret's value in its file, puts it at its position and withholds it from what an attempt settles (worker §2).
 - `python/kinegraph/src/kinegraph/formats/runs/calls.py`: the worker's calls, whose `Job` is a job as `take` hands it out. The package's own `Job`, `kinegraph.Job` of `sdk/handlers.py`, is the job that a handler is handed.
 
