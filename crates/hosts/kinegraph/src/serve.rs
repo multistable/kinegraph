@@ -40,7 +40,7 @@ use tokio::sync::Notify;
 use tokio::time::sleep;
 
 use crate::describe;
-use crate::route::{Routes, gate};
+use crate::route::{Routes, gate, keys};
 use crate::space::Runner;
 
 pub(crate) use self::ended::end_of;
@@ -170,7 +170,8 @@ impl Listening {
         let (served, going) = served(store, HELD, settings.runner())
             .map_err(|NotAnAddress| Unserved::Failed(Failed::NotAnAddress))?;
         let runner = served.runner.clone();
-        let routes = Routes::new(described, phases.clone(), gate(settings, address), served);
+        let (gate, keys) = (gate(settings, address), keys(settings));
+        let routes = Routes::new(described, phases.clone(), gate, keys, served);
         Ok(Self {
             runtime,
             listener,

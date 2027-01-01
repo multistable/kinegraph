@@ -150,6 +150,13 @@ pub(crate) const RUNNER_QUEUES: Setting = Setting {
     option: None,
 };
 
+/// `access.identity_providers`: the identity providers that the server trusts.
+pub(crate) const IDENTITY_PROVIDERS: Setting = Setting {
+    name: "access.identity_providers",
+    variable: None,
+    option: None,
+};
+
 /// `access.credentials`: the listed credentials.
 pub(crate) const CREDENTIALS: Setting = Setting {
     name: "access.credentials",
@@ -158,7 +165,7 @@ pub(crate) const CREDENTIALS: Setting = Setting {
 };
 
 /// Every setting that a leaf reads, in the order of settings §2.
-pub(crate) const SETTINGS: [&Setting; 20] = [
+pub(crate) const SETTINGS: [&Setting; 21] = [
     &MODE,
     &LISTEN,
     &ADDRESS,
@@ -178,6 +185,7 @@ pub(crate) const SETTINGS: [&Setting; 20] = [
     &RUNNER_API_KEY_FILE,
     &RUNNER_QUEUE,
     &RUNNER_QUEUES,
+    &IDENTITY_PROVIDERS,
     &CREDENTIALS,
 ];
 
@@ -221,6 +229,7 @@ pub fn options() -> impl Iterator<Item = &'static str> {
 ///         "runner.temporal.api_key_file",
 ///         "runner.temporal.queue",
 ///         "runner.temporal.queues",
+///         "access.identity_providers",
 ///         "access.credentials",
 ///     ]
 /// );

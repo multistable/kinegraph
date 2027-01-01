@@ -37,12 +37,22 @@ mod developing;
 #[path = "authoring/first_session.rs"]
 mod first_session;
 #[cfg(test)]
+#[path = "../../../../utils/exchange/tests/exchange/giving.rs"]
+mod giving;
+#[cfg(test)]
 mod going_on;
 #[cfg(test)]
 mod in_space;
 #[cfg(test)]
 #[path = "authoring/initialized.rs"]
 mod initialized;
+#[cfg(test)]
+#[path = "../../../../contexts/access/domain/principals/tests/principals/jws.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the program's tests sign at the system's time, since the program judges by it"
+)]
+mod jws;
 #[cfg(test)]
 #[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
@@ -104,6 +114,9 @@ mod shared;
     reason = "the file is shared; the program's tests carry its kind, `refund`, alone"
 )]
 mod shop;
+#[cfg(test)]
+#[path = "../../../../contexts/access/infrastructure/identity-provider-keys-http/tests/identity-provider-keys-http/signing.rs"]
+mod signing;
 #[cfg(test)]
 mod starting;
 #[cfg(test)]
