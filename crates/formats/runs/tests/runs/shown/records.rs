@@ -2,7 +2,7 @@
 //! What a run's record and a start's refusal write, against record §2 and starts §2.
 
 use found::Found;
-use kinegraph_runs::record::Status;
+use kinegraph_runs::record::{Record, Status};
 use kinegraph_runs::{StartKey, StartRefusal, StartStep, Violation};
 use pointer::Pointer;
 use serde_json::{Value, json};
@@ -211,13 +211,13 @@ fn a_token_writes_its_id_its_firing_its_port_and_its_payload() {
     );
 }
 
-/// A whole record writes its number and its parts, as `read` writes one (API §7.1): the run's own fields under `run`, and each firing and each token in its list, each part as it writes alone.
+/// A whole record writes its number and its parts, as `read` writes one (API §7.1): the run's own fields under `run`, and each firing, each token and each message in its list, each part as it writes alone, and a list of none as `[]`.
 ///
-/// Scenario: the record at the number 3 of a running run, with a pending firing, a running one and one token, is written as JSON.
+/// Scenario: the record at the number 3 of a running run, with a pending firing, a running one, one token and no message, is written as JSON; and with a message.
 ///
 /// Expected behavior:
-/// - it is exactly `number`, 3, `run`, `firings` and `tokens`, in that order;
-/// - `run`, each firing and the token are what each writes alone.
+/// - it is exactly `number`, 3, `run`, `firings`, `tokens` and `messages`, in that order;
+/// - `run`, each firing, the token and the message are what each writes alone, and `messages` is `[]` where there is none.
 #[test]
 fn a_whole_record_writes_its_number_and_its_parts() {
     let run = values::running_run();
@@ -229,7 +229,7 @@ fn a_whole_record_writes_its_number_and_its_parts() {
             .as_object()
             .map(|members| members.keys().cloned().collect::<Vec<_>>()),
         Some(
-            ["number", "run", "firings", "tokens"]
+            ["number", "run", "firings", "tokens", "messages"]
                 .map(str::to_owned)
                 .to_vec()
         )
@@ -241,6 +241,13 @@ fn a_whole_record_writes_its_number_and_its_parts() {
         json!([written(&pending), written(&running)])
     );
     assert_eq!(record["tokens"], json!([written(&values::token())]));
+    assert_eq!(record["messages"], json!([]));
+    let [message, ..] = values::messages();
+    let told = Record {
+        messages: vec![message.clone()],
+        ..values::record(run)
+    };
+    assert_eq!(written(&told)["messages"], json!([written(&message)]));
 }
 
 /// Returns a start's refusal at each step: the workflow's, with no violation, and each other's with a violation at the top of what it judged.

@@ -178,6 +178,7 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     let written = output.as_ref().ok().and_then(Option::as_ref);
     let (read, joined) = (nodes.as_deref(), edges.as_deref());
     reads::judge(findings, value, read, joined, written, &regions);
+    let holding = regions.kept();
     let nodes = nodes?;
     let manifests: BTreeMap<Key, Manifest> = nodes
         .iter()
@@ -197,6 +198,7 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
         output.ok()?,
         nodes,
         edges,
+        holding,
         manifests,
     ))
 }

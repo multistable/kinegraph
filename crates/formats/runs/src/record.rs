@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, each naming the [`Worker`] that it was handed out to, where it was handed out to one, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and [`Record::from_parts`] reads a record back from them; a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
+//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing, each token and each message is a part of its own, [`Firing`], [`Token`] and [`Message`] (record §7); a firing holds its [`Attempt`]s, each naming the [`Worker`] that it was handed out to, where it was handed out to one, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and [`Record::from_parts`] reads a record back from them; a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
 //!
 //! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A set of words or of cases is an enum of what this build writes, whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]; the published file takes, beside this build's, a word or a case that a later build adds (versions §2). A reader of the published file reads past a member that a case does not hold, whether another case holds it or none does (API §1, §9). Each case of a [`Status`], a [`Phase`] and an [`Open`] is titled in the schema with the name of the definition that states its sum there, and its word: `Run` for a status and `Firing` for a phase, each of which the schema states among the members of its part, and `Open` for what is open, as `RunCompleted`, `FiringSkipped` and `OpenJob`, by which a model in another language names it.
 //!
@@ -17,7 +17,10 @@ use serde_json::Value;
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
 use own_members::own_members_only;
 
-use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, TimerKey, TimerName};
+use crate::{
+    ArrivalId, Edition, Error, Instant, JobKey, Labels, MessageFor, MessageVerdict, RunId, Sender,
+    StartKey, Tag, TimerKey, TimerName,
+};
 
 pub use firing::{Attempt, Firing, OutsideWork, Phase, Worker};
 pub use parts::{Changing, NotARecord, Part, PartKind, PartText, RecordWrite};
@@ -33,6 +36,8 @@ pub struct Record {
     pub firings: Vec<Firing>,
     /// Each token (record §2.4), in the order in which the machine took them.
     pub tokens: Vec<Token>,
+    /// Each message that arrived for the run while it was live (record §2.5), in the order in which the machine took them.
+    pub messages: Vec<Message>,
 }
 
 impl Record {
@@ -240,9 +245,9 @@ pub enum Open {
 pub struct Token {
     /// The token's id.
     pub id: TokenId,
-    /// The node of the firing that emitted it.
+    /// The node that emitted it.
     pub node: Name,
-    /// The tag of the firing that emitted it.
+    /// The tag that it is under: that of the firing that emitted it or, of a message that a receive admitted, the tag that the token made.
     pub tag: Tag,
     /// The port that it was emitted on.
     pub port: Name,
@@ -259,3 +264,28 @@ pub struct Token {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct TokenId(pub String);
+
+/// A message that arrived for the run while it was live, as a record holds it (record §2.5): one part of the record. It never changes, and the record holds every one, in the order in which the machine took them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Message {
+    /// The message's id, which its sender gave. Several messages of a record may hold one id, since only one that is admitted takes it: one that was refused may be sent again under its id, and is then judged afresh.
+    pub id: ArrivalId,
+    /// What the message is for.
+    pub r#for: MessageFor,
+    /// Who sent it.
+    pub sender: Sender,
+    /// Its verdict, by the name that foundations §2.5 gives it.
+    pub verdict: MessageVerdict,
+    /// The instant at which the machine took it.
+    pub at: Instant,
+    /// Its payload, whole. It is left out where a receive admitted the message, whose payload is that of the token that the receive emitted.
+    #[serde(
+        default,
+        deserialize_with = "crate::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub payload: Option<Value>,
+    /// The record's number at the write that added it.
+    #[serde(deserialize_with = "number::read_whole")]
+    pub changed: NonZeroU64,
+}

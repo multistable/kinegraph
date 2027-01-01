@@ -253,7 +253,10 @@
         },
         "messages": {
           "type": "array",
-          "description": "The messages that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."
+          "items": {
+            "$ref": "#/$defs/Message"
+          },
+          "description": "The messages that the reply holds (record §2.5)."
         },
         "receipts": {
           "type": "array",
@@ -1107,11 +1110,11 @@
         },
         "node": {
           "$ref": "#/$defs/Name",
-          "description": "The node of the firing that emitted it."
+          "description": "The node that emitted it."
         },
         "tag": {
           "$ref": "#/$defs/Tag",
-          "description": "The tag of the firing that emitted it."
+          "description": "The tag that it is under: that of the firing that emitted it or, of a message that a receive admitted, the tag that the token made."
         },
         "port": {
           "$ref": "#/$defs/Name",
@@ -1145,6 +1148,165 @@
     "TokenId": {
       "type": "string",
       "description": "A token's id, as machine §4 writes it: the canonical form of the JSON list of its parts. A token that a firing emitted has its firing's key and its port, and one that an arrival made the word `arrival` and the arrival's id. It is compared and sent back as it is written, and no part is read out of it."
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ArrivalId",
+          "description": "The message's id, which its sender gave. Several messages of a record may hold one id, since only one that is admitted takes it: one that was refused may be sent again under its id, and is then judged afresh."
+        },
+        "for": {
+          "$ref": "#/$defs/MessageFor",
+          "description": "What the message is for."
+        },
+        "sender": {
+          "$ref": "#/$defs/Sender",
+          "description": "Who sent it."
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageVerdict"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "Its verdict, by the name that foundations §2.5 gives it."
+        },
+        "at": {
+          "$ref": "#/$defs/Instant",
+          "description": "The instant at which the machine took it."
+        },
+        "payload": {
+          "description": "Its payload, whole. It is left out where a receive admitted the message, whose payload is that of the token that the receive emitted."
+        },
+        "changed": {
+          "type": "integer",
+          "description": "The record's number at the write that added it.",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "for",
+        "sender",
+        "verdict",
+        "at",
+        "changed"
+      ],
+      "description": "A message that arrived for the run while it was live, as a record holds it (record §2.5): one part of the record. It never changes, and the record holds every one, in the order in which the machine took them."
+    },
+    "ArrivalId": {
+      "type": "string",
+      "description": "An arrival's id: the text that an emission's emitter, or a message's sender, gave it (machine §2). One set of ids serves every arrival of a run (foundations §2.5), and it comes from outside the run, so it is compared as it is written, and no part is read out of it."
+    },
+    "MessageFor": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "receive": {
+              "$ref": "#/$defs/Name"
+            }
+          },
+          "required": [
+            "receive"
+          ],
+          "description": "A receive of the run, by its name.",
+          "title": "MessageForReceive"
+        },
+        {
+          "type": "object",
+          "title": "MessageForLater",
+          "description": "Of a case that a later build adds: what a message is for, where that is no receive of the run (record §2.5).",
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "receive"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "description": "What a message is for (record §2.5): a receive of the run, by its name."
+    },
+    "Sender": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "principal": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "principal"
+          ],
+          "description": "A principal, by its name (principals §2), which is access's word, written as its text.",
+          "title": "SenderPrincipal"
+        },
+        {
+          "type": "object",
+          "title": "SenderLater",
+          "description": "Of a case that a later build adds: who sent a message, where that is no principal (record §2.5).",
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "principal"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "description": "Who sent a message (record §2.5): a principal, by its name."
+    },
+    "MessageVerdict": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "run_ended",
+          "description": "The run has ended, or was asked to stop."
+        },
+        {
+          "type": "string",
+          "const": "no_receive",
+          "description": "The run has no such receive."
+        },
+        {
+          "type": "string",
+          "const": "violated",
+          "description": "The payload does not pass the receive's schema."
+        },
+        {
+          "type": "string",
+          "const": "duplicate",
+          "description": "An arrival with the message's id was taken before."
+        },
+        {
+          "type": "string",
+          "const": "taken",
+          "description": "The receive takes one message, and has taken it."
+        },
+        {
+          "type": "string",
+          "const": "full",
+          "description": "The receive is at its cap."
+        },
+        {
+          "type": "string",
+          "const": "admitted",
+          "description": "The receive admitted the message."
+        }
+      ],
+      "description": "The verdict of a message, by the name that foundations §2.5 gives it: the first of the seven that applies, in this order."
     },
     "CutRecord": {
       "type": "object",
