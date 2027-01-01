@@ -120,6 +120,21 @@ impl Carried {
         self.unanswered = self.unanswered.saturating_sub(1);
     }
 
+    /// Takes Temporal's refusal of the start of a mounted process's program once the run takes no occurrence more, as the answer that the program's end waits for. The server says it, since a program of that id is there and should not be.
+    pub(super) fn refused(&mut self) {
+        self.answered();
+        let why = Untaken::NotMounted.says();
+        self.says(&format!("takes nothing more, and its program ends: {why}"));
+    }
+
+    /// Says `what` of the run at `error`, with its space, once for each task in which the program comes to it, and not again at a replay.
+    fn says(&self, what: &str) {
+        if !self.ctx.is_replaying() {
+            let (run, space) = (&self.run.0, self.space.as_str());
+            log::error!("the run {run} of the space {space} {what}");
+        }
+    }
+
     /// Returns the settlement of the attempt at the work of `job` at its deadline, as `attempt.timed_out`, or none where the attempt settled or the process closed before: a timer that is cancelled in the task in which it ends is handed as ended.
     pub(super) fn past_deadline(&self, job: &JobKey) -> Option<Occurrence> {
         let mount = (self.mounts.get(job)).filter(|mount| !mount.deadline.is_cancelled())?;
@@ -129,7 +144,7 @@ impl Carried {
         })
     }
 
-    /// Returns the occurrence that `heard` is: an emission, or that the attempt at a mounted process's work settled, which cancels the timer of its deadline. None where the signal cannot be read, or names a job of no mounted process that the run asked for: the server says so at `error`, once, with nothing of what the signal holds, and the run goes on.
+    /// Returns the occurrence that `heard` is: an emission, or that the attempt at a mounted process's work settled, which cancels the timer of its deadline. None where the signal cannot be read, or names a job of no mounted process that the run asked for: the server says so at `error`, with nothing of what the signal holds, once for each task that takes it and not again at a replay, and nothing of the run changes.
     pub(super) fn occurrence_of(&self, heard: &Heard) -> Option<Occurrence> {
         let why = match heard.read() {
             None => "it cannot be read",
@@ -138,14 +153,8 @@ impl Carried {
                 None => "it names no job of a mounted process of the run's",
             },
         };
-        if !self.ctx.is_replaying() {
-            log::error!(
-                "the run {} of the space {} takes nothing of a signal `{}`: {why}",
-                self.run.0,
-                self.space.as_str(),
-                heard.name(),
-            );
-        }
+        let name = heard.name();
+        self.says(&format!("takes nothing of a signal `{name}`: {why}"));
         None
     }
 }

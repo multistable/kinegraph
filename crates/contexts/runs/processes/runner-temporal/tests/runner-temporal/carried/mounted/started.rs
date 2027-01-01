@@ -37,6 +37,12 @@ pub(super) fn program_of(run: &RunId, node: &str) -> String {
     format!("shop/{}/{}", run.0, kinegraph_runs::hashed(&job.0))
 }
 
+/// Returns the emission on `packed` of the work of `pack` in `run`.
+pub(super) fn emission_of(run: &RunId) -> Value {
+    let job = job_key(run, &Name("pack".to_owned()), &root_tag()).0;
+    json!({"job": job, "id": "e1", "port": "packed", "payload": {"parcel": 1}})
+}
+
 /// Returns how Temporal says that the program of the id `program` stands, once it has ended.
 pub(super) async fn ended_as(rig: &Rig, program: &str) -> WorkflowExecutionStatus {
     begins("the wait for the end of a mounted process's program");
@@ -250,13 +256,7 @@ fn a_run_whose_mounted_process_s_id_is_taken_does_not_go_on() {
         let document = deployed(&rig, &[PACK]);
         let graphs = graphs();
         let run = (rig.start_by(&document, &json!({}), &graphs, &Behind(BEHIND))).await;
-        let other = WorkflowStartOptions::new("elsewhere".to_owned(), program_of(&run, "pack"));
-        let started = rig.client.start_workflow(
-            UntypedWorkflow::new("another"),
-            raw(&json!({})).unwrap(),
-            other.build(),
-        );
-        started.await.unwrap();
+        take_id(&rig, &program_of(&run, "pack")).await;
         let failed = EventType::WorkflowTaskFailed;
         let body = async {
             begins("the wait for a failed task of a run's program");
@@ -280,6 +280,17 @@ fn a_run_whose_mounted_process_s_id_is_taken_does_not_go_on() {
         );
         assert!(said.contains(&(Level::Error, line)), "{said:?}");
     });
+}
+
+/// Starts, under the id `program`, a program that is none of a run's, and that no worker takes.
+pub(super) async fn take_id(rig: &Rig, program: &str) {
+    let other = WorkflowStartOptions::new("elsewhere".to_owned(), program.to_owned());
+    let started = rig.client.start_workflow(
+        UntypedWorkflow::new("another"),
+        raw(&json!({})).unwrap(),
+        other.build(),
+    );
+    started.await.unwrap();
 }
 
 /// Signals the program of `run`, through the rig's client, `signal` with the one value `given`.

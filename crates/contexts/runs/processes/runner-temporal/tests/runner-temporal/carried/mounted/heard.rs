@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use temporalio_common::protos::temporal::api::enums::v1::EventType;
 
 use super::author::{Act, EMISSION, ENDED, authored, emits, let_go};
-use super::started::{program_of, said_to};
+use super::started::{emission_of, program_of, said_to};
 use super::{BEHIND, LIMIT, cancelled, closings, deployed, failures, places, ran, seen};
 use crate::history::Behind;
 use crate::said::{listen, said_with};
@@ -290,7 +290,7 @@ fn the_signals_of_a_task_are_taken_in_their_order_and_before_its_timers() {
     });
 }
 
-/// A signal that cannot be read, or that names a job that the run asked for no mounted process of, changes nothing: the server says so once, at `error`, with nothing of what the signal holds, and the run goes on.
+/// A signal that cannot be read, or that names a job that the run asked for no mounted process of, changes nothing: the server says so at `error`, with nothing of what the signal holds, once for each task that takes it and not again at a replay, and the run goes on.
 ///
 /// Scenario: the program of `pack` sends eight signals: emissions that are a text, that hold no payload, a member more, a number as their id, and the job of another run; and ends that are a text, that hold a number as their job, and that name the job of another run. Each holds the word `unspoken`. The server's worker stops, another carries the run's program on from its history, and the program of `pack` then emits on `packed`.
 ///
@@ -363,5 +363,41 @@ fn a_signal_that_cannot_be_read_changes_nothing_and_is_said_once() {
         assert_eq!(said, expected);
         let expected = [("pack packed".to_owned(), json!({"parcel": 2}))];
         assert_eq!(told(closings(&rig.record(&run).await, &nodes)), expected);
+    });
+}
+
+/// A signal that cannot be read is said where the run has ended by then too, while its program waits for what it asked for.
+///
+/// Scenario: a run whose last work is `pack` is started, with no worker of Temporal's; its program is signalled that `pack` emitted on `packed`, and then an emission that is the text `unspoken`; the server's worker then serves until the program has ended. The program takes both in one task, and the run ends by the first.
+///
+/// Expected behavior:
+/// - the run completed;
+/// - the server says one line of a signal, at `error`, with the space, the run and the signal's name: that it cannot be read.
+///
+/// It breaks where the program drops, once the run has ended, each signal that comes.
+#[test]
+fn a_signal_that_cannot_be_read_is_said_once_the_run_has_ended_too() {
+    listen();
+    carried(LIMIT, |rig| async move {
+        let document = deployed(&rig, &[("pack", "shop", 20)]);
+        let graphs = graphs();
+        let run = (rig.start_by(&document, &json!({}), &graphs, &Behind(BEHIND))).await;
+        for given in [emission_of(&run), json!("unspoken")] {
+            said_to(&rig, &run, EMISSION, &given).await;
+        }
+        rig.serving(&graphs, Box::pin(rig.ended(&run))).await;
+        let status_of_run = rig.record(&run).await.run.status;
+        assert!(
+            matches!(status_of_run, Status::Completed { .. }),
+            "{status_of_run:?}"
+        );
+        let line = format!(
+            "the run {} of the space shop takes nothing of a signal `{EMISSION}`: it cannot be read",
+            run.0
+        );
+        let said: Vec<(Level, String)> = (said_with(&run.0).into_iter())
+            .filter(|(_, line)| line.contains("a signal"))
+            .collect();
+        assert_eq!(said, [(Level::Error, line)]);
     });
 }

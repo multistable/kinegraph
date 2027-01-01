@@ -24,7 +24,7 @@ pub(crate) enum Untaken {
     JobUnwritten,
     /// How an activity ended cannot be read.
     EndUnread,
-    /// Temporal refused the start of a mounted process's program, as where one of its id is there, live or ended.
+    /// Temporal refused the start of a mounted process's program, as where one of its id is there, live or ended, while the run takes occurrences: once it takes none, the refusal is an answer that the program's end waits for.
     NotMounted,
 }
 

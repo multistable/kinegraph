@@ -121,7 +121,7 @@ impl Carried {
         self.end().await
     }
 
-    /// Waits, once the run takes no occurrence more, until each write of its record is answered, or one is answered as of a run that the store keeps no more as live, and until each start of a mounted process's program is answered, and each cancel of one, those that follow a start's answer among them: Temporal promises neither before it has answered.
+    /// Waits, once the run takes no occurrence more, until each write of its record is answered, or one is answered as of a run that the store keeps no more as live, and until each start of a mounted process's program is answered, and each cancel of one, those that follow a start's answer among them: Temporal promises neither before it has answered. A start that Temporal refuses is answered too: the server says the refusal, and no program of the run's is there to cancel. A signal changes nothing by then, and one that cannot be read, or that names no job of a mounted process of the run's, is said all the same.
     ///
     /// # Errors
     ///
@@ -133,7 +133,11 @@ impl Carried {
                 Some(Arrived::NotLive) => self.writing = 0,
                 Some(Arrived::Mounted(job)) => self.mounted(&job),
                 Some(Arrived::CancelAnswered) => self.answered(),
-                Some(Arrived::Occurrence(_) | Arrived::Heard(_) | Arrived::Deadline(_)) => {}
+                Some(Arrived::Untaken(Untaken::NotMounted)) => self.refused(),
+                Some(Arrived::Heard(heard)) => {
+                    let _ = self.occurrence_of(&heard);
+                }
+                Some(Arrived::Occurrence(_) | Arrived::Deadline(_)) => {}
                 Some(Arrived::Untaken(why)) => return Err(why),
                 None => return Err(Untaken::AnswerLost),
             }
