@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The documents that the rehearsal's tests rehearse: the runners' suite's thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, one of a transform that reads the run's space, and three of the mounted process `shop.pack`.
+//! The documents that the rehearsal's tests rehearse: the runners' suite's thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, one of a transform that reads the run's space, three of the mounted process `shop.pack`, and one of a receive.
 
 use serde_json::{Value, json};
 
@@ -22,6 +22,8 @@ pub(super) enum Document {
     PackingLate,
     /// A start, and after it a wait, a mounted process and another wait ([`packing_between`]).
     PackingBetween,
+    /// A start and a wait, and a receive that takes as many messages as the number, with a transform after it ([`nudged`]).
+    Nudged(u32, Packed),
 }
 
 impl Document {
@@ -37,6 +39,7 @@ impl Document {
             Self::Packing(failing) => packing(failing),
             Self::PackingLate => packing_late(),
             Self::PackingBetween => packing_between(),
+            Self::Nudged(cap, packed) => nudged(cap, packed),
         }
     }
 }
@@ -200,6 +203,53 @@ fn packing_between() -> String {
         "output": {"done": true}
     })
     .to_string()
+}
+
+/// Returns the text of a document of a start and the wait `pause` of 60 seconds after it; the receive `asked`, named `nudge`, of `cap` messages that each hold a text `by`, and the transform `told` after it, whose `value` is that text; and, where `packed` says so, `pack`, of the mounted process `shop.pack@1`, after the start or after `pause`; with the output `{"done": true}`.
+#[cfg(test)]
+fn nudged(cap: u32, packed: Packed) -> String {
+    let mut nodes = vec![
+        json!({"id": "start", "kind": "on_start@1"}),
+        json!({"id": "pause", "kind": "wait@1", "with": {"duration_seconds": 60}}),
+        json!({"id": "asked", "kind": "receive@1", "with": {
+            "name": "nudge",
+            "cap": cap,
+            "data_schema": {"type": "object", "properties": {"by": {"type": "string"}}, "required": ["by"]}
+        }}),
+        json!({"id": "told", "kind": "transform@1", "with": {"value": {"$expr": "steps.asked.output.by"}}}),
+    ];
+    let mut edges = vec![
+        json!({"from": "start", "to": "pause"}),
+        json!({"from": "asked", "to": "told"}),
+    ];
+    let before = match packed {
+        Packed::No => None,
+        Packed::BesideTheWait => Some("start"),
+        Packed::AfterTheWait => Some("pause"),
+    };
+    if let Some(before) = before {
+        nodes.push(json!({"id": "pack", "kind": "shop.pack@1"}));
+        edges.push(json!({"from": before, "to": "pack"}));
+    }
+    json!({
+        "kinegraph": 1,
+        "name": "nudged",
+        "nodes": nodes,
+        "edges": edges,
+        "output": {"done": true}
+    })
+    .to_string()
+}
+
+/// Whether the document of [`nudged`] holds the mounted process `pack`, and after what.
+#[derive(Clone, Copy)]
+pub(super) enum Packed {
+    /// It holds none.
+    No,
+    /// After the start, beside the wait.
+    BesideTheWait,
+    /// After the wait.
+    AfterTheWait,
 }
 
 /// Whether an edge answers for what [`packing`]'s `pack` closes on `failed` with.

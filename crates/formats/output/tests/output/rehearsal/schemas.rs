@@ -191,6 +191,38 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
     }
 }
 
+/// What a rehearsal's arrivals were answered is there whatever way it stopped, and holds what the call of each gives: of a message, its verdict, with the violation beside `violated`; and of a refused rehearsal there is none. A verdict that this build does not give, and what an arrival that is no message is answered, which a later build may add, are read past (API §1, §7.1; scenario §6; versions §2).
+///
+/// Scenario: a rehearsal of each of the four ways of stopping is given with no `arrivals`; a refused one with an arrival answered; and an ended one whose arrival is answered `violated` with no `violation`. Then an ended one whose arrivals are answered `held_back`, as no message is here, and what the calls `stop` and `answer` give: a `status`, nothing, and a `reason`.
+///
+/// Expected behavior:
+/// - each of the six has a complaint;
+/// - the last has none.
+#[test]
+fn a_rehearsal_s_arrivals_hold_what_their_calls_give() {
+    let whole = values::rehearsals().map(|rehearsed| written(&rehearsed));
+    let [ended, _, _, refused] = &whole;
+    let answered = |rehearsed, arrivals| with(rehearsed, "", "arrivals", Some(arrivals));
+    let mut planted: Vec<Value> = (whole.iter())
+        .map(|rehearsed| with(rehearsed, "", "arrivals", None))
+        .collect();
+    planted.push(answered(refused, json!([{"verdict": "admitted"}])));
+    planted.push(with(ended, "/arrivals/1", "violation", None));
+    for value in planted {
+        assert_ne!(
+            complaints_of_at(REHEARSAL, "Rehearsed", &value),
+            Ok(Vec::new()),
+            "{value}"
+        );
+    }
+    let later =
+        json!([{"verdict": "held_back"}, {"status": "running"}, {}, {"reason": "not_open"}]);
+    assert_eq!(
+        complaints_of_at(REHEARSAL, "Rehearsed", &answered(ended, later)),
+        Ok(Vec::new())
+    );
+}
+
 /// The reader of a given instant and the scenario's schema answer alike over the texts of `at`, and the schema takes a text of a form that names no instant, since a pattern cannot know the calendar.
 ///
 /// Scenario: the scenario with only what it needs is given, as its `at`, each text of graphs' `instants/texts.rs` that is given as an instant, each refused for its form, among them one with a closing line feed, and each refused for the calendar, and is validated against `contracts/schemas/scenario.v1.json`.

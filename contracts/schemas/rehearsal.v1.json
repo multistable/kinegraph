@@ -25,6 +25,13 @@
               "$ref": "#/$defs/ScenarioName",
               "description": "The scenario's name."
             },
+            "arrivals": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ArrivalReply"
+              },
+              "description": "What the call of each arrival that was made would have been answered, in the order of the scenario's list."
+            },
             "record": {
               "$ref": "#/$defs/Record",
               "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
@@ -40,6 +47,7 @@
           "required": [
             "stopped",
             "scenario",
+            "arrivals",
             "record",
             "differences"
           ],
@@ -56,6 +64,13 @@
               "$ref": "#/$defs/ScenarioName",
               "description": "The scenario's name."
             },
+            "arrivals": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ArrivalReply"
+              },
+              "description": "What the call of each arrival that was made would have been answered, in the order of the scenario's list."
+            },
             "record": {
               "$ref": "#/$defs/Record",
               "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
@@ -71,6 +86,7 @@
           "required": [
             "stopped",
             "scenario",
+            "arrivals",
             "record",
             "differences"
           ],
@@ -91,6 +107,13 @@
               "$ref": "#/$defs/Name",
               "description": "The node whose work was asked for."
             },
+            "arrivals": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ArrivalReply"
+              },
+              "description": "What the call of each arrival that was made would have been answered, in the order of the scenario's list."
+            },
             "record": {
               "$ref": "#/$defs/Record",
               "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
@@ -105,6 +128,7 @@
             "stopped",
             "scenario",
             "node",
+            "arrivals",
             "record",
             "differences"
           ],
@@ -125,6 +149,11 @@
               "$ref": "#/$defs/StartRefusal",
               "description": "The step at which the start was refused, and its violation, as a start's refusal says both (starts §2)."
             },
+            "arrivals": {
+              "type": "array",
+              "maxItems": 0,
+              "description": "None, since no arrival was made."
+            },
             "differences": {
               "type": "array",
               "maxItems": 0,
@@ -135,6 +164,7 @@
             "stopped",
             "scenario",
             "refusal",
+            "arrivals",
             "differences"
           ],
           "description": "The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing."
@@ -157,6 +187,9 @@
             "scenario": {
               "$ref": "#/$defs/ScenarioName"
             },
+            "arrivals": {
+              "type": "array"
+            },
             "differences": {
               "type": "array"
             }
@@ -164,6 +197,7 @@
           "required": [
             "stopped",
             "scenario",
+            "arrivals",
             "differences"
           ],
           "title": "RehearsedLater",
@@ -174,6 +208,223 @@
     "ScenarioName": {
       "type": "string",
       "description": "A scenario's name, by which a result names it (scenario §1). It is any text, compared as it is written."
+    },
+    "ArrivalReply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MessageReply",
+          "description": "Of a message."
+        },
+        {
+          "type": "object",
+          "title": "ArrivalReplyLater",
+          "description": "Of a case that a later build adds: what the call of an arrival that is no message would have been answered, its reply's fields or the reason of its refusal (scenario §6).",
+          "not": {
+            "required": [
+              "verdict"
+            ]
+          }
+        }
+      ],
+      "description": "What the call of an arrival would have been answered (scenario §6, API §7.1): of a message, the reply of the call `message`, its verdict with the violation beside `violated`. An entry with no `verdict` is of an arrival of another kind, which a later build gives its machine: the reply of the call `stop` or `answer`, or the reason of a refusal."
+    },
+    "MessageReply": {
+      "description": "What the machine made of a message, which is what whoever sent it is answered (machine §1, API §7.1): its verdict, and the violation beside `violated` alone.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "run_ended"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The run has ended, or was asked to stop."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "no_receive"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The run has no such receive."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "violated"
+            },
+            "violation": {
+              "$ref": "#/$defs/Violation",
+              "description": "Where the payload does not pass, and what was expected there (types §2.5)."
+            }
+          },
+          "required": [
+            "verdict",
+            "violation"
+          ],
+          "description": "The payload does not pass the receive's schema."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "duplicate"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "An arrival with the message's id was taken before."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "taken"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The receive takes one message, and has taken it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "full"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The receive is at its cap."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "admitted"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The receive admitted the message."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "run_ended",
+                  "no_receive",
+                  "violated",
+                  "duplicate",
+                  "taken",
+                  "full",
+                  "admitted"
+                ]
+              },
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "title": "MessageReplyLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
+        }
+      ]
+    },
+    "Violation": {
+      "type": "object",
+      "description": "Where a value does not pass, what was expected there, and the kind of value that was found.",
+      "properties": {
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."
+        },
+        "expected": {
+          "type": "string",
+          "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
+        },
+        "found": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Found"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
+        }
+      },
+      "required": [
+        "at",
+        "expected",
+        "found"
+      ]
+    },
+    "Found": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "null",
+          "description": "`null`."
+        },
+        {
+          "type": "string",
+          "const": "boolean",
+          "description": "`true` or `false`."
+        },
+        {
+          "type": "string",
+          "const": "number",
+          "description": "A number, whole or not."
+        },
+        {
+          "type": "string",
+          "const": "string",
+          "description": "A string."
+        },
+        {
+          "type": "string",
+          "const": "array",
+          "description": "An array."
+        },
+        {
+          "type": "string",
+          "const": "object",
+          "description": "An object."
+        },
+        {
+          "type": "string",
+          "const": "missing",
+          "description": "No value at all: a key that is required and not there, or no value where the whole value is meant."
+        }
+      ],
+      "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."
     },
     "Record": {
       "type": "object",
@@ -1453,78 +1704,6 @@
         }
       ],
       "description": "A step of a start's judging that can refuse it, by the name that starts §2 gives it, in the page's order. The first step, a key that the start carries already, answers with a run and refuses nothing."
-    },
-    "Violation": {
-      "type": "object",
-      "description": "Where a value does not pass, what was expected there, and the kind of value that was found.",
-      "properties": {
-        "at": {
-          "type": "string",
-          "pattern": "^(/([^~/]|~[01])*)*$",
-          "description": "A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."
-        },
-        "expected": {
-          "type": "string",
-          "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
-        },
-        "found": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Found"
-            },
-            {
-              "type": "string",
-              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
-            }
-          ],
-          "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
-        }
-      },
-      "required": [
-        "at",
-        "expected",
-        "found"
-      ]
-    },
-    "Found": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "null",
-          "description": "`null`."
-        },
-        {
-          "type": "string",
-          "const": "boolean",
-          "description": "`true` or `false`."
-        },
-        {
-          "type": "string",
-          "const": "number",
-          "description": "A number, whole or not."
-        },
-        {
-          "type": "string",
-          "const": "string",
-          "description": "A string."
-        },
-        {
-          "type": "string",
-          "const": "array",
-          "description": "An array."
-        },
-        {
-          "type": "string",
-          "const": "object",
-          "description": "An object."
-        },
-        {
-          "type": "string",
-          "const": "missing",
-          "description": "No value at all: a key that is required and not there, or no value where the whole value is meant."
-        }
-      ],
-      "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."
     },
     "ScenarioRefusal": {
       "type": "object",

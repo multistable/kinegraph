@@ -91,22 +91,22 @@ pub enum MessageVerdict {
 #[serde(tag = "verdict", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
 pub enum MessageReply {
-    /// [`MessageVerdict::RunEnded`].
+    /// The run has ended, or was asked to stop.
     RunEnded,
-    /// [`MessageVerdict::NoReceive`].
+    /// The run has no such receive.
     NoReceive,
-    /// [`MessageVerdict::Violated`].
+    /// The payload does not pass the receive's schema.
     Violated {
         /// Where the payload does not pass, and what was expected there (types §2.5).
         violation: Violation,
     },
-    /// [`MessageVerdict::Duplicate`].
+    /// An arrival with the message's id was taken before.
     Duplicate,
-    /// [`MessageVerdict::Taken`].
+    /// The receive takes one message, and has taken it.
     Taken,
-    /// [`MessageVerdict::Full`].
+    /// The receive is at its cap.
     Full,
-    /// [`MessageVerdict::Admitted`].
+    /// The receive admitted the message.
     Admitted,
 }
 

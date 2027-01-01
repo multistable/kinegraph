@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` and `test` say through the built program of a document that holds the work of a mounted process, checked by its kind's manifest and rehearsed from its stand-in, and of one that holds a receive, which this build checks and rehearses, but for a scenario that sends it a message; what `test` says where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); what both say of a project whose effect takes a template (document §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
+//! What `check` and `test` say through the built program of a document that holds the work of a mounted process, checked by its kind's manifest and rehearsed from its stand-in; what `test` says where no reason names what it meets, a scenario that holds what this build does not carry out, in one line of the log, at `error`, whose text holds a file's name or a document's key as it is, whatever it holds (command line §1, §4, security §4); what both say of a project whose effect takes a template (document §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
 
 use std::process::Command;
 
@@ -18,9 +18,6 @@ const PACKING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind"
 
 /// The lock file of `shop.pack@1`, a mounted process that closes on `packed` and states the failure `shop.no_box`.
 const PACKS: &str = r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.pack","version":"1","shape":"process","description":"Pack an order.","config":{"type":"object","additionalProperties":false},"ports":{"packed":{"closes":true,"schema":{"type":"object"}}},"failures":{"shop.no_box":{"description":"No box holds the order."}},"runner":"temporal","timeout_seconds":60}]}"#;
-
-/// A document that holds a receive: a start, then `sent`, a transform; and `asked`, a receive of a customer's message, then `told`, a transform of what the message says.
-const ASKING: &str = r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"sent","kind":"transform@1","with":{"value":{"$expr":"input"}}},{"id":"asked","kind":"receive@1","with":{"name":"question","data_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]},"cap":20}},{"id":"told","kind":"transform@1","with":{"value":{"$expr":"steps.asked.output.text"}}}],"edges":[{"from":"start","to":"sent"},{"from":"asked","to":"told"}]}"#;
 
 /// A document that holds a node of a mounted process is checked by its kind's manifest in the lock file beside it.
 ///
@@ -163,95 +160,6 @@ fn the_work_of_a_mounted_process_is_rehearsed_from_its_stand_in() {
         ),
         "{refused}"
     );
-}
-
-/// A document that holds a receive is checked, with the region that the receive opens (kinds §5, foundations §2.5).
-///
-/// Scenario: from a folder that holds a document of a start and the transform `sent` after it, and of the receive `asked` and the transform `told` after it, `check` is run; and run again once an edge from the start enters `asked`, `told` joins `asked` and `sent` by `all_success`, and the output reads `told`.
-///
-/// Expected behavior:
-/// - the first passes, and exits 0;
-/// - the second is `document_refused`, with the finding `in_edge_not_taken` at the `to` of the edge into `asked` and `read_not_allowed` at `/output`, and none at the join of `told`; and it exits 6.
-#[test]
-fn a_document_of_a_receive_is_checked_with_the_region_that_it_opens() {
-    let at = folder("authoring-receive-checked");
-    std::fs::write(at.join("d.workflow.json"), ASKING).unwrap();
-    let (passed, exit) = ran(&["check", "d.workflow.json"], &at, &[]);
-    assert_eq!(
-        (&passed["error"], exit),
-        (&json!(null), Some(0)),
-        "{passed}"
-    );
-
-    let mut document: Value = serde_json::from_str(ASKING).unwrap();
-    document["edges"] = json!([
-        {"from": "start", "to": "sent"},
-        {"from": "asked", "to": "told"},
-        {"from": "sent", "to": "told"},
-        {"from": "start", "to": "asked"}
-    ]);
-    document["nodes"][3]["join"] = json!("all_success");
-    document["output"] = json!({"$expr": "steps.told.output"});
-    std::fs::write(at.join("d.workflow.json"), document.to_string()).unwrap();
-    let (refused, exit) = ran(&["check", "d.workflow.json"], &at, &[]);
-    let error = &refused["error"];
-    assert_eq!(
-        (&error["reason"], exit),
-        (&json!("document_refused"), Some(6))
-    );
-    let findings = error["details"]["findings"].as_array().unwrap();
-    let found: Vec<_> = (findings.iter())
-        .map(|it| (&it["at"], &it["rule"]))
-        .collect();
-    let (entered, not_taken) = (json!("/edges/3/to"), json!("in_edge_not_taken"));
-    let (read, not_allowed) = (json!("/output"), json!("read_not_allowed"));
-    assert_eq!(found, [(&entered, &not_taken), (&read, &not_allowed)]);
-}
-
-/// A scenario of a document that holds a receive is rehearsed; one that sends the receive a message is not, and the program says so with the arrival named.
-///
-/// Scenario: from a folder that holds a document of a receive `asked` and a scenario of it with no arrival, `test` is run; and from another, whose scenario sends the receive a message.
-///
-/// Expected behavior:
-/// - the first says on standard output that one scenario passed, and exits 0;
-/// - the second writes nothing on standard output, and on standard error one line of the log, at `error`, whose text says that the scenario is not rehearsed and names the arrival alone; and it exits 1.
-#[test]
-fn a_scenario_that_sends_a_receive_a_message_is_said_not_to_be_rehearsed() {
-    let message = r#"[{"after_seconds":5,"message":{"receive":"question","payload":{"text":"Where is it?"}}}]"#;
-    for (name, arrivals, exits) in [
-        ("authoring-receive-alone", "[]", 0),
-        ("authoring-receive-sent-to", message, 1),
-    ] {
-        let at = folder(name);
-        std::fs::write(at.join("d.workflow.json"), ASKING).unwrap();
-        let scenario = at.join("a.scenario.json");
-        let text = format!(
-            r#"{{"scenario":1,"name":"a","document":"d.workflow.json","arrivals":{arrivals}}}"#
-        );
-        std::fs::write(&scenario, text).unwrap();
-
-        let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
-            .arg("test")
-            .env_clear()
-            .current_dir(&at)
-            .output()
-            .unwrap();
-
-        let said = String::from_utf8_lossy(&ran.stdout);
-        assert_eq!(ran.status.code(), Some(exits), "{name}");
-        if exits == 0 {
-            let line: serde_json::Value = serde_json::from_str(&said).unwrap();
-            assert_eq!(line["result"], json!({"passed": 1}), "{name}");
-            continue;
-        }
-        let file = std::fs::canonicalize(&scenario).unwrap();
-        let says = format!(
-            "the scenario `{}` is not rehearsed, since it holds what this build does not carry out: the arrival at `/arrivals/0`.",
-            file.display()
-        );
-        assert_eq!(said, "", "{name}");
-        assert_eq!(logged(&ran.stderr), [("error".to_owned(), says)], "{name}");
-    }
 }
 
 /// A scenario that holds what this build does not carry out is said in one line of the log at `error`, whose text names the scenario's file, as the system resolves it, and the arrival by its pointer, with nothing on standard output, and the program exits 1.

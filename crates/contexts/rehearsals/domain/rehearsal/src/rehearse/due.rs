@@ -21,10 +21,40 @@ impl Due {
         self.count = self.count.saturating_add(1);
     }
 
-    /// Takes what is due soonest, with its instant, or nothing where nothing is owed.
-    pub(super) fn next(&mut self) -> Option<(Instant, Occurrence)> {
-        self.owed
-            .pop_first()
-            .map(|((at, _), occurrence)| (at, occurrence))
+    /// Takes what is due soonest, or nothing where nothing is owed.
+    pub(super) fn next(&mut self) -> Option<NextDue> {
+        (self.owed.pop_first()).map(|((at, number), occurrence)| NextDue {
+            number,
+            at,
+            occurrence,
+        })
     }
+
+    /// Takes the arrival that is due soonest, or nothing where none is owed, and takes out what is due before it: what a step called for, which a run that has ended does not wait for (scenario §6).
+    pub(super) fn next_arrival(&mut self) -> Option<NextDue> {
+        loop {
+            let owed = self.next()?;
+            match &owed.occurrence {
+                Occurrence::Message(_) => return Some(owed),
+                Occurrence::Started(_)
+                | Occurrence::AttemptSettled {
+                    key: _,
+                    settlement: _,
+                }
+                | Occurrence::TimerFired { key: _ }
+                | Occurrence::Emitted(_) => {}
+            }
+        }
+    }
+}
+
+/// What is owed, as the rehearsal gives it to the machine.
+#[derive(Debug)]
+pub(super) struct NextDue {
+    /// The number of its owing, counted from 0.
+    pub(super) number: u64,
+    /// The instant at which it is due.
+    pub(super) at: Instant,
+    /// The occurrence.
+    pub(super) occurrence: Occurrence,
 }

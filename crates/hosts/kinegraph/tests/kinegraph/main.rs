@@ -80,6 +80,9 @@ mod place;
 #[path = "authoring/ran.rs"]
 mod ran;
 #[cfg(test)]
+#[path = "authoring/rehearsing/receiving.rs"]
+mod receiving;
+#[cfg(test)]
 #[path = "authoring/rehearsing.rs"]
 mod rehearsing;
 #[cfg(test)]

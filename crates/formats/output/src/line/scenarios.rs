@@ -77,6 +77,7 @@ impl NotPassedScenario {
         match rehearsed {
             Rehearsed::Ended {
                 scenario,
+                arrivals: _,
                 record: _,
                 differences,
             } => Self::Ended {
@@ -86,6 +87,7 @@ impl NotPassedScenario {
             },
             Rehearsed::Waiting {
                 scenario,
+                arrivals: _,
                 record: _,
                 differences,
             } => Self::Waiting {
@@ -96,6 +98,7 @@ impl NotPassedScenario {
             Rehearsed::Unanswered {
                 scenario,
                 node,
+                arrivals: _,
                 record: _,
                 differences,
             } => Self::Unanswered {
@@ -107,6 +110,7 @@ impl NotPassedScenario {
             Rehearsed::Refused {
                 scenario,
                 refusal,
+                arrivals: _,
                 differences,
             } => Self::Refused {
                 file,

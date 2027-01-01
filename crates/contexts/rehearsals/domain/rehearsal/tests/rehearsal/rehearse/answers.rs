@@ -102,6 +102,7 @@ fn a_node_is_answered_from_its_example_or_the_rehearsal_stops_unanswered() {
     assert_eq!(refunded, Some(json!({"refund_id": "r0"})));
     let Rehearsed::Ended {
         scenario: _,
+        arrivals: _,
         record: _,
         differences,
     } = with_example
@@ -115,6 +116,7 @@ fn a_node_is_answered_from_its_example_or_the_rehearsal_stops_unanswered() {
     let Rehearsed::Unanswered {
         scenario: _,
         node,
+        arrivals: _,
         record: _,
         differences,
     } = without
