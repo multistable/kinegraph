@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a rehearsal finds of a scenario's expectations, where the rehearsal stopped as `ended` or as `waiting` (scenario §5, §6): of `status`, the run's status where it is another; and of `tokens`, each entry that no token of the record fits, read against the record in order, with the token found in its stead.
+//! What a rehearsal finds of a scenario's expectations, where the rehearsal stopped as `ended` or as `waiting` (scenario §5, §6): of `status`, the run's status where it is another; and of `tokens`, each entry that no token of the record fits, under whichever tag the token stands, read against the record in order, with the token found in its stead.
 
 use predicate::equal;
 use rehearsals::{Difference, Expect, ExpectedToken, FoundToken};

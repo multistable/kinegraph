@@ -58,21 +58,25 @@ fn a_rehearsal_stops_after_no_more_occurrences_than_its_document_allows() {
                 Rehearsed::Refused {
                     scenario: _,
                     refusal: _,
+                    arrivals: _,
                     differences: _,
                 } => 0,
                 Rehearsed::Ended {
                     scenario: _,
+                    arrivals: _,
                     record: _,
                     differences: _,
                 }
                 | Rehearsed::Waiting {
                     scenario: _,
+                    arrivals: _,
                     record: _,
                     differences: _,
                 }
                 | Rehearsed::Unanswered {
                     scenario: _,
                     node: _,
+                    arrivals: _,
                     record: _,
                     differences: _,
                 } => 1 + case.waits + attempts * case.effects + case.emissions,

@@ -356,23 +356,27 @@ fn passes(rehearsed: &Rehearsed) -> bool {
     match rehearsed {
         Rehearsed::Ended {
             scenario: _,
+            arrivals: _,
             record: _,
             differences,
         }
         | Rehearsed::Waiting {
             scenario: _,
+            arrivals: _,
             record: _,
             differences,
         } => differences.is_empty(),
         Rehearsed::Unanswered {
             scenario: _,
             node: _,
+            arrivals: _,
             record: _,
             differences: _,
         }
         | Rehearsed::Refused {
             scenario: _,
             refusal: _,
+            arrivals: _,
             differences: _,
         } => false,
     }

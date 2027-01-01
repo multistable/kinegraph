@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a rehearsal finds of a scenario's expectations (scenario §5, §6): a list of tokens read against the record in order, what fits an entry, and what is found in its stead.
+//! What a rehearsal finds of a scenario's expectations (scenario §5, §6): a list of tokens read against the record in order, what fits an entry, and what is found in its stead. That a token fits under whichever tag it stands is held by `arrivals`, whose documents have a receive.
 
 use kinegraph_rehearsal::rehearse;
 use kinegraph_rehearsals::Rehearsed;
@@ -13,6 +13,7 @@ fn differences(name: &str) -> Value {
     let rehearsed = rehearsed(name).unwrap();
     let Rehearsed::Ended {
         scenario: _,
+        arrivals: _,
         record: _,
         differences,
     } = rehearsed
@@ -118,6 +119,7 @@ fn a_number_held_as_a_fraction_equals_the_payload_s_written_whole() {
 
     let Rehearsed::Ended {
         scenario: _,
+        arrivals: _,
         record: _,
         differences,
     } = rehearsed

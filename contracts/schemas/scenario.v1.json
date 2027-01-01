@@ -300,12 +300,13 @@
               "description": "The receive's name."
             },
             "payload": {
-              "description": "What the message carries."
+              "description": "What the message carries, within a value's bound (bounds §1)."
             },
             "id": {
               "type": "string",
-              "description": "The message's id. It is the arrival's number in the list, from 1 and as text, where left out.",
-              "minLength": 1
+              "description": "The message's id, of 1 to 128 characters. It is the arrival's number in the list, from 1 and as text, where left out.",
+              "minLength": 1,
+              "maxLength": 128
             }
           },
           "required": [
@@ -331,12 +332,13 @@
               "description": "The message's name."
             },
             "payload": {
-              "description": "What the message carries."
+              "description": "What the message carries, within a value's bound (bounds §1)."
             },
             "id": {
               "type": "string",
-              "description": "The message's id. It is the arrival's number in the list, from 1 and as text, where left out.",
-              "minLength": 1
+              "description": "The message's id, of 1 to 128 characters. It is the arrival's number in the list, from 1 and as text, where left out.",
+              "minLength": 1,
+              "maxLength": 128
             }
           },
           "required": [
