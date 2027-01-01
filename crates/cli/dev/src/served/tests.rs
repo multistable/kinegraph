@@ -352,8 +352,9 @@ fn a_folder_removed_while_the_programs_end_is_not_deployed() {
     let session = folder("served-removed-ending");
     let id = session.join("worker.id");
     let refunds = session.join("refunds");
+    // The signal reaches the `sleep` too: where that ends first, a shell may say so on its standard error, which `dev` tells as what the worker said, so this one writes nothing there.
     let script = format!(
-        "trap 'rm -rf {refunds}; exit 0' TERM\necho $$ > {id}\n/bin/sleep 600 &\nwait $!\n",
+        "exec 2>/dev/null\ntrap 'rm -rf {refunds}; exit 0' TERM\necho $$ > {id}\n/bin/sleep 600 &\nwait $!\n",
         refunds = refunds.display(),
         id = id.display()
     );

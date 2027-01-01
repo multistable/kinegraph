@@ -82,7 +82,7 @@ use kept_runs::KeptRuns;
 #[cfg(test)]
 use kinegraph_deployments::Kept;
 #[cfg(test)]
-use kinegraph_runner::{Case, Clock, Unavailable, cases};
+use kinegraph_runner::{Case, Clock, Unavailable, cases, message_cases};
 #[cfg(test)]
 use kinegraph_runner_local::{LocalRunner, Task};
 #[cfg(test)]
@@ -133,7 +133,7 @@ impl Server {
         Self::over(Store::default())
     }
 
-    /// Returns a server over `store`, in whose space `shop` the workflow of each of the runners' cases is live, with its clock at [`AT`].
+    /// Returns a server over `store`, in whose space `shop` the workflow of each of the runners' cases is live, those of messages among them, with its clock at [`AT`].
     pub(crate) fn over(store: Store) -> Self {
         let server = Self {
             store: Arc::new(store),
@@ -143,7 +143,7 @@ impl Server {
             clock: Arc::new(MovedClock::new(instant(AT))),
         };
         let mut revisions: Vec<Kept> = Vec::new();
-        for case in cases() {
+        for case in cases().into_iter().chain(message_cases()) {
             let revision = revision(&case);
             if !revisions
                 .iter()

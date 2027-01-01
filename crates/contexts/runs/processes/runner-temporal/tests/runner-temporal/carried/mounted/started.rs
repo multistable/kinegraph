@@ -294,7 +294,12 @@ pub(super) async fn take_id(rig: &Rig, program: &str) {
 }
 
 /// Signals the program of `run`, through the rig's client, `signal` with the one value `given`.
-pub(super) async fn said_to(rig: &Rig, run: &RunId, signal: &'static str, given: &Value) {
+pub(in crate::carried) async fn said_to(
+    rig: &Rig,
+    run: &RunId,
+    signal: &'static str,
+    given: &Value,
+) {
     let id = ProgramId::of(&shop(), run).as_str().to_owned();
     let program = rig.client.get_workflow_handle::<UntypedWorkflow>(id);
     let signal = UntypedSignal::<UntypedWorkflow>::new(signal);

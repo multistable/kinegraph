@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A test of the program over a history that was recorded: what Temporal's library gives a program that is carried on from its history, with no server.
+
+#[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
+#[expect(
+    dead_code,
+    reason = "this test keeps a deployment with none of its faults"
+)]
+mod keeping_deployments;
+
+use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
+use std::sync::Arc;
+
+use access::Space;
+use deployments::Kept;
+use graphs::{Digest, WorkflowName};
+use serde_json::Value;
+use starting::CheckedGraphs;
+use temporalio_client::WorkflowHistory;
+use temporalio_sdk::workflow_replayer::{WorkflowReplayer, WorkflowReplayerOptions};
+use tokio::sync::mpsc::unbounded_channel;
+
+use self::keeping_deployments::Keeping;
+use super::Program;
+use crate::Queues;
+
+/// A run that is handed no message, as a program recorded it that takes none: the document and the manifest of its revision, the revision's digest, and the history of its program, without what Temporal kept of who carried it: the names of its clients and workers, the ids of their requests and the workers' build. The document has a wait of 5 seconds, two mounted processes and a receive. The wait's timer ended, and the program was signalled that the first process emitted, in one task, which a second worker took from the history; and a third took the signal of the second process, by which the run ended.
+///
+/// Such a history is recorded by a test of this crate's `tests/runner-temporal`, written for it and not kept, on the build whose history is wanted: it carries the run as the other tests do, reads the events of the program with the rig's `history`, and writes them with serde as the value of `history`, `{"events": [...]}`, beside the document, the manifest and the digest. Each `identity`, each `request_id` and each `worker_version` is then emptied, and every other field is read for a name of the machine.
+const RECORDED: &str = include_str!("../../histories/no_message.json");
+
+/// A run whose program's history holds no message is carried on from it as it was: the program asks Temporal for the same things, in the same tasks, in the same order.
+///
+/// Scenario: the program is carried through the whole of [`RECORDED`] by Temporal's library, as where a worker takes a program up from its history, over a map that holds the revision's graph.
+///
+/// Expected behavior:
+/// - the library finds that what the program asks for is what the history holds, from its first task to its end.
+///
+/// It breaks where the program asks for anything more, such as a timer, and where it takes the end of a timer before the signal of its task.
+#[test]
+fn a_history_with_no_message_is_carried_on_as_it_was() {
+    let recorded: Value = serde_json::from_str(RECORDED).unwrap();
+    let text = |of: &str| recorded[of].as_str().unwrap().to_owned();
+    let revision: Digest = text("revision").parse().unwrap();
+    let workflow = WorkflowName::written("packed").unwrap();
+    let space: Space = "shop".parse().unwrap();
+    let kept = Keeping::default();
+    let packed = Kept {
+        workflow: workflow.clone(),
+        digest: revision.clone(),
+        document: text("document"),
+        manifests: vec![text("manifest")],
+    };
+    kept.deploy(&space, &[packed]);
+    let history = WorkflowHistory::from_json(recorded["history"].to_string().as_bytes()).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let replayed = runtime.block_on(async {
+        let graphs = Arc::new(CheckedGraphs::new(NonZeroUsize::MIN));
+        let held = graphs.graph(&kept, &space, &workflow, &revision).await;
+        held.unwrap();
+        let (loads, _asked) = unbounded_channel();
+        let queues = Queues::new("kinegraph".to_owned(), BTreeMap::new());
+        let options = WorkflowReplayerOptions::new()
+            .register_workflow_with_factory(move || {
+                Program::new(Arc::clone(&graphs), loads.clone(), queues.clone(), None)
+            })
+            .unwrap()
+            .build();
+        let replayer = WorkflowReplayer::new(options).unwrap();
+        replayer.replay_workflow(history).await
+    });
+    replayed.unwrap();
+}

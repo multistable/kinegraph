@@ -60,6 +60,7 @@ fn packed() -> Case {
         manifests: &[PACK],
         event: json!({}),
         settlements: BTreeMap::new(),
+        sending: Vec::new(),
         // It is that of `thin_big`, which is not true of it, and which nothing here reads.
         expected: case("thin_big").expected,
     }
