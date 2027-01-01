@@ -4,8 +4,9 @@
 use canonical::whole;
 use pointer::Pointer;
 use rehearsals::{Arrival, Message};
-use runs::{ArrivalId, Instant, MessageFor, Occurrence, Sender, duration_of};
+use runs::{ArrivalId, Instant, MessageFor, Occurrence, Sender};
 
+use super::due::due_at;
 use super::{REHEARSAL, Uncarried};
 
 /// What an arrival comes to: the occurrence that it gives the machine, with the instant at which it is due; or, where this build does not carry it out, its place.
@@ -26,7 +27,7 @@ pub(super) fn arriving(arrivals: &[Arrival], started: Instant) -> Vec<Arriving> 
 
 /// Returns the occurrence that `arrival`, the entry numbered `number`, from 1, gives the machine, with the instant at which it is due, `started` and its `after_seconds`; or none where this build does not carry it out: a message for a process, a person's answer, and a request to stop.
 ///
-/// The message's id is the one that the scenario gives, or the entry's number as text, and `rehearsal` is who sent it (scenario §1, §3). Seconds below 0, which the scenario's schema refuses, would add nothing.
+/// The message's id is the one that the scenario gives, or the entry's number as text, and `rehearsal` is who sent it (scenario §1, §3).
 fn given(arrival: &Arrival, number: u32, started: Instant) -> Option<(Instant, Occurrence)> {
     match arrival {
         Arrival::Message {
@@ -38,7 +39,6 @@ fn given(arrival: &Arrival, number: u32, started: Instant) -> Option<(Instant, O
                     id,
                 },
         } => {
-            let after = duration_of(after_seconds.unwrap_or_default()).unwrap_or_default();
             let id = id.clone().unwrap_or_else(|| whole(number));
             let message = runs::Message {
                 id: ArrivalId(id),
@@ -46,7 +46,10 @@ fn given(arrival: &Arrival, number: u32, started: Instant) -> Option<(Instant, O
                 payload: payload.clone(),
                 sender: Sender::Principal(REHEARSAL.to_owned()),
             };
-            Some((started.later_by(after), Occurrence::Message(message)))
+            Some((
+                due_at(started, *after_seconds),
+                Occurrence::Message(message),
+            ))
         }
         Arrival::Message {
             after_seconds: _,
