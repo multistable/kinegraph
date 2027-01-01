@@ -31,7 +31,7 @@ fn with(key: &Value, name: &str, value: Value) -> Value {
 
 /// A key counts where it names a `kid`, is for signing or says nothing of its use, and is of a kind that a server takes; any other is as if it were not there, and spoils none beside it.
 ///
-/// Scenario: an identity provider gives a key that signed what is asked: as it is, and with no `use`; then with the use `enc`, with a `use` that is no text, with no `kid`, with a number for it, of the curve P-384, of an unknown kind, with an `x` of 31 bytes, and with one that is no base64url; then as it is, beside each of those, a text and a number.
+/// Scenario: an identity provider gives a key that signed what is asked: as it is, and with no `use`; then with the use `enc`, with a `use` that is no text, with no `kid`, with a number for it, of the curve P-384, of an unknown kind, with an `x` and with a `y` of 31 bytes, and with an `x` that is no base64url; then as it is, beside each of those, a text and a number.
 ///
 /// Expected behavior:
 /// - the first two prove what was signed;
@@ -50,6 +50,7 @@ fn a_key_counts_by_its_kid_its_use_and_its_kind() {
         with(&public, "crv", json!("P-384")),
         with(&public, "kty", json!("OKP")),
         with(&public, "x", json!(short)),
+        with(&public, "y", json!(short)),
         with(&public, "x", json!("no base64url")),
     ];
 
@@ -68,13 +69,13 @@ fn a_key_counts_by_its_kid_its_use_and_its_kind() {
     assert_eq!(said(&all, &signed), proved(0));
 }
 
-/// An RSA key counts from 2048 bits to 8192, both among them, whatever zeros are written before its modulus.
+/// An RSA key counts from 2048 bits to 8192, both among them, whatever zeros are written before its modulus and its exponent.
 ///
-/// Scenario: an identity provider gives an RSA key whose modulus, made for the test, has 2047, 2048, 8192 and 8193 bits, and something signed by none of them is asked of each; then RFC 7515's own, with two zero bytes before its modulus, and what it signed.
+/// Scenario: an identity provider gives an RSA key whose modulus, made for the test, has 2047, 2048, 8192 and 8193 bits, and something signed by none of them is asked of each; then RFC 7515's own, with two zero bytes before its modulus, and with one before its exponent, and what it signed.
 ///
 /// Expected behavior:
 /// - the keys of 2047 and 8193 bits are no such key, and those of 2048 and 8192 do not prove what they did not sign;
-/// - the last proves it.
+/// - each of the last two proves it.
 #[test]
 fn an_rsa_key_counts_from_2048_bits_to_8192() {
     let (public, signed) = example("rsa");
@@ -100,8 +101,13 @@ fn an_rsa_key_counts_from_2048_bits_to_8192() {
     let modulus = public["n"].as_str().unwrap();
     let mut zeros = vec![0, 0];
     zeros.extend(URL_SAFE_NO_PAD.decode(modulus).unwrap());
-    let zeros = with(&public, "n", json!(URL_SAFE_NO_PAD.encode(zeros)));
-    assert_eq!(said(&[zeros], &signed), proved(0));
+    let exponent = URL_SAFE_NO_PAD.encode([0, 1, 0, 1]);
+    for zeros in [
+        with(&public, "n", json!(URL_SAFE_NO_PAD.encode(zeros))),
+        with(&public, "e", json!(exponent)),
+    ] {
+        assert_eq!(said(&[zeros], &signed), proved(0));
+    }
 }
 
 /// Each key of one `kid` is tried, whatever its kind, and where none of them signed, what was signed is not proved.
