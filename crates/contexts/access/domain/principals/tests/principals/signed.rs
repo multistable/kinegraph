@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::by_name::space;
 use crate::jws::{NOW, now};
-use crate::trusted::{claims, credential_of, header, judged, provider, refused};
+use crate::trusted::{claims, credential_of, header, judged, provider, refused, with};
 
 /// A way in which a credential fails one check of the page's table; the checks are in its order, the three of its seventh row among them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -232,6 +232,25 @@ fn what_a_credential_writes_is_refused_at_the_check_that_reads_it() {
             "{credential}"
         );
     }
+}
+
+/// What no check reads of a credential fails none, also where its value is one that cannot be read.
+///
+/// Scenario: a credential is presented whose header holds a parameter, and whose claims hold a claim, that nothing reads and that is a number past every double, its signature proved.
+///
+/// Expected behavior:
+/// - it is believed, as `ci:deploy`.
+#[test]
+fn what_no_check_reads_fails_none() {
+    let header = r#"{"alg":"ES256","kid":"first","typ":1e999}"#;
+    let credential = credential_of(header, &with(&claims(), "weight", "1e999"));
+
+    let judged = judged(provider(), &credential, Proof::Proved { at: now() });
+
+    assert_eq!(
+        judged.map(|principal| principal.name().to_owned()),
+        Ok("ci:deploy".to_owned())
+    );
 }
 
 /// What is to be proved of a credential is its identity provider, its `kid`, its algorithm, the bytes of its first two parts as they are written, and its signature; where its header says that its key is, or what it is, is read by nothing. What the program writes of it says nothing that it holds.
