@@ -223,11 +223,18 @@ struct Until {
 
 /// Returns what makes an [`Until`] for each program, which holds back the answer to each activity of the type `of` until `messages` messages were handed.
 fn until_handed(messages: usize, of: &'static str) -> WorkflowInterceptorConstructor {
-    WorkflowInterceptorConstructor::new(move |_| Until {
-        of,
-        left: Cell::new(messages),
-        handed: WorkflowCancellationToken::new(),
-    })
+    WorkflowInterceptorConstructor::new(move |_| Until::of(messages, of))
+}
+
+impl Until {
+    /// Returns one that holds back the answer to each activity of the type `of` until `messages` messages were handed.
+    fn of(messages: usize, of: &'static str) -> Self {
+        Self {
+            of,
+            left: Cell::new(messages),
+            handed: WorkflowCancellationToken::new(),
+        }
+    }
 }
 
 impl WorkflowInterceptor for Until {

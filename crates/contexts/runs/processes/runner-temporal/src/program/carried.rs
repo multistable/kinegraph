@@ -52,6 +52,16 @@ pub(super) struct Stepped {
     pub(super) message: Option<MessageReply>,
 }
 
+/// Returns the first signal or message that the program `ctx` was handed and has not taken, which it then has, or none where none waits.
+fn handed(ctx: &WorkflowContext<Program>) -> Option<Arrived> {
+    // Asked first, since Temporal's library polls the program again after each change of its state.
+    if ctx.state(|program| program.handed.is_empty()) {
+        return None;
+    }
+    let first = ctx.state_mut(|program| program.handed.pop_front());
+    first.map(Arrived::Handed)
+}
+
 /// A run that its program carries.
 pub(super) struct Carried {
     /// The program's context.
@@ -130,49 +140,62 @@ impl Carried {
         self.end().await
     }
 
-    /// Waits, once the run takes no occurrence more, until each write of its record is answered, or one is answered as of a run that the store keeps no more as live, and until each start of a mounted process's program is answered, and each cancel of one, those that follow a start's answer among them: Temporal promises neither before it has answered; and until each update that handed it a message is answered, since Temporal gives the answer of none once the program has ended. A message that comes by then is answered as [`over`] does. A start that Temporal refuses is answered too: the server says the refusal, and no program of the run's is there to cancel. A signal changes nothing by then, and one that cannot be read, or that names no job of a mounted process of the run's, is said all the same.
+    /// Takes, once the run takes no occurrence more, what comes until the program waits for nothing more, as [`Carried::left`] says. A message that comes by then is answered as [`over`] does. A start that Temporal refuses is answered too: the server says the refusal, and no program of the run's is there to cancel. A signal changes nothing by then, and one that cannot be read, or that names no job of a mounted process of the run's, is said all the same.
     ///
     /// # Errors
     ///
     /// Why what ends of it cannot be taken.
     async fn end(&mut self) -> Result<(), Untaken> {
-        while self.writing > 0 || self.unanswered > 0 || !self.ctx.all_handlers_finished() {
-            match self.next().await {
-                Some(Arrived::Written(number)) => self.written(number),
-                Some(Arrived::NotLive) => self.writing = 0,
-                Some(Arrived::Mounted(job)) => self.mounted(&job),
-                Some(Arrived::CancelAnswered) => self.answered(),
-                Some(Arrived::Untaken(Untaken::NotMounted)) => self.refused(),
-                Some(Arrived::Handed(Handed::Message(sent))) => {
+        while let Some(arrived) = self.left().await? {
+            match arrived {
+                Arrived::Written(number) => self.written(number),
+                Arrived::NotLive => self.writing = 0,
+                Arrived::Mounted(job) => self.mounted(&job),
+                Arrived::CancelAnswered => self.answered(),
+                Arrived::Untaken(Untaken::NotMounted) => self.refused(),
+                Arrived::Handed(Handed::Message(sent)) => {
                     over(&self.ctx, &self.space, &self.run, &sent);
                 }
-                Some(Arrived::Handed(Handed::Signal(heard))) => {
+                Arrived::Handed(Handed::Signal(heard)) => {
                     let _ = self.occurrence_of(&heard);
                 }
-                Some(Arrived::Occurrence(_) | Arrived::Deadline(_)) => {}
-                Some(Arrived::Untaken(why)) => return Err(why),
-                None if self.writing > 0 || self.unanswered > 0 => {
-                    return Err(Untaken::AnswerLost);
-                }
-                // The last of its updates was answered as it waited.
-                None => return Ok(()),
+                Arrived::Occurrence(_) | Arrived::Deadline(_) => {}
+                Arrived::Untaken(why) => return Err(why),
             }
         }
         Ok(())
     }
 
-    /// Returns what the program takes next: each signal and each message that it was handed, in their order, before what ends of what is open, since Temporal's library hands a program the signals and the updates of a task before the ends of its timers and activities (Temporal runner §3), and two of one task may wake the program once. None where nothing is open, nothing that it was handed waits, and each update is answered: the library gives the answer of one after the program gave it, and polls the program again.
+    /// Returns what the program takes next while its run goes on: each signal and each message that it was handed, in their order, before what ends of what is open, since Temporal's library hands a program the signals and the updates of a task before the ends of its timers and activities (Temporal runner §3), and two of one task may wake the program once. None where nothing that it was handed waits and nothing is open.
     async fn next(&mut self) -> Option<Arrived> {
         let (ctx, open) = (&self.ctx, &mut self.open);
+        poll_fn(|context| match handed(ctx) {
+            Some(handed) => Poll::Ready(Some(handed)),
+            None => open.poll_next(context),
+        })
+        .await
+    }
+
+    /// Returns what the program takes next once its run takes nothing more, in the order of [`Carried::next`], and none as soon as the program waits for nothing more, whatever is open by then, a timer among it. It waits for the answer to each write of the record, or for one that says that the store keeps the run no more as live; for the answer to each start of a mounted process's program, and to each cancel of one, those that follow a start's answer among them: Temporal promises neither before it has answered; and for the answer to each update that handed it a message, since Temporal gives the answer of none once the program has ended. Temporal's library gives an update's answer after the program gave it, and then polls the program again, so each poll looks whether the last was given.
+    ///
+    /// # Errors
+    ///
+    /// [`Untaken::AnswerLost`] where nothing is open that gives an answer that it waits for.
+    async fn left(&mut self) -> Result<Option<Arrived>, Untaken> {
+        let answered = self.writing == 0 && self.unanswered == 0;
+        let (ctx, open) = (&self.ctx, &mut self.open);
         poll_fn(|context| {
-            if ctx.state(|program| program.handed.is_empty()) {
-                return match open.poll_next(context) {
-                    Poll::Ready(None) if !ctx.all_handlers_finished() => Poll::Pending,
-                    next @ (Poll::Ready(_) | Poll::Pending) => next,
-                };
+            if let Some(handed) = handed(ctx) {
+                return Poll::Ready(Ok(Some(handed)));
             }
-            let handed = ctx.state_mut(|program| program.handed.pop_front());
-            Poll::Ready(handed.map(Arrived::Handed))
+            if answered && ctx.all_handlers_finished() {
+                return Poll::Ready(Ok(None));
+            }
+            match open.poll_next(context) {
+                Poll::Ready(Some(arrived)) => Poll::Ready(Ok(Some(arrived))),
+                Poll::Ready(None) if !answered => Poll::Ready(Err(Untaken::AnswerLost)),
+                Poll::Ready(None) | Poll::Pending => Poll::Pending,
+            }
         })
         .await
     }

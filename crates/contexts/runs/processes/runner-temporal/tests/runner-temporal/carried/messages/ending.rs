@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What becomes of a message that comes as its run's program ends (Temporal runner §8): the program answers each that it took before it ends, whether its run ended, or the store keeps the run no more, or never kept it; and a message of a program that Temporal ended, by force or by its limit of time, is answered as one of a run that has ended.
 
+use std::cell::Cell;
 use std::time::Duration;
 
 use futures_util::future::join;
@@ -12,14 +13,20 @@ use serde_json::{Value, json};
 use temporalio_client::{WorkflowStartOptions, WorkflowTerminateOptions};
 use temporalio_common::UntypedWorkflow;
 use temporalio_common::protos::temporal::api::enums::v1::EventType;
+use temporalio_sdk::WorkflowCancellationToken;
 use temporalio_sdk::workflow_interceptors::{
-    HandleUpdateInput, HandleUpdateResult, WorkflowInterceptor, WorkflowInterceptorConstructor,
-    WorkflowInterceptorContext, WorkflowInterceptorFuture, WorkflowNext,
+    CancellableWorkflowOutboundFuture, HandleUpdateInput, HandleUpdateResult,
+    ScheduleActivityInput, ScheduleActivityResult, WorkflowInterceptor,
+    WorkflowInterceptorConstructor, WorkflowInterceptorContext, WorkflowInterceptorFuture,
+    WorkflowNext,
 };
 use tokio::time::Instant;
 
-use super::{AN_HOUR, LIMIT, message, nudged, said_of_messages, sent, until_handed, updates};
+use super::{
+    AN_HOUR, LIMIT, Until, message, nudged, said_of_messages, sent, until_handed, updates,
+};
 use crate::carried::mounted::{failures, places, seen};
+use crate::driver::updated;
 use crate::history::{BEHIND, Behind};
 use crate::limits::begins;
 use crate::said::listen;
@@ -122,6 +129,129 @@ fn a_program_of_a_run_that_is_kept_nowhere_answers_its_message_before_it_ends() 
         let run = rig.serving(&graphs, Box::pin(body)).await;
         let answers = answered_before_the_end(&rig, &run).await;
         assert_eq!(answers, [Ok(json!({"verdict": "admitted"}))]);
+    });
+}
+
+/// The program of a run that the store keeps no more as live ends with its last answer, though that is of a message that asks for no write, and the timer of its run is open.
+///
+/// Scenario: a run that waits an hour is carried over a store that answers each write of the record as of a run that is not kept, its answer held back from the program until it is handed a message; once the store has answered, the program is handed an update whose argument is the text `unspoken`.
+///
+/// Expected behavior:
+/// - the update is answered `null`;
+/// - the program ends, with the hour's wait before it, and its history holds the answer before its end, and no write that it asked for after the first.
+///
+/// It breaks where the program, once it has given its last answer, waits for what is open.
+#[test]
+fn a_program_of_a_run_that_is_kept_nowhere_ends_with_its_last_answer() {
+    let store = Stored::losing(Losing::EveryRun);
+    carried_over(store, LIMIT, |mut rig| async move {
+        rig.interceptor = Some(until_handed(1, RECORD_WRITE));
+        let document = nudged(&rig, AN_HOUR);
+        let graphs = graphs();
+        let body = async {
+            let run = rig.start_of(&document, &json!({}), &graphs).await;
+            let _ = seen(&rig, &run, EventType::ActivityTaskCompleted, 2).await;
+            let unread = raw(&json!("unspoken")).unwrap();
+            let answer = sent(&rig, &run, "u0", unread).await.await.unwrap();
+            assert_eq!(answer, Ok(Value::Null));
+            rig.ended(&run).await;
+            run
+        };
+        let run = rig.serving(&graphs, Box::pin(body)).await;
+        let answers = answered_before_the_end(&rig, &run).await;
+        assert_eq!(answers, [Ok(Value::Null)]);
+        let history = rig.history(&run).await;
+        let asked = places(&history, EventType::ActivityTaskScheduled);
+        assert_eq!(asked.len(), 2, "the reading of the start and one write");
+    });
+}
+
+/// Holds back the answer to each write of the record until the program was handed a message, and the answer that the program gives to that message until it was handed another.
+struct OneThenAnother {
+    /// Holds back the answers to the writes.
+    writes: Until,
+    /// Whether the program was handed a message.
+    begun: Cell<bool>,
+    /// Cancelled once the program was handed another, by which the library wakes what waits for it.
+    another: WorkflowCancellationToken,
+}
+
+impl WorkflowInterceptor for OneThenAnother {
+    fn handle_update<'a>(
+        &'a self,
+        ctx: WorkflowInterceptorContext,
+        input: HandleUpdateInput,
+        next: WorkflowNext<
+            'a,
+            HandleUpdateInput,
+            WorkflowInterceptorFuture<'a, HandleUpdateResult>,
+        >,
+    ) -> WorkflowInterceptorFuture<'a, HandleUpdateResult> {
+        let answered = self.writes.handle_update(ctx, input, next);
+        if self.begun.replace(true) {
+            self.another.cancel();
+            return answered;
+        }
+        WorkflowInterceptorFuture::new(async move {
+            let answer = answered.await;
+            self.another.cancelled().await;
+            answer
+        })
+    }
+
+    fn schedule_activity(
+        &self,
+        ctx: WorkflowInterceptorContext,
+        input: ScheduleActivityInput,
+        next: WorkflowNext<
+            'static,
+            ScheduleActivityInput,
+            CancellableWorkflowOutboundFuture<ScheduleActivityResult>,
+        >,
+    ) -> CancellableWorkflowOutboundFuture<ScheduleActivityResult> {
+        self.writes.schedule_activity(ctx, input, next)
+    }
+}
+
+/// A message that comes once the program was told that the store keeps its run no more as live, as the program waits for the answer to another alone, is answered as one of a run that has ended, and the program ends with that answer, though the timer of its run is open.
+///
+/// Scenario: a run that waits an hour is carried over a store that answers each write of the record as of a run that is not kept; its program is handed an update whose argument is the text `unspoken`, with which the store's answer comes, and whose own answer is held back until the program is handed another; once the history holds that the program took it, the runner hands the run the message `m1`.
+///
+/// Expected behavior:
+/// - the update is answered `null`, and `m1` `run_ended`;
+/// - the program ends, with the hour's wait before it, and its history holds both answers before its end.
+///
+/// It breaks where the program, once it has given its last answer, waits for what is open.
+#[test]
+fn a_message_of_a_run_that_is_kept_nowhere_is_answered_as_its_program_ends() {
+    let store = Stored::losing(Losing::EveryRun);
+    carried_over(store, LIMIT, |mut rig| async move {
+        rig.interceptor = Some(WorkflowInterceptorConstructor::new(|_| OneThenAnother {
+            writes: Until::of(1, RECORD_WRITE),
+            begun: Cell::new(false),
+            another: WorkflowCancellationToken::new(),
+        }));
+        let document = nudged(&rig, AN_HOUR);
+        let graphs = graphs();
+        let body = async {
+            let run = rig.start_of(&document, &json!({}), &graphs).await;
+            let _ = seen(&rig, &run, EventType::ActivityTaskCompleted, 2).await;
+            let unread = raw(&json!("unspoken")).unwrap();
+            let first = sent(&rig, &run, "u0", unread).await;
+            updated(&rig, &run).await;
+            let m1 = message("m1", &json!("o1"));
+            let reply = rig.runner().message(&shop(), &run, m1).await;
+            assert_eq!(reply, Ok(MessageReply::RunEnded));
+            assert_eq!(first.await.unwrap(), Ok(Value::Null));
+            rig.ended(&run).await;
+            run
+        };
+        let run = rig.serving(&graphs, Box::pin(body)).await;
+        let answers = answered_before_the_end(&rig, &run).await;
+        assert_eq!(
+            answers,
+            [Ok(Value::Null), Ok(json!({"verdict": "run_ended"}))]
+        );
     });
 }
 
