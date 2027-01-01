@@ -4,6 +4,7 @@
 //! A scenario that does not fit is refused with what the first item that it does not meet finds: of item 1 the check's findings of the file or the one violation that describes the scenario as a value, of item 2 that its document cannot be read or the check's findings of it, and of items 3 to 5, which are read together, each thing in the page's order. Nothing is refused for what this build does not carry out: that is the rehearsal's to answer.
 
 mod document;
+mod emission;
 mod failure;
 mod file;
 mod named;
@@ -17,6 +18,7 @@ use runs::NotMade;
 use validator::Unread;
 
 pub use document::Beside;
+pub(crate) use emission::payload_of;
 pub use file::read;
 
 /// Why a scenario is not read: it does not fit, or the program met a fault of its own.
@@ -43,13 +45,11 @@ pub enum Fault {
     LeftOut,
     /// The machine did not apply an occurrence that the rehearsal gave it, for another reason than what this build does not carry out (machine §1): the rehearsal gives a start first and once, and every other occurrence to the run of the revision that the start started, so no input is known to reach it.
     NotApplied(NotApplied),
-    /// A node's stand-in, asked for an attempt at its work, holds no answer for one: it is a list of emissions, or a list of no attempts. The reader refuses either (scenario §2, §6 item 4), so no input is known to reach it.
+    /// A node's stand-in, asked for its node's work, holds no answer for it: it is of the other shape, emissions for an effect's or an answer for a mounted process's, or a list of no attempts. The reader refuses each (scenario §2, §6 item 4), so no input is known to reach it.
     NoAnswer {
-        /// The node whose attempt was asked for.
+        /// The node whose work was asked for.
         node: Name,
     },
-    /// The run is live and nothing more is due, which is the rehearsal's way of stopping as `waiting` (scenario §6). No node that this build carries out leaves a run so: every timer and every attempt is due at an instant, and the machine ends a run in the step that leaves it with neither open. So no input is known to reach it, and `waiting` comes with the first node that does.
-    NothingDue,
 }
 
 impl NotRead {

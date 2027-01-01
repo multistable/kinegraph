@@ -23,13 +23,22 @@ pub struct RefusedScenario {
     pub reasons: Vec<Unfit>,
 }
 
-/// An entry of `not_passed`'s `scenarios`: a scenario that was rehearsed and does not pass (command line §8, scenario §6), by its file, with how its rehearsal stopped, written under the member `stopped`, and its differences. Of the four ways in which a rehearsal stops, this build writes three, as what a rehearsal gives does.
+/// An entry of `not_passed`'s `scenarios`: a scenario that was rehearsed and does not pass (command line §8, scenario §6), by its file, with how its rehearsal stopped, written under the member `stopped`, and its differences.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "stopped", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
 pub enum NotPassedScenario {
     /// The run ended, and the expectations were read against its record.
     Ended {
+        /// The path of the scenario's file, as the system resolves it.
+        file: String,
+        /// The scenario's name.
+        scenario: ScenarioName,
+        /// Each way in which what happened is not what was expected, in the order of the expectations.
+        differences: Vec<Difference>,
+    },
+    /// The run is live, and nothing more is due. The expectations were read against its record.
+    Waiting {
         /// The path of the scenario's file, as the system resolves it.
         file: String,
         /// The scenario's name.
@@ -71,6 +80,15 @@ impl NotPassedScenario {
                 record: _,
                 differences,
             } => Self::Ended {
+                file,
+                scenario,
+                differences,
+            },
+            Rehearsed::Waiting {
+                scenario,
+                record: _,
+                differences,
+            } => Self::Waiting {
                 file,
                 scenario,
                 differences,

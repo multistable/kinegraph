@@ -110,27 +110,30 @@ fn a_whole_scenario_writes_each_field_as_the_page_does() {
     );
 }
 
-/// What a rehearsal gives writes how it stopped under `stopped`, with what that way holds: an ended rehearsal its record and its differences; an unanswered one the node, its record and no difference; a refused one the start's refusal, no record and no difference (scenario §6).
+/// What a rehearsal gives writes how it stopped under `stopped`, with what that way holds: an ended rehearsal and a waiting one the record and the differences; an unanswered one the node, its record and no difference; a refused one the start's refusal, no record and no difference (scenario §6).
 ///
-/// Scenario: a rehearsal that ended with three differences, one that stopped unanswered at `refund`, and one whose start was refused at `event` are written as JSON.
+/// Scenario: a rehearsal that ended with three differences, one that stopped waiting with one, one that stopped unanswered at `refund`, and one whose start was refused at `event` are written as JSON.
 ///
 /// Expected behavior:
 /// - each writes its members in the order named here;
 /// - the first is exactly `stopped`, `scenario`, `record` and `differences`: a difference of `/expect/status` that found `failed`; one of `/expect/tokens/1` that found a token on `main` whose payload holds `"r2"` at `/refund_id`, and nothing at `/note`, which leads nowhere; and one of `/expect/tokens/2` with no `found`;
-/// - the second is exactly `stopped`, `scenario`, `node`, `record` and `differences`, which is empty;
-/// - the third is exactly `stopped`, `scenario`, `refusal`, the step `event` with its violation, and `differences`, which is empty;
-/// - each record is the whole record as the runs crate writes it: the ended one's of a failed run, the unanswered one's of a run that waits for `refund`'s job.
+/// - the second is exactly the same four members, with its difference of `/expect/status`, which found `running`;
+/// - the third is exactly `stopped`, `scenario`, `node`, `record` and `differences`, which is empty;
+/// - the fourth is exactly `stopped`, `scenario`, `refusal`, the step `event` with its violation, and `differences`, which is empty;
+/// - each record is the whole record as the runs crate writes it: the ended one's of a failed run, the waiting one's and the unanswered one's of a run that waits for `refund`'s job.
 #[test]
 fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
-    let [ended, unanswered, refused] = values::rehearsals().map(|rehearsed| written(&rehearsed));
+    let [ended, waiting, unanswered, refused] =
+        values::rehearsals().map(|rehearsed| written(&rehearsed));
     let [_, failed_run, ..] = record_values::ended_runs();
     let record = written(&record_values::record(failed_run));
     let running = written(&record_values::record(record_values::running_run()));
     let name = "an order that nobody picks is refunded";
 
     assert_eq!(
-        [&ended, &unanswered, &refused].map(members),
+        [&ended, &waiting, &unanswered, &refused].map(members),
         [
+            Some(vec!["stopped", "scenario", "record", "differences"]),
             Some(vec!["stopped", "scenario", "record", "differences"]),
             Some(vec!["stopped", "scenario", "node", "record", "differences"]),
             Some(vec!["stopped", "scenario", "refusal", "differences"]),
@@ -147,6 +150,15 @@ fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
                 {"at": "/expect/tokens/1", "expected": {"node": "refund", "holds": {"/refund_id": "r1", "/note": "late"}}, "found": {"port": "main", "holds": {"/refund_id": "r2"}}},
                 {"at": "/expect/tokens/2", "expected": {"node": "notify"}}
             ]
+        })
+    );
+    assert_eq!(
+        waiting,
+        json!({
+            "stopped": "waiting",
+            "scenario": name,
+            "record": running,
+            "differences": [{"at": "/expect/status", "expected": "completed", "found": "running"}]
         })
     );
     assert_eq!(

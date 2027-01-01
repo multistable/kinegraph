@@ -125,6 +125,6 @@ pub(crate) fn emitted(
 fn payload_violation(mounted: &Mounted, port: &Name, payload: &Value) -> Option<Violation> {
     match mounted.ports().get(port) {
         Some(stated) => entered(Some(stated.validator()), payload),
-        None => error_violated(mounted.manifested(), payload),
+        None => error_violated(mounted.manifested(), payload, |_| false),
     }
 }

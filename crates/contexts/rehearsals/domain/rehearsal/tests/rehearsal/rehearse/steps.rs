@@ -8,11 +8,11 @@ use kinegraph_runs::{Command, Instant, Occurrence};
 use super::aids::{START, fitted};
 
 /// A step as a test reads it: the occurrence's kind, its instant, and each command that it asked for.
-type Shown = (&'static str, Instant, Vec<String>);
+pub(super) type Shown = (&'static str, Instant, Vec<String>);
 
 /// Returns what rehearsing the scenario of the suite named `name` gives, and the steps that it made, each as the occurrence's kind, its instant, and each command that it asked for, by its kind, with the node and the number of an attempt.
 #[cfg(test)]
-fn made(name: &str) -> (Rehearsed, Vec<Shown>) {
+pub(super) fn made(name: &str) -> (Rehearsed, Vec<Shown>) {
     let Steps { rehearsed, made } = rehearse_steps(&fitted(name)).unwrap();
     let shown = (made.into_iter())
         .map(|step| {
@@ -41,7 +41,7 @@ fn made(name: &str) -> (Rehearsed, Vec<Shown>) {
 
 /// Returns the instant that `text` writes; the tests write only instants that are.
 #[cfg(test)]
-fn instant(text: &str) -> Instant {
+pub(super) fn instant(text: &str) -> Instant {
     text.parse().unwrap()
 }
 
