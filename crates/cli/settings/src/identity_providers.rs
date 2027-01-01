@@ -128,7 +128,7 @@ const GIVEN: [Key; 2] = [
     },
 ];
 
-/// The same keys, as a refusal says them.
+/// The keys of an identity provider's table, as a refusal says them.
 const WRITTEN: &str =
     "`issuer`, `keys`, `audience`, `prefix`, `name`, `required`, `space` and `role`";
 
