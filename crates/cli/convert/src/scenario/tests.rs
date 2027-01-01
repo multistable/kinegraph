@@ -307,10 +307,11 @@ fn an_error_type_of_one_word_takes_the_namespace_of_its_node_s_kind() {
     }
 }
 
-/// The stubs of nodes of [`ORDER`], and of one that it does not have, that hold one word where no error of the node has its type, each a line of three cells between bars: the node; the stub; and what it becomes.
-const NO_TYPES: &str = r#"
+/// The stubs of nodes of [`ORDER`], and of one that it does not have, that hold one word in a place that the rule does not name, each a line of three cells between bars: the node; the stub; and what it becomes.
+const OTHER_STUBS: &str = r#"
     pack | {"terminal":{"status":"completed","payload":{"type":"sold_out"}}} | {"emits":[{"port":"completed","payload":{"type":"sold_out"}}]}
     pack | {"emissions":[{"port":"boxed","payload":{"type":"sold_out"}}],"terminal":{"status":"hang"}} | {"emits":[{"port":"boxed","payload":{"type":"sold_out"}}]}
+    pack | {"emissions":[{"port":"failed","payload":{"type":"sold_out"}}],"terminal":{"status":"hang"}} | {"emits":[{"port":"failed","payload":{"type":"sold_out"}}]}
     pack | {"terminal":{"status":"failed","payload":{"message":"sold_out","details":{"type":"sold_out"}}}} | {"emits":[{"port":"failed","payload":{"message":"sold_out","details":{"type":"sold_out"}}}]}
     pack | {"terminal":{"status":"failed","payload":"sold_out"}} | {"emits":[{"port":"failed","payload":"sold_out"}]}
     refund | {"output":{"type":"sold_out"}} | {"output":{"type":"sold_out"}}
@@ -318,9 +319,10 @@ const NO_TYPES: &str = r#"
     ghost | {"error":{"type":"sold_out","message":""}} | {"error":{"type":"sold_out","message":""}}
 "#;
 
-/// The firings that an old scenario expects of the nodes of [`ORDER`], and of one that it does not have, whose matcher holds one word where no error of the node has its type.
-const NO_FIRINGS: &str = r#"
-    {"node":"pack","port":"failed","payload_matcher":{"/message":"sold_out","/details/type":"sold_out","type":"sold_out","":{"type":"sold_out"}}}
+/// The firings that an old scenario expects of the nodes of [`ORDER`], and of one that it does not have, whose matcher holds one word in a place that the rule does not name.
+const OTHER_FIRINGS: &str = r#"
+    {"node":"pack","port":"failed","payload_matcher":{"/message":"sold_out","/details/type":"sold_out","type":"sold_out"}}
+    {"node":"pack","port":"failed","payload_matcher":{"":{"type":"sold_out","message":"None is left."}}}
     {"node":"pack","port":"failed","payload_matcher":"sold_out"}
     {"node":"pack","port":"completed","payload_matcher":{"/type":"sold_out"}}
     {"node":"pack","port":"error","payload_matcher":{"/type":"sold_out"}}
@@ -332,18 +334,18 @@ const NO_FIRINGS: &str = r#"
     {"node":"ghost","port":"error","payload_matcher":{"/type":"sold_out"}}
 "#;
 
-/// One word that is no type of an error of a node of the document stands as it is.
+/// One word in a place that the rule does not name stands as it is, though it may be the type of an error there.
 ///
-/// Scenario: beside the document of an order, a scenario holds one word in a payload on a port that is not of a failure, in an effect's output, beside the type of an error and inside its details, as the whole of an error, and in the error of a node that the document does not have; and it expects firings whose matcher holds one word at another pointer than `/type`, as the whole of it, at `/type` on another port than that of the node's failure and on none, and at `/type` of a node that the document does not have.
+/// Scenario: beside the document of an order, a scenario holds one word in a payload on `completed`, in an emission on a port of the process's own and in one on `failed`, in an effect's output, beside the type of an error and inside its details, as the whole of an error, and in the error of a node that the document does not have; and it expects firings whose matcher holds one word at another pointer than `/type`, in the whole error at the pointer `""`, as the whole of the matcher, at `/type` on another port than that of the node's failure, in an entry that names no port, and at `/type` of a node that the document does not have.
 ///
 /// Expected behavior:
 /// - each stub and each firing becomes what its row says, with the word as it stands;
 /// - nothing is said of any, but that the stub of the node that the document does not have is left.
 #[test]
-fn one_word_that_is_no_error_s_type_stands_as_it_is() {
+fn one_word_in_a_place_that_the_rule_does_not_name_stands_as_it_is() {
     let nodes = order();
     let of = |rest: &str| beside(&nodes, &format!(r#""on_unstubbed":"fail",{rest}"#));
-    for [id, stub, new] in rows(NO_TYPES) {
+    for [id, stub, new] in rows(OTHER_STUBS) {
         let (scenario, changes, left) = of(&format!(r#""node_stubs":{{"{id}":{stub}}}"#));
         let new: Value = serde_json::from_str(new).unwrap();
         assert_eq!(scenario["stand_ins"][id], new, "{id} {stub}");
@@ -352,7 +354,7 @@ fn one_word_that_is_no_error_s_type_stands_as_it_is() {
         let expected = if id == "ghost" { ghost } else { json!([]) };
         assert_eq!(left, expected, "{id} {stub}");
     }
-    for [firing] in rows(NO_FIRINGS) {
+    for [firing] in rows(OTHER_FIRINGS) {
         let (scenario, changes, left) = of(&format!(r#""expectations":{{"firings":[{firing}]}}"#));
         let token = firing.replace("payload_matcher", "holds");
         let token: Value = serde_json::from_str(&token).unwrap();
