@@ -51,15 +51,15 @@ pub(crate) fn take_of(wait: Option<u8>, jobs: u8) -> Take {
     serde_json::from_value(body).unwrap()
 }
 
-/// Drives each case on a server of its own, over the store of the kind that it holds, which nothing ends. A case's messages are handed to the runner at their places: those of a run that is open once it is started, those of an attempt at work once a worker holds the first job, before it settles it, and those of a run that ended once its record says so.
+/// Drives each case on a server of its own, over the store of the kind that it holds, which nothing ends. A case's messages are handed to the runner at their places: that of a run with no step as [`started`] says, those of a run that is open once it is started, those of an attempt at work once a worker holds the first job, before it settles it, and those of a run that ended once its record says so.
 pub(crate) struct Local<'o>(pub(crate) &'o Over<'o>);
 
 impl Driver for Local<'_> {
     async fn drive(&self, case: &Case) -> Result<Ran, Unfinished> {
         let server = Server::over(self.0.store());
         let (runner, _task) = server.going();
-        let run = server.start(&runner, case).await;
-        let mut replies = replied(&runner, case, &run, Place::Open).await?;
+        let (run, mut replies) = started(&server, &runner, case).await?;
+        replies.extend(replied(&runner, case, &run, Place::Open).await?);
         let mut in_hand = Vec::new();
         if case.sent_at(Place::AtWork).next().is_some() {
             in_hand = handed(&runner).await;
@@ -75,6 +75,31 @@ impl Driver for Local<'_> {
             ..ran_read(&server, &run).await
         })
     }
+}
+
+/// Starts the run of `case` on `server`, which `runner` carries out, and returns its id, with what the message that comes before its first step is answered, where the case has one. Such a run is started through a runner whose task has ended, so that its start is written and nothing carries it out; and the message is then on the queue of `runner`'s task before the run is.
+///
+/// # Errors
+///
+/// [`Unfinished`] where the task has ended, or the message has no answer.
+async fn started(
+    server: &Server,
+    runner: &LocalRunner,
+    case: &Case,
+) -> Result<(RunId, Vec<MessageReply>), Unfinished> {
+    let Some(message) = case.sent_at(Place::Pending).next() else {
+        return Ok((server.start(runner, case).await, Vec::new()));
+    };
+    runner.idle().await.map_err(|_| Unfinished)?;
+    let (ended, task) = server.runner();
+    drop(task);
+    let run = server.start(&ended, case).await;
+    let space = shop();
+    let answer = runner.message(&space, &run, message.clone());
+    let carried = runner.carry_out(&space, &run).await;
+    carried.map_err(|_| Unfinished)?;
+    let reply = answer.await.map_err(|_| Unfinished)?;
+    Ok((run, vec![reply]))
 }
 
 /// Hands `runner` each message that `case` hands its run `run` at `place`, one after another, and returns what it answers each.

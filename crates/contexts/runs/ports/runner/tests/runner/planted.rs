@@ -234,12 +234,12 @@ fn a_driver_that_loses_a_timer_s_token_breaks_the_small_case() {
 /// Scenario: the suite of messages is run over the machine's driver planted to drop each message from the record.
 ///
 /// Expected behavior:
-/// - the observations are broken at the first case, `message_admitted`, whose record holds one message.
+/// - the observations are broken at the first case, `message_before_its_first_step`, whose record holds one message.
 #[test]
 fn a_driver_that_loses_the_record_s_messages_breaks_the_observations() {
     assert_eq!(
         at_once(message_suite(&Machine::planted(Plant::Unjudged))),
-        Some(unequal_at("message_admitted"))
+        Some(unequal_at("message_before_its_first_step"))
     );
 }
 
@@ -249,7 +249,7 @@ fn a_driver_that_loses_the_record_s_messages_breaks_the_observations() {
 ///
 /// Expected behavior:
 /// - the observations and the order pass, since the run took each message as it must;
-/// - `message_admitted` and `message_at_work` pass, whose messages are admitted;
+/// - each case before `message_refused` passes, whose messages are admitted;
 /// - the answers are broken at `message_refused`.
 #[test]
 fn a_driver_that_answers_a_message_otherwise_breaks_the_answers() {

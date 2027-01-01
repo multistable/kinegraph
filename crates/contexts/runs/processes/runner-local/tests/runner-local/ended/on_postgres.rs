@@ -3,6 +3,7 @@
 //!
 //! Each case has a schema of its own, in the database that `KINEGRAPH_TEST_POSTGRES_URL` names, and says at its end what the schema holds, which a case whose servers had another store would not find there. The sessions of a server that is ended by force stay open, with no transaction in them, for as long as the server after it runs: so no case turns on when the database finds that a client is gone.
 
+use kinegraph_runner::message_cases;
 use postgres::{Database, Pool};
 use runs_postgres::{make_runner_table, make_tables};
 
@@ -20,7 +21,7 @@ use crate::messages::verdicts::{each_verdict_is_answered, messages_of_a_run_that
 use crate::order::two_runs_go_on_in_turn;
 use crate::place::{Place, database, moving, row, run};
 use crate::plants::Ending;
-use crate::suite::passes;
+use crate::suite::{passes, takes_messages};
 
 /// Returns a schema of the test's own, named for `word`, with runs' tables made in it by both of their moves; or none where the variable names no Postgres.
 fn made(word: &str) -> Option<Place> {
@@ -175,7 +176,7 @@ fn a_worker_s_calls_of_a_task_that_has_ended_are_unavailable_over_postgres() {
 /// Scenario: each of the runners' five cases is run on a server of its own, one after another over one schema: started by starting's `start`, its jobs handed to a worker that waits a minute and settled as the case says, and the clock moved to each instant at which the runner next wakes; the commands are those of each step that the tables kept, and the finish of the step that ended the run.
 ///
 /// Expected behavior:
-/// - the suite passes, at both its clauses;
+/// - the suite passes, at each of its clauses;
 /// - the schema keeps the five runs, each ended.
 #[test]
 fn the_local_runner_passes_the_runners_suite_over_postgres() {
@@ -184,6 +185,23 @@ fn the_local_runner_passes_the_runners_suite_over_postgres() {
     };
     passes(&Over::Postgres(&place));
     assert_eq!(kept(&place), (5, 0));
+}
+
+/// The local runner over a store in Postgres takes each message of the runners' cases as the case says (foundations §3, L13).
+///
+/// Scenario: each of the runners' cases of a run that is handed a message is run on a server of its own, one after another over one schema, each message handed through the local runner at its place.
+///
+/// Expected behavior:
+/// - the suite of messages passes, at each of its clauses;
+/// - the schema keeps the run of each case, each ended.
+#[test]
+fn the_local_runner_passes_the_runners_suite_of_messages_over_postgres() {
+    let Some(place) = made("message_suite") else {
+        return;
+    };
+    takes_messages(&Over::Postgres(&place));
+    let runs = i64::try_from(message_cases().len()).unwrap();
+    assert_eq!(kept(&place), (runs, 0));
 }
 
 /// A run calls each method of its store in Postgres as many times as the table says, the methods that it never calls among them.

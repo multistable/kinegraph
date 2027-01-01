@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, settles each attempt as the case says, takes each message of the case at its place, and writes the record as the start is taken and works it out after each step. A plant gives it one fault of a runner. It is the port's own driver in its tests, as `keeping.rs` is the kept runs port's own adapter in theirs: a loop of its own over `apply`, with a run id of its own choosing and plants inside the loop, which no real runner can be given; the rehearsal passes the same suite in its own tests.
+//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, settles each attempt as the case says, takes each message of the case at its place, one that comes before the first step after it, and writes the record as the start is taken and works it out after each step. A plant gives it one fault of a runner. It is the port's own driver in its tests, as `keeping.rs` is the kept runs port's own adapter in theirs: a loop of its own over `apply`, with a run id of its own choosing and plants inside the loop, which no real runner can be given; the rehearsal passes the same suite in its own tests.
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
@@ -118,6 +118,7 @@ impl Machine {
             return Err(Unfinished);
         }
         let mut going = self.started(case)?;
+        self.hand(&mut going, case, Place::Pending)?;
         self.hand(&mut going, case, Place::Open)?;
         let mut at_work = false;
         while !going.ended {

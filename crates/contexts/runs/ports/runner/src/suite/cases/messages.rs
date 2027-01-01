@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite's cases of a run that is handed a message (foundations §2.5), over the workflow `paying` of the fixture: one message that its receive admits; two, of which one comes while the work of the first is under way; one whose payload its receive refuses; one that is sent twice; and one that comes once a step has ended the run.
+//! The suite's cases of a run that is handed a message (foundations §2.5), over the workflow `paying` of the fixture: one message that comes before the run's first step; one that its receive admits while the run waits; two, of which one comes while the work of the first is under way; one whose payload its receive refuses; one that is sent twice; and one that comes once a step has ended the run.
 
 use runs::{ArrivalId, Message, MessageFor, MessageVerdict, Sender};
 use serde_json::{Value, json};
@@ -17,6 +17,7 @@ const PAYING: &str = include_str!("../../../cases/paying.json");
 #[must_use]
 pub fn message_cases() -> Vec<Case> {
     vec![
+        message_before_its_first_step(),
         message_admitted(),
         message_at_work(),
         message_refused(),
@@ -25,11 +26,21 @@ pub fn message_cases() -> Vec<Case> {
     ]
 }
 
+/// One message that comes before the run's first step: the run takes its start first, as each run does, and then the message, which is admitted, and the order that it holds is refunded.
+fn message_before_its_first_step() -> Case {
+    one_admitted("message_before_its_first_step", Place::Pending)
+}
+
 /// One message, which the receive admits while the run waits: the order that it holds is refunded.
 fn message_admitted() -> Case {
+    one_admitted("message_admitted", Place::Open)
+}
+
+/// Returns the case `name` of one message that is handed at `at`, before the wait is over, and admitted.
+fn one_admitted(name: &'static str, at: Place) -> Case {
     case(
-        "message_admitted",
-        vec![sent(Place::Open, "m1", json!({"order": "o1"}))],
+        name,
+        vec![sent(at, "m1", json!({"order": "o1"}))],
         vec![held(), paid("m1", json!({"order_id": "o1"})), starting()],
         admitted_tokens(&[("m1", "o1")]),
         vec![timer("hold"), attempt("m1"), finish()],

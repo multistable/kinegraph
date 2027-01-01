@@ -42,6 +42,8 @@ pub struct Sending {
 /// Where a run is as its case hands it a message, in the order in which a run comes to each. A driver hands each message once the one before it was answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
+    /// The run's start is written, and its first step is not made: its record is `pending`. No case hands a run two messages here, since none is answered before that step.
+    Pending,
     /// The run's first step is made, and no timer of the run's has fired.
     Open,
     /// The first attempt that the run asked for is at work: it was handed out, and has not settled.

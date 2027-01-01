@@ -16,7 +16,7 @@ const LIMIT: Duration = Duration::from_secs(180);
 /// Scenario: each of the runners' cases is run on a development server of its own, over a store in memory: started by starting's `start` and carried out by the Temporal runner, its program carried by the server's own worker with time skipped, and each attempt settled as the case says by a worker of the test's own; the commands are those that the program told it issued, step by step.
 ///
 /// Expected behavior:
-/// - the suite passes, at both its clauses.
+/// - the suite passes, at each of its clauses.
 #[test]
 fn the_temporal_runner_passes_the_runners_suite() {
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -29,7 +29,7 @@ fn the_temporal_runner_passes_the_runners_suite() {
 
 /// The Temporal runner takes each message of the runners' cases as the case says: what the run becomes, what its record says of the message, and what whoever sent it is answered.
 ///
-/// Scenario: each of the runners' cases of a run that is handed a message is run as the suite's are, each message handed through the Temporal runner at its place: once the run is started, while its first attempt is at work on the test's own worker, or once the run's program has told the step that ended the run.
+/// Scenario: each of the runners' cases of a run that is handed a message is run as the suite's are, each message handed through the Temporal runner at its place: while the run's program waits for its start to be read, once the run is started, while its first attempt is at work on the test's own worker, or once the run's program has told the step that ended the run.
 ///
 /// Expected behavior:
 /// - the suite of messages passes, at each of its clauses.
