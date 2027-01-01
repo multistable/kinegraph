@@ -53,20 +53,24 @@ pub(crate) fn example(kid: &str) -> (Value, Signed) {
     (public, signed)
 }
 
-/// The adapter keeps to the port, with a key of each kind, and its proof carries the instant after the keys were read.
+/// The adapter keeps to the port, with a key of each kind: its proof carries the instant at which it found it, after the keys were read and not that of their reading, and one identity provider's key proves nothing of another's.
 ///
-/// Scenario: a server gives a key on P-256 that the test made, and the RSA key of RFC 7515's appendix A.2, moving the clock by 10 seconds before it gives them; another identity provider's keys are at a port where no one listens. The port's suite is run over an adapter that read nothing, once with what the first key signed and once with what the RFC signed by the second.
+/// Scenario: a server gives a key on P-256 that the test made, and the RSA key of RFC 7515's appendix A.2, moving the clock by 10 seconds before it gives them; a second gives a key of another identity provider; and a third one's keys are at a port where no one listens. The port's suite is run over an adapter that read nothing, once with what the first key signed and once with what the RFC signed by the second, and moves the clock on to 40 seconds while the keys are held.
 ///
 /// Expected behavior:
-/// - each run passes, and the server was asked once in each, since none was a minute long.
+/// - each run passes, and each of the two servers was asked once in each, since none was a minute long.
 #[test]
 fn the_adapter_passes_the_port_s_suite_with_a_key_of_each_kind() {
     let free = {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.local_addr().unwrap()
     };
-    let key = Signing::new();
+    let (key, another) = (Signing::new(), Signing::new());
     let (rsa, by_rsa) = example("rsa");
+    let by_another = Signed {
+        prefix: "other".parse().unwrap(),
+        ..signed(&another, "another")
+    };
 
     for signed in [signed(&key, "p-256"), by_rsa] {
         let clock = Moved::new();
@@ -75,9 +79,16 @@ fn the_adapter_passes_the_port_s_suite_with_a_key_of_each_kind() {
             moving.to(10);
             gives(&keys)
         });
-        let places = [("ci", giving.address(), "/"), ("gone", free, "/")];
+        let others = gives(&[another.public("another")]);
+        let others = Giving::replying(move |_| others.clone());
+        let places = [
+            ("ci", giving.address(), "/"),
+            ("other", others.address(), "/"),
+            ("gone", free, "/"),
+        ];
         let arranged = Arranged::of(&places, clock);
         let suite_s = Suite {
+            other: by_another.clone(),
             unreadable: Signed {
                 prefix: "gone".parse().unwrap(),
                 ..signed.clone()
@@ -86,11 +97,14 @@ fn the_adapter_passes_the_port_s_suite_with_a_key_of_each_kind() {
             signed,
         };
 
-        let held = arranged
-            .runtime
-            .block_on(suite(&arranged.adapter, &suite_s));
+        let later = || {
+            arranged.clock.to(40);
+            arranged.clock.now()
+        };
+        let held = (arranged.runtime).block_on(suite(&arranged.adapter, &suite_s, later));
 
         assert_eq!(held, Ok(()), "{suite_s:?}");
         assert_eq!(giving.asked().len(), 1);
+        assert_eq!(others.asked().len(), 1);
     }
 }
