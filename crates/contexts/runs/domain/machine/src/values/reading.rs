@@ -24,13 +24,23 @@ pub(crate) enum Reader<'r> {
     Mapping,
 }
 
-/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node of the root region; of a mapping, none.
-pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
+/// Returns the nodes that `reader` may read, each with the ports of which it reads a token, or with none where it reads one on any: of a node's expression, each node from which a path of edges leads to it, its ancestors, with its ports that lead to it (types §2.2, rules 1 and 4); of the output, every node of the root region, by any port; of a mapping, no node.
+fn read_by<'g>(
+    graph: &'g Graph,
+    reader: Reader<'_>,
+) -> BTreeMap<&'g Name, Option<BTreeSet<&'g Name>>> {
     match reader {
-        Reader::Node(node) => graph.readable(node).into_keys().cloned().collect(),
-        Reader::Output => Region::root(graph).nodes().cloned().collect(),
-        Reader::Mapping => BTreeSet::new(),
+        Reader::Node(node) => (graph.readable(node).into_iter())
+            .map(|(id, ports)| (id, Some(ports)))
+            .collect(),
+        Reader::Output => (Region::root(graph).nodes()).map(|id| (id, None)).collect(),
+        Reader::Mapping => BTreeMap::new(),
     }
+}
+
+/// Returns the ids of the nodes that `reader` may read, as [`read_by`] gives them.
+pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
+    read_by(graph, reader).into_keys().cloned().collect()
 }
 
 /// Returns the first read of `expression`, in the order of its tree, that `reader` is given no value of in this build, written as a path up to the key that names what is not given; or none where it is given each. `nodes` are the nodes that `reader` may read, as [`readable`] gives them.
@@ -127,35 +137,27 @@ pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
 
 /// Returns the source `steps` as `reader` reads it under the tag of `region`, in the run of `state`. It holds, for each node that `reader` may read, in the document's order, an object of the firing that is read under that tag (foundations §2.1), a node of the root region's one firing or, of a node of the tag's region, the one under the same tag: `output`, the payload of the token that the firing emitted, left out where it emitted none; `successful`, `skipped` and `upstream_failed`, whether it settled so; and `error`, the error of a firing that failed, and null of any other (document §4). Of the receive whose token made the tag, which has no firing, `output` is that token's payload, and none of the three is true and `error` is null; and so it is, with no `output`, of a node of which nothing is read under the tag, another receive or a node of another region alone.
 ///
-/// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). A port leads to a node's reader where one of its out-edges enters the reader or a node that the reader may read, as [`readable`] gives them; a token on any other port is not read, so a node that emitted on no port that leads gives no `output`. Nothing is emitted on `error` (foundations §2.3). A node of this build emits on more ports than one only as a choice, the same payload on each port that it made active (kinds §2), so the token read is the first of its firing on a port that leads. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
+/// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). A port leads to a node's reader where one of its out-edges enters the reader or a node that the reader may read, as [`read_by`] gives them; a token on any other port is not read, so a node that emitted on no port that leads gives no `output`. Nothing is emitted on `error` (foundations §2.3). A node of this build emits on more ports than one only as a choice, the same payload on each port that it made active (kinds §2), so the token read is the first of its firing on a port that leads. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
 fn steps(
     graph: &Graph,
     state: &State,
     region: &Region<'_>,
     reader: Reader<'_>,
 ) -> Map<String, Value> {
-    let nodes = readable(graph, reader);
-    let leading = match reader {
-        Reader::Node(reader) => graph.readable(reader),
-        Reader::Output | Reader::Mapping => BTreeMap::new(),
-    };
+    let nodes = read_by(graph, reader);
     let mut steps = Map::new();
     for node in graph.nodes() {
         let id = node.id();
-        if !nodes.contains(id) {
+        let Some(ports) = nodes.get(id) else {
             continue;
-        }
+        };
         // Of a receive that made the tag, the token under it is the one that made it, and no firing has its key.
         let read = match region.read(node) {
             ReadUnder::Token => Some(region.firing(id)),
             ReadUnder::Firing(firing) => Some(firing),
             ReadUnder::Nothing => None,
         };
-        let leads = |port: &Name| match reader {
-            Reader::Node(_) => leading.get(id).is_some_and(|ports| ports.contains(port)),
-            Reader::Output => true,
-            Reader::Mapping => false,
-        };
+        let leads = |port: &Name| (ports.as_ref()).is_none_or(|ports| ports.contains(port));
         let emitted = read.as_ref().and_then(|read| {
             (state.tokens.iter())
                 .find(|token| token.node == *id && token.tag == read.tag && leads(&token.port))
