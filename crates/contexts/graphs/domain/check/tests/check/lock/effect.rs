@@ -84,11 +84,11 @@ fn an_effect_holds_none_of_the_fields_of_a_process() {
 }
 
 /// An effect states one port, `main`, with the schema of what it emits, and no `closes` or
-/// `cap`; and no manifest states a port named `error` or `failed`.
+/// `cap`; and no manifest states a port named `error` or `failed`, the case of letters ignored.
 ///
-/// Scenario: the effect's ports are a list; hold `reply` in place of `main`; hold `error` and
-/// `failed` beside `main`; give `main` `closes` and `cap`, or a field `x`; leave out its
-/// schema; or make it a list.
+/// Scenario: the effect's ports are a list; hold `reply` in place of `main`; hold `error`,
+/// `failed` and `Failed` beside `main`; give `main` `closes` and `cap`, or a field `x`; leave out
+/// its schema; or make it a list.
 ///
 /// Expected behavior:
 /// - each finding at the value that is wrong, the ports where `main` is left out, and the port
@@ -113,28 +113,15 @@ fn an_effect_states_main_alone_with_its_schema() {
             found("/kinds/0/ports/reply", Rule::FieldNotTaken, another)
         ]
     );
-    let given = json!({"main": schema, "error": schema, "failed": schema});
-    let message = |name: &str| {
-        format!(
+    let given = json!({"main": schema, "error": schema, "failed": schema, "Failed": schema});
+    let reserved = ["error", "failed", "Failed"].map(|name| {
+        let message = format!(
             "This port is named \"{name}\", and no port of a manifest is named \"error\" or \
-             \"failed\"."
-        )
-    };
-    assert_eq!(
-        refused_with(at, Some(given)),
-        [
-            found(
-                "/kinds/0/ports/error",
-                Rule::PortReserved,
-                &message("error")
-            ),
-            found(
-                "/kinds/0/ports/failed",
-                Rule::PortReserved,
-                &message("failed")
-            ),
-        ]
-    );
+             \"failed\", the case of letters ignored."
+        );
+        found(&format!("{at}/{name}"), Rule::PortReserved, &message)
+    });
+    assert_eq!(refused_with(at, Some(given)), reserved);
     let main = json!({"main": {"schema": {"type": "object"}, "closes": true, "cap": 2}});
     let message =
         |field: &str| format!("A port of an effect takes no \"{field}\", since it emits once.");
