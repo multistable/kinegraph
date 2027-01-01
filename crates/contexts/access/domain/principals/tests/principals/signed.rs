@@ -163,9 +163,9 @@ fn a_credential_whose_keys_cannot_be_read_says_so_and_nothing_of_its_claims() {
     assert_eq!(judged(&other, &claims()), refused(Check::Algorithm));
 }
 
-/// What a credential writes is judged by the check that reads it: a part that is no base64url, a header that is no object, that names a parameter twice or that asks by `crit` for one to be understood fails `form`; an `alg` that is none of the two, in those letters, `algorithm`; claims with no one `iss` of an identity provider's, `issuer`; and a `kid` that is missing or no text, `key`.
+/// What a credential writes is judged by the check that reads it: a part that is no base64url, a header that is no object, that names a parameter twice or that asks by `crit` for one to be understood fails `form`, whatever its `alg`; an `alg` that is none of the two, in those letters, `algorithm`; claims with no one `iss` of an identity provider's, `issuer`; and a `kid` that is missing or no text, `key`.
 ///
-/// Scenario: credentials are presented whose keys prove whatever is asked of them: of one part, of two and of four; with a header that is no JSON, a list, or with `alg`, `kid` or a parameter that nothing reads there twice, or with `crit`; with no `alg`, `none`, `HS256`, `RS512`, `rs256` or a list for it; with claims that are a number, no JSON, without `iss`, with it twice or as a list; and with no `kid`, or a number for it, and with no `kid` and claims without `iss`.
+/// Scenario: credentials are presented whose keys prove whatever is asked of them: of one part, of two and of four; with a header that is no JSON, a list, or with `alg`, `kid` or a parameter that nothing reads there twice, or with `crit`, beside `ES256` and beside `HS256`; with `HS256` and claims that are no base64url; with no `alg`, `none`, `HS256`, `RS512`, `rs256` or a list for it; with claims that are a number, no JSON, without `iss`, with it twice or as a list; and with no `kid`, or a number for it, and with no `kid` and claims without `iss`.
 ///
 /// Expected behavior:
 /// - each is refused at the check that the sentence above gives.
@@ -197,6 +197,14 @@ fn what_a_credential_writes_is_refused_at_the_check_that_reads_it() {
         ),
         (
             by_header(r#"{"alg":"ES256","kid":"a","crit":["exp"],"exp":1}"#),
+            Check::Form,
+        ),
+        (
+            by_header(r#"{"alg":"HS256","kid":"a","crit":["exp"],"exp":1}"#),
+            Check::Form,
+        ),
+        (
+            by_header(r#"{"alg":"HS256","kid":"a"}"#).replacen('.', ".!", 1),
             Check::Form,
         ),
         (by_header(r#"{"kid":"a"}"#), Check::Algorithm),
