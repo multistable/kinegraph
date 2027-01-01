@@ -9,7 +9,18 @@ from typing import TYPE_CHECKING
 
 import pytest
 from histories import ENDS, KEY, SAYS, History, Work, asked, emission, ended, said
-from packing import VALUES, at_once, packs, persists, repeats, spoils, tells, twice, writes
+from packing import (
+    VALUES,
+    at_once,
+    packs,
+    persists,
+    places,
+    repeats,
+    spoils,
+    tells,
+    twice,
+    writes,
+)
 from shop import same
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.converter import (
@@ -68,6 +79,21 @@ def test_the_work_is_handed_the_job_and_its_configuration_read_by_its_model() ->
         "trace": f"00-{'1' * 32}-{'2' * 16}-01",
         "order": {"order_id": "o1", "year": 2027},
     }
+    assert said(history) == [emission(1, handed), ended()]
+
+
+def test_the_work_is_handed_the_space_the_run_and_the_node_that_it_is_for() -> None:
+    """The work is handed the space, the run and the node of the program's argument.
+
+    Scenario: the argument names the space `shop`, the run `r1` and the node `restock`, and the work
+    emits the three of its job.
+
+    Expected behavior:
+    - each is the argument's, under its own name.
+    """
+    history = History(asked(places)).says(2).task(ENDS)
+
+    handed: JsonValue = {"space": "shop", "run": "r1", "node": "restock"}
     assert said(history) == [emission(1, handed), ended()]
 
 

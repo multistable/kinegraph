@@ -29,7 +29,6 @@ from histories import (
 )
 from packing import (
     asks,
-    breaks,
     busy,
     closed,
     continues,
@@ -56,8 +55,27 @@ Answer = Callable[[History], History]
 # What is said of work that raises a cancel that nobody asked for.
 GAVE_UP = "asyncio.exceptions.CancelledError"
 
+# What is said of work that states that the desk is busy.
+BUSY = ended(
+    type="shop.busy",
+    message="The desk is busy.",
+    details={"opensAt": "9"},
+    retryable=False,
+    retry_after_seconds=2.5,
+)
+
 # What is said of a program that was cancelled.
 CANCELLED = crashed("The program was cancelled, and the kind's code ended with it.")
+
+
+def heard_with_a_cancel(history: History) -> History:
+    """The program is asked to cancel, and hears in the same task that Temporal has its signal."""
+    return history.cancelled().heard()
+
+
+def heard_after_a_cancel(history: History) -> History:
+    """The program is asked to cancel, and hears in a later task that Temporal has its signal."""
+    return history.cancelled().task().heard()
 
 
 def refused_after_a_cancel(history: History) -> History:
@@ -109,13 +127,11 @@ def test_a_failure_that_the_work_states_is_what_the_program_ended_with(
 
 
 @pytest.mark.parametrize(
-    ("work", "before", "message"),
+    ("work", "message"),
     [
-        pytest.param(breaks, [emission(1, 1)], "LookupError: no such order", id="of-the-code"),
-        pytest.param(gives_up, [], GAVE_UP, id="a-cancel-that-nobody-asked"),
+        pytest.param(gives_up, GAVE_UP, id="a-cancel-that-nobody-asked"),
         pytest.param(
             continues,
-            [],
             (
                 "The program called `continue_as_new`, and the numbers of its emissions would "
                 "begin again at 1: keep the work of a mounted process within one execution of its "
@@ -125,33 +141,28 @@ def test_a_failure_that_the_work_states_is_what_the_program_ended_with(
         ),
         pytest.param(
             continues_in_a_group,
-            [],
             "BaseExceptionGroup: what the tasks met (1 sub-exception)",
             id="a-group-of-what-is-no-exception",
         ),
         pytest.param(
-            halts, [], "packing.HaltError: no such order", id="an-author-s-own-that-is-no-exception"
+            halts, "packing.HaltError: no such order", id="an-author-s-own-that-is-no-exception"
         ),
     ],
 )
-def test_any_other_end_of_the_work_is_said_as_a_crash(
-    work: Work, before: list[Said], message: str
-) -> None:
-    """Work that ends in what it does not state has crashed, and the program ends with nothing.
+def test_any_other_end_of_the_work_is_said_as_a_crash(work: Work, message: str) -> None:
+    """Work that ends in what is no `Exception` has crashed, and the program ends with nothing.
 
-    Scenario: the work emits and then raises an error, raises a cancel that nobody asked for,
-    continues as new, raises a group that holds the request to, or raises an exception of its own
-    that is no `Exception`.
+    Scenario: the work raises a cancel that nobody asked for, continues as new, raises a group that
+    holds the request to, or raises an exception of its own that is no `Exception`.
 
     Expected behavior:
-    - what the work emitted is sent first;
     - the program says once that it ended, with `attempt.crashed`, which another attempt may mend,
       and a message of what the work ended in, as Python says it, or of what its author does;
     - the program itself ends with nothing: it neither fails, nor is cancelled, nor continues.
     """
-    history = History(asked(work)).says(len(before) + 1).task(ENDS)
+    history = History(asked(work)).says(1).task(ENDS)
 
-    assert said(history) == [*before, crashed(message)]
+    assert said(history) == [crashed(message)]
 
 
 def test_a_stated_failure_that_no_failure_holds_is_said_as_a_crash() -> None:
@@ -292,14 +303,14 @@ def test_a_cancelled_program_says_that_it_ended_and_ends_as_cancelled(
     ("work", "word"),
     [
         pytest.param(yields, ended(), id="it-returns"),
-        pytest.param(falls, crashed("LookupError: no such order"), id="it-breaks"),
+        pytest.param(falls, crashed("LookupError: no such order"), id="it-ends-in-a-failure"),
     ],
 )
 def test_work_that_takes_the_cancel_ends_as_it_would_have(work: Work, word: Said) -> None:
-    """Work that takes the cancel, and then returns or breaks, has ended as any that does so.
+    """Work that takes the cancel, and then returns or fails, has ended as any that does so.
 
     Scenario: the program is asked to cancel while its work waits for a timer. The work takes the
-    cancel, and returns, or raises an error of its own.
+    cancel, and returns, or raises an error of a type that the program's worker names as a failure.
 
     Expected behavior:
     - the program says that it ended, with nothing or with the error, and nothing of the cancel;
@@ -307,7 +318,7 @@ def test_work_that_takes_the_cancel_ends_as_it_would_have(work: Work, word: Said
     """
     history = History(asked(work)).task(WAITS).cancelled().task(WAITS_NO_MORE, SAYS)
 
-    assert said(history.heard().task(ENDS)) == [word]
+    assert said(history.heard().task(ENDS), failing=[LookupError]) == [word]
 
 
 @pytest.mark.parametrize("answer", [History.heard, History.refused])
@@ -338,20 +349,30 @@ def test_a_cancel_that_comes_while_an_emission_waits_is_raised_once_it_is_answer
     ]
 
 
-def test_a_cancel_that_comes_after_the_last_word_changes_nothing_of_it() -> None:
-    """A program that is cancelled while its last word waits says it once, and ends as cancelled.
+@pytest.mark.parametrize("answered", [heard_with_a_cancel, heard_after_a_cancel])
+@pytest.mark.parametrize(
+    ("work", "words"),
+    [
+        pytest.param(packs, [emission(1, {"boxCount": 3}), ended()], id="it-returned"),
+        pytest.param(busy, [BUSY], id="it-ended-in-a-failure"),
+    ],
+)
+def test_a_cancel_that_comes_after_the_last_word_changes_nothing_of_it(
+    work: Work, words: list[Said], answered: Answer
+) -> None:
+    """A program that is cancelled while its last word waits says it once, and ends with nothing.
 
-    Scenario: the work emits and returns. The program is asked to cancel while it waits for
-    Temporal's answer to the signal of its end.
+    Scenario: the work emits and returns, or ends in a failure that it states. The program is asked
+    to cancel while it waits for Temporal's answer to the signal of its end. The answer comes in the
+    same task of the program's as the cancel, or in a later one.
 
     Expected behavior:
     - the program sends nothing more, and has not ended before the answer;
-    - once Temporal has the signal, it ends as cancelled.
+    - once Temporal has the signal, it ends with nothing, and not as cancelled.
     """
-    history = History(asked(packs)).says(1).task(SAYS).cancelled().task().heard()
+    history = answered(History(asked(work)).says(len(words) - 1).task(SAYS))
 
-    words = [emission(1, {"boxCount": 3}), ended()]
-    assert said(history.task(ENDS_CANCELLED)) == words
+    assert said(history.task(ENDS)) == words
 
 
 def test_a_last_word_that_temporal_refuses_changes_nothing_of_how_the_program_ends() -> None:
@@ -362,7 +383,8 @@ def test_a_last_word_that_temporal_refuses_changes_nothing_of_how_the_program_en
     waited for its answer.
 
     Expected behavior:
-    - the first ends with nothing, and the two others as cancelled, each having said its end once.
+    - the first ends with nothing, the second as cancelled, and the third with nothing, each having
+      said its end once.
     """
     returned = History(asked(packs)).says(1).task(SAYS).refused().task(ENDS)
     cancelled = History(asked(waits)).task(WAITS).cancelled().task(WAITS_NO_MORE, SAYS).refused()
@@ -370,18 +392,18 @@ def test_a_last_word_that_temporal_refuses_changes_nothing_of_how_the_program_en
 
     assert said(returned) == [emission(1, {"boxCount": 3}), ended()]
     assert said(cancelled.task(ENDS_CANCELLED)) == [CANCELLED]
-    assert said(waiting.task(ENDS_CANCELLED)) == [emission(1, {"boxCount": 3}), ended()]
+    assert said(waiting.task(ENDS)) == [emission(1, {"boxCount": 3}), ended()]
 
 
 @pytest.mark.parametrize(
-    ("answered", "ends"),
+    "answered",
     [
-        pytest.param(History.refused, ENDS, id="alone"),
-        pytest.param(refused_after_a_cancel, ENDS_CANCELLED, id="after-a-cancel"),
+        pytest.param(History.refused, id="alone"),
+        pytest.param(refused_after_a_cancel, id="after-a-cancel"),
     ],
 )
 def test_a_last_word_that_temporal_refuses_is_logged_once_and_names_the_attempt_alone(
-    answered: Answer, ends: EventType.ValueType, caplog: pytest.LogCaptureFixture
+    answered: Answer, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The log says that a last word was refused, and names the attempt as a worker's lines do.
 
@@ -395,7 +417,7 @@ def test_a_last_word_that_temporal_refuses_is_logged_once_and_names_the_attempt_
     - of the other, one line says so, as a warning, and holds the run, the node and the SHA-256 of
       the tag, and nothing else of the job or of the program (security §4).
     """
-    said(answered(History(asked(packs)).says(1).task(SAYS)).task(ends))
+    said(answered(History(asked(packs)).says(1).task(SAYS)).task(ENDS))
     assert [each.getMessage() for each in caplog.records if each.levelname == "WARNING"] == []
 
     said(answered(History(asked(packs)).says(1).task(SAYS)).begins())
