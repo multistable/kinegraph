@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The leaf `convert <file>`, which asks no server and reaches no network: it writes the file of this format that a document, or with `--document` a scenario, of the format that came before this one becomes (converting §2), each of its fields as a row of converting §3 or §6 says.
 //!
-//! What this format has no form for is left as it stood in the new file, and named in the result's `left`, and what may mean something else there than it meant in the old file is named in its `changes`, each with its line and its place in the old file (converting §1, §4), so that nothing of the old file goes unsaid. A document is converted as a matter of form: nothing is read but the file, nothing is checked and no CEL is translated, and `kinegraph check` of the new file, the leaf's next action, is its judge. A scenario is converted beside the converted document that it rehearses, which the check must pass beside its folder's lock file, through `cli_graphs`; its next action is `kinegraph test`.
+//! What this format has no form for is left as it stood in the new file, and named in the result's `left`, and what may mean something else there than it meant in the old file is named in its `changes`, each with its line and its place in the old file (converting §1, §4), so that nothing of the old file goes unsaid. A document is converted as a matter of form: nothing is read but the file, nothing is checked and no CEL is translated, and `kinegraph check` of the new file, the leaf's next action, is its judge. A scenario is converted beside the converted document that it rehearses, which the check must pass beside its folder's lock file, through `cli_graphs`, and whose text says the kind of each node; its next action is `kinegraph test`.
 //!
 //! The new file is `<name>.workflow.json`, by the document's name, or the old file's own name with the ending of what it holds, in the folder of `--dir`, which the leaf makes where it is missing, or in the old file's. The system makes it where nothing stands, so nothing is written over. A file of this format, one whose top holds `kinegraph` or `scenario`, is converted no further, whatever the options: its result is its path and what it is, and nothing is written.
 //!
@@ -179,7 +179,7 @@ pub fn ran(
     }
     match document {
         None => converting.document(&old),
-        Some((document, _)) => converting.scenario(&old, &document),
+        Some((document, text)) => converting.scenario(&old, &document, &text),
     }
 }
 
@@ -233,12 +233,14 @@ impl Converting<'_> {
         self.written(&to, ConvertedWhat::Document, &new, said)
     }
 
-    /// Converts `old`, which is to be a scenario of the old format, beside the converted document at `document`, as the system resolves it.
-    fn scenario(&self, old: &Old, document: &Path) -> Result<Gave, ProgramRefusal> {
+    /// Converts `old`, which is to be a scenario of the old format, beside the converted document at `document`, as the system resolves it, which holds `text`.
+    fn scenario(&self, old: &Old, document: &Path, text: &str) -> Result<Gave, ProgramRefusal> {
         if old.members().is_none() || old.member(document::OLD_VERSION).is_some() {
             return Err(not_converted(self.from, NotConvertedWhy::NotOld));
         }
-        let nodes = checked_nodes(document)?;
+        let checked = checked_nodes(document)?;
+        // The check read the file itself. A text that was read before it and is no JSON, of a file written over between the two, names no kind.
+        let nodes = scenario::nodes(checked, old::read(text).ok().as_ref());
         if let Some(trigger) = scenario::mapped(old, &nodes) {
             let trigger = trigger.to_owned();
             let why = NotConvertedWhy::InputByMapping { trigger };
