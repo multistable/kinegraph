@@ -5,6 +5,7 @@ Each test is one clause, named for its sentence, against the test server, as tho
 `test_runs.py` are.
 """
 
+import inspect
 from collections.abc import Callable, Coroutine
 
 import pytest
@@ -64,6 +65,20 @@ def test_a_message_is_sent_with_its_caller_s_id_and_its_answer_is_given(
             {"run": RUN, "id": "p1", "receive": "paid", "payload": payload},
         )
     ]
+
+
+def test_a_message_s_id_is_its_caller_s_to_give_and_has_no_default() -> None:
+    """A message cannot be sent with no id, since the client makes none.
+
+    Scenario: the parameters that `Runs.message` takes are read.
+
+    Expected behavior:
+    - `message_id` is given by its name alone, and has no default.
+    """
+    message_id = inspect.signature(Runs.message).parameters["message_id"]
+
+    assert message_id.kind is inspect.Parameter.KEYWORD_ONLY
+    assert message_id.default is inspect.Parameter.empty
 
 
 @pytest.mark.parametrize(
