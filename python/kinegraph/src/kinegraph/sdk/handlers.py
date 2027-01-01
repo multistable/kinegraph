@@ -227,7 +227,7 @@ class Effect(Generic[ConfigT, OutputT]):
         except NotInForm:
             raise
         except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
-            return withheld(crashed(handed, _said(error)), ())
+            return withheld(crashed(handed, said(error)), ())
         values = () if isinstance(made, Failure) else made.values
         try:
             if isinstance(made, Failure):
@@ -238,7 +238,7 @@ class Effect(Generic[ConfigT, OutputT]):
                 body = await self._attempted(handed, made.config)
             settled = withheld(body, values)
         except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
-            settled = withheld(crashed(handed, _said(error)), values)
+            settled = withheld(crashed(handed, said(error)), values)
         return settled
 
     async def _attempted(self, handed: EffectJob, given: JsonValue) -> SettleResult | SettleFailure:
@@ -249,18 +249,7 @@ class Effect(Generic[ConfigT, OutputT]):
         try:
             config: BaseModel = self._reader.validate_json(json.dumps(given))
         except ValidationError as error:
-            read = violation_of(error, given, self.config.__pydantic_core_schema__)
-            violation = read.model_copy(update={"at": "/config" + read.at})
-            message = (
-                f"The configuration is refused by the model of `{self.kind}@{self.version}`: "
-                f"{violation.expected}, at `{violation.at}`."
-            )
-            failure = Failure(
-                type="given.violated",
-                message=message,
-                details=violation.model_dump(mode="json", by_alias=True),
-                retryable=True,
-            )
+            failure = given_violated(f"{self.kind}@{self.version}", error, given, self.config)
             return SettleFailure(
                 protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
             )
@@ -269,16 +258,8 @@ class Effect(Generic[ConfigT, OutputT]):
             # there: the type that the handler states for it is not known before it runs.
             output = await self._handler(Job(key=handed.key, trace=handed.trace), config)  # pyright: ignore[reportArgumentType] -- read from the annotation
         except StatedFailure as stated:
-            details = stated.details
-            failure = Failure(
-                type=stated.error_type,
-                message=stated.message,
-                details=None if details is None else details.model_dump(mode="json", by_alias=True),
-                retryable=stated.retryable,
-                retry_after_seconds=stated.retry_after_seconds,
-            )
             return SettleFailure(
-                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure_of(stated)
             )
         result = output.model_dump(mode="json", by_alias=True)
         return SettleResult(protocol=1, key=handed.key, attempt=handed.attempt, result=result)
@@ -459,17 +440,50 @@ def _namespaced(stated: manifest.Effect) -> None:
             raise NotAnEffect(why)
 
 
-def crashed(handed: EffectJob, message: str) -> SettleFailure:
-    """Returns the body that fails an attempt as `attempt.crashed`, with the message given.
+def given_violated(
+    kind: str, error: ValidationError, given: JsonValue, config: type[BaseModel]
+) -> Failure:
+    """Returns the failure of a configuration that the model of its kind refuses (errors §3.1).
 
-    It is one that the models cannot refuse: its type is a constant, it holds no details and no
-    wait, and `message` has no bound.
+    `kind` is written as a node writes it, and the violation's place is counted from `given`.
     """
-    failure = Failure(type="attempt.crashed", message=message, retryable=True)
-    return SettleFailure(protocol=1, key=handed.key, attempt=handed.attempt, failure=failure)
+    read = violation_of(error, given, config.__pydantic_core_schema__)
+    violation = read.model_copy(update={"at": "/config" + read.at})
+    message = (
+        f"The configuration is refused by the model of `{kind}`: {violation.expected}, "
+        f"at `{violation.at}`."
+    )
+    details = violation.model_dump(mode="json", by_alias=True)
+    return Failure(type="given.violated", message=message, details=details, retryable=True)
 
 
-def _said(error: Exception) -> str:
+def failure_of(stated: StatedFailure) -> Failure:
+    """Returns the failure that the kind's code gave, or raises where its form holds none."""
+    details = stated.details
+    return Failure(
+        type=stated.error_type,
+        message=stated.message,
+        details=None if details is None else details.model_dump(mode="json", by_alias=True),
+        retryable=stated.retryable,
+        retry_after_seconds=stated.retry_after_seconds,
+    )
+
+
+def crash(message: str) -> Failure:
+    """Returns the failure `attempt.crashed`, with the message given, which has no bound.
+
+    It is one that the model cannot refuse: its type is a constant, and it holds no details and no
+    wait.
+    """
+    return Failure(type="attempt.crashed", message=message, retryable=True)
+
+
+def crashed(handed: EffectJob, message: str) -> SettleFailure:
+    """Returns the body that fails an attempt as `attempt.crashed`, as `crash` gives it."""
+    return SettleFailure(protocol=1, key=handed.key, attempt=handed.attempt, failure=crash(message))
+
+
+def said(error: BaseException) -> str:
     """Returns an error as Python says it in a traceback, as text that UTF-8 can always write.
 
     The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
