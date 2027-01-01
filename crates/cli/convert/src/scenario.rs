@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A scenario of the old format, field by field (converting §6), beside the converted document that it rehearses, of which the check says which trigger maps its event and what each node takes for a stand-in.
+//! A scenario of the old format, field by field (converting §6), beside the converted document that it rehearses, of which the check says which trigger maps its event and what each node takes for a stand-in, and the file which kind each node is of.
 //!
 //! The run starts from the trigger that the old scenario names, or from the document's first. Where that trigger makes the run's input from its event, no event is known that gives the old scenario's input, and it is not converted; otherwise the event is the input. What no row names stands under the name that it had, and is said to be left.
 
 mod expect;
+mod node;
 mod span;
 mod stubs;
 #[cfg(test)]
@@ -13,6 +14,7 @@ use cli_graphs::NodeWork;
 use output::LeftWhat;
 
 use self::expect::expect;
+pub(crate) use self::node::{Node, nodes};
 use self::span::after;
 use self::stubs::stand_ins;
 use crate::document::{each, object};
@@ -20,9 +22,6 @@ use crate::fields::{Fields, Made};
 use crate::new::{New, Origin};
 use crate::old::{Json, Old};
 use crate::said::Said;
-
-/// A node of the document that a scenario is converted beside: its id, with what a scenario says of it.
-pub(crate) type Node = (String, NodeWork);
 
 /// The fields of the old scenario that this format has none for, and that go.
 const DROPPED: [&str; 2] = ["scaffold_notes", "protected"];
@@ -40,8 +39,8 @@ pub(crate) fn mapped<'n>(old: &Old, nodes: &'n [Node]) -> Option<&'n str> {
 
 /// Returns the triggers of `nodes`, in their order, each as its id and whether it maps its event.
 fn triggers(nodes: &[Node]) -> impl Iterator<Item = (&str, bool)> {
-    nodes.iter().filter_map(|(id, work)| match work {
-        NodeWork::Trigger { maps } => Some((id.as_str(), *maps)),
+    nodes.iter().filter_map(|node| match node.work {
+        NodeWork::Trigger { maps } => Some((node.id.as_str(), maps)),
         NodeWork::Effect | NodeWork::Process | NodeWork::Call | NodeWork::Own => None,
     })
 }
@@ -72,7 +71,7 @@ pub(crate) fn converted(old: &Old, document: &str, nodes: &[Node], said: &mut Sa
     let deliveries = top.take("deliveries");
     each("arrivals", deliveries, &mut made, said, arrival);
     if let Some(expectations) = top.take("expectations") {
-        made.put("expect", expect(expectations, said));
+        made.put("expect", expect(expectations, nodes, said));
     }
     if let Some(policy) = top.take("timer_policy") {
         match policy.text() {
