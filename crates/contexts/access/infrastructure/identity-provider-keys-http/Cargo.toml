@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-identity-provider-keys-http"
+description = "The adapter of the port that says whether an identity provider's key signed a credential: it reads each identity provider's keys over HTTP when a credential needs one, keeps them for as long as they count, and verifies a signature with them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `identity-provider-keys` is the port that it adapts, and `principals` holds what is to be
+# proved of a credential; `exchange` asks an identity provider for its keys over a verified
+# connection, on tokio, whose `sync` holds the calls that share a read; `base64` and
+# `serde_json` read a key, and `log` says that keys cannot be read.
+#
+# `ring` verifies a signature. It is named here since no crate below gives its verification
+# to another: under TLS, where the tree holds it, it serves rustls alone. `alloc` is what its
+# RSA takes, and its other default feature is for a system without the call that gives random
+# bytes, which a verification draws none of.
+[dependencies]
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+exchange.workspace = true
+identity-provider-keys.workspace = true
+log.workspace = true
+principals.workspace = true
+ring = { version = "0.17.14", default-features = false, features = ["alloc"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+# The tests read the keys from a server of their own, over a clock that they move; `at-once`
+# says whether a call waits, and `test-util` stops tokio's clock for a server that does not
+# answer.
+[dev-dependencies]
+at-once.workspace = true
+tokio = { workspace = true, features = ["sync", "test-util"] }

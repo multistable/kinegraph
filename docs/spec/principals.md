@@ -31,6 +31,8 @@ A *signed credential* is a JSON Web Signature (RFC 7515), in its compact form, t
 | `space` | the space that its credentials are for: one name, or the name of the claim that holds it, or every space |
 | `role` | the role that its credentials give (§3): one role, or the name of a claim and the role that each of its values gives |
 
+The server reads an identity provider's keys when a credential first needs one, and keeps them. It reads them again for a credential that needs one once they are 5 minutes old, and for one whose `kid` they do not hold, and never twice within a minute. While they cannot be read again, those that it keeps count for an hour from when they were read. After that, and where none was ever read, a credential of that identity provider is refused as `keys_unavailable`. A read takes 5 seconds and 64 KiB at most, and follows no redirect. Of what it finds, a key counts that names a `kid`, is for signing or says nothing of its use, and is an RSA key of 2048 to 8192 bits, or a key on the curve P-256.
+
 A signed credential is checked in this order, and refused at the first check that fails:
 
 | | Check | It fails where |
