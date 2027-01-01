@@ -84,7 +84,7 @@ impl Runner for TemporalRunner {
     ///
     /// # Errors
     ///
-    /// [`NotAnswered::Unavailable`] where the serving has not connected, where Temporal has no such program or refuses the update, as where too many of the program's are open, and where no answer came within the longest that a server holds a request ([`WaitSeconds::MOST`]), each said at `warn` with nothing of the message: the run may have taken it then. None other: no reading stands between the runner and the program.
+    /// [`NotAnswered::Unavailable`] where the serving has not connected, where Temporal has no such program or refuses the update, as where too many of the program's are open, and where no answer came within the longest that a server holds a request ([`WaitSeconds::MOST`]), each said at `warn` with nothing of the message. Where Temporal was asked, the run may have taken the message. None other: no reading stands between the runner and the program.
     ///
     /// [`WaitSeconds::MOST`]: runs::WaitSeconds::MOST
     async fn message(
