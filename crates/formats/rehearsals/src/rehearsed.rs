@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a rehearsal gives (scenario §6): how it stopped, the run's record as it then stands, and each difference between what happened and what the scenario expected.
+//! What a rehearsal gives (scenario §6): how it stopped, what each arrival's call would have been answered, the run's record as it then stands, and each difference between what happened and what the scenario expected.
 //!
-//! `arrivals`, what each arrival's call would have been answered, comes with the first arrival that a rehearsal gives the machine. Of the expectations, a difference of `status` and of an entry of `tokens` is written; one of an entry of `receipts` comes with the first message edge. The types are written, never read here.
+//! Of what an arrival is answered, a message's reply is written; each other comes with the first arrival of its kind that a rehearsal gives the machine. Of the expectations, a difference of `status` and of an entry of `tokens` is written; one of an entry of `receipts` comes with the first message edge. The types are written, never read here.
 
 use graphs::Name;
 use own_members::own_members_only;
 use pointer::Pointer;
 use runs::record::Record;
-use runs::{StartRefusal, Status};
+use runs::{MessageReply, StartRefusal, Status};
 use schemars::{JsonSchema, Schema};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -24,6 +24,8 @@ pub enum Rehearsed {
     Ended {
         /// The scenario's name.
         scenario: ScenarioName,
+        /// What the call of each arrival that was made would have been answered, in the order of the scenario's list.
+        arrivals: Vec<ArrivalReply>,
         /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`.
         record: Record,
         /// Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none.
@@ -33,6 +35,8 @@ pub enum Rehearsed {
     Waiting {
         /// The scenario's name.
         scenario: ScenarioName,
+        /// What the call of each arrival that was made would have been answered, in the order of the scenario's list.
+        arrivals: Vec<ArrivalReply>,
         /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`.
         record: Record,
         /// Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none.
@@ -44,6 +48,8 @@ pub enum Rehearsed {
         scenario: ScenarioName,
         /// The node whose work was asked for.
         node: Name,
+        /// What the call of each arrival that was made would have been answered, in the order of the scenario's list.
+        arrivals: Vec<ArrivalReply>,
         /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`.
         record: Record,
         /// None, since the rehearsal compared nothing.
@@ -55,9 +61,33 @@ pub enum Rehearsed {
         scenario: ScenarioName,
         /// The step at which the start was refused, and its violation, as a start's refusal says both (starts §2).
         refusal: StartRefusal,
+        /// None, since no arrival was made.
+        arrivals: [ArrivalReply; 0],
         /// None, since the rehearsal compared nothing.
         differences: [Difference; 0],
     },
+}
+
+/// What the call of an arrival would have been answered (scenario §6, API §7.1): of a message, the reply of the call `message`, its verdict with the violation beside `violated`. An entry with no `verdict` is of an arrival of another kind, which a later build gives its machine: the reply of the call `stop` or `answer`, or the reason of a refusal.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(untagged)]
+#[schemars(transform = with_a_reply_of_a_later_build)]
+pub enum ArrivalReply {
+    /// Of a message.
+    Message(MessageReply),
+}
+
+/// Adds to the schema of [`ArrivalReply`] the case of what an arrival of another kind is answered: an object with no `verdict`, the member that each reply of a message holds, so that a message's reply that is not in form is refused.
+fn with_a_reply_of_a_later_build(schema: &mut Schema) {
+    let Some(Value::Array(cases)) = schema.get_mut("anyOf") else {
+        return;
+    };
+    cases.push(json!({
+        "type": "object",
+        "title": "ArrivalReplyLater",
+        "description": "Of a case that a later build adds: what the call of an arrival that is no message would have been answered, its reply's fields or the reason of its refusal (scenario §6).",
+        "not": {"required": ["verdict"]},
+    }));
 }
 
 /// A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found. Its cases are told apart by `at`: `/expect/status`, or an entry under `/expect/tokens`. A difference whose `at` is neither is of an expectation that a later build adds, such as an entry of `receipts`, with any `expected` and any `found`.
