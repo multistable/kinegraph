@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Values that the chart takes, with every value set. `check.sh` looks for each in
-# what the chart renders, so each is a word that stands nowhere else in it.
+# what the chart renders, so each is a word that stands nowhere else in it, but for a
+# word that its setting gives.
 image:
   repository: registry.example/kinegraph
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -9,13 +10,44 @@ store:
   volume:
     size: 13Mi
     storageClassName: the.class-1
-# The SHA-256 of the text `the chart's test credential`.
-access:
-  credentials:
-    - name: the-credential
-      role: viewer
-      space: the-space
-      sha256: 04b8a65f934484e824b1ca62af4dcf8adc5b0e9ac61a075e2e81754a8b1589da
+# A server on Temporal, which believes an identity provider and a listed credential.
+# `tier` is a whole number inside a list, and `share` is none.
+settings:
+  runner:
+    kind: temporal
+    temporal:
+      address: temporal.example:7233
+      namespace: the-namespace
+      api_key_file: /etc/kinegraph/secrets/the-secret/the-key
+      queues:
+        shop: the-queue-{space}
+  access:
+    identity_providers:
+      - issuer: https://issuer.example
+        keys: https://keys.example/the-keys
+        audience: the-audience
+        prefix: the-prefix
+        required:
+          tier: 8
+          share: 0.5
+        space:
+          claim: the-claim
+        role:
+          claim: the-groups
+          gives:
+            - value: the-group
+              role: operator
+    # The SHA-256 of the text `the chart's test credential`.
+    credentials:
+      - name: the-credential
+        role: viewer
+        space: the-space
+        sha256: 04b8a65f934484e824b1ca62af4dcf8adc5b0e9ac61a075e2e81754a8b1589da
+# Two, so that each is held to its own volume. A Secret's name may have a dot, which a
+# volume's may not.
+secrets:
+  - the-secret
+  - the.second
 resources:
   requests:
     cpu: 11m

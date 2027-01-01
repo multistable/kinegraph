@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# A whole number of 2^53 in a values' file, where Helm reads it and the one after it as
+# one number.
+# Helm says: settings.access.identity_providers[0].required.tenant is a whole number of 2^53 (9007199254740992) or more
+settings:
+  access:
+    identity_providers:
+      - issuer: https://issuer.example
+        keys: https://keys.example/the-keys
+        audience: the-audience
+        prefix: the-prefix
+        required:
+          tenant: 9007199254740992
+        space: the-space
+        role: viewer

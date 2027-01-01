@@ -76,12 +76,13 @@ chart() {
   kubectl create namespace kinegraph
   kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
   cat > "$WORK/credentials.yaml" << VALUES
-access:
-  credentials:
-    - {name: ci, role: viewer, space: "*", sha256: "$(printf '%064d' 0)"}
-    - {name: deployer, role: admin, space: shop, sha256: "$(credential deployer)"}
-    - {name: starter, role: operator, space: shop, sha256: "$(credential starter)"}
-    - {name: worker, role: worker, space: shop, sha256: "$(credential worker)"}
+settings:
+  access:
+    credentials:
+      - {name: ci, role: viewer, space: "*", sha256: "$(printf '%064d' 0)"}
+      - {name: deployer, role: admin, space: shop, sha256: "$(credential deployer)"}
+      - {name: starter, role: operator, space: shop, sha256: "$(credential starter)"}
+      - {name: worker, role: worker, space: shop, sha256: "$(credential worker)"}
 VALUES
   helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --values "$WORK/credentials.yaml" --wait --timeout 90s
 }
@@ -207,7 +208,7 @@ upgrade() {
   # A list given by `--set` is given whole. This one holds `ci`'s credential again, and one
   # of its own, so that it is another list and a new pod starts. The three of the phase
   # `run` are left out, as no phase after `restart` presents one.
-  charts/kinegraph/ci/rollout.sh helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
+  charts/kinegraph/ci/rollout.sh helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "settings.access.credentials[0].name=ci" --set "settings.access.credentials[0].role=viewer" --set "settings.access.credentials[0].space=*" --set "settings.access.credentials[0].sha256=$(printf '%064d' 0)" --set "settings.access.credentials[1].name=upgrade" --set "settings.access.credentials[1].role=viewer" --set "settings.access.credentials[1].space=*" --set "settings.access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
   kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$WORK/found"
   jq --exit-status --argjson version "$STORE_VERSION" '.result.found == $version and .result.left == $version' "$WORK/found"
 }
@@ -227,7 +228,7 @@ copy() {
   fi
   # A list given by `--set` is given whole. This one holds `ci`'s credential alone, so that
   # it is another list than the one before.
-  helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse-values --set replicas=1 --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
+  helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse-values --set replicas=1 --set "settings.access.credentials[0].name=ci" --set "settings.access.credentials[0].role=viewer" --set "settings.access.credentials[0].space=*" --set "settings.access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
   kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$WORK/pods"
   jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$WORK/pods" > "$WORK/wrong"
   if [ -s "$WORK/wrong" ]; then

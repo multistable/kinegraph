@@ -57,8 +57,8 @@ spec:
       containers:
         - name: kinegraph
           image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest }}
-          # The mode, the address that it listens on and the credentials that it
-          # believes are in the settings' file.
+          # The mode, the address that it listens on and whom it believes are in the
+          # settings' file.
           args:
             - serve
             - --config
@@ -94,6 +94,13 @@ spec:
         # The root is read-only, and SQLite keeps its temporary files in `/tmp`.
         - name: tmp
           emptyDir: {}
+        # Each Secret stands in the namespace before the pod starts: the chart makes
+        # none. A volume's name takes no dot, and a Secret's may, so each is counted.
+        {{- range $at, $name := .Values.secrets }}
+        - name: secret-{{ $at }}
+          secret:
+            secretName: {{ $name | quote }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

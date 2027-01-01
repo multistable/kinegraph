@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# The server's mode, which is the pod's own.
+# Helm says: at '/settings': additional properties 'mode' not allowed
+settings:
+  mode: development

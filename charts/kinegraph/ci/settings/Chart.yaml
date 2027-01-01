@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# A chart that `ci/check.sh` renders, and that no one installs: it reads the chart's
+# schema and the program's schema of its settings, given as the values `chart` and
+# `program`, and says where what the two state of `settings` differs.
+apiVersion: v2
+name: settings
+description: Says where the chart's schema of `settings` differs from the program's.
+type: application
+version: 0.0.0
