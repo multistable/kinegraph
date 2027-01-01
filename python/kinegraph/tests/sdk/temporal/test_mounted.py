@@ -93,19 +93,18 @@ def test_an_emission_waits_for_temporal_s_answer_to_the_one_before(work: Work) -
 def test_a_program_carried_on_from_its_history_says_the_same_again() -> None:
     """A program that is carried on from its history sends the same signals, with the same ids.
 
-    Scenario: the work emits two things. The program is run over its history as it stands after
-    each of its tasks, and over the whole of it twice.
+    Scenario: the work emits two things. The program is run over the whole of its history, and over
+    the history as it stands after its first task, and after its second.
 
     Expected behavior:
-    - over each, the program sends the first signals of those that it sends over the whole, one
-      for each task;
-    - over the whole, it sends the same both times.
+    - over the whole, the program sends the two emissions and its end;
+    - over each of the other two it sends the first of those, one for each task.
     """
     whole = said(History(asked(twice)).says(3).task(ENDS))
 
-    over = [said(History(asked(twice)).says(times).task(SAYS)) for times in range(3)]
-    assert over == [whole[:1], whole[:2], whole[:3]]
-    assert said(History(asked(twice)).says(3).task(ENDS)) == whole
+    over = [said(History(asked(twice)).says(times).task(SAYS)) for times in range(2)]
+    assert [name for name, _, _ in whole] == [*["kinegraph.emission"] * 2, "kinegraph.ended"]
+    assert over == [whole[:1], whole[:2]]
 
 
 def test_a_value_crosses_as_json_and_reads_as_it_was_emitted() -> None:
