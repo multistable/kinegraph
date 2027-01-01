@@ -15,7 +15,7 @@ from functools import partial
 from http import HTTPStatus
 from typing import Annotated, TypeAlias, assert_never, get_args
 
-from pydantic import Discriminator, JsonValue, Tag, TypeAdapter, ValidationError
+from pydantic import Discriminator, JsonValue, Tag, TypeAdapter
 
 from kinegraph.formats.describe import Context
 from kinegraph.formats.model import Model, bounds
@@ -36,7 +36,7 @@ from kinegraph.formats.runs.calls import (
 from kinegraph.sdk import carried as kinds
 from kinegraph.sdk.carried import Carried, named, not_carried
 from kinegraph.sdk.secret import NotInForm
-from kinegraph.server import Answered, Met, ReplyT, Server, unread, waited, written
+from kinegraph.server import Answered, Met, ReplyT, Server, unread, verdict_case, waited, written
 
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
@@ -63,25 +63,9 @@ _SETTLE_CASES = {
 }
 
 
-# The members of a reply, read as an object of any members before its verdict is known.
-_MEMBERS: TypeAdapter[dict[str, object]] = TypeAdapter(dict[str, object])
-
-
 def _settle_case(reply: object) -> str | None:
-    """Returns the case of what `settle` answers that its verdict names, or none for no text.
-
-    A verdict of this build names its own case, so that `violated` is read with its violation
-    alone; any other text names the later case (versions §2). A model's union would read a known
-    case that is not in its form as the later case, which holds what every case holds.
-    """
-    try:
-        members = _MEMBERS.validate_python(reply)
-    except ValidationError:
-        return None
-    verdict = members.get("verdict")
-    if not isinstance(verdict, str):
-        return None
-    return _SETTLE_CASES.get(verdict, SettleReplyLater.__name__)
+    """Returns the case of what `settle` answers that its verdict names, or none for no text."""
+    return verdict_case(reply, _SETTLE_CASES, SettleReplyLater.__name__)
 
 
 # The reader of what `settle` answers, through its verdict.

@@ -38,7 +38,7 @@ import asyncio
 import os
 from typing import Annotated, TypeAlias, get_args
 
-from pydantic import Discriminator, JsonValue, Tag, TypeAdapter, ValidationError
+from pydantic import Discriminator, JsonValue, Tag, TypeAdapter
 
 from kinegraph import server
 from kinegraph.client.refusals import raised
@@ -58,7 +58,7 @@ from kinegraph.formats.runs.message import (
 )
 from kinegraph.formats.runs.read import Read, Record
 from kinegraph.formats.runs.start import Start, Started
-from kinegraph.server import Answered, ReplyT, Server, waited, written
+from kinegraph.server import Answered, ReplyT, Server, verdict_case, waited, written
 
 # How long each read of a `wait` asks the server to hold it, in seconds: the most that `Read` takes
 # (API §6).
@@ -92,25 +92,10 @@ _MESSAGE_CASES = {
     )
 }
 
-# The members of a reply, read as an object of any members before its verdict is known.
-_MEMBERS: TypeAdapter[dict[str, object]] = TypeAdapter(dict[str, object])
-
 
 def _message_case(reply: object) -> str | None:
-    """Returns the case of what `message` answers that its verdict names, or none for no text.
-
-    A verdict of this build names its own case, so that `violated` is read with its violation
-    alone; any other text names the later case. A model's union would read a known case that is
-    not in its form as the later case, which holds what every case holds.
-    """
-    try:
-        members = _MEMBERS.validate_python(reply)
-    except ValidationError:
-        return None
-    verdict = members.get("verdict")
-    if not isinstance(verdict, str):
-        return None
-    return _MESSAGE_CASES.get(verdict, MessageReplyLater.__name__)
+    """Returns the case of what `message` answers that its verdict names, or none for no text."""
+    return verdict_case(reply, _MESSAGE_CASES, MessageReplyLater.__name__)
 
 
 # The reader of what `message` answers, through its verdict.

@@ -28,7 +28,7 @@
 - `python/kinegraph/src/kinegraph/sdk/carried.py`: what both workers share.
 - `python/kinegraph/src/kinegraph/sdk/temporal/`: the Temporal runner's worker, with the extra `kinegraph[temporal]`, which `worker.py` loads; and in `mounted.py` what the program of a mounted process is written with (temporal §6), which Temporal's sandbox imports again for each program.
 - `python/kinegraph/src/kinegraph/formats/access/space.py`: the form of a space's name (principals §1).
-- `python/kinegraph/src/kinegraph/server/__init__.py`: how a worker and a client reach their server: what each is told, each call, how long a refused call waits before it is asked again, and for how long a client asks. It stands below `sdk` and `client`, so that the worker's loop and the client write each body and each wait the same way.
+- `python/kinegraph/src/kinegraph/server/__init__.py`: how a worker and a client reach their server: what each is told, each call, how long a refused call waits before it is asked again, and for how long a client asks. It stands below `sdk` and `client`, so that the worker's loop and the client write each body, wait and read a verdict the same way.
 - `python/kinegraph/src/kinegraph/client/refusals.py`: the exception that a client raises for each class and each reason of `contracts/reasons.json`, and for the program's own three, `server_unverified`, `server_unreachable` and `reply_unread`, whose titles `server/__init__.py` gives, written by hand.
 - `python/kinegraph/src/kinegraph/server/credential.py`: a credential, read and judged (command line §5).
 - `python/kinegraph/src/kinegraph/server/received.py`: how a reply of HTTP/1.1 is read from a connection. It knows no word of kinegraph.
