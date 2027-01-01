@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a receive's region refuses (foundations §2.1): a join that needs its in-edges to agree,
 //! where they agree under no tag, as one table of small graphs with each one's answer; and a process
-//! that emits more than once on a port. And what stands in a region as it does outside one.
+//! that emits more than once on a port. And what stands in a region as it does outside one, and the
+//! receives whose regions hold each node, as a graph gives them.
 
-use graphs::Rule;
+use std::collections::BTreeSet;
+
+use graphs::{Name, Rule};
 use kinegraph_check::LockFile;
 use serde_json::{Value, json};
 
 use super::found_of;
-use crate::document::{Found, changed, checked_beside, found};
+use crate::document::{Found, changed, checked, checked_beside, found};
 use crate::lock::{pack, projects};
 use crate::reads::{expr, transform};
 
@@ -246,6 +249,33 @@ fn a_wait_a_switch_and_an_effect_stand_in_a_region() {
     let ping = changed(ping, "/config", Some(config));
     let checked = checked_beside(&document, &projects::lock_file(&[ping]));
     assert_eq!(checked.err(), None);
+}
+
+/// A graph gives the receives whose regions hold each of its nodes, along every edge to the end of the
+/// graph, and none of a node of the root region, each receive among them (foundations §2.1).
+///
+/// Scenario: a graph in which `a` follows the receives `ask` and `tell`, `b` follows `a`, and `c`
+/// follows `b` and the start; `d` follows `tell` alone, and `e` the start alone.
+///
+/// Expected behavior:
+/// - of `a`, `b` and `c` it gives both receives, and of `d` the receive `tell`;
+/// - of `e`, the start, each receive and an id of no node it gives none.
+#[test]
+fn a_graph_gives_the_receives_whose_regions_hold_each_node() {
+    let document = of("ask>a tell>a a>b b>c start>c tell>d start>e", None);
+    let graph = checked(&document).unwrap();
+    for (ids, receives) in [
+        (&["a", "b", "c"][..], Some(&["ask", "tell"][..])),
+        (&["d"], Some(&["tell"])),
+        (&["e", "start", "ask", "tell", "nowhere"], None),
+    ] {
+        let receives: Option<BTreeSet<Name>> =
+            receives.map(|ids| ids.iter().map(|id| Name((*id).to_owned())).collect());
+        for id in ids {
+            let holding = graph.holding(&Name((*id).to_owned()));
+            assert_eq!(holding, receives.as_ref(), "{id}");
+        }
+    }
 }
 
 /// Returns the document of a start, the receive `ask`, a transform `told` after it, and `pack`, a node

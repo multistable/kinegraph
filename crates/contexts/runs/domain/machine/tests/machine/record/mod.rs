@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record against `docs/spec/record.md` §1 and §2, worked out after each step from the record before it: here, the number of the write that last changed each part; in [`run`], the run's own fields and what it waits for; in [`firings`], each firing with its instants, its work and its attempts; in [`hand_out`], the record after an attempt is handed out; in [`mounted`], the firing of a mounted process, whose attempt an emission ends; in [`tokens`], each token; and, in [`laws`], what every record of a generated run holds.
+//! A run's record against `docs/spec/record.md` §1 and §2, worked out after each step from the record before it: here, the number of the write that last changed each part; in [`run`], the run's own fields and what it waits for; in [`firings`], each firing with its instants, its work and its attempts; in [`hand_out`], the record after an attempt is handed out; in [`mounted`], the firing of a mounted process, whose attempt an emission ends; in [`tokens`], each token; in [`messages`], each message; and, in [`laws`], what every record of a generated run holds.
 
 #[cfg(test)]
 mod firings;
@@ -7,6 +7,8 @@ mod firings;
 mod hand_out;
 #[cfg(test)]
 mod laws;
+#[cfg(test)]
+mod messages;
 #[cfg(test)]
 mod mounted;
 #[cfg(test)]
@@ -148,15 +150,16 @@ pub(super) fn failure_of(settlement: &Settlement) -> Option<runs::Failure> {
 /// The schema of a record's parts that the crate publishes.
 const SCHEMA: &str = include_str!("../../../../../../../../contracts/schemas/record.v1.json");
 
-/// The definitions `Run`, `Firing` and `Token` of [`SCHEMA`], each read alone by the validator.
+/// The definitions `Run`, `Firing`, `Token` and `Message` of [`SCHEMA`], each read alone by the validator.
 pub(super) struct Definitions {
     run: Validator,
     firing: Validator,
     token: Validator,
+    message: Validator,
 }
 
 impl Definitions {
-    /// Returns the three definitions of the published schema.
+    /// Returns the four definitions of the published schema.
     pub(super) fn published() -> Self {
         let schema: Value = serde_json::from_str(SCHEMA).unwrap();
         let definition = |name: &str| {
@@ -171,10 +174,11 @@ impl Definitions {
             run: definition("Run"),
             firing: definition("Firing"),
             token: definition("Token"),
+            message: definition("Message"),
         }
     }
 
-    /// Returns every keyword that a part of `record` does not meet, written as JSON and validated against its definition: the run's own fields, then each firing, then each token; none where every part passes.
+    /// Returns every keyword that a part of `record` does not meet, written as JSON and validated against its definition: the run's own fields, then each firing, then each token, then each message; none where every part passes.
     pub(super) fn unmet(&self, record: &Record) -> Vec<Unmet> {
         let unmet = |validator: &Validator, part: Value| validator.unmet(&part);
         let mut found = unmet(&self.run, serde_json::to_value(&record.run).unwrap());
@@ -183,6 +187,9 @@ impl Definitions {
         }
         for part in &record.tokens {
             found.extend(unmet(&self.token, serde_json::to_value(part).unwrap()));
+        }
+        for part in &record.messages {
+            found.extend(unmet(&self.message, serde_json::to_value(part).unwrap()));
         }
         found
     }

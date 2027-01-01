@@ -90,6 +90,8 @@ fn state() -> Option<State> {
                 at: "2026-12-21T10:30:00.5Z".parse().ok()?,
             },
         )]),
+        admitted: BTreeMap::new(),
+        messages: Vec::new(),
         status: Status::Running,
     })
 }

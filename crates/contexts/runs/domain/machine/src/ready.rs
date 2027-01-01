@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a step fires once its occurrence is taken in: every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6); and the one end of a firing that succeeds with one port active and emits on it, `main`, which a trigger, a transform, a wait and an effect each come to, or the port on which a mounted process closes.
 
+pub(crate) mod edge;
+pub(crate) mod join;
+
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::num::NonZeroU32;
@@ -15,43 +18,49 @@ use serde_json::{Map, Value, json};
 use crate::attempts::first_attempt;
 use crate::attempts::mounted::closed_on_failed;
 use crate::phase::advance;
+use crate::regions::{ReadUnder, Region, pending};
 use crate::values::guard::holds;
 use crate::values::reading::node_sources;
 use crate::values::violation::past_the_bound;
 use crate::values::{Failed, resolve};
-use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, root_tag, timer_key};
+use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, timer_key};
 
-/// Fires each node under the root tag whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass moves none; returns the commands that the firings ask for.
+/// Fires what is ready in the run of `state` at `now`, under every tag, and returns the commands that the firings ask for, in machine §6's order: those of the firings under the root tag, and then those under each other tag, tag by tag, in the order of foundations §2.4, as [`pending`] gives them. A firing under a tag that a message made is read by none under another, so no tag is fired twice.
+pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
+    let mut commands = fire_under(graph, state, &Region::root(graph), now);
+    for region in pending(graph, state) {
+        commands.extend(fire_under(graph, state, &region, now));
+    }
+    commands
+}
+
+/// Fires each node under the tag of `region` whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass moves none; returns the commands that the firings ask for.
 ///
 /// A join that is satisfied fires its node: a transform settles at once, as [`transformed`] says, and so does a choice, as [`chose`] says (kinds §2). A wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A trigger settles at the start, so none is met pending here.
 ///
 /// An effect and a mounted process each start their first attempt, through [`first_attempt`], and run until an attempt settles or, of a mounted process, until its work closes the firing. Where the configuration cannot be worked out or does not pass, an effect's firing fails at once, and a mounted process's closes at once on `failed` (machine §5.2, foundations §2.3).
 ///
-/// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, item 4): each node fires once under the root tag, so its place in the document orders them.
-pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
-    let root = root_tag();
+/// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, items 4 and 5): each node fires once under a tag, so its place in the document orders them.
+fn fire_under(graph: &Graph, state: &mut State, region: &Region<'_>, now: Instant) -> Vec<Command> {
     let mut asked: Vec<(usize, Command)> = Vec::new();
     loop {
         let mut moved = false;
         for (place, node) in graph.nodes().iter().enumerate() {
-            let firing = Firing {
-                node: node.id().clone(),
-                tag: root.clone(),
-            };
+            let firing = region.firing(node.id());
             if state.firings.get(&firing).map(Reached::phase) != Some(Phase::Pending) {
                 continue;
             }
-            let Some(judgment) = judgment(graph, state, node) else {
+            let Some(judgment) = judgment(graph, state, region, node) else {
                 continue;
             };
             let reached = match judgment {
                 Judgment::Satisfied => match node.shape() {
                     Shape::Transform(transform) => {
-                        let sources = node_sources(graph, state, node.id(), now);
+                        let sources = node_sources(graph, state, region, node.id(), now);
                         transformed(state, place, &firing, transform, sources)
                     }
                     Shape::Choice(choice) => {
-                        let sources = node_sources(graph, state, node.id(), now);
+                        let sources = node_sources(graph, state, region, node.id(), now);
                         chose(state, place, &firing, choice, &sources)
                     }
                     Shape::Wait(wait) => {
@@ -62,14 +71,14 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
                     }
                     Shape::Effect(effect) => {
                         let held = effect.manifested();
-                        first_attempt(graph, state, place, node, held, &firing, now).map_or_else(
+                        first_attempt(graph, state, place, node, held, region, now).map_or_else(
                             |error| Reached::Failed { error },
                             |command| runs(&mut asked, place, command),
                         )
                     }
                     Shape::Mounted(mounted) => {
                         let held = mounted.manifested();
-                        first_attempt(graph, state, place, node, held, &firing, now).map_or_else(
+                        first_attempt(graph, state, place, node, held, region, now).map_or_else(
                             |error| closed_on_failed(state, &firing, TokenId::Firing, &error),
                             |command| runs(&mut asked, place, command),
                         )
@@ -235,21 +244,23 @@ fn set_timer(state: &mut State, firing: &Firing, wait: &Wait, now: Instant) -> O
     Some(Command::SetTimer { key, at })
 }
 
-/// Returns what the node's join comes to over its in-edges under the root tag, or none while one of them has no state.
-fn judgment(graph: &Graph, state: &State, node: &Node) -> Option<Judgment> {
+/// Returns what the node's join comes to over its in-edges under the tag of `region`, or none while one of them has no state.
+fn judgment(graph: &Graph, state: &State, region: &Region<'_>, node: &Node) -> Option<Judgment> {
     let states: Vec<Option<EdgeState>> = graph
         .in_edges(node.id())
-        .map(|edge| read(graph, state, edge))
+        .map(|edge| read(graph, state, region, edge))
         .collect();
     judge(node.join(), &states)
 }
 
-/// Returns the state of `edge` under the root tag, from the firing that it reads, or none while that firing has not settled.
-fn read(graph: &Graph, state: &State, edge: &Edge) -> Option<EdgeState> {
-    let source = state.firings.get(&Firing {
-        node: edge.from().clone(),
-        tag: root_tag(),
-    })?;
+/// Returns the state of `edge` under the tag of `region`, from what it reads there (foundations §2.1): it is taken where it reads the token that made the tag, since the start refuses its guard; it is not taken where it reads nothing; and it has the state that [`edge_state`] gives it where it reads a firing, or none while that firing has not settled.
+fn read(graph: &Graph, state: &State, region: &Region<'_>, edge: &Edge) -> Option<EdgeState> {
+    let firing = match region.read(graph.node(edge.from())?) {
+        ReadUnder::Token => return Some(EdgeState::Taken),
+        ReadUnder::Nothing => return Some(EdgeState::NotTaken),
+        ReadUnder::Firing(firing) => firing,
+    };
+    let source = state.firings.get(&firing)?;
     let error = Name::error();
     let error_edge = if graph.out_edges(edge.from(), &error).next().is_some() {
         ErrorEdge::Present

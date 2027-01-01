@@ -10,9 +10,9 @@ use graphs::{EngineErrorType, ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::state::TokenId;
 use kinegraph_runs::{
     ArrivalId, Attempt, AttemptKey, Command, Edition, Emitted, Ended, Error, Failure, FinishKey,
-    Firing, Found, Instant, JobKey, Made, Occurrence, OpenJob, OpenTimer, Pointer, Reached, RunId,
-    SecretRead, Settled, Settlement, Started, State, Status, Tag, Taken, TimerKey, TimerName,
-    Token, Violation,
+    Firing, Found, Instant, JobKey, JudgedMessage, Made, Message, MessageFor, MessageVerdict,
+    Occurrence, OpenJob, OpenTimer, Pointer, Reached, RunId, SecretRead, Sender, Settled,
+    Settlement, Started, State, Status, Tag, Taken, TimerKey, TimerName, Token, Violation,
 };
 use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option::of;
@@ -134,7 +134,7 @@ fn errors() -> impl Strategy<Value = Error> {
     })
 }
 
-/// Returns occurrences of the four kinds.
+/// Returns occurrences of the five kinds.
 fn occurrences() -> impl Strategy<Value = Occurrence> {
     let started = (
         texts(),
@@ -172,7 +172,16 @@ fn occurrences() -> impl Strategy<Value = Occurrence> {
                 payload,
             })
         });
-    prop_oneof![started, settled, fired, emitted]
+    let message =
+        (texts(), names(), values(), texts()).prop_map(|(id, receive, payload, principal)| {
+            Occurrence::Message(Message {
+                id: ArrivalId(id),
+                r#for: MessageFor::Receive(receive),
+                payload,
+                sender: Sender::Principal(principal),
+            })
+        });
+    prop_oneof![started, settled, fired, emitted, message]
 }
 
 /// Returns reads of a secret, each at a key of the configuration.
@@ -302,6 +311,34 @@ fn reached() -> impl Strategy<Value = Reached> {
     ]
 }
 
+/// Returns messages as a state holds them, of a few ids, so that two share one, each with one of the seven verdicts.
+fn judged() -> impl Strategy<Value = JudgedMessage> {
+    let verdict = select(vec![
+        MessageVerdict::RunEnded,
+        MessageVerdict::NoReceive,
+        MessageVerdict::Violated,
+        MessageVerdict::Duplicate,
+        MessageVerdict::Taken,
+        MessageVerdict::Full,
+        MessageVerdict::Admitted,
+    ]);
+    ("[ab]?", verdict).prop_map(|(id, verdict)| JudgedMessage {
+        id: ArrivalId(id),
+        verdict,
+    })
+}
+
+/// Returns ids that a state holds as taken, of the three kinds, each of any text.
+fn taken() -> impl Strategy<Value = Taken> {
+    prop_oneof![
+        texts().prop_map(|key| Taken::AttemptSettled {
+            key: AttemptKey(key)
+        }),
+        texts().prop_map(|key| Taken::TimerFired { key: TimerKey(key) }),
+        texts().prop_map(|id| Taken::Arrival { id: ArrivalId(id) }),
+    ]
+}
+
 /// Returns states, with up to three of each part that is held by a key, and up to three tokens, each made from texts of any characters, a revision's digest read from its text, which the reader must read, and a status of each of the four that a state holds.
 fn states() -> impl Strategy<Value = State> {
     let run = (
@@ -323,13 +360,6 @@ fn states() -> impl Strategy<Value = State> {
         tag: firing.tag,
         payload,
     });
-    let id_taken = prop_oneof![
-        texts().prop_map(|key| Taken::AttemptSettled {
-            key: AttemptKey(key)
-        }),
-        texts().prop_map(|key| Taken::TimerFired { key: TimerKey(key) }),
-        texts().prop_map(|id| Taken::Arrival { id: ArrivalId(id) }),
-    ];
     let job = (
         firings(),
         any::<NonZeroU32>(),
@@ -357,15 +387,17 @@ fn states() -> impl Strategy<Value = State> {
     let held = (
         btree_map(firings(), reached(), 0..9),
         vec(token, 0..9),
-        btree_set(id_taken, 0..9),
+        btree_set(taken(), 0..9),
         btree_map(texts().prop_map(JobKey), job, 0..9),
         btree_map(texts().prop_map(TimerKey), timer, 0..9),
+        btree_map(names(), any::<NonZeroU32>(), 0..4),
+        vec(judged(), 0..5),
         status,
     );
     (run, held).prop_map(
         |(
             (digits, id, space, started_at, trigger, input),
-            (firings, tokens, taken, jobs, timers, status),
+            (firings, tokens, taken, jobs, timers, admitted, messages, status),
         )| {
             State {
                 edition: Edition::One,
@@ -380,6 +412,8 @@ fn states() -> impl Strategy<Value = State> {
                 taken,
                 jobs,
                 timers,
+                admitted,
+                messages,
                 status,
             }
         },
@@ -388,7 +422,7 @@ fn states() -> impl Strategy<Value = State> {
 
 /// Each state is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, with a firing's id or an arrival's, taken ids, open jobs and open timers, keys of any characters; and one of the four statuses that a state holds.
+/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, with a firing's id or an arrival's, taken ids, open jobs and open timers, keys of any characters; how many messages up to three receives admitted, and up to four messages with their verdicts, two of one id among them; and one of the four statuses that a state holds.
 ///
 /// Expected behavior:
 /// - each is read back from its text, which the exact reader takes, as the state that was written.

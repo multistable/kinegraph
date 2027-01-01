@@ -49,12 +49,14 @@ fn closed(
     let token = &after.tokens[before.tokens.len()];
     prop_assert_eq!(&token.id, &TokenId::Arrival(emitted.id.clone()));
     prop_assert_eq!((&token.node, &token.port), (&emitted.firing.node, &port));
+    prop_assert_eq!(&token.tag, &emitted.firing.tag);
     if passes(emitted) {
         prop_assert_eq!(&token.payload, &emitted.payload);
     } else {
         prop_assert_eq!(&token.payload["type"], "emission.violated");
     }
-    let of_its_own = (after.tokens.iter()).filter(|token| token.node == emitted.firing.node);
+    let of_its_own = (after.tokens.iter())
+        .filter(|token| (&token.node, &token.tag) == (&emitted.firing.node, &emitted.firing.tag));
     prop_assert_eq!(of_its_own.count(), 1);
     let key = job_key(&after.run, &emitted.firing.node, &emitted.firing.tag);
     prop_assert!(!after.jobs.contains_key(&key));

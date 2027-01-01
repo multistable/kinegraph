@@ -34,6 +34,7 @@ pub struct Graph {
     nodes: Vec<Node>,
     ids: BTreeMap<Name, usize>,
     edges: Vec<Edge>,
+    holding: BTreeMap<Name, BTreeSet<Name>>,
     manifests: Vec<Manifest>,
 }
 
@@ -61,7 +62,12 @@ pub struct Edge {
 
 impl Graph {
     /// Returns a graph of `nodes` and `edges`, which the check took against `manifests`, of the
-    /// document whose digest is `digest`.
+    /// document whose digest is `digest`. `holding` is each node that is in a region, with the
+    /// receives whose regions hold it, as the check worked them out.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each is a part of the graph, which the check alone hands over, once and whole"
+    )]
     pub(crate) fn new(
         digest: Digest,
         name: WorkflowName,
@@ -69,6 +75,7 @@ impl Graph {
         output: Option<Formed>,
         nodes: Vec<Node>,
         edges: Vec<Edge>,
+        holding: BTreeMap<Name, BTreeSet<Name>>,
         manifests: Vec<Manifest>,
     ) -> Self {
         let ids = nodes
@@ -84,6 +91,7 @@ impl Graph {
             nodes,
             ids,
             edges,
+            holding,
             manifests,
         }
     }
@@ -169,6 +177,14 @@ impl Graph {
             .map(|edge| (&edge.from, &edge.port, &edge.to))
             .collect();
         leading(&edges, reader)
+    }
+
+    /// Returns the receives whose regions hold the node of the id, each by its node's id, as the
+    /// check worked the regions out (foundations §2.1); none where the node is in the root region,
+    /// as each receive is, or no node has the id.
+    #[must_use]
+    pub fn holding(&self, id: &Name) -> Option<&BTreeSet<Name>> {
+        self.holding.get(id)
     }
 
     /// Returns the edges that leave the port of the node of the id, in the document's order.

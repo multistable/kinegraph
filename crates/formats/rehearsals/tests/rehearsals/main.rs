@@ -7,6 +7,10 @@ extern crate runs as kinegraph_runs;
 mod read;
 #[cfg(test)]
 #[path = "../../../runs/tests/runs/shown/record_values.rs"]
+#[expect(
+    dead_code,
+    reason = "the values are shared; the rehearsals' tests read the records among them, which hold no message"
+)]
 mod record_values;
 #[cfg(test)]
 mod rehearsal_values;

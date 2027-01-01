@@ -11,7 +11,7 @@ use runs::{NotYetWritten, ReadReply};
 use super::writes::writes;
 use crate::laws::cases::cases;
 
-/// Returns the bytes of the typed reply of `record`: the whole record where `after` is none, and otherwise the update after it, its run's own fields where they changed after it, and each firing and each token that changed after it.
+/// Returns the bytes of the typed reply of `record`: the whole record where `after` is none, and otherwise the update after it, its run's own fields where they changed after it, and each firing, each token and each message that changed after it.
 fn typed(record: &Record, after: Option<NonZeroU64>) -> String {
     let changed = |changed: NonZeroU64| after.is_none_or(|after| changed > after);
     let reply = ReadReply {
@@ -25,7 +25,10 @@ fn typed(record: &Record, after: Option<NonZeroU64>) -> String {
             .filter(|token| changed(token.changed))
             .cloned()
             .collect(),
-        messages: NotYetWritten,
+        messages: (record.messages.iter())
+            .filter(|message| changed(message.changed))
+            .cloned()
+            .collect(),
         receipts: NotYetWritten,
         asked_jobs: NotYetWritten,
         asked_approvals: NotYetWritten,

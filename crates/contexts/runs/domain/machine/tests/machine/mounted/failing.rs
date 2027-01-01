@@ -235,7 +235,8 @@ fn each_closing_on_failed_is_answered_by_an_edge_or_by_continue_or_fails_the_run
                             key: _,
                             settlement: _,
                         }
-                        | Occurrence::TimerFired { key: _ } => (last, TokenId::Firing, false),
+                        | Occurrence::TimerFired { key: _ }
+                        | Occurrence::Message(_) => (last, TokenId::Firing, false),
                     }
                 }
             };
