@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runs that the tests of runs' adapters keep, walked by the walk that the port of live runs gives beside its suite (`kept_live_runs::walking`), each in the space `shop`: a start, and each step and hand-out made and noted as kept; and the instants at which the tests make their calls. It names no type of an adapter's: the tests of each adapter take this file by its path.
+//! The runs that the tests of runs' adapters keep, walked by the walk that the port of live runs gives beside its suite (`kept_live_runs::walking`), each in the space `shop`: a start, and each step and hand-out made and noted as kept; a message that the tests record; and the instants at which the tests make their calls. It names no type of an adapter's: the tests of each adapter take this file by its path.
 
 use std::time::Duration;
 
+use graphs::Name;
 use kept_live_runs::walking::{Kit, Walk, Walked};
 use kept_live_runs::{HandOut, KeptLiveRuns, StepWrite};
 use kept_runs::{KeptRuns, KeptStart};
 use runs::record::{RecordWrite, Worker};
-use runs::{Instant, Occurrence};
+use runs::{ArrivalId, Instant, Message, MessageFor, Occurrence, Sender};
+use serde_json::json;
 
 use crate::made::shop;
 
@@ -15,6 +17,16 @@ use crate::made::shop;
 pub(crate) fn at(seconds: u64) -> Instant {
     let noon: Instant = "2026-12-24T12:00:00Z".parse().unwrap();
     noon.later_by(Duration::from_secs(seconds))
+}
+
+/// Returns a message of the id `id`, for a receive that no document of the port's walk has.
+pub(crate) fn told(id: &str) -> Message {
+    Message {
+        id: ArrivalId(id.to_owned()),
+        r#for: MessageFor::Receive(Name("nudge".to_owned())),
+        sender: Sender::Principal("billing".to_owned()),
+        payload: json!({"by": "Ada"}),
+    }
 }
 
 /// Returns what the port's walk runs.

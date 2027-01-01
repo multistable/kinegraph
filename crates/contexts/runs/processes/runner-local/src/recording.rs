@@ -8,14 +8,14 @@ use kept_deployments::KeptDeployments;
 use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotSettled, Recorded};
 use kept_runs::{KeptRuns, NotRead};
 use machine::attempt_key;
-use runner::Clock;
+use runner::{Clock, NotAnswered};
 use runs::{
     AttemptKey, BeatReply, BeatVerdict, Instant, Occurrence, SettleReply, Settled, Settlement,
 };
 use tokio::task::yield_now;
 
 use crate::TRIED_AGAIN;
-use crate::handle::{Beating, NotAnswered, Settling};
+use crate::handle::{Beating, Settling};
 use crate::refused::{Befell, Case, unchecked};
 use crate::stepping::Known;
 use crate::task::{RunOf, Task, earliest};
@@ -124,7 +124,7 @@ where
     }
 
     /// Answers what befell `run` at a call of it that stops where the store or the deployments did not serve it, or where it sets the run aside, as [`Task::befall`] says, and returns how the call is answered: unreadable where the run is set aside, and else unavailable.
-    fn unanswered(&mut self, run: &RunOf, befell: Befell) -> NotAnswered {
+    pub(crate) fn unanswered(&mut self, run: &RunOf, befell: Befell) -> NotAnswered {
         self.befall(run, befell);
         if self.aside.contains(run) {
             NotAnswered::Unreadable

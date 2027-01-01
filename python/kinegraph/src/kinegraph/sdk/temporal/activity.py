@@ -39,8 +39,8 @@ from kinegraph.sdk.secret import NotInForm
 # What the worker says of a job that it cannot read, and of work that a stop cancels.
 _LOG = logging.getLogger(__name__)
 
-# The encoding of a value that crosses, as one JSON text in plain JSON (temporal §10).
-_JSON = b"json/plain"
+PLAIN_JSON = b"json/plain"
+"""The encoding of a value that crosses, as one JSON text in plain JSON (temporal §10)."""
 
 MOST_WAIT = 315_576_000_000
 """The longest wait before a next try that a failure crosses with, in seconds (temporal §5).
@@ -196,7 +196,7 @@ def _job(given: Sequence[RawValue], info: temporalio.activity.Info) -> EffectJob
     It is none where there is not one argument, or it is not one JSON object in plain JSON, or
     Temporal keeps no time for the attempt, or the object is not a job of an effect.
     """
-    if len(given) != 1 or given[0].payload.metadata.get("encoding") != _JSON:
+    if len(given) != 1 or given[0].payload.metadata.get("encoding") != PLAIN_JSON:
         return None
     timeout = info.start_to_close_timeout
     if timeout is None:
@@ -322,4 +322,4 @@ def _unformed(read: dict[str, JsonValue], said: str) -> NoReturn:
 def _payload(value: JsonValue) -> Payload:
     """Returns a value as one JSON text in plain JSON, written as the worker writes a body."""
     text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    return Payload(metadata={"encoding": _JSON}, data=text.encode())
+    return Payload(metadata={"encoding": PLAIN_JSON}, data=text.encode())

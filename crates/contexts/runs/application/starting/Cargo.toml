@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-starting"
-description = "The use cases that answer runs' calls `start` and `read`, the map of checked graphs that a start reads, and the waiters of a held `read`."
+description = "The use cases that answer runs' calls `start`, `read` and `message`, the map of checked graphs that a start reads, and the waiters of a held `read`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

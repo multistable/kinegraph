@@ -39,6 +39,8 @@ mod kept_texts;
 #[cfg(test)]
 mod limits;
 #[cfg(test)]
+mod messages;
+#[cfg(test)]
 #[path = "../../../../ports/runner/tests/runner/moved.rs"]
 mod moved;
 #[cfg(test)]
@@ -283,7 +285,7 @@ pub(crate) fn instant(text: &str) -> Instant {
 
 /// What a runner and its task give can be sent between threads and lives as long as the program, over adapters that can be shared, so that a host can spawn the task, which tokio's `spawn` asks of it on a runtime of any kind, and a route that awaits a call of the runner gives what the listener can spawn.
 ///
-/// Scenario: a runner's task's `go_on`, and the runner's `carry_out`, `take`, `beat`, `settle` and `idle`, are each handed to a function that takes a value that can be sent and lives as long as the program.
+/// Scenario: a runner's task's `go_on`, and the runner's `carry_out`, `message`, `take`, `beat`, `settle` and `idle`, are each handed to a function that takes a value that can be sent and lives as long as the program.
 ///
 /// Expected behavior:
 /// - it compiles; and each is dropped unasked.
@@ -302,6 +304,11 @@ fn what_a_runner_and_its_task_give_can_be_sent_between_threads() {
         &runner,
         &shop(),
         &RunId("r".to_owned()),
+    ));
+    sent_now(crate::messages::sent(
+        &runner,
+        &RunId("r".to_owned()),
+        crate::messages::nudge("m", "o"),
     ));
     sent(runner.take(&shop(), &crate::driver::take(None)));
     sent(runner.beat(&shop(), &crate::limits::beat_of(&key, attempt)));

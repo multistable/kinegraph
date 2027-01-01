@@ -18,8 +18,10 @@ use at_once::at_once;
 use kept_deployments::{Deployment, KeptDeployments};
 use kept_live_runs::KeptLiveRuns as _;
 use kept_runs::KeptRuns;
-use runner::{Clock, Runner, Unavailable};
-use runs::{AttemptKey, Instant, RunId, Settled, Settlement, Start, StartVerdict};
+use runner::{Clock, NotAnswered, Runner, Unavailable};
+use runs::{
+    AttemptKey, Instant, Message, MessageReply, RunId, Settled, Settlement, Start, StartVerdict,
+};
 use runs_clock::SystemClock;
 use serde_json::{Value, json};
 use settings::Store;
@@ -39,7 +41,7 @@ const STEPPED: u64 = 2;
 /// How many rows the table holds whose join to itself each step of a weighed store counts over: 2,000, so 4,000,000 pairs.
 const WEIGHT: u32 = 2_000;
 
-/// A runner that carries out nothing: each run that a test starts stays at its `started`, untaken, until a server goes on with it.
+/// A runner that carries out nothing and hands no run a message: each run that a test starts stays at its `started`, untaken, until a server goes on with it.
 struct Later;
 
 impl Runner for Later {
@@ -49,6 +51,15 @@ impl Runner for Later {
         _run: &RunId,
     ) -> impl Future<Output = Result<(), Unavailable>> + Send {
         ready(Ok(()))
+    }
+
+    fn message(
+        &self,
+        _space: &Space,
+        _run: &RunId,
+        _message: Message,
+    ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
+        ready(Err(NotAnswered::Unavailable))
     }
 }
 

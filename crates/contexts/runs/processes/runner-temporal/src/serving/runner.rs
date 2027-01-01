@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The Temporal runner's side of [`Runner`] (Temporal runner §2): a written start is carried out by starting its run's program, which Temporal refuses a second of with the same id, whether the first is live or has ended; and none is, while the serving has not connected.
+//! The Temporal runner's side of [`Runner`] (Temporal runner §2): a written start is carried out by starting its run's program, which Temporal refuses a second of with the same id, whether the first is live or has ended; and none is, while the serving has not connected. It hands a run no message.
 
+use std::future::{Future, ready};
 use std::sync::{Arc, OnceLock};
 
 use access::Space;
-use runner::{Runner, Unavailable};
-use runs::RunId;
+use runner::{NotAnswered, Runner, Unavailable};
+use runs::{Message, MessageReply, RunId};
 use temporalio_client::errors::WorkflowStartError;
 use temporalio_client::{
     Client, WorkflowIdConflictPolicy, WorkflowIdReusePolicy, WorkflowStartOptions,
@@ -77,5 +78,24 @@ impl Runner for TemporalRunner {
                 Err(Unavailable)
             }
         }
+    }
+
+    /// Hands the run `run` of `space` no message, and says so at `warn`, with nothing of the message.
+    ///
+    /// # Errors
+    ///
+    /// [`NotAnswered::Unavailable`], of every message: nothing was taken.
+    fn message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        _message: Message,
+    ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
+        log::warn!(
+            "a message for the run {} of the space {} is not taken: the Temporal runner hands a run no message",
+            run.0,
+            space.as_str()
+        );
+        ready(Err(NotAnswered::Unavailable))
     }
 }
