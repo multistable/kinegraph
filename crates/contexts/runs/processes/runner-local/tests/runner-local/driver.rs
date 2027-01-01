@@ -8,14 +8,14 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use at_once::at_once;
-use kinegraph_runner::{Case, Driver, Ran, Unfinished};
+use kinegraph_runner::{Case, Driver, Place, Ran, Runner, Unfinished};
 use kinegraph_runner_local::LocalRunner;
 use log::Level;
 use machine::{attempt_key, finish_key};
 use runs::record::{Record, Status};
 use runs::{
-    Attempt, Command, Ended, Job, JobKey, RunId, Settle, SettleReply, Settled, Settlement, Take,
-    Work,
+    Attempt, Command, Ended, Job, JobKey, MessageReply, RunId, Settle, SettleReply, Settled,
+    Settlement, Take, Work,
 };
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
@@ -51,7 +51,7 @@ pub(crate) fn take_of(wait: Option<u8>, jobs: u8) -> Take {
     serde_json::from_value(body).unwrap()
 }
 
-/// Drives each case on a server of its own, over the store of the kind that it holds, which nothing ends.
+/// Drives each case on a server of its own, over the store of the kind that it holds, which nothing ends. A case's messages are handed to the runner at their places: those of a run that is open once it is started, those of an attempt at work once a worker holds the first job, before it settles it, and those of a run that ended once its record says so.
 pub(crate) struct Local<'o>(pub(crate) &'o Over<'o>);
 
 impl Driver for Local<'_> {
@@ -59,9 +59,37 @@ impl Driver for Local<'_> {
         let server = Server::over(self.0.store());
         let (runner, _task) = server.going();
         let run = server.start(&runner, case).await;
-        go_on(&server, &runner, case, &run, &mut Vec::new()).await?;
-        Ok(ran_read(&server, &run).await)
+        let mut replies = replied(&runner, case, &run, Place::Open).await?;
+        let mut in_hand = Vec::new();
+        if case.sent_at(Place::AtWork).next().is_some() {
+            in_hand = handed(&runner).await;
+            if in_hand.is_empty() {
+                return Err(Unfinished);
+            }
+            replies.extend(replied(&runner, case, &run, Place::AtWork).await?);
+        }
+        go_on(&server, &runner, case, &run, &mut in_hand).await?;
+        replies.extend(replied(&runner, case, &run, Place::Ended).await?);
+        Ok(Ran {
+            replies,
+            ..ran_read(&server, &run).await
+        })
     }
+}
+
+/// Hands `runner` each message that `case` hands its run `run` at `place`, one after another, and returns what it answers each.
+async fn replied(
+    runner: &LocalRunner,
+    case: &Case,
+    run: &RunId,
+    place: Place,
+) -> Result<Vec<MessageReply>, Unfinished> {
+    let mut replies = Vec::new();
+    for message in case.sent_at(place) {
+        let reply = runner.message(&shop(), run, message.clone()).await;
+        replies.push(reply.map_err(|_| Unfinished)?);
+    }
+    Ok(replies)
 }
 
 /// Drives the run `run` of `case` on `server`, through `runner`, until it has ended. The worker holds `in_hand`, the jobs that it was handed and whose settlement was not answered, which a server before this one handed it: it settles each of those first, and it is answered `accepted`, or `ended` where the server before kept the settlement. It holds each job that it is handed in `in_hand` until its settlement is answered.
@@ -212,7 +240,7 @@ pub(crate) fn ran(server: &Server, run: &RunId) -> Ran {
     at_once(ran_read(server, run)).unwrap()
 }
 
-/// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
+/// Returns what was seen of `run`, which was handed no message and has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
 pub(crate) async fn ran_read(server: &Server, run: &RunId) -> Ran {
     let record = server.record_read(run).await;
     let mut commands = Vec::new();
@@ -231,6 +259,7 @@ pub(crate) async fn ran_read(server: &Server, run: &RunId) -> Ran {
     Ran {
         run: run.clone(),
         record,
+        replies: Vec::new(),
         commands: Some(commands),
     }
 }

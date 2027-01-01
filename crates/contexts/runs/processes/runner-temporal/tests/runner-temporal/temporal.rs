@@ -334,12 +334,13 @@ impl Rig {
         self.record(run).await.run.revision
     }
 
-    /// Returns what the runners' suite compares of the record of `run`, and of no command.
+    /// Returns what the runners' suite compares of the record of `run`, and of no command and no answer.
     pub(crate) async fn observed(&self, run: &RunId) -> Observed {
         let record = self.record(run).await;
         observed(&Ran {
             run: run.clone(),
             record,
+            replies: Vec::new(),
             commands: None,
         })
     }

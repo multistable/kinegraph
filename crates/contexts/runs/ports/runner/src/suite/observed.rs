@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use graphs::ErrorType;
 use runs::record::{Firing, Phase, Status};
-use runs::{Command, Instant, RunId};
+use runs::{Command, Instant, MessageFor, MessageReply, MessageVerdict, RunId};
 use serde_json::Value;
 
 use super::Ran;
@@ -19,6 +19,10 @@ pub struct Observed {
     pub firings: Vec<FiringSeen>,
     /// Each token, in the order of its node, its tag and its port.
     pub tokens: Vec<TokenSeen>,
+    /// Each message that the record holds, in the order in which the run took them.
+    pub messages: Vec<MessageSeen>,
+    /// The verdict that each message of the case was answered with, in the order in which the run was handed them.
+    pub replies: Vec<MessageVerdict>,
     /// Each command, in its order; none where the driver showed none.
     pub commands: Option<Vec<CommandSeen>>,
 }
@@ -93,6 +97,19 @@ pub struct TokenSeen {
     pub payload: Value,
 }
 
+/// A message that a run's record holds: its id, the receive that it was for, its verdict, and its payload where it was not admitted, since an admitted one's is its token's (record §2.5).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MessageSeen {
+    /// The message's id.
+    pub id: String,
+    /// The name of the receive that it was for.
+    pub receive: String,
+    /// Its verdict.
+    pub verdict: MessageVerdict,
+    /// What it held, where it was not admitted.
+    pub payload: Option<Value>,
+}
+
 /// A command, of those that this build makes (machine §3), with its key, in which the run's own id is written `1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CommandSeen {
@@ -118,7 +135,7 @@ pub enum CommandSeen {
     },
 }
 
-/// Returns what the suite compares of `ran`: the observations of its record and its commands, with the run's own id written `1` where a key writes it first (machine §4), and each text of a payload that is written in an instant's form written `instant`, since times are not compared: a trigger's `matched_at` and a wait's `resumed_at` are such texts (document §5, kinds §4). A key that is not written as the machine writes one is given as it stands.
+/// Returns what the suite compares of `ran`: the observations of its record, the verdict of each message's answer and its commands, with the run's own id written `1` where a key writes it first (machine §4), and each text of a payload that is written in an instant's form written `instant`, since times are not compared: a trigger's `matched_at` and a wait's `resumed_at` are such texts (document §5, kinds §4). A key that is not written as the machine writes one is given as it stands.
 #[must_use]
 pub fn observed(ran: &Ran) -> Observed {
     let record = &ran.record;
@@ -135,6 +152,17 @@ pub fn observed(ran: &Ran) -> Observed {
     tokens.sort_by(|one, other| {
         (&one.node, &one.tag, &one.port).cmp(&(&other.node, &other.tag, &other.port))
     });
+    let messages = (record.messages.iter())
+        .map(|message| {
+            let MessageFor::Receive(receive) = &message.r#for;
+            MessageSeen {
+                id: message.id.0.clone(),
+                receive: receive.0.clone(),
+                verdict: message.verdict,
+                payload: message.payload.clone(),
+            }
+        })
+        .collect();
     let commands = (ran.commands.as_ref()).map(|commands| {
         (commands.iter())
             .map(|command| seen(command, &ran.run))
@@ -144,6 +172,8 @@ pub fn observed(ran: &Ran) -> Observed {
         run: status(&record.run.status),
         firings,
         tokens,
+        messages,
+        replies: ran.replies.iter().map(MessageReply::verdict).collect(),
         commands,
     }
 }

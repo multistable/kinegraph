@@ -2,7 +2,7 @@
 //! Drivers planted with a fault of a runner: each breaks the suite at the clause that names the fault, and at the first case that shows it.
 
 use at_once::at_once;
-use kinegraph_runner::{Broken, Clause, suite};
+use kinegraph_runner::{Broken, Clause, message_suite, suite};
 
 use crate::machine::{Machine, Plant};
 
@@ -226,5 +226,38 @@ fn a_driver_that_loses_a_timer_s_token_breaks_the_small_case() {
     assert_eq!(
         at_once(suite(&Machine::planted(Plant::Untimed))),
         Some(unequal_at("thin_small"))
+    );
+}
+
+/// A driver that loses the verdicts that the record holds breaks the observations.
+///
+/// Scenario: the suite of messages is run over the machine's driver planted to drop each message from the record.
+///
+/// Expected behavior:
+/// - the observations are broken at the first case, `message_admitted`, whose record holds one message.
+#[test]
+fn a_driver_that_loses_the_record_s_messages_breaks_the_observations() {
+    assert_eq!(
+        at_once(message_suite(&Machine::planted(Plant::Unjudged))),
+        Some(unequal_at("message_admitted"))
+    );
+}
+
+/// A driver that answers a message otherwise than the machine judged it breaks the answers, though the run is the same.
+///
+/// Scenario: the suite of messages is run over the machine's driver planted to answer each message `admitted`.
+///
+/// Expected behavior:
+/// - the observations and the order pass, since the run took each message as it must;
+/// - `message_admitted` and `message_at_work` pass, whose messages are admitted;
+/// - the answers are broken at `message_refused`.
+#[test]
+fn a_driver_that_answers_a_message_otherwise_breaks_the_answers() {
+    assert_eq!(
+        at_once(message_suite(&Machine::planted(Plant::Misanswered))),
+        Some(Err(Broken::Unequal {
+            clause: Clause::Answers,
+            case: "message_refused",
+        }))
     );
 }

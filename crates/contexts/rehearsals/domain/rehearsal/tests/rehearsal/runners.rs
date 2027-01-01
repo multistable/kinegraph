@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runners' suite run over the rehearsal (foundations §3, L13): a driver that writes each of the suite's cases as a scenario, its settlements as its stand-ins' answers, and gives what the rehearsal made of it.
+//! The runners' suite run over the rehearsal (foundations §3, L13): a driver that writes each of the suite's cases as a scenario, its settlements as its stand-ins' answers, and gives what the rehearsal made of it. No run of the suite is handed a message.
 
 use std::future::{Future, ready};
 
@@ -59,6 +59,7 @@ fn rehearsed(case: &Case) -> Result<Ran, Unfinished> {
         } => Ok(Ran {
             run: record.run.run.clone(),
             record,
+            replies: Vec::new(),
             commands: Some(
                 steps
                     .made

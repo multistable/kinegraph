@@ -146,6 +146,7 @@ fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
         let ran = Ran {
             run: run.clone(),
             record: rig.record(&run).await,
+            replies: Vec::new(),
             commands: Some(issued(told)),
         };
         assert_eq!(observed(&ran), case.expected);
