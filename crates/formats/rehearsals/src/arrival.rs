@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An arrival: what a scenario has reach the run from outside, at a stated time (scenario §3, §8).
 //!
-//! Each of its three cases is named after a call of the API, and holds what that call takes (API §7.1), without `run`, and nothing of an approval that a process asked for: no `id` that names one, and neither a question's two answers nor its `value`, since a rehearsal takes no turn (§4). An arrival is held to its form, and what it holds to a value's bound (bounds §1), and to nothing else: the run judges it as it judges any (§3, §6). The schema cannot state the bound, so the reader of a scenario holds a message's payload to it.
+//! Each of its three cases is named after a call of the API, and holds what that call takes (API §7.1), without `run`, and nothing of an approval that a process asked for: no `id` that names one, and neither a question's two answers nor its `value`, since a rehearsal takes no turn (§4). An arrival is held to its form, and a message's payload to a value's bound (bounds §1), and neither to anything else: the run judges it as it judges any (§3, §6). The schema cannot state the bound, so the reader of a scenario judges it.
 
 use graphs::Name;
 use runs::Tag;
