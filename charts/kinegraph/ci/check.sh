@@ -24,8 +24,8 @@
 #   its settings: so the settings that the chart writes with those values are
 #   ones that the server takes as it starts.
 # - A whole number of the settings is written as one, and never as `8.0`, which the
-#   server does not take: one that a values' file gives, inside a list, and one that
-#   `--set` gives.
+#   server does not take where a setting is a whole number: one that a values' file
+#   gives, inside a list, and one that `--set` gives.
 # - Each of the two containers mounts the Secret that `secrets` lists, read-only, where
 #   the settings name its files.
 # - A credential's `name`, `space` and `role` are written in the schema as the
