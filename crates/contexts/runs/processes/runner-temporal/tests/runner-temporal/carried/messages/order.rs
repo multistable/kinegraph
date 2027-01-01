@@ -72,7 +72,7 @@ fn emission(run: &RunId, node: &str, id: &str) -> Value {
 /// - the run's record holds the token of `first`, then that of the message, then that of the wait, and the two messages with their verdicts, in their order;
 /// - the run completes and its program ends, so the answers to the writes were each taken, and no task of it failed.
 ///
-/// It breaks where a message is taken after the end of a timer of its task, or before a signal that came first; where one alone is taken as the program is woken; and where the answers of two are swapped.
+/// It breaks where a message is taken after the end of a timer of its task, or before a signal that came first; where one alone is taken as the program is woken; where the answers of two are swapped; and where an answer loses what was expected.
 #[test]
 fn the_messages_of_a_task_are_taken_in_their_place_and_each_gets_its_own_answer() {
     carried(LIMIT, |mut rig| async move {
@@ -119,14 +119,15 @@ fn the_messages_of_a_task_are_taken_in_their_place_and_each_gets_its_own_answer(
         assert_eq!(failures(&history), []);
 
         assert_eq!(admitted, Ok(json!({"verdict": "admitted"})));
-        let violated = violated.unwrap();
-        assert_eq!(violated["verdict"], "violated");
-        assert_eq!(violated["violation"]["at"], "/order");
-        assert_eq!(violated["violation"]["found"], "number");
+        let violation = json!({"at": "/order", "expected": "text", "found": "number"});
+        assert_eq!(
+            violated,
+            Ok(json!({"verdict": "violated", "violation": violation}))
+        );
         let answers: Vec<Result<Value, String>> = (updates.into_iter())
             .map(|update| update.answer.unwrap().1)
             .collect();
-        assert_eq!(answers, [admitted, Ok(violated)]);
+        assert_eq!(answers, [admitted, violated]);
 
         let record = rig.record(&run).await;
         let made: Vec<&str> = (record.tokens.iter())
