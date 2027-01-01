@@ -92,13 +92,13 @@ fn violated(at: &str, expected: &str) -> Value {
     })
 }
 
-/// A verdict whose line would be past its bound is given in part: the verdict, and the violation with `at` and `expected` each cut to its first 128 characters, `at` before an escape that the cut would part.
+/// A verdict whose line would be past its bound is given in part: the verdict, and the violation with `at` and `expected` each cut to its first 128 characters, `at` before an escape that the cut would part, and no other member of the reply or of its violation.
 ///
-/// Scenario: a server answers `runs message` with `violated` and an `expected` of 9,000 characters, each of two bytes, at `/order`; then with an `at` of 9,001 characters whose 128th is the `~` of an escape, and with one of 9,002 whose 128th ends one, each with an `expected` of 9,000.
+/// Scenario: a server answers `runs message` with `violated` and an `expected` of 9,000 characters, each of two bytes, at `/order`; then with an `at` of 9,001 characters whose 128th is the `~` of an escape, and with one of 9,002 whose 128th ends one, each with an `expected` of 9,000. Each reply holds one member more beside its `verdict`, and its violation one more too, each a `note`, which the reply's form names in neither, of 9,000 characters, too long for a line by itself.
 ///
 /// Expected behavior:
 /// - each line is no longer than 8,192 bytes, with `result_cut`, its next actions the read of the run's record, then the descriptions of the leaf and of the program;
-/// - its result is the verdict and the violation, which is read by its type, so `at` is a JSON Pointer: `/order` whole; 127 characters and `…`; and 128 and `…`; `expected` its first 128 characters and `…`; and `found` whole.
+/// - its result is the verdict and the violation, with neither `note`; the violation is read by its type, so `at` is a JSON Pointer: `/order` whole; 127 characters and `…`; and 128 and `…`; `expected` its first 128 characters and `…`; and `found` whole.
 #[test]
 fn a_verdict_past_the_bound_of_a_line_is_given_in_part() {
     let expected = "é".repeat(9_000);
@@ -114,7 +114,10 @@ fn a_verdict_past_the_bound_of_a_line_is_given_in_part() {
             format!("/a{}…", "~1".repeat(63)),
         ),
     ] {
-        let (line, server, _) = sent("null", Answer::Reply(violated(&at, &expected)));
+        let mut reply = violated(&at, &expected);
+        reply["note"] = json!(expected);
+        reply["violation"]["note"] = json!(expected);
+        let (line, server, _) = sent("null", Answer::Reply(reply));
 
         let part = violated(&kept, &cut);
         assert!(line.to_string().len() <= 8_192);
