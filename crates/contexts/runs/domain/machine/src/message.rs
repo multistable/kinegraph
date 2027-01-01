@@ -12,7 +12,7 @@ use runs::{
 };
 
 use crate::keys::{arrival_token_id, tag_made};
-use crate::ready::fire_ready;
+use crate::ready::fire_under;
 use crate::regions::Region;
 use crate::values::violation::entered;
 
@@ -26,7 +26,7 @@ pub(crate) struct Judged {
 
 /// Returns what `message` comes to in the run of `state` at `now`, by the first verdict of foundations §2.5 that applies.
 ///
-/// A run that has ended keeps nothing of it: its state stays as it ended. In every other case the state holds the message's verdict, a duplicate's too (law L4). One that is admitted takes the message's id, counts at its receive, and makes a token on the receive's `main`, which holds its payload as it came and has the arrival's id; the token makes a tag (machine §4), under which each node of the receive's region gets its firing, and every node that then becomes ready fires.
+/// A run that has ended keeps nothing of it: its state stays as it ended. In every other case the state holds the message's verdict, a duplicate's too (law L4). One that is admitted takes the message's id, counts at its receive, and makes a token on the receive's `main`, which holds its payload as it came and has the arrival's id; the token makes a tag (machine §4), under which each node of the receive's region gets its firing, and each that is ready there fires. No other tag is looked at: the step before left nothing ready under any (foundations, statement 6), and what this one adds is read under its own tag alone (foundations §2.1).
 pub(crate) fn message_arrived(
     graph: &Graph,
     state: &State,
@@ -74,7 +74,7 @@ pub(crate) fn message_arrived(
     let region = Region::made_by(graph, node, tag);
     let started = (region.nodes()).map(|node| (region.firing(node), Reached::Pending));
     state.firings.extend(started);
-    let commands = fire_ready(graph, &mut state, now);
+    let commands = fire_under(graph, &mut state, &region, now);
     Judged {
         taken: Some((state, commands)),
         reply: MessageReply::Admitted,
