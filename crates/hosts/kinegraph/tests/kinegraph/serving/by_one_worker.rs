@@ -218,7 +218,7 @@ fn a_worker_on_temporal_finds_its_secrets_and_withholds_them() {
 
 /// The stop of the one worker ends its serving on Temporal, and the work in hand settles nothing (Temporal runner §11, E6).
 ///
-/// Scenario: a server of the Temporal runner; a workflow of `shop.wait@1`, whose node states a `timeout_seconds` of 15, is deployed and a run of it started; a worker whose work never ends is stopped once the work has begun; then the run is read until it has failed.
+/// Scenario: a server of the Temporal runner; a workflow of `shop.wait@1`, whose node states a `timeout_seconds` of 15, is deployed and a run of it started; a worker whose work never ends is stopped once the work has begun and the run's record says that it is running, which its first step's write says after the step asked for the work; then the run is read until it has failed.
 ///
 /// Expected behavior:
 /// - the worker ends with no error;
@@ -233,6 +233,7 @@ fn a_stop_ends_the_worker_on_temporal_and_settles_nothing() {
 
     let working = served.worked(worker);
     assert!(within(PATIENCE, || begun.load(Ordering::Relaxed) == 1));
+    served.come_to(&run, "running");
     let ended = working.stopped();
     let left = read(served.address, &json!({"run": run})).1;
     let record = served.come_to(&run, "failed");
