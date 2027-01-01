@@ -65,7 +65,9 @@ a list by itself is left, since no setting takes one. */ -}}
 
 {{- /* Refuses a setting that names a file and names none of a Secret that the pod
 mounts: a name that is mistaken, or the secret's own text in its place, which is never
-repeated. The pod has no other file that a setting could name. */ -}}
+repeated. The pod has no other file that a setting could name. A path is taken in its
+clean form alone, as `clean` gives it: one that `/` ends names a folder, and `dir` reads
+it as a file's. */ -}}
 {{- define "kinegraph.files" -}}
 {{- range $setting := list "runner.temporal.ca" "runner.temporal.api_key_file" -}}
 {{- $file := $.Values.settings -}}
@@ -73,7 +75,7 @@ repeated. The pod has no other file that a setting could name. */ -}}
 {{- $file = get (default dict $file) . -}}
 {{- end -}}
 {{- $folder := dir $file -}}
-{{- if and $file (not (and (eq (dir $folder) "/etc/kinegraph/secrets") (has (base $folder) $.Values.secrets))) -}}
+{{- if and $file (not (and (eq $file (clean $file)) (eq (dir $folder) "/etc/kinegraph/secrets") (has (base $folder) $.Values.secrets))) -}}
 {{- fail (printf "settings.%s names no file of a Secret that `secrets` lists: write /etc/kinegraph/secrets/<the Secret's name>/<its key>, and never the secret itself" $setting) -}}
 {{- end -}}
 {{- end -}}
