@@ -80,7 +80,7 @@ impl KeptDeployments for One {
 /// Expected behavior:
 /// - the library finds that what the program asks for is what the history holds, from its first task to its end.
 ///
-/// It breaks where the program asks for anything more, such as the mark of a version, and where it takes the end of a timer before the signal of its task.
+/// It breaks where the program asks for anything more, such as a timer, and where it takes the end of a timer before the signal of its task.
 #[test]
 fn a_history_with_no_message_is_carried_on_as_it_was() {
     let recorded: Value = serde_json::from_str(RECORDED).unwrap();

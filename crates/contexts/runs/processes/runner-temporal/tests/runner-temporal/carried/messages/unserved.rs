@@ -96,7 +96,7 @@ fn a_message_past_the_most_that_are_open_is_not_served() {
 /// - it is answered as not served, 60 seconds after it was handed over, and not sooner or later;
 /// - one line says so at `warn`, with the run, its space and the 60 seconds, and holds neither the message's id nor its order.
 ///
-/// It breaks where the wait has no limit: the test then does not end within its own.
+/// It breaks where the wait has no limit of its own: the runner then waits for as long as Temporal's library does.
 #[test]
 fn a_message_that_no_worker_answers_is_not_served_after_a_minute() {
     listen();

@@ -93,6 +93,7 @@ fn the_messages_of_a_task_are_taken_in_their_place_and_each_gets_its_own_answer(
         let violated = message("m2", &json!(7));
         let violated = sent(&rig, &run, "u2", given(&violated)).await;
         let second = async {
+            begins("the answers of the two messages");
             let answers = (admitted.await.unwrap(), violated.await.unwrap());
             let _ = seen(&rig, &run, EventType::ActivityTaskCompleted, 6).await;
             answers
