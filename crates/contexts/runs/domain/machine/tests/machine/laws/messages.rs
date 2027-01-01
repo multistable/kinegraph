@@ -75,7 +75,7 @@ fn note_overlaps(state: &State, seen: &mut BTreeSet<&'static str>) {
 
 /// Law L4 of messages: a message that no receive admits adds its verdict to the state and nothing else, so a duplicate leaves every firing, every token, every taken id and each receive's count as it was, and asks for no command; one that arrives after the run's end changes nothing at all; and one that is admitted adds one token, one taken id and one to its receive's count, and never more than the receive's cap.
 ///
-/// Scenario: 1,024 generated cases, in whose runs messages of three ids, which the emissions share, arrive for receives with a cap of 1, of 2 or of its default, and for no receive, with payloads that pass and that do not.
+/// Scenario: 1,024 generated cases, in whose runs messages of four ids, which the emissions share, arrive for receives with a cap of 1, of 2 or of its default, and for no receive, with payloads that pass and that do not.
 ///
 /// Expected behavior:
 /// - the step of every other occurrence gives no reply;

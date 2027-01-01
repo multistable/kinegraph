@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, switches under either mode, with a default port or none, whose guards are expressions and predicates that hold, do not hold or cannot be evaluated, waits of literal durations, and effects and mounted processes whose configurations are expressions, and receives, of which [`receiving`] says what each takes, each checked into its graph beside a lock file that holds the two kinds of its effects and its mounted processes, with the occurrences that start a run and then arrive for it, which [`arriving`] draws; and the steps that they make.
+//! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, switches under either mode, with a default port or none, whose guards are expressions and predicates that hold, do not hold or cannot be evaluated, waits of literal durations, and effects and mounted processes whose configurations are expressions, and receives, of which [`receiving`] says what each takes, each checked into its graph beside a lock file that holds the two kinds of its effects and its mounted processes, with the occurrences that start a run and then arrive for it, which [`arriving`] draws; and the steps that they make. [`joining`] says which nodes each follows, so that the check takes every document that is drawn but one whose values or texts it refuses.
 
 mod arriving;
+mod joining;
 mod receiving;
 
 use std::collections::BTreeSet;
 use std::time::Duration;
 
 use check::Graph;
-use graphs::Join;
 use graphs::bounds::{LEAST_WAIT_SECONDS, MOST_WAIT_SECONDS};
 use json_strategies::values;
 use kinegraph_machine::Step;
+use proptest::bool::weighted;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use runs::{Instant, Occurrence, State, Tag};
@@ -19,6 +20,7 @@ use serde_json::{Value, json};
 
 use crate::{lock_file, now, started, step_at};
 use arriving::{Later, at_last, later};
+use joining::{Following, edge, ports};
 use receiving::{Receive, Regions, receives};
 
 /// A generated case: a checked graph, the occurrences that arrive for its run in their order, each with the instant at which it is recorded, the first a start, and the document's regions.
@@ -236,34 +238,7 @@ fn node(
     (node, waits_for)
 }
 
-/// Returns the edge from the node at `from` to the node at `me`, whose ids `id` gives: where `from` is a switch, one of `chose`'s, it leaves one of three ports, `p0`, `p1` or `p2`, and where it is a mounted process, one of `held`, one of [`HELD`]'s, by the two places.
-fn edge(
-    chose: &[(usize, Switch, String)],
-    held: &[usize],
-    id: &impl Fn(usize) -> String,
-    from: usize,
-    me: usize,
-) -> Value {
-    let mut edge = json!({"from": id(from), "to": id(me)});
-    if chose.iter().any(|(switch, _, _)| *switch == from) {
-        edge["port"] = json!(format!("p{}", (from + me) % 3));
-    }
-    if held.contains(&from) {
-        edge["port"] = json!(HELD[(from + me) % HELD.len()]);
-    }
-    edge
-}
-
-/// Returns the ports that the edges `edges` leave the node `node` by, each once, in order.
-fn ports(edges: &[Value], node: &str) -> Vec<String> {
-    let ports: std::collections::BTreeSet<String> = (edges.iter())
-        .filter(|edge| edge["from"] == node)
-        .filter_map(|edge| edge["port"].as_str().map(str::to_owned))
-        .collect();
-    ports.into_iter().collect()
-}
-
-/// Returns documents of one to three triggers, up to two receives and up to eight nodes after them, each a transform whose value is a literal of any form or one that holds an expression, a switch of [`switch_configuration`]'s, which a transform stands for where no edge leaves it, an effect of `shop.act`, of one to three attempts, most often one, or a mounted process of `shop.hold`, whose configuration is expressions, each of which may say `on_error: continue`, or a wait of a literal `duration_seconds`, each after any of the nodes before it in an order that has no cycle, with a join where it has more than one in-edge, and, in half of the documents that have a receive, a wait after every trigger that holds a run open for its messages; the nodes written in any order, and an output that is a literal, holds an expression or is left out.
+/// Returns documents of one to three triggers, up to two receives and up to eight nodes after them, each a transform whose value is a literal of any form or one that holds an expression, a switch of [`switch_configuration`]'s, which a transform stands for where no edge leaves it, an effect of `shop.act`, of one attempt in half of them and of two or three in the others, or a mounted process of `shop.hold`, whose configuration is expressions, each of which may say `on_error: continue`, or a wait of a literal `duration_seconds`, each after one or more of the nodes before it, in an order that has no cycle, with a join that its in-edges may satisfy where it has more than one, and, in three of four documents that have a receive, a wait after every trigger that holds a run open for its messages; the nodes written in any order, and an output that is a literal, holds an expression or is left out.
 fn documents() -> impl Strategy<Value = Document> {
     (1_usize..=3, receives(), 0_usize..=8)
         .prop_flat_map(|(triggers, receives, after)| {
@@ -272,16 +247,16 @@ fn documents() -> impl Strategy<Value = Document> {
                 .map(|index| vec(any::<bool>(), before + index))
                 .collect();
             (
-                (Just(triggers), Just(receives), any::<bool>()),
+                (Just(triggers), Just(receives), weighted(0.75)),
                 reads,
-                vec(0..Join::ALL.len(), after),
+                vec(any::<usize>(), after),
                 vec(
                     proptest::option::of(LEAST_WAIT_SECONDS..=MOST_WAIT_SECONDS),
                     after,
                 ),
                 vec(
                     proptest::option::of((
-                        prop_oneof![2 => Just(1), 1 => 2..=MOST_ATTEMPTS],
+                        prop_oneof![1 => Just(1), 1 => 2..=MOST_ATTEMPTS],
                         0..EXPRESSIONS.len(),
                         0_usize..3,
                         any::<bool>(),
@@ -310,7 +285,7 @@ fn documents() -> impl Strategy<Value = Document> {
         .prop_map(assembled)
 }
 
-/// What [`documents`] draws of a document: its count of triggers, its receives, and whether it has the wait that holds its runs open; for each node after them, the nodes before it that it reads, its join, a wait's seconds, what is drawn of an effect or a mounted process, a transform's value, and a switch; the order in which the nodes are written; and its output.
+/// What [`documents`] draws of a document: its count of triggers, its receives, and whether it has the wait that holds its runs open; for each node after them, the nodes before it that it reads, the place of its join, or of the one node that it follows where it reads none, a wait's seconds, what is drawn of an effect or a mounted process, a transform's value, and a switch; the order in which the nodes are written; and its output.
 type Drawn = (
     (usize, Vec<Receive>, bool),
     Vec<Vec<bool>>,
@@ -354,7 +329,7 @@ fn assembled(drawn: Drawn) -> Document {
     let (
         (triggers, receives, open),
         reads,
-        joins,
+        places,
         waits,
         outsides,
         values,
@@ -373,7 +348,8 @@ fn assembled(drawn: Drawn) -> Document {
     let before = nodes.len();
     let (mut edges, mut timed) = (Vec::new(), Vec::new());
     let (mut chose, mut held) = (Vec::new(), Vec::new());
-    for (index, (((((read, join), wait), outside), value), switch)) in (reads.iter().zip(&joins))
+    let mut following = Following::new(triggers, receives.len());
+    for (index, (((((read, place), wait), outside), value), switch)) in (reads.iter().zip(&places))
         .zip(waits)
         .zip(outsides)
         .zip(values)
@@ -381,10 +357,7 @@ fn assembled(drawn: Drawn) -> Document {
         .enumerate()
     {
         let me = before + index;
-        let from: Vec<usize> = (read.iter().enumerate())
-            .filter(|(_, reads)| **reads)
-            .map(|(from, _)| from)
-            .collect();
+        let (from, join) = following.follow(read, *place);
         edges.extend(from.iter().map(|from| edge(&chose, &held, &id, *from, me)));
         let (first, last) = (
             from.first().map_or_else(String::new, |from| id(*from)),
@@ -400,8 +373,8 @@ fn assembled(drawn: Drawn) -> Document {
             chose.push((me, switch, first));
         }
         timed.extend(waits_for);
-        if from.len() > 1 {
-            node["join"] = json!(Join::ALL[*join].word());
+        if let Some(join) = join {
+            node["join"] = json!(join.word());
         }
         nodes.push(node);
     }
@@ -430,7 +403,7 @@ fn assembled(drawn: Drawn) -> Document {
     }
 }
 
-/// Returns generated cases whose documents the check takes beside a lock file that holds [`manifests`]: the run starts from one of its triggers with an event of any form; up to seven times one later occurrence or two arrive, as [`later`] draws them; and then, in the order in which the waits, the effects and the mounted processes were made, which puts each after the nodes that it reads, what [`at_last`] gives of each under each tag that it may fire under, which settles it, so that every run ends. Each occurrence is recorded an hour after the one before it.
+/// Returns generated cases whose documents the check takes beside a lock file that holds [`manifests`]: the run starts from one of its triggers with an event of any form; up to twelve times one later occurrence or two arrive, as [`later`] draws them; and then, in the order in which the waits, the effects and the mounted processes were made, which puts each after the nodes that it reads, what [`at_last`] gives of each under each tag that it may fire under, which settles it, so that every run ends. Each occurrence is recorded an hour after the one before it.
 pub(crate) fn cases() -> impl Strategy<Value = Case> {
     let lock_file = lock_file(&manifests());
     let finals = vec(any::<usize>(), 3 * 8);
@@ -438,7 +411,7 @@ pub(crate) fn cases() -> impl Strategy<Value = Case> {
         documents(),
         any::<usize>(),
         values(),
-        vec(later(), 0..8),
+        vec(later(), 0..=12),
         finals,
     )
         .prop_filter_map(
