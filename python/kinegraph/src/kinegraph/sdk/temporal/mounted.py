@@ -44,9 +44,9 @@ Laws:
   there: Temporal's library would take the cancel as the signal's own, and the work would not hear
   of it. One that comes while the last word waits is not raised, since the work has ended by then;
 - a program whose work ended with the cancel that was asked of it ends as cancelled, and so does one
-  whose work ended in a group that holds nothing but cancels, as `asyncio.TaskGroup` raises of an
-  activity that was cancelled in it; one whose argument is not read fails; and every other that ends
-  does so with nothing, which nobody reads;
+  that was asked to cancel and whose work ended in a group that holds nothing but cancels, as
+  `asyncio.TaskGroup` raises of an activity that was cancelled in it; one whose argument is not read
+  fails; and every other that ends does so with nothing, which nobody reads;
 - it carries no program that continues as new, since the numbers of the program's emissions would
   begin again at 1, and the run would take them as duplicates: a work that asks for it, and a
   program that did, has failed with `attempt.crashed`;

@@ -41,12 +41,12 @@ from packing import (
     gives_up,
     halts,
     leaves,
-    misstates,
     packs,
     quotes,
     sends_off,
     unwraps,
     waits,
+    waits_in_a_group,
     yields,
 )
 from temporalio.api.enums.v1 import EventType
@@ -177,31 +177,6 @@ def test_any_other_end_of_the_work_is_said_as_a_crash(work: Work, message: str) 
     assert said(history) == [crashed(message)]
 
 
-def test_a_stated_failure_that_no_failure_holds_is_said_as_a_crash() -> None:
-    """A `StatedFailure` whose wait no failure holds is said as a crash.
-
-    Scenario: the work raises `shop.busy` with a wait that is negative.
-
-    Expected behavior:
-    - the program says that it ended with `attempt.crashed`, whose message is the model library's
-      of the wait.
-    """
-    [(name, _, carried)] = said(History(asked(misstates)).says(1).task(ENDS))
-
-    assert name == "kinegraph.ended"
-    assert isinstance(carried, dict)
-    failure = carried["failure"]
-    assert isinstance(failure, dict)
-    assert (failure["type"], failure["retryable"]) == ("attempt.crashed", True)
-    assert str(failure["message"]).splitlines()[1:3] == [
-        "retry_after_seconds",
-        (
-            "  Input should be greater than or equal to 0 [type=greater_than_equal, "
-            "input_value=-1, input_type=int]"
-        ),
-    ]
-
-
 @pytest.mark.parametrize("work", [garbles, quotes])
 def test_a_stated_failure_of_a_text_that_utf_8_does_not_write_is_said_as_a_crash(
     work: Work,
@@ -286,22 +261,42 @@ def test_a_crash_in_an_error_of_temporal_s_says_what_caused_it(
 
 
 @pytest.mark.parametrize(
-    ("work", "waited", "stopped"),
+    ("work", "waited", "stopped", "failing"),
     [
-        pytest.param(waits, WAITS, WAITS_NO_MORE, id="for-a-timer"),
-        pytest.param(asks, ASKS, ASKS_NO_MORE, id="for-an-activity"),
-        pytest.param(asks_in_a_group, ASKS, ASKS_NO_MORE, id="for-one-in-a-group"),
-        pytest.param(asks_in_a_nested_group, ASKS, ASKS_NO_MORE, id="for-one-in-a-nested-group"),
+        pytest.param(waits, WAITS, WAITS_NO_MORE, [], id="for-a-timer"),
+        pytest.param(asks, ASKS, ASKS_NO_MORE, [], id="for-an-activity"),
+        pytest.param(asks_in_a_group, ASKS, ASKS_NO_MORE, [], id="for-one-in-a-group"),
+        pytest.param(
+            asks_in_a_nested_group, ASKS, ASKS_NO_MORE, [], id="for-one-in-a-nested-group"
+        ),
+        pytest.param(
+            asks_in_a_group,
+            ASKS,
+            ASKS_NO_MORE,
+            [Exception],
+            id="for-one-in-a-group-that-the-worker-names-as-a-failure",
+        ),
+        pytest.param(
+            waits_in_a_group,
+            WAITS,
+            WAITS_NO_MORE,
+            [],
+            id="for-a-timer-in-a-group-that-is-no-exception",
+        ),
     ],
 )
 def test_a_cancelled_program_says_that_it_ended_and_ends_as_cancelled(
-    work: Work, waited: EventType.ValueType, stopped: EventType.ValueType
+    work: Work,
+    waited: EventType.ValueType,
+    stopped: EventType.ValueType,
+    failing: Sequence[type[Exception]],
 ) -> None:
     """A program that is cancelled while its work waits says so, and then ends as cancelled.
 
-    Scenario: the work waits for a timer, or for an activity, by itself or in a group of tasks,
-    which may stand in another, and the program is asked to cancel. Temporal has the signal of its
-    end, and then the program ends.
+    Scenario: the work waits for a timer, or for an activity, and the program is asked to cancel.
+    The cancel leaves the work by itself or in a group, which may stand in another, be of a type
+    that the program's worker names as a failure, or be no `Exception`. Temporal has the signal of
+    its end, and then the program ends.
 
     Expected behavior:
     - the signal goes out of the program that is being cancelled, in the task that cancels what it
@@ -310,8 +305,8 @@ def test_a_cancelled_program_says_that_it_ended_and_ends_as_cancelled(
     """
     history = History(asked(work)).task(waited).cancelled().task(stopped, SAYS)
 
-    assert said(history) == [CANCELLED]
-    assert said(history.heard().task(ENDS_CANCELLED)) == [CANCELLED]
+    assert said(history, failing=failing) == [CANCELLED]
+    assert said(history.heard().task(ENDS_CANCELLED), failing=failing) == [CANCELLED]
 
 
 @pytest.mark.parametrize(

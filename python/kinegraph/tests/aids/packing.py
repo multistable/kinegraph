@@ -190,6 +190,13 @@ async def joins(job: Mounted, _order: Order) -> None:
     raise ExceptionGroup(group, [ApplicationError(LOST)])
 
 
+async def busy_in_a_group(job: Mounted, _order: Order) -> None:
+    """Emits, and ends in a group that holds a failure that it states."""
+    await job.emit("packed", 1)
+    group = "what the tasks met"
+    raise ExceptionGroup(group, [Busy(BUSY, retryable=True)])
+
+
 async def halts(_job: Mounted, _order: Order) -> None:
     """Ends in an exception that is no `Exception`."""
     raise HaltError(LOST)
@@ -198,6 +205,15 @@ async def halts(_job: Mounted, _order: Order) -> None:
 async def waits(_job: Mounted, _order: Order) -> None:
     """Waits for an hour."""
     await asyncio.sleep(3600)
+
+
+async def waits_in_a_group(job: Mounted, order: Order) -> None:
+    """Waits for an hour, and where it is cancelled raises the cancel in a group."""
+    try:
+        await waits(job, order)
+    except asyncio.CancelledError as cancel:
+        group = "what the tasks met"
+        raise BaseExceptionGroup(group, [cancel]) from None
 
 
 async def overruns(_job: Mounted, _order: Order) -> None:
@@ -346,8 +362,10 @@ WORKS = {
         misnames,
         breaks,
         joins,
+        busy_in_a_group,
         halts,
         waits,
+        waits_in_a_group,
         overruns,
         asks,
         asks_in_a_group,
@@ -385,6 +403,7 @@ class Pack:
 MENDED = {
     breaks.__name__: once,
     joins.__name__: once,
+    busy_in_a_group.__name__: once,
     gives_up_in_a_group.__name__: once,
     falls.__name__: yields,
     falls_in_a_group.__name__: takes,

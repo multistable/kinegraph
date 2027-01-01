@@ -31,11 +31,13 @@ from packing import (
     Naming,
     Pack,
     breaks,
+    busy_in_a_group,
     falls,
     falls_in_a_group,
     gives_up_in_a_group,
     joins,
     misnames,
+    misstates,
     overruns,
     packs,
 )
@@ -80,6 +82,14 @@ def cancelled_twofold(work: Work) -> History:
             id="a-group-that-holds-a-failure",
         ),
         pytest.param(
+            emitted,
+            busy_in_a_group,
+            [emission(1, 1)],
+            "ExceptionGroup: what the tasks met (1 sub-exception)",
+            [SAYS],
+            id="a-group-that-holds-a-stated-failure",
+        ),
+        pytest.param(
             cancelled,
             falls,
             [],
@@ -115,9 +125,10 @@ def test_a_fault_of_the_code_says_nothing_and_a_build_without_it_goes_on(
     """A fault of the work fails the program's task with no word said, and its mended build goes on.
 
     Scenario: the work raises an error of Python's, or a group that holds an error or a cancel of
-    Temporal's, once Temporal has its emission. Or the program is asked to cancel, and the work
-    raises an error of Python's, by itself or in a group beside the activity that was cancelled. The
-    program's next build, whose work has no such fault, is run over the same history.
+    Temporal's, or a `StatedFailure`, once Temporal has its emission. Or the program is asked to
+    cancel, and the work raises an error of Python's, by itself or in a group beside the activity
+    that was cancelled. The program's next build, whose work has no such fault, is run over the same
+    history.
 
     Expected behavior:
     - the program sends what the work emitted before the fault, and no word of an end;
@@ -143,6 +154,31 @@ def test_a_fault_of_the_configuration_s_model_fails_the_program_s_task() -> None
     history = History(asked(packs, given={"config": config})).says(1).task(ENDS)
 
     assert broken(history) == ([], "KeyError: 'naps'")
+
+
+def test_a_stated_failure_that_no_failure_holds_is_said_as_a_crash() -> None:
+    """A `StatedFailure` whose wait no failure holds is said as a crash.
+
+    Scenario: the work raises `shop.busy` with a wait that is negative.
+
+    Expected behavior:
+    - the program says that it ended with `attempt.crashed`, whose message is the model library's
+      of the wait.
+    """
+    [(name, _, carried)] = said(History(asked(misstates)).says(1).task(ENDS))
+
+    assert name == "kinegraph.ended"
+    assert isinstance(carried, dict)
+    failure = carried["failure"]
+    assert isinstance(failure, dict)
+    assert (failure["type"], failure["retryable"]) == ("attempt.crashed", True)
+    assert str(failure["message"]).splitlines()[1:3] == [
+        "retry_after_seconds",
+        (
+            "  Input should be greater than or equal to 0 [type=greater_than_equal, "
+            "input_value=-1, input_type=int]"
+        ),
+    ]
 
 
 def test_a_stated_failure_that_breaks_as_it_is_read_is_no_fault() -> None:
