@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! One case of the suite: a document with the manifests beside it, the event that starts its run, how each attempt settles, and what the run must give.
+//! One case of the suite: a document with the manifests beside it, the event that starts its run, how each attempt settles, the messages that the run is handed and where, and what the run must give.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use check::Graph;
 use graphs::Name;
-use runs::Settled;
+use runs::{Message, Settled};
 use serde_json::Value;
 
 use super::Observed;
@@ -24,8 +24,32 @@ pub struct Case {
     pub event: Value,
     /// How the attempts of each node's job settle: as [`Case::settlement`] says.
     pub settlements: BTreeMap<Name, Vec<Settled>>,
+    /// The messages that the run is handed, in the order in which it is handed them, which is that of their places.
+    pub sending: Vec<Sending>,
     /// What the run must give.
     pub expected: Observed,
+}
+
+/// A message that a case hands its run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sending {
+    /// Where the run is as it is handed the message.
+    pub at: Place,
+    /// The message.
+    pub message: Message,
+}
+
+/// Where a run is as its case hands it a message, in the order in which a run comes to each. A driver hands each message once the one before it was answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// The run's start is written, and its first step is not made: its record is `pending`. No case hands a run two messages here, since none is answered before that step.
+    Pending,
+    /// The run's first step is made, and no timer of the run's has fired.
+    Open,
+    /// The first attempt that the run asked for is at work: it was handed out, and has not settled.
+    AtWork,
+    /// A step has ended the run. Its runner need not be done with it: the Temporal runner's program then waits for the last write of the run's record.
+    Ended,
 }
 
 impl Case {
@@ -35,6 +59,13 @@ impl Case {
         let settlements = self.settlements.get(node)?;
         let place = usize::try_from(attempt.get() - 1).unwrap_or(usize::MAX);
         settlements.get(place).or_else(|| settlements.last())
+    }
+
+    /// Returns each message that the case hands its run at `place`, in their order.
+    pub fn sent_at(&self, place: Place) -> impl Iterator<Item = &Message> {
+        (self.sending.iter())
+            .filter(move |sending| sending.at == place)
+            .map(|sending| &sending.message)
     }
 
     /// Returns the graph that [`graph_of`] gives of the case's document and its manifests.

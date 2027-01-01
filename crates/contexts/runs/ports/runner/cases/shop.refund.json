@@ -6,7 +6,7 @@
   "description": "Refund an order.",
   "config": {
     "type": "object",
-    "properties": {"order_id": {"type": "string"}},
+    "properties": {"order_id": {"type": "string", "x-takes": "expression"}},
     "required": ["order_id"],
     "additionalProperties": false
   },

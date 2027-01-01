@@ -92,7 +92,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
 }
 
 impl Rig {
-    /// Deploys the case's workflow, `thin` or `two-waits`, to the space `shop`.
+    /// Deploys the case's workflow, under the name that its document gives it, to the space `shop`.
     pub(crate) fn deploy(&self, case: &Case) {
         let document: serde_json::Value = serde_json::from_str(case.document).unwrap();
         let name = document["name"].as_str().unwrap();
@@ -334,12 +334,13 @@ impl Rig {
         self.record(run).await.run.revision
     }
 
-    /// Returns what the runners' suite compares of the record of `run`, and of no command.
+    /// Returns what the runners' suite compares of the record of `run`, and of no command and no answer.
     pub(crate) async fn observed(&self, run: &RunId) -> Observed {
         let record = self.record(run).await;
         observed(&Ran {
             run: run.clone(),
             record,
+            replies: Vec::new(),
             commands: None,
         })
     }

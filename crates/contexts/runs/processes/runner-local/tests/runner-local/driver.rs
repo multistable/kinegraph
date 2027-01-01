@@ -8,14 +8,14 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use at_once::at_once;
-use kinegraph_runner::{Case, Driver, Ran, Unfinished};
+use kinegraph_runner::{Case, Driver, Place, Ran, Runner, Unfinished};
 use kinegraph_runner_local::LocalRunner;
 use log::Level;
 use machine::{attempt_key, finish_key};
 use runs::record::{Record, Status};
 use runs::{
-    Attempt, Command, Ended, Job, JobKey, RunId, Settle, SettleReply, Settled, Settlement, Take,
-    Work,
+    Attempt, Command, Ended, Job, JobKey, MessageReply, RunId, Settle, SettleReply, Settled,
+    Settlement, Take, Work,
 };
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
@@ -51,17 +51,70 @@ pub(crate) fn take_of(wait: Option<u8>, jobs: u8) -> Take {
     serde_json::from_value(body).unwrap()
 }
 
-/// Drives each case on a server of its own, over the store of the kind that it holds, which nothing ends.
+/// Drives each case on a server of its own, over the store of the kind that it holds, which nothing ends. A case's messages are handed to the runner at their places: that of a run with no step as [`started`] says, those of a run that is open once it is started, those of an attempt at work once a worker holds the first job, before it settles it, and those of a run that ended once its record says so.
 pub(crate) struct Local<'o>(pub(crate) &'o Over<'o>);
 
 impl Driver for Local<'_> {
     async fn drive(&self, case: &Case) -> Result<Ran, Unfinished> {
         let server = Server::over(self.0.store());
         let (runner, _task) = server.going();
-        let run = server.start(&runner, case).await;
-        go_on(&server, &runner, case, &run, &mut Vec::new()).await?;
-        Ok(ran_read(&server, &run).await)
+        let (run, mut replies) = started(&server, &runner, case).await?;
+        replies.extend(replied(&runner, case, &run, Place::Open).await?);
+        let mut in_hand = Vec::new();
+        if case.sent_at(Place::AtWork).next().is_some() {
+            in_hand = handed(&runner).await;
+            if in_hand.is_empty() {
+                return Err(Unfinished);
+            }
+            replies.extend(replied(&runner, case, &run, Place::AtWork).await?);
+        }
+        go_on(&server, &runner, case, &run, &mut in_hand).await?;
+        replies.extend(replied(&runner, case, &run, Place::Ended).await?);
+        Ok(Ran {
+            replies,
+            ..ran_read(&server, &run).await
+        })
     }
+}
+
+/// Starts the run of `case` on `server`, which `runner` carries out, and returns its id, with what the message that comes before its first step is answered, where the case has one. Such a run is started through a runner whose task has ended, so that its start is written and nothing carries it out; and the message is then on the queue of `runner`'s task before the run is.
+///
+/// # Errors
+///
+/// [`Unfinished`] where the task has ended, or the message has no answer.
+async fn started(
+    server: &Server,
+    runner: &LocalRunner,
+    case: &Case,
+) -> Result<(RunId, Vec<MessageReply>), Unfinished> {
+    let Some(message) = case.sent_at(Place::Pending).next() else {
+        return Ok((server.start(runner, case).await, Vec::new()));
+    };
+    runner.idle().await.map_err(|_| Unfinished)?;
+    let (ended, task) = server.runner();
+    drop(task);
+    let run = server.start(&ended, case).await;
+    let space = shop();
+    let answer = runner.message(&space, &run, message.clone());
+    let carried = runner.carry_out(&space, &run).await;
+    carried.map_err(|_| Unfinished)?;
+    let reply = answer.await.map_err(|_| Unfinished)?;
+    Ok((run, vec![reply]))
+}
+
+/// Hands `runner` each message that `case` hands its run `run` at `place`, one after another, and returns what it answers each.
+async fn replied(
+    runner: &LocalRunner,
+    case: &Case,
+    run: &RunId,
+    place: Place,
+) -> Result<Vec<MessageReply>, Unfinished> {
+    let mut replies = Vec::new();
+    for message in case.sent_at(place) {
+        let reply = runner.message(&shop(), run, message.clone()).await;
+        replies.push(reply.map_err(|_| Unfinished)?);
+    }
+    Ok(replies)
 }
 
 /// Drives the run `run` of `case` on `server`, through `runner`, until it has ended. The worker holds `in_hand`, the jobs that it was handed and whose settlement was not answered, which a server before this one handed it: it settles each of those first, and it is answered `accepted`, or `ended` where the server before kept the settlement. It holds each job that it is handed in `in_hand` until its settlement is answered.
@@ -212,7 +265,7 @@ pub(crate) fn ran(server: &Server, run: &RunId) -> Ran {
     at_once(ran_read(server, run)).unwrap()
 }
 
-/// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
+/// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it; and no reply, whether or not it was handed a message.
 pub(crate) async fn ran_read(server: &Server, run: &RunId) -> Ran {
     let record = server.record_read(run).await;
     let mut commands = Vec::new();
@@ -231,6 +284,7 @@ pub(crate) async fn ran_read(server: &Server, run: &RunId) -> Ran {
     Ran {
         run: run.clone(),
         record,
+        replies: Vec::new(),
         commands: Some(commands),
     }
 }

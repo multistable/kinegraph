@@ -1,0 +1,18 @@
+{
+  "kinegraph": 1,
+  "name": "paying",
+  "nodes": [
+    {"id": "start", "kind": "on_start@1"},
+    {"id": "hold", "kind": "wait@1", "with": {"duration_seconds": 3600}},
+    {"id": "asked", "kind": "receive@1", "with": {
+      "name": "nudge",
+      "data_schema": {"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"]}
+    }},
+    {"id": "paid", "kind": "shop.refund@1", "with": {"order_id": {"$expr": "steps.asked.output.order"}}}
+  ],
+  "edges": [
+    {"from": "start", "to": "hold"},
+    {"from": "asked", "to": "paid"}
+  ],
+  "output": {"done": true}
+}

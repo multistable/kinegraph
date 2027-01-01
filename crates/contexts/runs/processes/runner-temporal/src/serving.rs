@@ -7,6 +7,7 @@
 
 mod connect;
 mod look;
+mod message;
 pub(crate) mod runner;
 pub(crate) mod worker;
 
