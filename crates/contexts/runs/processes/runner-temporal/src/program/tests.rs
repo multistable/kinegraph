@@ -20,7 +20,9 @@ use tokio::sync::mpsc::unbounded_channel;
 use super::Program;
 use crate::Queues;
 
-/// A run that is handed no message, as a program recorded it that takes none: the document and the manifest of its revision, the revision's digest, and the history of its program, without the names of the workers that Temporal kept in it. The document has a wait of 5 seconds, two mounted processes and a receive. The wait's timer ended, and the program was signalled that the first process emitted, in one task, which a second worker took from the history; and a third took the signal of the second process, by which the run ended.
+/// A run that is handed no message, as a program recorded it that takes none: the document and the manifest of its revision, the revision's digest, and the history of its program, without what Temporal kept of who carried it: the names of its clients and workers, the ids of their requests and the workers' build. The document has a wait of 5 seconds, two mounted processes and a receive. The wait's timer ended, and the program was signalled that the first process emitted, in one task, which a second worker took from the history; and a third took the signal of the second process, by which the run ended.
+///
+/// Such a history is recorded by a test of this crate's `tests/runner-temporal`, written for it and not kept, on the build whose history is wanted: it carries the run as the other tests do, reads the events of the program with the rig's `history`, and writes them with serde as the value of `history`, `{"events": [...]}`, beside the document, the manifest and the digest. Each `identity`, each `request_id` and each `worker_version` is then emptied, and every other field is read for a name of the machine.
 const RECORDED: &str = include_str!("../../histories/no_message.json");
 
 /// What keeps the one revision of a test, and serves no other call.
