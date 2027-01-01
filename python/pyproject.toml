@@ -275,11 +275,7 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 "kinegraph/src/kinegraph/formats/describe.py" = ["E501"]
 # A sentence of the schema is written on one line, however long it is (E501), and the
 # generator writes a root model's description on its `root`, not on its class (D101).
-"kinegraph/src/kinegraph/formats/runs/calls.py" = ["E501", "D101"]
-# The same, of a client's call `start`.
-"kinegraph/src/kinegraph/formats/runs/start.py" = ["E501", "D101"]
-# The same, of a client's call `read`.
-"kinegraph/src/kinegraph/formats/runs/read.py" = ["E501", "D101"]
+"kinegraph/src/kinegraph/formats/runs/*.py" = ["E501", "D101"]
 # The same, and the generator writes the union of a root model that names itself with
 # `Optional`, whose `X | None` would not run in the generic's brackets (UP045).
 "kinegraph/src/kinegraph/formats/graphs/manifest.py" = ["E501", "D101", "UP045"]
