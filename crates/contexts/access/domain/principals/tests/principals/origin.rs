@@ -5,10 +5,12 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use access::{Check, Role};
 use kinegraph_principals::{
-    Authorization, Gate, Listed, ListedCredential, Mode, NoPrincipal, OwnAddresses, Principal,
-    Spaces,
+    Authorization, Gate, IdentityProviders, Listed, ListedCredential, Mode, NoPrincipal,
+    OwnAddresses, Principal, Spaces,
 };
 use sha2::{Digest as _, Sha256};
+
+use crate::trusted::known;
 
 /// A listed credential of 43 characters.
 const VIEWER: &str = "v1ewer-credential_of-forty-three-characters";
@@ -23,6 +25,7 @@ fn gate(own: OwnAddresses) -> Option<Gate> {
             sha256: Sha256::digest(VIEWER.as_bytes()).into(),
         }])
         .ok()?,
+        identity_providers: IdentityProviders::default(),
         mode: Mode::Development(own),
     })
 }
@@ -51,7 +54,7 @@ fn a_request_with_no_credential_is_dev_from_the_servers_own_origin() {
             Some(listened),
         ] {
             assert_eq!(
-                gate.principal(Authorization::Absent, origin.map(str::as_bytes)),
+                known(&gate, Authorization::Absent, origin.map(str::as_bytes)),
                 Ok(Principal::development()),
                 "{loopback}: {origin:?}"
             );
@@ -71,7 +74,7 @@ fn the_loopback_address_that_a_server_does_not_listen_on_is_foreign() {
         let gate = gate(OwnAddresses::local(SocketAddr::new(loopback, 5463))).unwrap();
 
         assert_eq!(
-            gate.principal(Authorization::Absent, Some(other.as_bytes())),
+            known(&gate, Authorization::Absent, Some(other.as_bytes())),
             Err(NoPrincipal::ForeignOrigin),
             "{loopback}: {other}"
         );
@@ -96,7 +99,7 @@ fn dev_is_refused_from_a_foreign_origin() {
         "http://localhost:54630",
     ] {
         assert_eq!(
-            local.principal(Authorization::Absent, Some(origin.as_bytes())),
+            known(&local, Authorization::Absent, Some(origin.as_bytes())),
             Err(NoPrincipal::ForeignOrigin),
             "{origin}"
         );
@@ -107,11 +110,19 @@ fn dev_is_refused_from_a_foreign_origin() {
     ]))
     .unwrap();
     assert_eq!(
-        addressed.principal(Authorization::Absent, Some(b"https://kinegraph.example")),
+        known(
+            &addressed,
+            Authorization::Absent,
+            Some(b"https://kinegraph.example")
+        ),
         Ok(Principal::development())
     );
     assert_eq!(
-        addressed.principal(Authorization::Absent, Some(b"http://localhost:5463")),
+        known(
+            &addressed,
+            Authorization::Absent,
+            Some(b"http://localhost:5463")
+        ),
         Err(NoPrincipal::ForeignOrigin)
     );
 }
@@ -129,14 +140,16 @@ fn a_credential_is_checked_and_never_becomes_dev() {
     let header = format!("Bearer {VIEWER}");
 
     assert_eq!(
-        gate.principal(
+        known(
+            &gate,
             Authorization::One(header.as_bytes()),
             Some(b"http://evil.example")
         ),
         Ok(Principal::listed("watch", Role::Viewer, Spaces::Every))
     );
     assert_eq!(
-        gate.principal(
+        known(
+            &gate,
             Authorization::One(b"Basic dev"),
             Some(b"http://localhost:5463")
         ),
@@ -155,11 +168,11 @@ fn port_80_is_written_as_a_browser_writes_it() {
     let gate = gate(OwnAddresses::local(SocketAddr::new(V4, 80))).unwrap();
 
     assert_eq!(
-        gate.principal(Authorization::Absent, Some(b"http://localhost")),
+        known(&gate, Authorization::Absent, Some(b"http://localhost")),
         Ok(Principal::development())
     );
     assert_eq!(
-        gate.principal(Authorization::Absent, Some(b"http://localhost:80")),
+        known(&gate, Authorization::Absent, Some(b"http://localhost:80")),
         Err(NoPrincipal::ForeignOrigin)
     );
 }

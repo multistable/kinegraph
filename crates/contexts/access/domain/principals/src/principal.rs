@@ -3,12 +3,12 @@
 
 use access::{Permission, Role, Space};
 
-use crate::holds;
+use crate::{Prefix, holds};
 
 /// Who is asking: a person or a program, by its name and where it stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Principal {
-    /// Its name: `dev`, or `listed:` and a listed credential's name.
+    /// Its name: `dev`; `listed:` and a listed credential's name; or an identity provider's prefix, a colon and the text of the claim that names the principal.
     name: String,
     /// Where it stands.
     standing: Standing,
@@ -19,8 +19,8 @@ pub struct Principal {
 pub enum Standing {
     /// The development identity: every permission, in every space (principals §2.4).
     Development,
-    /// A listed credential's: one role, in one space or in every space (§2.3).
-    Listed {
+    /// A credential's, signed or listed: one role, in one space or in every space (§2.1, §2.3).
+    Credential {
         /// The role that the credential gives.
         role: Role,
         /// The spaces that it is for.
@@ -55,6 +55,9 @@ impl Principal {
     /// The name of the development identity.
     pub const DEV: &'static str = "dev";
 
+    /// What the name of each listed credential's principal begins with, before a colon.
+    pub(crate) const LISTED: &'static str = "listed";
+
     /// Returns the development identity.
     #[must_use]
     pub fn development() -> Self {
@@ -68,8 +71,17 @@ impl Principal {
     #[must_use]
     pub fn listed(name: &str, role: Role, spaces: Spaces) -> Self {
         Self {
-            name: format!("listed:{name}"),
-            standing: Standing::Listed { role, spaces },
+            name: format!("{}:{name}", Self::LISTED),
+            standing: Standing::Credential { role, spaces },
+        }
+    }
+
+    /// Returns the principal of a signed credential of the identity provider whose prefix is `prefix`, whose naming claim is `name`, and which gives `role` in `spaces`.
+    #[must_use]
+    pub fn signed(prefix: &Prefix, name: &str, role: Role, spaces: Spaces) -> Self {
+        Self {
+            name: format!("{prefix}:{name}"),
+            standing: Standing::Credential { role, spaces },
         }
     }
 
@@ -93,7 +105,7 @@ impl Principal {
     pub fn in_space(&self, space: &Space, permission: Permission) -> Result<(), Denied> {
         match &self.standing {
             Standing::Development => Ok(()),
-            Standing::Listed { role, spaces } => {
+            Standing::Credential { role, spaces } => {
                 let in_it = match spaces {
                     Spaces::One(own) => own == space,
                     Spaces::Every => true,
@@ -120,18 +132,18 @@ impl Principal {
     pub fn outside(&self, permission: Permission) -> Result<(), Denied> {
         match &self.standing {
             Standing::Development => Ok(()),
-            Standing::Listed {
+            Standing::Credential {
                 role,
                 spaces: Spaces::Every,
             } if holds(*role, permission) => Ok(()),
-            Standing::Listed {
+            Standing::Credential {
                 role,
                 spaces: Spaces::Every,
             } => Err(Denied::Forbidden {
                 permission,
                 role: Some(*role),
             }),
-            Standing::Listed {
+            Standing::Credential {
                 role: _,
                 spaces: Spaces::One(_),
             } => Err(Denied::Forbidden {

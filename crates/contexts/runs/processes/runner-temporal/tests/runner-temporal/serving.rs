@@ -10,10 +10,13 @@ use std::time::Duration;
 
 use access::Space;
 use futures_util::future::{join, select};
+use graphs::Name;
 use kinegraph_kept_runs::NotRead;
-use kinegraph_runner::{Clock, Runner, Unavailable, case};
+use kinegraph_runner::{Clock, NotAnswered, Runner, Unavailable, case};
 use kinegraph_runner_temporal::{NotAnAddress, Serving, TemporalRunner};
-use kinegraph_runs::{Read, RunId, ServerTemporal};
+use kinegraph_runs::{
+    ArrivalId, Message, MessageFor, MessageReply, Read, RunId, Sender, ServerTemporal,
+};
 use kinegraph_starting::{CheckedGraphs, Waiters, read};
 use log::Level;
 use serde_json::{Value, json};
@@ -40,7 +43,7 @@ const BETWEEN_MOVES: Duration = Duration::from_millis(10);
 /// The instant at which the server's clock stands as a test begins.
 const AT: &str = "2026-12-26T09:30:00Z";
 
-/// A runner that carries out no run: a start that it is handed stays written, as one whose server stopped before it started the run's program.
+/// A runner that carries out no run and hands none a message: a start that it is handed stays written, as one whose server stopped before it started the run's program.
 struct Unstarted;
 
 impl Runner for Unstarted {
@@ -50,6 +53,15 @@ impl Runner for Unstarted {
         _run: &RunId,
     ) -> impl Future<Output = Result<(), Unavailable>> + Send {
         ready(Err(Unavailable))
+    }
+
+    fn message(
+        &self,
+        _space: &Space,
+        _run: &RunId,
+        _message: Message,
+    ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
+        ready(Err(NotAnswered::Unavailable))
     }
 }
 
@@ -234,6 +246,49 @@ fn an_address_of_which_no_url_can_be_written_is_refused() {
         &clock,
     );
     assert!(matches!(made, Err(NotAnAddress)));
+}
+
+/// The Temporal runner hands a run no message: it answers each as not served, and one line at `warn` says so, which names the run and its space, and nothing that the message holds.
+///
+/// Scenario: the runner, made over `127.0.0.1:1` with no server, is handed a message `m-1` for the receive `payment` of a run of `shop`, which carries the text `a secret of the shop`, and is polled once, by no runtime.
+///
+/// Expected behavior:
+/// - the poll answers that the runner did not serve the message;
+/// - one line at `warn` names the run and the space, and neither the message's id, nor its receive, nor what it carries, nor who sent it.
+///
+/// It breaks where the line holds the message, and where the message is answered as one that the run took.
+#[test]
+fn a_message_is_answered_as_not_served_and_said_without_what_it_holds() {
+    listen();
+    let (store, deployments) = (Arc::new(Stored::default()), Arc::new(Deployed::default()));
+    let (runner, _) = made_over(
+        &store,
+        &deployments,
+        &Arc::default(),
+        "127.0.0.1:1".to_owned(),
+        "default",
+        &graphs(),
+        &Arc::new(MovedClock::new(instant(AT))),
+    )
+    .unwrap();
+    let (space, run) = (shop(), RunId("run-sent-a-message".to_owned()));
+    let message = Message {
+        id: ArrivalId("m-1".to_owned()),
+        r#for: MessageFor::Receive(Name("payment".to_owned())),
+        payload: json!("a secret of the shop"),
+        sender: Sender::Principal("ci-bot".to_owned()),
+    };
+    let mut asked = pin!(runner.message(&space, &run, message));
+    let polled = asked.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+    assert_eq!(polled, Poll::Ready(Err(NotAnswered::Unavailable)));
+    let said = said_with(&run.0);
+    assert_eq!(said.len(), 1, "{said:?}");
+    let (level, line) = &said[0];
+    assert_eq!(*level, Level::Warn);
+    assert!(line.contains("of the space shop"), "{line}");
+    for held in ["m-1", "payment", "a secret of the shop", "ci-bot"] {
+        assert!(!line.contains(held), "{line}");
+    }
 }
 
 /// A serving that is polled outside a runtime of tokio's says so at `error`, in fixed words, and ends, before it tries to connect; the error that it stops with names the cause, in the words that Temporal's library gave it, and the log holds none of them.

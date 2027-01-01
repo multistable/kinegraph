@@ -11,7 +11,7 @@ use deployed_spaces::NotRead;
 use http_body_util::BodyExt as _;
 use listen::Phase;
 use output::{Context, Problem, Refusal};
-use principals::{Authorization, NoPrincipal, Principal};
+use principals::{Authorization, NoPrincipal, Presented, Principal};
 use requests::{InSpace, Method, Outside};
 use runs::ServerRunner;
 use serde_json::{Value, json};
@@ -320,8 +320,13 @@ fn a_server_in_development_gives_the_development_identity_from_its_own_address()
         (addressed, [dev.clone(), foreign, dev]),
     ] {
         let gate = gate(&settings, SocketAddr::from(([127, 0, 0, 1], 5463)));
-        let principals =
-            origins.map(|origin| gate.principal(Authorization::Absent, origin.map(str::as_bytes)));
+        let principals = origins.map(|origin| {
+            let origin = origin.map(str::as_bytes);
+            match gate.principal(Authorization::Absent, origin)? {
+                Presented::Known(principal) => Ok(principal),
+                Presented::Unproved(unproved) => panic!("nothing proves {unproved:?}"),
+            }
+        });
 
         assert_eq!(principals, given);
     }

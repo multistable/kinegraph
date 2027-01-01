@@ -57,6 +57,7 @@ fn written(write: Write) -> &'static [&'static str] {
         Write::HandOut => &["runs_parts", "runs_records", "runs_attempts"],
         Write::Settlement => &["runs_occurrences", "runs_progress", "runs_attempts"],
         Write::Firing => &["runs_timers", "runs_occurrences", "runs_progress"],
+        Write::Message => &["runs_occurrences", "runs_progress"],
         Write::Beat => &["runs_attempts"],
     }
 }

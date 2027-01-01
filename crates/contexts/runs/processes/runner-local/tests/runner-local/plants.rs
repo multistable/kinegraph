@@ -4,7 +4,9 @@
 use std::num::NonZeroU64;
 
 use graphs::Digest;
-use kept_live_runs::{NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped, StepWrite, Write};
+use kept_live_runs::{
+    NotBeaten, NotFired, NotHandedOut, NotRecorded, NotSettled, NotStepped, StepWrite, Write,
+};
 use kept_runs::NotRead;
 use runs::{Command, RunId};
 
@@ -29,6 +31,8 @@ pub(crate) enum Method {
     RecordSettled,
     /// `KeptLiveRuns::record_fired`.
     RecordFired,
+    /// `KeptLiveRuns::record_message`.
+    RecordMessage,
     /// `KeptLiveRuns::timers`.
     Timers,
     /// `KeptLiveRuns::ready_attempts`.
@@ -59,6 +63,8 @@ pub(crate) enum Plant {
     Fired(NotFired),
     /// A settlement's refusal, with nothing of it recorded.
     Settled(NotSettled),
+    /// A message's refusal, with nothing of it recorded.
+    Messaged(NotRecorded),
     /// A read that is not read: of the port of the live runs, or of a record's parts.
     Unread(NotRead),
     /// A record's parts whose first part's text is a list, so that they are read as no record.
@@ -76,7 +82,7 @@ pub(crate) enum Plant {
     Beaten(NotBeaten),
     /// A record's parts with no part of a firing, so that the record does not hold, as waiting to be handed out, an attempt that the store keeps as ready.
     FiringsLeftOut,
-    /// An answer that is lost: the tables keep the write, a step, a hand-out, a settlement or a timer's firing, and the call is answered `Unavailable`.
+    /// An answer that is lost: the tables keep the write, a step, a hand-out, a settlement, a timer's firing or a message, and the call is answered `Unavailable`.
     AnswerLost,
 }
 
@@ -92,7 +98,7 @@ pub(crate) enum Ending {
 /// A write that the tables kept.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Written {
-    /// The write's method: [`Method::Step`], [`Method::HandOut`], [`Method::RecordSettled`] or [`Method::RecordFired`].
+    /// The write's method: [`Method::Step`], [`Method::HandOut`], [`Method::RecordSettled`], [`Method::RecordFired`] or [`Method::RecordMessage`].
     pub(crate) method: Method,
     /// Its run.
     pub(crate) run: RunId,

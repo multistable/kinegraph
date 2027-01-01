@@ -8,12 +8,12 @@ use access::Space;
 use graphs::{KindAndVersion, WorkflowName};
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
-    NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
+    NotRecorded, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
 };
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use postgres::{Database, Pool};
 use runs::record::RecordWrite;
-use runs::{AttemptKey, Instant, MaxJobs, RunId, Settled, StartKey, TimerKey};
+use runs::{AttemptKey, Instant, MaxJobs, Message, RunId, Settled, StartKey, TimerKey};
 use runs_sqlite::MAKE_TABLES;
 
 /// runs' tables, of a store of either kind.
@@ -172,6 +172,22 @@ impl KeptLiveRuns for Tables {
                 database: _,
                 tables,
             } => tables.record_fired(space, run, key, now).await,
+        }
+    }
+
+    async fn record_message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        message: &Message,
+        now: Instant,
+    ) -> Result<NonZeroU64, NotRecorded> {
+        match self {
+            Self::Sqlite(tables) => tables.record_message(space, run, message, now).await,
+            Self::Postgres {
+                database: _,
+                tables,
+            } => tables.record_message(space, run, message, now).await,
         }
     }
 

@@ -16,7 +16,7 @@ use crate::files::{connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
 use crate::unreadable::{answered, made_no_database};
-use crate::walked::{Walking, at, begin, kit};
+use crate::walked::{Walking, at, begin, kit, told};
 
 /// What the tests ask of the store: a step, a hand-out, a settlement and a timer's firing, each of a live run and each kept were the store readable, and what the reads name.
 struct Asks {
@@ -104,7 +104,7 @@ fn reads(tables: &Tables, asks: &Asks) -> Vec<Answer> {
     answers
 }
 
-/// Returns what each read of the port answers over `tables`, asked twice in a row, and then each of its writes, asked twice in a row: the step, the hand-out, the settlement, the firing and the beat.
+/// Returns what each read of the port answers over `tables`, asked twice in a row, and then each of its writes, asked twice in a row: the step, the hand-out, the settlement, the firing, the message and the beat.
 fn answers(tables: &Tables, asks: &Asks) -> Vec<Answer> {
     let mut answers = reads(tables, asks);
     for _ in 0..2 {
@@ -123,6 +123,12 @@ fn answers(tables: &Tables, asks: &Asks) -> Vec<Answer> {
                 &asks.b,
                 &asks.timer,
                 at(30),
+            ))),
+            answered(at_once(tables.record_message(
+                &shop(),
+                &asks.a,
+                &told("m1"),
+                at(3),
             ))),
             answered(at_once(tables.beat(&shop(), &asks.held, at(1)))),
         ]);
@@ -250,7 +256,7 @@ fn each_call_over_the_tables_of_live_runs_gone_is_unreadable_each_time() {
         .unwrap();
 
     let answers = answers(&tables, &asks);
-    assert_eq!(answers, vec![Answer::Unreadable; 22]);
+    assert_eq!(answers, vec![Answer::Unreadable; 24]);
 }
 
 /// A read over a column of the attempts that is gone answers that what is kept cannot be read, the first time and each time after.
@@ -299,7 +305,7 @@ fn each_call_over_a_damaged_page_is_unreadable_each_time() {
     let tables = Tables::new(connection(&path, PATIENT));
 
     let answers = answers(&tables, &asks);
-    assert_eq!(answers, vec![Answer::Unreadable; 22]);
+    assert_eq!(answers, vec![Answer::Unreadable; 24]);
 }
 
 /// Each call of the port over a file that is no database answers that what is kept cannot be read, the first time and each time after.
@@ -314,5 +320,5 @@ fn each_call_over_a_file_that_is_no_database_is_unreadable_each_time() {
     made_no_database(&path);
 
     let answers = answers(&tables, &asks);
-    assert_eq!(answers, vec![Answer::Unreadable; 22]);
+    assert_eq!(answers, vec![Answer::Unreadable; 24]);
 }

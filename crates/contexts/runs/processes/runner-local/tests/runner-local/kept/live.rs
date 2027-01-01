@@ -7,10 +7,10 @@ use access::Space;
 use graphs::KindAndVersion;
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
-    NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
+    NotRecorded, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
 };
 use kept_runs::NotRead;
-use runs::{AttemptKey, Instant, MaxJobs, RunId, Settled, TimerKey};
+use runs::{AttemptKey, Instant, MaxJobs, Message, RunId, Settled, TimerKey};
 
 use super::{Store, answer_or_never};
 use crate::plants::{Method, Plant, Written, misplanted};
@@ -24,6 +24,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -51,6 +52,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::Beaten(_)
@@ -70,6 +72,7 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -110,6 +113,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Unread(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -147,6 +151,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -167,6 +172,44 @@ impl KeptLiveRuns for Store {
         answer_or_never(answer).await
     }
 
+    async fn record_message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        message: &Message,
+        now: Instant,
+    ) -> Result<NonZeroU64, NotRecorded> {
+        let answer = match self.planted(Method::RecordMessage) {
+            Some(Plant::Messaged(not_recorded)) => Some(Err(not_recorded)),
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::Unread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
+            ) => misplanted(Method::RecordMessage, &plant),
+            planted @ (Some(Plant::AnswerLost) | None) => {
+                let answer = self
+                    .write(
+                        self.tables.record_message(space, run, message, now),
+                        |answer| {
+                            answer
+                                .is_ok()
+                                .then(|| Written::not_a_step(Method::RecordMessage, run))
+                        },
+                    )
+                    .await;
+                told(planted.as_ref(), answer, NotRecorded::Unavailable)
+            }
+        };
+        answer_or_never(answer).await
+    }
+
     async fn timers(&self, until: Instant) -> Result<Timers, NotRead> {
         let answer = match self.planted(Method::Timers) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
@@ -175,6 +218,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -202,6 +246,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -231,6 +276,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -251,6 +297,7 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -280,6 +327,7 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -299,6 +347,7 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
+                | Plant::Messaged(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped

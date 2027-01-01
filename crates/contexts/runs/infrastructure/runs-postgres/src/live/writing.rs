@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the module writes: a step, a settlement's recording, a timer's firing, a hand-out and a beat, each one transaction of two calls, the first of which locks and reads what the write is judged by and the second makes it and commits; and the clearing of a run as it ends, which the store's end of a run sends inside its own transaction.
+//! What the module writes: a step, a settlement's recording, a timer's firing, a message's recording, a hand-out and a beat, each one transaction of two calls, the first of which locks and reads what the write is judged by and the second makes it and commits; and the clearing of a run as it ends, which the store's end of a run sends inside its own transaction.
 //!
 //! Each takes the lock of the live writes in its first call ([`Writing::live`]). The first of its own statements, for each but a beat, locks the run's row, which every write of a run that is kept takes first, so what the statements after it read of the run's own rows stays as they read it until the write ends. A beat locks its attempt's row alone, and reads no table of the store's: an attempt with no text is one of a run that ended.
 
@@ -8,12 +8,12 @@ use std::num::NonZeroU64;
 use access::Space;
 use kept_live_runs::instants::compared;
 use kept_live_runs::{
-    FirstLimit, HandOut, Marks, NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped,
-    StepWrite, Write,
+    FirstLimit, HandOut, Marks, NotBeaten, NotFired, NotHandedOut, NotRecorded, NotSettled,
+    NotStepped, StepWrite, Write,
 };
 use kept_runs::{NotRead, whole};
 use postgres::Row;
-use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
+use runs::{Attempt, AttemptKey, Instant, Message, Occurrence, RunId, Settled, TimerKey};
 
 use super::reading::{attempt_of, coming, first_limit, one_of, progress};
 use crate::asked::{Asked, Value};
@@ -198,6 +198,42 @@ fn firing_judged<'f>(
     let number = progress(came)?.next();
     let [recorded, noted] = recorded(names, run, number, &occurrence, now)?;
     Ok((number, vec![removed, recorded, noted]))
+}
+
+/// Records `message`, sent to `run` in `space`, as the run's next occurrence, at `now`, or answers why it is not recorded.
+///
+/// First the run's row, locked, and the run's progress, for the run's next number; then the occurrence's `INSERT`, and the progress, with that number as the last given; and the commit.
+pub(super) async fn messaged(
+    gate: &Gate,
+    names: &Names,
+    space: &Space,
+    run: &RunId,
+    message: &Message,
+    now: Instant,
+) -> Result<NonZeroU64, NotRecorded> {
+    let run = Run::of(space, run).ok_or(NotRecorded::NotKept)?;
+    let asked = [store::locking(names, run), coming(names, run)];
+    let (writing, [kept, came]) = Writing::live(gate, asked).await?;
+    let judged = message_judged(names, run, message, now, (&kept, &came));
+    writing.concluded(judged).await
+}
+
+/// Returns the number of the occurrence that `message`, sent to `run`, is recorded as at `now`, with what records it, judged by the run's row and its progress; or why it is not recorded, in the port's order.
+fn message_judged<'m>(
+    names: &Names,
+    run: Run<'m>,
+    message: &Message,
+    now: Instant,
+    (kept, came): (&[Row], &[Row]),
+) -> Result<(NonZeroU64, Vec<Asked<'m>>), NotRecorded> {
+    let (_, ended) = store::standing(kept)?.ok_or(NotRecorded::NotKept)?;
+    if ended {
+        return Err(NotRecorded::Ended);
+    }
+    let occurrence = Occurrence::Message(message.clone());
+    let number = progress(came)?.next();
+    let [recorded, noted] = recorded(names, run, number, &occurrence, now)?;
+    Ok((number, vec![recorded, noted]))
 }
 
 /// Hands out the attempt of `hand_out` of the run of `space` that its record's write names, and writes the record, or answers why it is not handed out.

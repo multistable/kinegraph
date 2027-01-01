@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How one call of runs' adapters answered, whichever port's it is and whichever store the adapter keeps in. The tests of each adapter take this file by its path.
 
-use kept_live_runs::{NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped};
+use kept_live_runs::{NotBeaten, NotFired, NotHandedOut, NotRecorded, NotSettled, NotStepped};
 use kept_runs::{NotKept, NotRead};
 
 /// What one call answered, written so that the answers of every call compare as one.
@@ -82,6 +82,16 @@ impl From<NotFired> for Answer {
             NotFired::Unavailable => Self::Unavailable,
             NotFired::Unreadable => Self::Unreadable,
             NotFired::Ended | NotFired::NotSet => Self::Answered,
+        }
+    }
+}
+
+impl From<NotRecorded> for Answer {
+    fn from(refusal: NotRecorded) -> Self {
+        match refusal {
+            NotRecorded::Unavailable => Self::Unavailable,
+            NotRecorded::Unreadable => Self::Unreadable,
+            NotRecorded::NotKept | NotRecorded::Ended => Self::Answered,
         }
     }
 }

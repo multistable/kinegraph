@@ -74,6 +74,7 @@ impl KeptRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
+                | Plant::Messaged(_)
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::AnswerLost),

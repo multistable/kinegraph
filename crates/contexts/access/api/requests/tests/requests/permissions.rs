@@ -6,11 +6,11 @@ use output::Reason;
 use principals::holds;
 use serde_json::json;
 
-use crate::served::{Asked, For, OWN, PLANTED, address, bearer, in_production, problem_of};
+use crate::served::{Asked, For, OWN, PLANTED, address, bearers, in_production, problem_of};
 
 /// Every call in a space, asked by a credential of each role for its space and for every space, passes where the role holds its permission, and is otherwise `forbidden` with both, whatever its body.
 ///
-/// Scenario: each planted call, one for each permission, is asked in `north` with the credential of each role for `north` and for every space, once with an empty body and once with a body past the call's bound and named as text.
+/// Scenario: each planted call, one for each permission, is asked in `north` with the listed credential of each role for `north` and for every space and with the signed ones, once with an empty body and once with a body past the call's bound and named as text.
 ///
 /// Expected behavior:
 /// - where the table of principals §3 gives the role the permission, the empty body passes, named by the principal, and the other is refused for its body;
@@ -19,9 +19,12 @@ use crate::served::{Asked, For, OWN, PLANTED, address, bearer, in_production, pr
 fn every_role_is_judged_by_the_table_over_every_call() {
     for permission in Permission::ALL {
         for role in Role::ALL {
-            for spaces in [For::Own, For::Every] {
-                let asked = Asked::post(&address(OWN, permission))
-                    .with("authorization", &bearer(role, spaces));
+            for credential in [For::Own, For::Every]
+                .map(|spaces| bearers(role, spaces))
+                .concat()
+            {
+                let asked =
+                    Asked::post(&address(OWN, permission)).with("authorization", &credential);
                 let empty = in_production(&asked).unwrap();
                 let past = in_production(
                     &asked
@@ -50,7 +53,7 @@ fn every_role_is_judged_by_the_table_over_every_call() {
 
 /// A call outside every space that needs a permission is made by a credential for every space whose role holds it; any other is `forbidden`, with the role where the credential is for every space.
 ///
-/// Scenario: the metrics, which need `read`, are asked with the credential of each role for every space and for `north`.
+/// Scenario: the metrics, which need `read`, are asked with the listed credential of each role for every space and for `north`, and with the signed ones.
 ///
 /// Expected behavior:
 /// - viewer, operator and admin for every space pass;
@@ -58,24 +61,25 @@ fn every_role_is_judged_by_the_table_over_every_call() {
 /// - each credential for `north` is forbidden `read`, with no role.
 #[test]
 fn a_call_outside_every_space_is_judged_by_the_role_in_every_space() {
+    let asked = |credential: &str| {
+        in_production(&Asked::get("/metrics").with("authorization", credential)).unwrap()
+    };
     for role in Role::ALL {
-        let every =
-            in_production(&Asked::get("/metrics").with("authorization", &bearer(role, For::Every)))
-                .unwrap();
-        let own =
-            in_production(&Asked::get("/metrics").with("authorization", &bearer(role, For::Own)))
-                .unwrap();
+        let own = bearers(role, For::Own);
+        for (every, own) in bearers(role, For::Every).iter().zip(&own) {
+            let (every, own) = (asked(every), asked(own));
 
-        if holds(role, Permission::Read) {
-            assert_eq!(every.status, 200, "{role:?}");
-        } else {
-            assert_eq!(problem_of(&every), Some(Reason::Forbidden));
-            assert_eq!(
-                every.json()["details"],
-                json!({"permission": "read", "role": role})
-            );
+            if holds(role, Permission::Read) {
+                assert_eq!(every.status, 200, "{role:?}");
+            } else {
+                assert_eq!(problem_of(&every), Some(Reason::Forbidden));
+                assert_eq!(
+                    every.json()["details"],
+                    json!({"permission": "read", "role": role})
+                );
+            }
+            assert_eq!(problem_of(&own), Some(Reason::Forbidden));
+            assert_eq!(own.json()["details"], json!({"permission": "read"}));
         }
-        assert_eq!(problem_of(&own), Some(Reason::Forbidden));
-        assert_eq!(own.json()["details"], json!({"permission": "read"}));
     }
 }

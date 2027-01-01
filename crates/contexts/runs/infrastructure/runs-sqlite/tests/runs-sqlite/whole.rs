@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use at_once::at_once;
 use kept_live_runs::{
-    KeptLiveRuns, Limits, NotBeaten, NotFired, NotHandedOut, NotRead, NotSettled, NotStepped,
-    Timers,
+    KeptLiveRuns, Limits, NotBeaten, NotFired, NotHandedOut, NotRead, NotRecorded, NotSettled,
+    NotStepped, Timers,
 };
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
@@ -18,7 +18,7 @@ use runs::{MaxJobs, Occurrence};
 use crate::files::{connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::walked::{Walking, at, begin, kit};
+use crate::walked::{Walking, at, begin, kit, told};
 
 /// Returns every row of every table of the database at `path`, each written as SQLite gives each value, its columns in their order, and each table's rows in the order of those texts.
 pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
@@ -186,6 +186,35 @@ fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
             (Some(Ok(())), false)
         )
     );
+}
+
+/// A message's recording, stopped at any of the instructions that SQLite runs for it, keeps nothing, and is then made whole.
+///
+/// Scenario: on a database in a file, a run of the thin workflow is started and stepped. The recording of a message sent to it is made through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole; and the run's occurrences are read.
+///
+/// Expected behavior:
+/// - each call that SQLite stopped answers that it is unavailable, and every table holds what it held before it;
+/// - it is then made whole: the message is the run's occurrence numbered 2, not taken, and there is no third.
+#[test]
+fn a_message_stopped_at_any_of_its_instructions_is_not_recorded() {
+    let path = database("stopped-message");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let kit = kit();
+    let (mut e, start) = begin(&kit.thin, "e", at(0));
+    at_once(tables.start(&shop(), &start)).unwrap().unwrap();
+    at_once(tables.step(&shop(), &e.step())).unwrap().unwrap();
+    let message = told("m1");
+
+    let recorded = stopped_at_each_instruction(
+        &path,
+        |own| at_once(own.record_message(&shop(), &e.run, &message, at(1))),
+        &Some(Err(NotRecorded::Unavailable)),
+    );
+
+    assert_eq!(recorded, Some(Ok(std::num::NonZeroU64::new(2).unwrap())));
+    e.recorded(Occurrence::Message(message), at(1));
+    let kept = at_once(tables.occurrences(&shop(), &e.run)).unwrap();
+    assert_eq!(kept, Ok(e.occurrences()));
 }
 
 /// A step that settles the attempts at the work of two mounted processes, stopped at any of the instructions that SQLite runs for it, keeps neither what it took nor either settlement, and is then made whole.

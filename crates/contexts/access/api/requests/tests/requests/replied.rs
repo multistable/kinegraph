@@ -11,7 +11,7 @@ use hyper::body::Bytes;
 use hyper::header::HeaderMap;
 use hyper::{Request, Response};
 use listen::Bounds;
-use principals::{Gate, Listed, ListedCredential, Mode, Principal, Spaces};
+use principals::{Gate, IdentityProviders, Listed, ListedCredential, Mode, Principal, Spaces};
 use requests::{Admitted, Judge, Judged, problem};
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
@@ -103,6 +103,7 @@ pub(crate) fn gate(roles: &[Role]) -> Gate {
     });
     Gate {
         listed: Listed::new(listed).unwrap(),
+        identity_providers: IdentityProviders::default(),
         mode: Mode::Production,
     }
 }

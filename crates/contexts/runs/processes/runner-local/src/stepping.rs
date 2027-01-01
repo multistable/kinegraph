@@ -13,7 +13,7 @@ use kept_runs::KeptRuns;
 use machine::{Seen, apply, record_after};
 use runner::{Clock, Unavailable};
 use runs::record::Record;
-use runs::{Instant, State};
+use runs::{Instant, MessageReply, State};
 
 use crate::refused::{Befell, Case, stepped, unchecked, unread};
 use crate::task::{RunOf, Task, earliest};
@@ -59,7 +59,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken, one that the step records itself among them: where it asks for the work of a mounted process, it records at the clock's instant that the attempt has no runner ([`StepWrite::with_no_runner`]). Where the step is kept, the held `read`s of the run are told of its record's number, and each held `take` of its space is tried again where it opened an attempt. Where it is kept, and where the store does not serve it and may have kept it, the task wakes for the limits and the timers that it sets, as [`Task::wakes_for`] says. Where the step is the run's first and [`late`], the server says so at `warn` where the store answers that it kept it; where the store kept it and that answer is lost, that is not said, then or once the run is read again, whose state is then past its first step.
+    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken, one that the step records itself among them: where it asks for the work of a mounted process, it records at the clock's instant that the attempt has no runner ([`StepWrite::with_no_runner`]). Before the step is made, each message of the run that waits and that another server over the store took is answered as unavailable. Where the step is kept, the held `read`s of the run are told of its record's number, the message that the step took is answered with what the machine made of it, and, where the step ended the run, each other message of it that waits as `run_ended`; and each held `take` of its space is tried again where it opened an attempt. Where it is kept, and where the store does not serve it and may have kept it, the task wakes for the limits and the timers that it sets, as [`Task::wakes_for`] says. Where the step is the run's first and [`late`], the server says so at `warn` where the store answers that it kept it; where the store kept it and that answer is lost, that is not said, then or once the run is read again, whose state is then past its first step.
     pub(crate) async fn step(&mut self, run: RunOf) {
         if self.aside.contains(&run) {
             return;
@@ -79,6 +79,7 @@ where
             state,
             mut untaken,
         } = steps;
+        self.messages.taken_elsewhere(&run, &untaken);
         let Some(next) = untaken.pop_front() else {
             self.goes_on(run, record, graph, state, untaken);
             return;
@@ -126,7 +127,9 @@ where
                 run.0.as_str()
             );
         }
+        self.messages.taken(&run, next.number, step.message);
         if after.run.status.has_ended() {
+            self.messages.answer(&run, &Ok(MessageReply::RunEnded));
             return;
         }
         if write.writes().iter().any(records) {

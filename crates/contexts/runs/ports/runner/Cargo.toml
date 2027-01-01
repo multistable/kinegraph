@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runner"
-description = "The port by which runs asks a runner to carry out a run that a start wrote, and the suite of cases that each runner's tests run; and `Clock`, through which runs reads the server's clock and waits on it, with its suite and a clock that the test moves."
+description = "The port by which runs asks a runner to carry out a run that a start wrote, and to hand a run a message and answer what the machine made of it; the suite of cases that each runner's tests run; and `Clock`, through which runs reads the server's clock and waits on it, with its suite and a clock that the test moves."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,11 +12,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `access` gives a space's name; `runs` a run's id, what a runner is asked and what it
-# writes, and the instant that the clock gives; `graphs` a node's name and an error's
-# type; `check` the graph that a case's document and manifests make. The suite's cases
-# hold their events, their results and the payloads that they expect as `serde_json`'s
-# values.
+# `access` gives a space's name; `runs` a run's id, a message and what the machine made of
+# it, what a runner is asked and what it writes, and the instant that the clock gives;
+# `graphs` a node's name and an error's type; `check` the graph that a case's document and
+# manifests make. The suite's cases hold their events, their results and the payloads that
+# they expect as `serde_json`'s values.
 [dependencies]
 access.workspace = true
 check.workspace = true
