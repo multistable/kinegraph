@@ -4,9 +4,9 @@
 - `kinegraph.client.runs`: `Runs`, the client of the runs of one space.
 - `kinegraph.client.refusals`: an exception for each class of a refusal, and for each reason.
 
-The folder gives `Runs` with the models of what it answers, `Started` and `Record`, and what it
-raises for a refused call: `Refusal`, an exception for each class under it, and one for each reason
-under its class.
+The folder gives `Runs` with the models of what it answers: `Started`, `Record`, and a class for
+each verdict of a message, whose sum is `MessageReply`. It gives what it raises for a refused call
+too: `Refusal`, an exception for each class under it, and one for each reason under its class.
 """
 
 from kinegraph.client.refusals import (
@@ -39,7 +39,17 @@ from kinegraph.client.refusals import (
     UnsupportedMediaType,
     VersionUnspoken,
 )
-from kinegraph.client.runs import Runs
+from kinegraph.client.runs import MessageReply, Runs
+from kinegraph.formats.runs.message import (
+    MessageReplyAdmitted,
+    MessageReplyDuplicate,
+    MessageReplyFull,
+    MessageReplyLater,
+    MessageReplyNoReceive,
+    MessageReplyRunEnded,
+    MessageReplyTaken,
+    MessageReplyViolated,
+)
 from kinegraph.formats.runs.read import Record
 from kinegraph.formats.runs.start import Started
 
@@ -54,6 +64,15 @@ __all__ = [
     "InvalidInput",
     "KeysUnavailable",
     "Malformed",
+    "MessageReply",
+    "MessageReplyAdmitted",
+    "MessageReplyDuplicate",
+    "MessageReplyFull",
+    "MessageReplyLater",
+    "MessageReplyNoReceive",
+    "MessageReplyRunEnded",
+    "MessageReplyTaken",
+    "MessageReplyViolated",
     "MethodNotAllowed",
     "NotFound",
     "NotOpen",
