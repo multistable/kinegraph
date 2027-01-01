@@ -162,15 +162,15 @@ impl Runner for LocalRunner {
         ready(self.asked.send(asked).map_err(|_| Unavailable))
     }
 
-    /// Hands the run `run` of `space` the message `message` (local §2): the task records it as the run's next occurrence, at the server's clock, after each limit and each timer that came at or before that instant, makes the run's steps in the order of its occurrences, and answers once the step that took the message is kept, with what the machine made of it. A message of a run that has ended, before it is recorded or by a step before its own, is answered `run_ended`.
+    /// Hands the run `run` of `space` the message `message` (local §2): the task records it as the run's next occurrence, at the server's clock, after each limit and each timer that came at or before that instant, makes the run's steps in the order of its occurrences, and answers once the step that took the message is kept, with what the machine made of it. A message of a run that has ended, before it is recorded or by a step of the task before its own, is answered `run_ended`.
     ///
     /// # Errors
     ///
-    /// [`NotAnswered::Unavailable`] where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded, and nothing of the message is recorded; where the store did not serve the record of the message, which it may have kept; where, before the step that takes the message is made, the store, or what keeps the deployments, did not serve a read or a write of the run, or the store held another record of it than the task, so that the run is read again; or where the task has ended.
+    /// [`NotAnswered::Unavailable`] where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded, and nothing of the message is recorded; where the store did not serve the record of the message, which it may have kept; where, before the step that takes the message is made, the store, or what keeps the deployments, did not serve a read or a write of the run, or the store held another record of it than the task, so that the run is read again; where, before the task makes that step, another server over the store took the message, or ended the run; or where the task has ended.
     ///
     /// [`NotAnswered::Unreadable`] where the run is set aside, and nothing of the message is recorded; where this call sets it aside, since the store cannot read back what it holds of the run as it records the message; and where the run is set aside before the step that takes the message is made, whatever set it aside (local §7).
     ///
-    /// Of a message that was recorded and has no answer, the task makes the step once it reads the run again, and the next server's task where the run is set aside or the task has ended (local §6, §7); so the same message sent again is answered `duplicate` where the first was admitted and the run has not ended.
+    /// Of a message that was recorded and has no answer, and that no other server took, the task makes the step once it reads the run again, and the next server's task where the run is set aside or the task has ended (local §6, §7); so the same message sent again is answered `duplicate` where the first was admitted and the run has not ended.
     fn message(
         &self,
         space: &Space,

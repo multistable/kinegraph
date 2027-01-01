@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The messages that the local runner hands a run (local §2): what each is answered and what the record then holds of it (`verdicts`), beside the run's other occurrences and other runs (`beside`), where there is no answer (`unanswered`), where the message's id is long (`long_id`), and where the server is ended at one of a message's writes (`ended`). Every test here starts a run of [`asking`], which waits a minute of itself, and so takes messages until then.
+//! The messages that the local runner hands a run (local §2): what each is answered and what the record then holds of it (`verdicts`), beside the run's other occurrences and other runs (`beside`), where there is no answer (`unanswered`), where another server over the store goes on with the run (`elsewhere`), where the message's id is long (`long_id`), and where the server is ended at one of a message's writes (`ended`). Every test here starts a run of [`asking`], which waits a minute of itself, and so takes messages until then.
 
 mod beside;
+mod elsewhere;
 pub(crate) mod ended;
 pub(crate) mod long_id;
 mod unanswered;
@@ -91,6 +92,15 @@ fn server(store: Store) -> Server {
     let server = Server::over(store);
     server.deployments.deploy(&shop(), &[revision(&asking())]);
     server
+}
+
+/// Returns a server whose run of [`asking`] waits, with its runner and the run.
+async fn waiting() -> (Server, LocalRunner, RunId) {
+    let server = server(Store::default());
+    let (runner, _task) = server.going();
+    let run = server.start(&runner, &asking()).await;
+    let _ = runner.idle().await.unwrap();
+    (server, runner, run)
 }
 
 /// Returns the message `id` for the receive named `receive`, which carries `payload`, sent by `sender`.

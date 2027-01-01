@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A message that the task is handed for a run (local §2): it is recorded as the run's next occurrence, and answered once the step that takes it is kept, with what the machine made of it, or, where the run goes no further to that step, with why.
+//! A message that the task is handed for a run (local §2): it is recorded as the run's next occurrence, and answered once the step that takes it is kept, with what the machine made of it, or, where this task does not make that step, with why.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
 
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{KeptLiveRuns, NotRecorded};
+use kept_live_runs::{KeptLiveRuns, NotRecorded, Recorded};
 use kept_runs::KeptRuns;
 use runner::{Clock, NotAnswered};
 use runs::{Instant, MessageReply, Occurrence};
@@ -19,7 +19,7 @@ use crate::task::{RunOf, Task};
 /// What a message is answered: what the machine made of it, or why there is no answer.
 type Answer = Result<MessageReply, NotAnswered>;
 
-/// The messages that are recorded and wait for the step that takes them, each by its run and the number of its occurrence, with where its answer goes. A run that is among them is in the task's queue: whatever keeps the task from a step of a run that it would else make is answered by [`Task::befall`], which answers each message of the run too, and so does the run's end.
+/// The messages that are recorded and wait for the step that takes them, each by its run and the number of its occurrence, with where its answer goes. A run that is among them is in the task's queue, whose next step of it answers each that another server over the store took ([`Messages::taken_elsewhere`]), and then the one that it takes, and each other where it ends the run; and whatever keeps the task from that step is answered by [`Task::befall`], which answers each message of the run too.
 #[derive(Debug, Default)]
 pub(crate) struct Messages(BTreeMap<RunOf, BTreeMap<NonZeroU64, oneshot::Sender<Answer>>>);
 
@@ -31,6 +31,21 @@ impl Messages {
         };
         if let Some(sender) = waiting.remove(&number) {
             let _ = sender.send(reply.ok_or(NotAnswered::Unreadable));
+        }
+        if waiting.is_empty() {
+            self.0.remove(run);
+        }
+    }
+
+    /// Answers as unavailable each message of `run` that waits and is not among those that the task is to take, where `untaken` are the occurrences of the run that are recorded and not taken, in the order of their numbers: one whose number is lower than the first's, and each where there is none. A run takes its occurrences in that order, so another server over the store took it, and what the machine made of it is not known here.
+    pub(crate) fn taken_elsewhere(&mut self, run: &RunOf, untaken: &VecDeque<Recorded>) {
+        let Some(waiting) = self.0.get_mut(run) else {
+            return;
+        };
+        let to_take =
+            (untaken.front()).map_or_else(BTreeMap::new, |first| waiting.split_off(&first.number));
+        for sender in std::mem::replace(waiting, to_take).into_values() {
+            let _ = sender.send(Err(NotAnswered::Unavailable));
         }
         if waiting.is_empty() {
             self.0.remove(run);
