@@ -248,17 +248,17 @@ fn an_address_of_which_no_url_can_be_written_is_refused() {
     assert!(matches!(made, Err(NotAnAddress)));
 }
 
-/// The Temporal runner hands a run no message: it answers each as not served, and one line at `warn` says so, which names the run and its space, and nothing that the message holds.
+/// Until its serving has connected, the Temporal runner hands a run no message: it answers each at once as not served, and one line at `warn` says so and why, which names the run and its space, and nothing that the message holds.
 ///
-/// Scenario: the runner, made over `127.0.0.1:1` with no server, is handed a message `m-1` for the receive `payment` of a run of `shop`, which carries the text `a secret of the shop`, and is polled once, by no runtime.
+/// Scenario: the runner, made over `127.0.0.1:1` with no server and with its serving never polled, is handed a message `m-1` for the receive `payment` of a run of `shop`, which carries the text `a secret of the shop`, and is polled once, by no runtime.
 ///
 /// Expected behavior:
 /// - the poll answers that the runner did not serve the message;
-/// - one line at `warn` names the run and the space, and neither the message's id, nor its receive, nor what it carries, nor who sent it.
+/// - one line at `warn` says that the serving has not connected, and names the run and the space, and neither the message's id, nor its receive, nor what it carries, nor who sent it.
 ///
-/// It breaks where the line holds the message, and where the message is answered as one that the run took.
+/// It breaks where the line holds the message, and where the runner waits for the serving.
 #[test]
-fn a_message_is_answered_as_not_served_and_said_without_what_it_holds() {
+fn a_message_before_the_serving_has_connected_is_not_served_and_said_without_what_it_holds() {
     listen();
     let (store, deployments) = (Arc::new(Stored::default()), Arc::new(Deployed::default()));
     let (runner, _) = made_over(
@@ -285,7 +285,8 @@ fn a_message_is_answered_as_not_served_and_said_without_what_it_holds() {
     assert_eq!(said.len(), 1, "{said:?}");
     let (level, line) = &said[0];
     assert_eq!(*level, Level::Warn);
-    assert!(line.contains("of the space shop"), "{line}");
+    let why = "of the space shop is not served: the serving has not connected to Temporal";
+    assert!(line.ends_with(why), "{line}");
     for held in ["m-1", "payment", "a secret of the shop", "ci-bot"] {
         assert!(!line.contains(held), "{line}");
     }

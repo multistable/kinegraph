@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, hears the two signals of the program of a mounted process, and ends once its last write is answered, or once a write is answered as not made, of a run that the store keeps no more as live (Temporal runner §8), and no start or cancel of a mounted process's program is unanswered (Temporal runner §6).
+//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, hears the two signals of the program of a mounted process, takes each message that an update hands it and answers it with what its step made of it (`messages.rs`), and ends once its last write is answered, or once a write is answered as not made, of a run that the store keeps no more as live (Temporal runner §8), and no start or cancel of a mounted process's program (Temporal runner §6), and no update, is unanswered.
 
 mod asking;
 mod carried;
 mod heard;
+mod messages;
 mod mounts;
+#[cfg(test)]
+mod tests;
 
 use std::collections::{BTreeMap, VecDeque};
+use std::error::Error;
 use std::sync::Arc;
 
 use access::Space;
@@ -24,12 +28,15 @@ use tokio::sync::mpsc::UnboundedSender;
 use self::asking::{raw_of, server_options};
 use self::carried::Carried;
 use self::heard::Heard;
+use self::messages::{Answer, Sent};
 use crate::begun::Begun;
 use crate::crossing::read;
 use crate::open::Open;
 use crate::server::START_READ;
 use crate::untaken::Untaken;
 use crate::{ActivityId, Queues, StepTold};
+
+pub(crate) use self::messages::MESSAGE;
 
 /// The type of the program that carries a run: `kinegraph.run`.
 pub const PROGRAM: &str = "kinegraph.run";
@@ -45,7 +52,15 @@ pub(crate) struct Load {
     pub(crate) revision: Digest,
 }
 
-/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, the queues of the jobs, the watcher of its steps, where it has one, and the signals that it was handed and has not taken.
+/// What Temporal handed a run's program beside the ends of what it asked for.
+enum Handed {
+    /// A signal of a mounted process's program.
+    Signal(Heard),
+    /// A message, by an update.
+    Message(Sent),
+}
+
+/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, the queues of the jobs, the watcher of its steps, where it has one, the signals and the messages that it was handed and has not taken, and the answers of those messages.
 #[workflow]
 pub(crate) struct Program {
     /// The server's map of checked graphs.
@@ -56,8 +71,12 @@ pub(crate) struct Program {
     queues: Queues,
     /// Where it tells each step that it makes, where it is watched.
     watcher: Option<UnboundedSender<StepTold>>,
-    /// The signals that it was handed and has not taken, in their order.
-    heard: VecDeque<Heard>,
+    /// The signals and the messages that it was handed and has not taken, in the order in which it takes them.
+    handed: VecDeque<Handed>,
+    /// How many messages it was handed.
+    sent: u64,
+    /// The answer to each message that it took, by the message's number, until the message's update gives it.
+    answers: BTreeMap<u64, Answer>,
 }
 
 #[workflow_methods(factory_only)]
@@ -74,13 +93,26 @@ impl Program {
     /// Keeps the signal by which the program of a mounted process says that it emitted, until the run's program takes it.
     #[signal(name = "kinegraph.emission")]
     pub(crate) fn emission(&mut self, _ctx: &mut SyncWorkflowContext<Self>, given: RawValue) {
-        self.heard.push_back(Heard::Emission(given));
+        (self.handed).push_back(Handed::Signal(Heard::Emission(given)));
     }
 
     /// Keeps the signal by which the program of a mounted process says that it ended, until the run's program takes it.
     #[signal(name = "kinegraph.ended")]
     pub(crate) fn ended(&mut self, _ctx: &mut SyncWorkflowContext<Self>, given: RawValue) {
-        self.heard.push_back(Heard::Ended(given));
+        (self.handed).push_back(Handed::Signal(Heard::Ended(given)));
+    }
+
+    /// Takes a message for the run, and answers it with what the step that took it made of it.
+    ///
+    /// # Errors
+    ///
+    /// Where `given` is no message: nothing was taken.
+    #[update(name = "kinegraph.message")]
+    pub(crate) async fn message(
+        ctx: &mut WorkflowContext<Self>,
+        given: RawValue,
+    ) -> Result<RawValue, Box<dyn Error + Send + Sync>> {
+        messages::answered(ctx, given).await
     }
 }
 
@@ -97,7 +129,9 @@ impl Program {
             loads,
             queues,
             watcher,
-            heard: VecDeque::new(),
+            handed: VecDeque::new(),
+            sent: 0,
+            answers: BTreeMap::new(),
         }
     }
 }
@@ -133,6 +167,7 @@ async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResul
         return untaken(&ctx, Untaken::StartUnread).await;
     };
     let Some(written) = answer.get("written").filter(|written| !written.is_null()) else {
+        messages::all_over(&ctx, &space, &run).await;
         return Ok(ended());
     };
     let Some(begun) = Begun::read(written) else {
@@ -208,6 +243,13 @@ async fn loading(
         begun.revision.as_str()
     ));
     std::future::pending().await
+}
+
+/// Says `what` of the run `run` of `space` at `error`, with its space, once for each task in which its program `ctx` comes to it, and not again at a replay.
+fn says(ctx: &WorkflowContext<Program>, space: &Space, run: &RunId, what: &str) {
+    if !ctx.is_replaying() {
+        log::error!("the run {} of the space {} {what}", run.0, space.as_str());
+    }
 }
 
 /// Fails the program's task, with no command in it, for the reason `why`, which the server says at `error`: Temporal hands the task again, and the run waits for a build that takes it.

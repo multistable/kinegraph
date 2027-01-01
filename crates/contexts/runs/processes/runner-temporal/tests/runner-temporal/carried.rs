@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program on Temporal's development server: a run carried to its end through the runner, the server's worker and its two activities, over the ports' adapters in memory, gives what the runners' suite expects of its case.
+//! The program on Temporal's development server: a run carried to its end through the runner, the server's worker and its two activities, over the ports' adapters in memory, gives what the runners' suite expects of its case; what it does with the messages that it is handed (`messages.rs`), and with the programs of its mounted processes (`mounted.rs`).
 
+mod messages;
 pub(crate) mod mounted;
 
 use std::time::Duration;

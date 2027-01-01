@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The work of a mounted process under this runner (Temporal runner §6), a program that an author wrote (`author.rs`): how it is started, and how its deadline and a cancel end it (`started.rs`), what the run's program waits for before it ends (`ended.rs`), and what the run takes of the signals that it sends, in their order, over another worker too (`heard.rs`).
 
-mod author;
+pub(super) mod author;
 mod ended;
 mod heard;
-mod started;
+pub(super) mod started;
 
 use std::time::Duration;
 
@@ -58,7 +58,7 @@ pub(crate) fn packed() -> Graph {
 type Node = (&'static str, &'static str, u32);
 
 /// Returns the text of the manifest of the kind `pack` of `namespace`, a mounted process that closes on `packed` with a parcel's number, and whose one failure of its own, `torn` of the namespace, states the side that tore.
-fn manifest(namespace: &str) -> String {
+pub(super) fn manifest(namespace: &str) -> String {
     let whole = |member: &str| json!({"type": "object", "properties": {member: {"type": "integer"}}, "required": [member]});
     let torn = format!("{namespace}.torn");
     json!({
@@ -131,7 +131,12 @@ async fn ran<F: Future<Output = ()>>(
 }
 
 /// Returns the history of the program of `run` once it holds `count` events of `kind`, or more, and the end of a task after the last of them.
-async fn seen(rig: &Rig, run: &RunId, kind: EventType, count: usize) -> Vec<HistoryEvent> {
+pub(super) async fn seen(
+    rig: &Rig,
+    run: &RunId,
+    kind: EventType,
+    count: usize,
+) -> Vec<HistoryEvent> {
     begins("the wait for an event of a run's program");
     loop {
         let history = rig.history(run).await;
@@ -145,7 +150,7 @@ async fn seen(rig: &Rig, run: &RunId, kind: EventType, count: usize) -> Vec<Hist
 }
 
 /// Returns where the events of `kind` stand in `history`, in their order.
-fn places(history: &[HistoryEvent], kind: EventType) -> Vec<usize> {
+pub(super) fn places(history: &[HistoryEvent], kind: EventType) -> Vec<usize> {
     (history.iter().enumerate())
         .filter(|(_, event)| event.event_type() == kind)
         .map(|(at, _)| at)
@@ -153,7 +158,7 @@ fn places(history: &[HistoryEvent], kind: EventType) -> Vec<usize> {
 }
 
 /// Returns why each task of the program that `history` holds as failed did, but for one that asked for the program's end as something came for it, such as the end of a mounted process's program: Temporal refuses such a task's commands and hands it again, with what came.
-fn failures(history: &[HistoryEvent]) -> Vec<WorkflowTaskFailedCause> {
+pub(super) fn failures(history: &[HistoryEvent]) -> Vec<WorkflowTaskFailedCause> {
     let causes = history.iter().filter_map(|event| match &event.attributes {
         Some(Attributes::WorkflowTaskFailedEventAttributes(failed)) => Some(failed.cause()),
         _ => None,

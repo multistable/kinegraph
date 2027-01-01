@@ -12,6 +12,7 @@ use temporalio_sdk::{
 use super::asking::{raw_of, timer, trace};
 use super::carried::{Arrived, Carried};
 use super::heard::{Heard, Said};
+use super::says;
 use crate::untaken::Untaken;
 use crate::{Mounted, ProgramId};
 
@@ -124,15 +125,8 @@ impl Carried {
     pub(super) fn refused(&mut self) {
         self.answered();
         let why = Untaken::NotMounted.says();
-        self.says(&format!("takes nothing more, and its program ends: {why}"));
-    }
-
-    /// Says `what` of the run at `error`, with its space, once for each task in which the program comes to it, and not again at a replay.
-    fn says(&self, what: &str) {
-        if !self.ctx.is_replaying() {
-            let (run, space) = (&self.run.0, self.space.as_str());
-            log::error!("the run {run} of the space {space} {what}");
-        }
+        let what = format!("takes nothing more, and its program ends: {why}");
+        says(&self.ctx, &self.space, &self.run, &what);
     }
 
     /// Returns the settlement of the attempt at the work of `job` at its deadline, as `attempt.timed_out`, or none where the attempt settled or the process closed before: a timer that is cancelled in the task in which it ends is handed as ended.
@@ -154,7 +148,8 @@ impl Carried {
             },
         };
         let name = heard.name();
-        self.says(&format!("takes nothing of a signal `{name}`: {why}"));
+        let what = format!("takes nothing of a signal `{name}`: {why}");
+        says(&self.ctx, &self.space, &self.run, &what);
         None
     }
 }
