@@ -15,7 +15,7 @@
 - `application/whoami`: what `whoami` answers each kind of principal (principals §3).
 - `ports/identity-provider-keys`: the port by which access asks whether an identity provider's key signed a credential (principals §2.1), with its suite, and its `answering.rs`.
 - `ports/deployed-spaces`: the port by which access learns the spaces in which something was deployed, with which a credential for every space is answered (principals §3); the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `answering.rs`, the adapter that the tests of its callers include by its path.
-- `domain/principals`: a credential read into its principal, a listed one at once and a signed one once its keys have proved it, with the origin rule, and the principal judged in a space by the table of roles (principals §2 to §4).
+- `domain/principals`: a credential read into its principal, a listed one at once and a signed one once its keys have proved it, with the origin rule, and the principal judged in a space by the table of roles (principals §2 to §4); in its tests, `jws.rs`, by which they and those of `api/requests` write a signed credential.
 
 ## Language
 

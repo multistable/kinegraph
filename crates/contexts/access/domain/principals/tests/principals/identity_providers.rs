@@ -8,7 +8,7 @@ use kinegraph_principals::{
 };
 use serde_json::json;
 
-use crate::trusted::{claims, compact, header, provider};
+use crate::trusted::{claims, credential_of, header, provider};
 
 /// Returns the tests' identity provider with the issuer `issuer` and the prefix `prefix`.
 fn of(issuer: &str, prefix: &str) -> IdentityProvider {
@@ -71,7 +71,7 @@ fn a_credential_is_the_identity_provider_s_that_its_iss_equals() {
         };
         let mut claims = claims();
         claims["iss"] = json!(iss);
-        let credential = compact(&header().to_string(), &claims.to_string());
+        let credential = credential_of(&header().to_string(), &claims.to_string());
         let bearer = format!("Bearer {credential}");
         match gate.principal(Authorization::One(bearer.as_bytes()), None) {
             Ok(Presented::Unproved(unproved)) => Ok(unproved.signed().prefix.clone()),

@@ -9,7 +9,8 @@ use kinegraph_principals::{
 use serde_json::{Number, Value, json};
 
 use crate::by_name::space;
-use crate::trusted::{NOW, claims, proved, provider, refused, with, without};
+use crate::jws::NOW;
+use crate::trusted::{claims, proved, provider, refused, with, without};
 
 /// Returns the check at which the tests' server refuses a proved credential of the claims that `claims` writes, or none where it is believed.
 ///

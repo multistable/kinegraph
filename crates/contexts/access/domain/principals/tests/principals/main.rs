@@ -12,6 +12,8 @@ mod credentials;
 #[cfg(test)]
 mod identity_providers;
 mod in_space;
+#[cfg(test)]
+mod jws;
 mod origin;
 mod roles;
 #[cfg(test)]

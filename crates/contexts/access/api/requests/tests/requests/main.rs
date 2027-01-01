@@ -13,6 +13,8 @@ mod bodies;
 #[path = "../../../../../../formats/access/tests/access/by_name.rs"]
 mod by_name;
 mod credentials;
+#[path = "../../../../domain/principals/tests/principals/jws.rs"]
+mod jws;
 #[path = "../../../../ports/identity-provider-keys/tests/identity-provider-keys/answering.rs"]
 mod keys;
 mod order;

@@ -1,24 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An identity provider that a test's server trusts, and credentials as it writes them, whose signature means nothing: what its keys say of one is the test's to give; and the principal that a gate knows a request by with nothing to prove.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
 use access::{Check, Role};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kinegraph_principals::{
     Authorization, ClaimValue, Gate, Gives, IdentityProvider, IdentityProviders, Listed, Mode,
     NoPrincipal, Presented, Principal, Proof, Required, RoleGiven, SpaceGiven,
 };
 use serde_json::{Value, json};
 
-/// The server's clock in the tests, in seconds from the first of 1970.
-pub(crate) const NOW: u32 = 1_800_000_000;
-
-/// Returns the instant [`NOW`].
-pub(crate) fn now() -> SystemTime {
-    UNIX_EPOCH + Duration::from_secs(NOW.into())
-}
+use crate::jws::{NOW, compact, now};
 
 /// Returns the identity provider `https://ci.example.com`, whose credentials say a repository and a space, and give a role by the groups that they list.
 pub(crate) fn provider() -> IdentityProvider {
@@ -66,11 +56,9 @@ pub(crate) fn claims() -> Value {
     })
 }
 
-/// Returns a compact JSON Web Signature whose header and claims are the texts `header` and `claims`.
-pub(crate) fn compact(header: &str, claims: &str) -> String {
-    let [header, claims, signature] =
-        [header, claims, "signature"].map(|part| URL_SAFE_NO_PAD.encode(part));
-    format!("{header}.{claims}.{signature}")
+/// Returns the credential whose header and claims are the texts `header` and `claims`, and whose signature is the word `signature`.
+pub(crate) fn credential_of(header: &str, claims: &str) -> String {
+    compact(header, claims, "signature")
 }
 
 /// Returns what a server in production that trusts `provider` alone makes of `credential`, whose signature the identity provider's keys say `proof` of.
@@ -93,7 +81,7 @@ pub(crate) fn judged(
 
 /// Returns what a server that trusts `provider` makes at [`NOW`] of a credential of the claims that `claims` writes, its signature proved.
 pub(crate) fn proved(provider: IdentityProvider, claims: &str) -> Result<Principal, NoPrincipal> {
-    let credential = compact(&header().to_string(), claims);
+    let credential = credential_of(&header().to_string(), claims);
     judged(provider, &credential, Proof::Proved { at: now() })
 }
 

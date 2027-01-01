@@ -3,11 +3,8 @@
 
 use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::time::{Duration, UNIX_EPOCH};
 
 use access::{Permission, Role, Space};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http_body_util::Full;
 use hyper::Request;
 use hyper::body::{Body, Bytes};
@@ -25,6 +22,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use crate::answering::Answering;
+use crate::jws::{NOW, compact, now};
 use crate::keys;
 use crate::replied::{BOUNDS, Replied, on_one_thread, replied};
 
@@ -109,9 +107,6 @@ pub(crate) fn bearer(role: Role, spaces: For) -> String {
     format!("Bearer {}", credential(role, spaces))
 }
 
-/// The instant of the suites' identity providers, in seconds from the first of 1970.
-const NOW: u32 = 1_800_000_000;
-
 /// Returns the identity provider whose credentials give a role in `spaces`, by their claim `role`: in [`OWN`] by their claim `space`, or in every space.
 fn provider(spaces: For) -> IdentityProvider {
     let (prefix, space) = match spaces {
@@ -139,9 +134,7 @@ fn provider(spaces: For) -> IdentityProvider {
 /// Says of a signature what its words are: it is proved where they are `signed`, its key's `kid` is not held where they are `no key`, its keys cannot be read where they are `unread`, and otherwise it is not proved.
 fn said(signed: &Signed) -> Proof {
     match signed.signature.as_slice() {
-        b"signed" => Proof::Proved {
-            at: UNIX_EPOCH + Duration::from_secs(NOW.into()),
-        },
+        b"signed" => Proof::Proved { at: now() },
         b"no key" => Proof::NoSuchKey,
         b"unread" => Proof::Unread,
         _ => Proof::NotProved,
@@ -160,8 +153,7 @@ pub(crate) fn signed(role: Role, spaces: For, signature: &str) -> String {
         "role": role.name(),
     });
     let header = r#"{"alg":"ES256","kid":"first"}"#;
-    let parts = [header, &claims.to_string(), signature].map(|part| URL_SAFE_NO_PAD.encode(part));
-    format!("Bearer {}", parts.join("."))
+    format!("Bearer {}", compact(header, &claims.to_string(), signature))
 }
 
 /// Returns the `Authorization` headers that present the credentials of `role` for `spaces`: the listed one, and the one that an identity provider signed.
