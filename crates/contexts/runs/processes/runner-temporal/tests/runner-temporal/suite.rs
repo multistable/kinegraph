@@ -29,10 +29,12 @@ fn the_temporal_runner_passes_the_runners_suite() {
 
 /// The Temporal runner takes each message of the runners' cases as the case says: what the run becomes, what its record says of the message, and what whoever sent it is answered.
 ///
-/// Scenario: each of the runners' cases of a run that is handed a message is run as the suite's are, each message handed through the Temporal runner at its place: while the run's program waits for its start to be read, once the run is started, while its first attempt is at work on the test's own worker, or once the run's program has told the step that ended the run.
+/// Scenario: each of the runners' cases of a run that is handed a message is run as the suite's are, each message handed through the Temporal runner at its place: while the run's program waits for its start to be read, once the program has the answer to its first step's write, while its first attempt is at work on the test's own worker, or once the run's program has told the step that ended the run.
 ///
 /// Expected behavior:
 /// - the suite of messages passes, at each of its clauses.
+///
+/// It breaks where the program takes no message while its run only waits.
 #[test]
 fn the_temporal_runner_passes_the_runners_suite_of_messages() {
     let runtime = tokio::runtime::Builder::new_multi_thread()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The runners' suite's driver for the Temporal runner: each case on a development server of its own, its run's program carried by the server's own worker, which tells the driver each step's commands as the program issued them, and each attempt settled as the case says by a worker of Temporal's of the test's own, on the queue of the namespace `shop`, with time skipped for the program once the run was handed each message that the case hands it while it is open. The messages go through the Temporal runner. The one that comes before the run's first step is handed over while the run's start cannot be read; and that worker hands over the one that comes while the first attempt is at work, and settles the attempt once it is answered.
+//! The runners' suite's driver for the Temporal runner: each case on a development server of its own, its run's program carried by the server's own worker, which tells the driver each step's commands as the program issued them, and each attempt settled as the case says by a worker of Temporal's of the test's own, on the queue of the namespace `shop`, with time skipped for the program once the run was handed each message that the case hands it while it is open. The messages go through the Temporal runner. The one that comes before the run's first step is handed over while the run's start cannot be read; those of an open run, once its program has the answer to its first step's write; and that worker hands over the one that comes while the first attempt is at work, and settles the attempt once it is answered.
 
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
@@ -26,6 +26,7 @@ use temporalio_sdk::runtime::RuntimeOptions;
 use temporalio_sdk::{Runtime, Worker, WorkerOptions};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+use crate::carried::mounted::seen;
 use crate::deployed::Deployed;
 use crate::dev_server::DevServer;
 use crate::limits::{begins, within};
@@ -113,7 +114,7 @@ async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
     })
 }
 
-/// Hands the run `run` of `rig`, through its runner, each message of `case` at its place but those of an attempt at work, which the case's worker hands over, and whose answers come on `at_work`: the one that comes before the first step while the store serves no reading of the run's start, which it serves once the run's program has taken the message's update; skips time once no message is left but those of a run that ended, which it hands over once `steps` told the step that ended the run; and returns each answer, in the order of the messages, or why the runner gave none at the first that it did not serve, with each step that it heard of meanwhile.
+/// Hands the run `run` of `rig`, through its runner, each message of `case` at its place but those of an attempt at work, which the case's worker hands over, and whose answers come on `at_work`: the one that comes before the first step while the store serves no reading of the run's start, which it serves once the run's program has taken the message's update; those of an open run once the history holds the answer to its first step's write and the end of a task of the program after it, so that the program has taken that answer and waits; skips time once no message is left but those of a run that ended, which it hands over once `steps` told the step that ended the run; and returns each answer, in the order of the messages, or why the runner gave none at the first that it did not serve, with each step that it heard of meanwhile.
 async fn handed(
     rig: &Rig,
     case: &Case,
@@ -131,6 +132,10 @@ async fn handed(
         };
         let (reply, ()) = join(runner.message(&space, run, message.clone()), taken).await;
         replies.push(reply);
+    }
+    if case.sent_at(Place::Open).next().is_some() {
+        // The first answer is to the reading of the run's start, and the second to the first step's write.
+        let _ = seen(rig, run, EventType::ActivityTaskCompleted, 2).await;
     }
     begins("the messages of an open run");
     for message in case.sent_at(Place::Open) {

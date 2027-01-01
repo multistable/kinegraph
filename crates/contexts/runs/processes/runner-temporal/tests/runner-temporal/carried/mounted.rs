@@ -131,7 +131,7 @@ async fn ran<F: Future<Output = ()>>(
 }
 
 /// Returns the history of the program of `run` once it holds `count` events of `kind`, or more, and the end of a task after the last of them.
-pub(super) async fn seen(
+pub(crate) async fn seen(
     rig: &Rig,
     run: &RunId,
     kind: EventType,
