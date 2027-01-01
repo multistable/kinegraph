@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How many times a whole run calls its store: a run of each of the runners' suite's cases is driven to its end, and what the wrapper (`kept.rs`) counted of each method is held to one table, [`CALLS`], over SQLite here and, in `ended/on_postgres.rs`, over a store in Postgres. By the table, the run of each case is read from the store once, by `parts` and by `occurrences`, however many steps it takes.
+//! How many times a whole run calls its store: a run of each of the runners' suite's cases is driven to its end, and what the wrapper (`kept.rs`) counted of each method is held to one table, [`CALLS`], over SQLite here, with what [`ADDED`] says that the driving adds, and, in `ended/on_postgres.rs`, over a store in Postgres. By the table, the run of each case is read from the store once, by `parts` and by `occurrences`, however many steps it takes.
 //!
 //! What one call costs is its store's to say: over SQLite it is made in the server's own process, and over Postgres it is one round trip to the database or two, as the head of `kinegraph-runs-postgres` says of each. So a runner that asks its store once more for each job, or reads again what it holds, gives all that the suite asks of it, and is slower where it is deployed over Postgres.
 
@@ -21,7 +21,7 @@ const CASES: [&str; 5] = [
     "two_waits",
 ];
 
-/// How many times each method of the store is called for one run of each of [`CASES`]: each call from the server's start, with the reads that it starts with, until the run has ended and the task is idle, those that the case's one worker causes by its `take`s and its settlements among them.
+/// How many times each method of the store is called for one run of each of [`CASES`]: each call from the server's start, with the reads that it starts with, until the run has ended and the task is idle, those that the case's one worker causes by its `take`s and its settlements among them. Where a run calls a method another number of times, mend the runner, or change the number and say in the pull request what the call buys.
 const CALLS: [(Method, [u32; 5]); 15] = [
     (Method::Named, [0, 0, 0, 0, 0]),
     (Method::Start, [1, 1, 1, 1, 1]),
@@ -58,7 +58,7 @@ fn a_run_calls_its_store_as_many_times_as_the_table_says() {
     calls_as_the_table_says(&Over::Sqlite);
 }
 
-/// Holds that a run of each of the runners' suite's cases, on a server of its own whose store `over` gives, calls each method of the store as many times as the table says; and names each case and method of which it does not, with how many times it was called and what the table says.
+/// Holds that a run of each of the runners' suite's cases, on a server of its own whose store `over` gives, calls each method of the store as many times as [`CALLS`] says, with what [`ADDED`] says over SQLite; and names each case and method of which it does not, with how many times it was called and the number that each of the two holds of it.
 pub(crate) fn calls_as_the_table_says(over: &Over<'_>) {
     let cases = cases();
     let names: Vec<&str> = cases.iter().map(|case| case.name).collect();
@@ -71,17 +71,16 @@ pub(crate) fn calls_as_the_table_says(over: &Over<'_>) {
             .collect();
         for method in methods {
             let called = counted.get(&method).copied().unwrap_or_default();
-            match stated(over, method, column) {
-                Some(stated) if stated == called => {}
-                Some(stated) => unlike.push(format!(
-                    "{}, {method:?}: called {called}, and the table says {stated}",
-                    case.name
-                )),
-                None => unlike.push(format!(
-                    "{}, {method:?}: called {called}, and the table does not name it",
-                    case.name
-                )),
-            }
+            let says = match stated(over, method, column) {
+                Some((calls, added)) if calls + added.unwrap_or_default() == called => continue,
+                Some((calls, Some(added))) => format!("says {calls} and ADDED {added}"),
+                Some((calls, None)) => format!("says {calls}"),
+                None => "does not name it".to_owned(),
+            };
+            unlike.push(format!(
+                "{}, {method:?}: called {called}, where CALLS {says}",
+                case.name
+            ));
         }
     }
     assert!(unlike.is_empty(), "{}", unlike.join("\n"));
@@ -101,16 +100,16 @@ fn counted(over: &Over<'_>, case: &Case) -> BTreeMap<Method, u32> {
     held(&server.store.calls).clone()
 }
 
-/// Returns how many times the table says that `method` is called over a store that `over` gives, for a run of the case at `column` of [`CASES`]; none where the table does not name the method.
-fn stated(over: &Over<'_>, method: Method, column: usize) -> Option<u32> {
+/// Returns the number that [`CALLS`] holds of `method` for the case at `column` of [`CASES`], and, over SQLite, the one that [`ADDED`] holds beside it, where it names the method; none where [`CALLS`] does not name the method.
+fn stated(over: &Over<'_>, method: Method, column: usize) -> Option<(u32, Option<u32>)> {
     let of = |rows: &[(Method, [u32; 5])]| {
         (rows.iter())
             .find(|(named, _)| *named == method)
             .map(|(_, calls)| calls[column])
     };
     let added = match over {
-        Over::Sqlite => of(&ADDED).unwrap_or_default(),
-        Over::Postgres(_) => 0,
+        Over::Sqlite => of(&ADDED),
+        Over::Postgres(_) => None,
     };
-    of(&CALLS).map(|calls| calls + added)
+    of(&CALLS).map(|calls| (calls, added))
 }
