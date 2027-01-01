@@ -156,7 +156,7 @@ impl Kept {
         Need::Wait(reading)
     }
 
-    /// Reads the keys once, which began at `began`, and keeps what it gives; where it gives none, what was held is held on, and the log says so where the read before gave some.
+    /// Reads the keys once, which began at `began`, and keeps what it gives; where it gives none, what was held is held on, and the log says so unless the read before gave none either.
     async fn read(&self, began: SystemTime) {
         let got = self.peer.got(&self.path, LONGEST_BYTES);
         let read = match tokio::time::timeout(LIMIT, got).await {
