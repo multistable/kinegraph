@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The program of a mounted process that the tests run, `shop.pack@1`, and the works that it does.
 
-It is written as an author writes one (temporal §6), and passes nothing through the sandbox of
-Temporal's library, which imports this file again for each program. Its configuration names the work
-that it does, a function of this file, so that what a work is given and what it meets is seen in
-what it emits.
+It is written as an author writes one (temporal §6). The sandbox of Temporal's library imports this
+file again for each program, and passes `shop.py` through alone, as an author has it pass what the
+program shares with the activities. Its configuration names the work that it does, a function of
+this file, so that what a work is given and what it meets is seen in what it emits.
 """
 
 import asyncio
@@ -12,12 +12,15 @@ import math
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from stated import Busy, Window
 from temporalio import workflow
 from temporalio.common import RawValue
 from temporalio.exceptions import ApplicationError
 
-from kinegraph import StatedFailure
 from kinegraph.sdk.temporal.mounted import Mounted, mounted
+
+with workflow.unsafe.imports_passed_through():
+    import shop
 
 # The type of the program, which is the kind as a node writes it.
 PROGRAM = "shop.pack@1"
@@ -51,24 +54,27 @@ class Packed(BaseModel):
     box_count: int = Field(alias="boxCount")
 
 
-class Window(BaseModel):
-    """When the packing desk opens again."""
+class Reply(BaseModel):
+    """What another desk answered, as it stands."""
 
-    opens_at: str = Field(alias="opensAt")
+    reply: JsonValue
 
 
 # What a failure of the packing desk says.
 BUSY = "The desk is busy."
 
+# What a failure of the payment desk says.
+CLOSED = "The payment desk is closed."
+
+# A text that UTF-8 does not write, as `json.loads` gives one of the text `"\udc80"`.
+GARBLED = "s\udc80"
+
 # What an error that no work states says.
 LOST = "no such order"
 
 
-class Busy(StatedFailure):
-    """The packing desk is busy."""
-
-    error_type = "shop.busy"
-    Details = Window
+class HaltError(BaseException):
+    """An author's own exception, which is no `Exception`."""
 
 
 async def packs(job: Mounted, _order: Order) -> None:
@@ -101,7 +107,7 @@ async def writes(job: Mounted, _order: Order) -> None:
 async def spoils(job: Mounted, _order: Order) -> None:
     """Emits what is no JSON value, a number and a text, and then a thing that is one."""
     refused: list[JsonValue] = []
-    for spoilt in (math.inf, "s\udc80"):
+    for spoilt in (math.inf, GARBLED):
         try:
             await job.emit("packed", {"weight": spoilt})
         except ValueError as error:
@@ -123,6 +129,22 @@ async def busy(_job: Mounted, _order: Order) -> None:
     raise Busy(BUSY, retryable=False, details=details, retry_after_seconds=2.5)
 
 
+async def closed(_job: Mounted, _order: Order) -> None:
+    """Ends in a failure whose class the program passes through the sandbox."""
+    details = shop.Window(opensAt="9")
+    raise shop.Closed(CLOSED, retryable=False, details=details, retry_after_seconds=2.5)
+
+
+async def garbles(_job: Mounted, _order: Order) -> None:
+    """Ends in a failure whose message UTF-8 does not write."""
+    raise Busy(GARBLED, retryable=False)
+
+
+async def quotes(_job: Mounted, _order: Order) -> None:
+    """Ends in a failure whose details hold a text that UTF-8 does not write."""
+    raise Busy(BUSY, retryable=False, details=Reply(reply=GARBLED))
+
+
 async def misstates(_job: Mounted, _order: Order) -> None:
     """Ends in a failure of a wait that no failure holds."""
     raise Busy(BUSY, retryable=True, retry_after_seconds=-1)
@@ -132,6 +154,11 @@ async def breaks(job: Mounted, _order: Order) -> None:
     """Emits, and ends in an error that it does not state."""
     await job.emit("packed", 1)
     raise LookupError(LOST)
+
+
+async def halts(_job: Mounted, _order: Order) -> None:
+    """Ends in an exception that is no `Exception`."""
+    raise HaltError(LOST)
 
 
 async def waits(_job: Mounted, _order: Order) -> None:
@@ -180,6 +207,20 @@ async def continues(_job: Mounted, _order: Order) -> None:
     workflow.continue_as_new("another argument")
 
 
+async def continues_in_a_group(_job: Mounted, _order: Order) -> None:
+    """Continues as new, and raises that in a group, as a group of tasks raises what it met."""
+    try:
+        workflow.continue_as_new("another argument")
+    except workflow.ContinueAsNewError as again:
+        group = "what the tasks met"
+        raise BaseExceptionGroup(group, [again]) from None
+
+
+async def sends_off(job: Mounted, _order: Order) -> None:
+    """Returns, with an emission of its own on its way."""
+    LEFT.append(asyncio.create_task(job.emit("packed", 1)))
+
+
 async def leaves(job: Mounted, _order: Order) -> None:
     """Returns, with a task of its own left that then emits."""
 
@@ -205,8 +246,12 @@ WORKS = {
         spoils,
         persists,
         busy,
+        closed,
+        garbles,
+        quotes,
         misstates,
         breaks,
+        halts,
         waits,
         asks,
         yields,
@@ -214,6 +259,8 @@ WORKS = {
         counts,
         gives_up,
         continues,
+        continues_in_a_group,
+        sends_off,
         leaves,
     )
 }

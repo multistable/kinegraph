@@ -195,13 +195,13 @@ class Shouting(CompositePayloadConverter):
         pytest.param(DataConverter(payload_converter_class=Shouting), id="of-no-plain-json"),
     ],
 )
-def test_the_values_cross_as_plain_json_whatever_converter_the_worker_has(
+def test_the_values_cross_as_plain_json_whatever_payload_converter_the_worker_has(
     converter: DataConverter,
 ) -> None:
-    """The argument is read, and each signal written, as plain JSON under any converter.
+    """The argument is read, and each signal written, as plain JSON under any payload converter.
 
-    Scenario: the program's worker has the converter of Temporal's library for pydantic, or one of
-    its own that neither writes nor reads plain JSON.
+    Scenario: the program's worker has the payload converter of Temporal's library for pydantic, or
+    one of its own that neither writes nor reads plain JSON, and it has no payload codec.
 
     Expected behavior:
     - the program reads its argument, and sends its emission and its end, each in plain JSON, as

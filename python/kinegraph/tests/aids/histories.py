@@ -11,7 +11,7 @@ argument names (`asked`).
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 
 from jobs import job
@@ -23,6 +23,8 @@ from temporalio.api.history.v1 import HistoryEvent
 from temporalio.client import WorkflowHistory
 from temporalio.common import RawValue
 from temporalio.converter import DataConverter
+from temporalio.exceptions import TimeoutError as TimedOutError
+from temporalio.exceptions import TimeoutType
 from temporalio.worker import (
     Interceptor,
     Replayer,
@@ -31,6 +33,7 @@ from temporalio.worker import (
     WorkflowInterceptorClassInput,
     WorkflowOutboundInterceptor,
 )
+from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxRestrictions
 
 from kinegraph.sdk.temporal.mounted import Mounted
 
@@ -138,9 +141,34 @@ class History:
         failed.cause = NOT_FOUND
         return self
 
+    def fails(self, error: Exception) -> "History":
+        """The activity that was asked for last fails, with the error that its code raised."""
+        return self._lost(EventType.EVENT_TYPE_ACTIVITY_TASK_FAILED, error)
+
+    def times_out(self) -> "History":
+        """The activity that the program asked for last takes longer than it may."""
+        error = TimedOutError(
+            "too slow", type=TimeoutType.START_TO_CLOSE, last_heartbeat_details=[]
+        )
+        return self._lost(EventType.EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT, error)
+
     def cancelled(self) -> "History":
         """Somebody asks Temporal to cancel the program."""
         self._event(EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCEL_REQUESTED)
+        return self
+
+    def _lost(self, kind: EventType.ValueType, error: Exception) -> "History":
+        """Writes that the last activity began and was lost, with the error as Temporal has it."""
+        asked = self._last(ASKS)
+        begun = self._event(EventType.EVENT_TYPE_ACTIVITY_TASK_STARTED)
+        begun.activity_task_started_event_attributes.scheduled_event_id = asked
+        event = self._event(kind)
+        name = event.WhichOneof("attributes")
+        assert name is not None
+        lost = getattr(event, name)
+        lost.scheduled_event_id, lost.started_event_id = asked, begun.event_id
+        values = DataConverter.default
+        values.failure_converter.to_failure(error, values.payload_converter, lost.failure)
         return self
 
     def _last(self, kind: EventType.ValueType) -> int:
@@ -198,14 +226,27 @@ class _Hearing(Interceptor):
         return Inbound
 
 
-def said(history: History, converter: DataConverter = DataConverter.default) -> list[Said]:
+def said(
+    history: History,
+    converter: DataConverter = DataConverter.default,
+    *,
+    passing: Sequence[str] = (),
+) -> list[Said]:
     """Returns each signal that the program sends over a history, in order.
 
-    `converter` is the converter of values of the program's worker. It raises Temporal's own error
-    where the program asks for another thing than the history holds, or fails its task.
+    `converter` is the converter of values of the program's worker, and `passing` lists the modules
+    that its runner passes through the sandbox. It raises Temporal's own error where the program
+    asks for another thing than the history holds, or fails its task.
     """
     heard: list[Said] = []
-    replayer = Replayer(workflows=[Pack], interceptors=[_Hearing(heard)], data_converter=converter)
+    replayer = Replayer(
+        workflows=[Pack],
+        interceptors=[_Hearing(heard)],
+        data_converter=converter,
+        workflow_runner=SandboxedWorkflowRunner(
+            restrictions=SandboxRestrictions.default.with_passthrough_modules(*passing)
+        ),
+    )
     asyncio.run(replayer.replay_workflow(WorkflowHistory(f"{RUN}/k1", history.events)))
     return heard
 

@@ -27,17 +27,27 @@ Laws:
   its history makes the same ids again;
 - `kinegraph.ended` is said once, however the work ends, and nothing is said after it: with nothing
   where the work returned, and otherwise with the failure that `Effect.attempt` gives for the same
-  error, or with `attempt.crashed` where the program was cancelled;
+  error, or with `attempt.crashed` where the program was cancelled, or where the work ended in an
+  exception that is no `Exception`. A `KeyboardInterrupt` and a `SystemExit`, with which Python
+  stops a process, are no end of the work, and are let go;
+- a `StatedFailure` is known by the name of the class, since there may be two: the class of a
+  failure that the author has passed through the sandbox derives from the worker's own
+  `StatedFailure`, which is another object than the one that the program imports;
+- a crash in an error of Temporal's library says each cause that the library holds of it too, since
+  the error's own text says little, as "Activity task failed" does;
 - a cancel that comes while a signal waits for Temporal's answer is raised once the answer is there:
   Temporal's library would take the cancel as the signal's own, and the work would not hear of it;
-- a program that was cancelled ends as cancelled, and every other with nothing, which nobody reads;
+- a program whose work ended with the cancel that was asked of it, or that is cancelled while its
+  last word waits, ends as cancelled; one whose argument is not read fails; and every other ends
+  with nothing, which nobody reads;
 - it carries no program that continues as new, since the numbers of the program's emissions would
   begin again at 1, and the run would take them as duplicates: a work that asks for it, and a
   program that did, has failed with `attempt.crashed`;
 - it finds no secret's value, since what a program is given stands in Temporal's history: where the
   configuration reads a secret the work is not run, and has failed with `secret.not_found`;
-- each value crosses as one JSON text in plain JSON, whatever converter of values the program's
-  worker has (temporal §10).
+- each value crosses as one JSON text in plain JSON, whatever payload converter the program's
+  worker has. The worker has no payload codec, since the run's program reads one plain JSON text
+  (temporal §10).
 
 It runs in the sandbox of Temporal's library as that library sets it, which imports this module
 again for each program, and the rest of the package that this module reads.
@@ -48,13 +58,18 @@ import json
 import logging
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
-from typing import TypeVar
+from typing import TypeGuard, TypeVar
 
 from pydantic import BaseModel, JsonValue, ValidationError
 from temporalio import workflow
 from temporalio.api.common.v1 import Payload
 from temporalio.common import RawValue
-from temporalio.exceptions import ApplicationError, FailureError, is_cancelled_exception
+from temporalio.exceptions import (
+    ApplicationError,
+    FailureError,
+    TemporalError,
+    is_cancelled_exception,
+)
 
 from kinegraph.formats.model import Model
 from kinegraph.formats.runs.calls import (
@@ -124,10 +139,10 @@ class _Ended(Model):
 class _Line:
     """What a program says to the run's program, one signal after another."""
 
-    def __init__(self, key: str, to: str) -> None:
-        """Holds the job's key and the id of the run's program."""
-        self._key = key
-        self._to = workflow.get_external_workflow_handle(to)
+    def __init__(self, asked: _Argument) -> None:
+        """Holds the job that the program was started for, and finds the run's program."""
+        self._asked = asked
+        self._to = workflow.get_external_workflow_handle(f"{asked.space}/{asked.run}")
         self._turn = asyncio.Lock()
         self._emitted = 0
 
@@ -139,17 +154,34 @@ class _Line:
         async with self._turn:
             number = self._emitted + 1
             # The job's key is the list of its parts, and stands as that list in the id.
-            emission = _Emission(
-                job=self._key, id=f"[{self._key},{number}]", port=port, payload=payload
-            )
+            key = self._asked.key
+            emission = _Emission(job=key, id=f"[{key},{number}]", port=port, payload=payload)
             written = emission.written()
             self._emitted = number
             await _whole(self._signal("kinegraph.emission", written))
 
     async def ended(self, failure: Failure | None) -> None:
-        """Says that the program ended, and returns once Temporal has it. The turn stays taken."""
+        """Says that the program ended, and returns once Temporal has answered.
+
+        The turn stays taken. A failure that cannot be written, such as one of a text that UTF-8
+        does not write, is said as a crash. Where Temporal refuses the word, the log says so.
+        """
         await self._turn.acquire()
-        await self._signal("kinegraph.ended", _Ended(job=self._key, failure=failure).written())
+        try:
+            written = _Ended(job=self._asked.key, failure=failure).written()
+        except ValueError as error:
+            written = _Ended(job=self._asked.key, failure=crash(said(error))).written()
+        try:
+            await self._signal("kinegraph.ended", written)
+        except FailureError:
+            # The run has ended, and its program with it: what is said of the work changes nothing.
+            # A program that is carried on from its history has said so already.
+            if not workflow.unsafe.is_replaying():
+                _LOG.warning(
+                    "Temporal refused the word that the work of the attempt at %s ended: the run "
+                    "does not hear it",
+                    named(self._asked),
+                )
 
     async def _signal(self, name: str, written: str) -> None:
         """Sends a signal, and returns once Temporal has it."""
@@ -193,37 +225,35 @@ async def mounted(
     The program's `run` awaits it, and does nothing else. `argument` is what the runner started the
     program with, `config` is the model of the kind's configuration, and `work` is handed the job
     and the configuration. What the work returns is read by nobody. A `StatedFailure` that it raises
-    is the attempt's failure, and any other error fails the attempt with `attempt.crashed`.
+    is the attempt's failure, and any other error fails the attempt with `attempt.crashed`. The
+    program's worker may have any payload converter, and has no payload codec: the run's program
+    reads one plain JSON text (temporal §10).
 
     Raises:
         ApplicationError: Where the argument is no job of a mounted process: no run is told, the
             program fails, and the run that started it learns of it at the job's deadline.
         CancelledError: Where the program was cancelled and the work ended with it, or the error
-            of Temporal's that holds it, as the work raised it.
+            of Temporal's that holds it, as the work raised it; and where the program was cancelled
+            after the work had ended, while its last word waited.
 
     """
     asked = _read(argument)
-    line = _Line(asked.key, f"{asked.space}/{asked.run}")
+    line = _Line(asked)
     cancelled: BaseException | None = None
     try:
         failure = await _worked(asked, config, work, line)
     except workflow.ContinueAsNewError:
         failure = crash(_CONTINUED)
-    except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001 -- every error is said
-        failure = crash(said(error))
+    except (GeneratorExit, KeyboardInterrupt, SystemExit):
+        # None is an end of the work: Python drops the program, or the worker's process stops.
+        raise
+    except BaseException as error:  # noqa: BLE001 -- every other error is said
+        failure = _crashed(error)
         if workflow.cancellation_reason() is not None and is_cancelled_exception(error):
             failure, cancelled = crash(_CANCELLED), error
-    try:
-        await _whole(line.ended(failure))
-    except FailureError:
-        # The run has ended, and its program with it: what is said of the work changes nothing.
-        # A program that is carried on from its history has said so already.
-        if not workflow.unsafe.is_replaying():
-            _LOG.warning(
-                "Temporal refused the word that the work of the attempt at %s ended: the run does "
-                "not hear it",
-                named(asked),
-            )
+    # Of a program that Temporal's library drops from its memory nothing is said: the library
+    # refuses every signal and every task of it, and this raises what the refusal is.
+    await _whole(line.ended(failure))
     if cancelled is not None:
         raise cancelled
 
@@ -260,9 +290,34 @@ async def _worked(
         return given_violated(f"{asked.kind}@{asked.version}", error, given, config)
     try:
         await work(Mounted(key=asked.key, trace=asked.trace, _line=line), read)
-    except StatedFailure as stated:
-        return failure_of(stated)
+    except Exception as error:
+        if not _stated(error):
+            raise
+        return failure_of(error)
     return None
+
+
+def _stated(error: Exception) -> TypeGuard[StatedFailure]:
+    """Returns whether an error is a `StatedFailure`, of the program's class or the worker's."""
+    name = (StatedFailure.__module__, StatedFailure.__qualname__)
+    return any((each.__module__, each.__qualname__) == name for each in type(error).__mro__)
+
+
+def _crashed(error: BaseException) -> Failure:
+    """Returns the failure of an error that the work did not state, with what caused it.
+
+    The causes are those that Temporal's library holds of an error of its own, down to the last. One
+    that the code of an activity raised, which the library gives as an `ApplicationError`, is named
+    by the type that it had there, and any other as Python names it.
+    """
+    texts = [said(error)]
+    while isinstance(error, TemporalError) and error.cause is not None:
+        error = error.cause
+        text = said(error)
+        if isinstance(error, ApplicationError) and error.type is not None:
+            text = text.removeprefix("temporalio.exceptions.ApplicationError: ")
+        texts.append(text)
+    return crash(", caused by ".join(texts))
 
 
 def _unfound(name: str) -> Failure:
