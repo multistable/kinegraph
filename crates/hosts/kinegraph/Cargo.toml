@@ -38,8 +38,10 @@ workspace = true
 # runs' `start`, `read` and `message` (`run-calls`), the worker's `take`, `beat` and `settle`
 # (`worker-calls`) and releases' `deploy`, `plan` and `deployment` (`release-calls`);
 # `/readyz` asks releases' tables for the spaces in which something was deployed, through
-# `deployed-spaces`. `kept-deployments`, `kept-runs`, `kept-live-runs` and `kept-starts`
-# are the ports that a store's tables answer, of either kind;
+# `deployed-spaces`. `identity-provider-keys-http` reads the keys of the identity
+# providers that the settings name, which prove their credentials. `kept-deployments`,
+# `kept-runs`, `kept-live-runs` and `kept-starts` are the ports that a store's tables
+# answer, of either kind;
 # `access` names the space that each is handed, and the tests' permissions and roles.
 [dependencies]
 access.workspace = true
@@ -58,6 +60,7 @@ futures-util.workspace = true
 graphs.workspace = true
 http-body-util.workspace = true
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
+identity-provider-keys-http.workspace = true
 kept-deployments.workspace = true
 kept-live-runs.workspace = true
 kept-runs.workspace = true
@@ -95,11 +98,15 @@ worker-calls.workspace = true
 # with a runner of `runner` that carries out nothing, for a server to go on with,
 # and their records read through `kept-runs`, with no runtime.
 at-once.workspace = true
+# `ring` makes the key of a test's identity provider as the test runs, and signs its
+# credentials with it, whose parts `base64` writes.
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 check.workspace = true
 deployments.workspace = true
 # The tests hold the answer to its committed schema. It fetches nothing, since
 # every feature is off.
 jsonschema = { version = "0.65.0", default-features = false }
+ring = { version = "0.17.14", default-features = false, features = ["alloc"] }
 # The proofs over HTTP and on Temporal work their runs with a worker of the Rust
 # library, `sdk`, whose part for Temporal its feature `temporal` brings, and the
 # example `refunds_worker` is the worker's program of the first session; each kind

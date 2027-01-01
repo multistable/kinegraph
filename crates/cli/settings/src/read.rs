@@ -5,17 +5,19 @@ use std::ffi::OsString;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::path::{Path, PathBuf};
 
+use exchange::Place;
 use output::{ProgramRefusal, SettingsRefused};
-use principals::Listed;
+use principals::{IdentityProviders, Listed, Prefix};
 
 use crate::file::{Unread, Written, written};
+use crate::identity_providers::Named;
 use crate::layer::Read;
 use crate::rules::{Ruled, check};
 use crate::runner::{Runner, runner};
 use crate::store::{AnyStore, store};
-use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, Setting};
+use crate::table::{ADDRESS, CREDENTIALS, IDENTITY_PROVIDERS, LISTEN, MODE, Setting};
 use crate::takes::Takes;
-use crate::{Address, Layer, SettingRefusal, credentials};
+use crate::{Address, Layer, SettingRefusal, credentials, identity_providers};
 
 /// The port that a server listens on unless it is given another.
 const PORT: u16 = 5463;
@@ -84,6 +86,8 @@ pub struct Settings {
     store: AnyStore,
     /// The runner that serves the runs, as the settings of `runner` say, with the layer of `runner.kind`.
     runner: Read<Runner>,
+    /// `access.identity_providers`.
+    identity_providers: Read<Named>,
     /// `access.credentials`.
     credentials: Read<Listed>,
 }
@@ -123,6 +127,18 @@ impl Settings {
     #[must_use]
     pub const fn runner_layer(&self) -> Layer {
         self.runner.layer
+    }
+
+    /// Returns the identity providers that the server trusts, in the order that the file names them.
+    #[must_use]
+    pub const fn identity_providers(&self) -> &IdentityProviders {
+        &self.identity_providers.value.providers
+    }
+
+    /// Returns where the keys of each identity provider are, by its prefix, in the same order.
+    #[must_use]
+    pub fn identity_provider_keys(&self) -> &[(Prefix, Place)] {
+        &self.identity_providers.value.keys
     }
 
     /// Returns the listed credentials, in the order that the file lists them.
@@ -275,29 +291,36 @@ fn read_serving(given: &Given<'_>, serving: Serving<'_>) -> Result<Settings, Not
     let address = reading.given(&ADDRESS);
     let kept = reading.store((!production).then(|| serving.data()));
     let told = reading.runner(mode.as_ref().ok().map(|mode| mode.value));
-    let credentials = reading.credentials();
+    let identity_providers = reading.listed(&IDENTITY_PROVIDERS, identity_providers::read);
+    let credentials = reading.listed(&CREDENTIALS, credentials::read);
     let Reading { mut refusals, .. } = reading;
     let ruled = Ruled {
         mode: mode.as_ref().ok(),
         listen: listen.as_ref().ok(),
+        identity_providers: identity_providers.as_ref().ok(),
         credentials: credentials.as_ref().ok(),
     };
     check(&ruled, &mut refusals);
     let store = store(&kept, mode.as_ref().ok(), given.folder, &mut refusals);
     let runner = runner(&told, given.folder, &mut refusals);
-    match (mode, listen, address, store, runner, credentials) {
-        (Ok(mode), Ok(listen), Ok(address), Some(store), Some(runner), Ok(credentials))
-            if refusals.is_empty() =>
-        {
-            Ok(Settings {
-                mode,
-                listen,
-                address,
-                store,
-                runner,
-                credentials,
-            })
-        }
+    let believed = identity_providers.and_then(|trusted| Ok((trusted, credentials?)));
+    match (mode, listen, address, store, runner, believed) {
+        (
+            Ok(mode),
+            Ok(listen),
+            Ok(address),
+            Some(store),
+            Some(runner),
+            Ok((identity_providers, credentials)),
+        ) if refusals.is_empty() => Ok(Settings {
+            mode,
+            listen,
+            address,
+            store,
+            runner,
+            identity_providers,
+            credentials,
+        }),
         _ => Err(NotRead::Refused(refusals)),
     }
 }
@@ -396,20 +419,23 @@ impl Reading<'_, '_> {
         })
     }
 
-    /// Returns the listed credentials that the file writes, or none, which is their default.
+    /// Returns the list that the file writes for `setting`, as `read` reads it, or an empty one, which is its default.
     ///
     /// # Errors
     ///
-    /// [`Refused`] where any of them is refused, each refusal put among the start's.
-    fn credentials(&mut self) -> Result<Read<Listed>, Refused> {
-        let Some(value) = self.written.take(CREDENTIALS.name) else {
-            let layer = Layer::Default;
+    /// [`Refused`] where any of its items is refused, each refusal put among the start's.
+    fn listed<T: Default>(
+        &mut self,
+        setting: &Setting,
+        read: impl FnOnce(&toml::Value, &mut Vec<SettingRefusal>) -> Option<T>,
+    ) -> Result<Read<T>, Refused> {
+        let Some(value) = self.written.take(setting.name) else {
             return Ok(Read {
-                value: Listed::default(),
-                layer,
+                value: T::default(),
+                layer: Layer::Default,
             });
         };
-        let value = credentials::read(&value, &mut self.refusals).ok_or(Refused)?;
+        let value = read(&value, &mut self.refusals).ok_or(Refused)?;
         Ok(Read {
             value,
             layer: Layer::File,

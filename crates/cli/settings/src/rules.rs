@@ -7,6 +7,7 @@ use principals::Listed;
 
 use crate::Mode;
 use crate::SettingRefusal;
+use crate::identity_providers::Named;
 use crate::layer::Read;
 use crate::table::{LISTEN, MODE};
 
@@ -16,6 +17,8 @@ pub(crate) struct Ruled<'r> {
     pub(crate) mode: Option<&'r Read<Mode>>,
     /// `listen`.
     pub(crate) listen: Option<&'r Read<SocketAddr>>,
+    /// `access.identity_providers`.
+    pub(crate) identity_providers: Option<&'r Read<Named>>,
     /// `access.credentials`.
     pub(crate) credentials: Option<&'r Read<Listed>>,
 }
@@ -39,10 +42,12 @@ pub(crate) fn check(ruled: &Ruled<'_>, refusals: &mut Vec<SettingRefusal>) {
             }
         }
         Mode::Production => {
-            if let Some(credentials) = ruled.credentials
+            if let (Some(trusted), Some(credentials)) =
+                (ruled.identity_providers, ruled.credentials)
+                && trusted.value.providers.in_order().is_empty()
                 && credentials.value.in_order().is_empty()
             {
-                let change = "List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.";
+                let change = "List a credential in `access.credentials`, or name an identity provider in `access.identity_providers`: in production a server believes the credentials that its settings name and no other, so with none it would refuse every request.";
                 refusals.push(SettingRefusal::new(
                     MODE.name,
                     mode.layer,

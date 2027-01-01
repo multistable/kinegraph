@@ -6,9 +6,10 @@ use std::str::FromStr as _;
 use access::{Role, Space};
 use principals::{Listed, ListedCredential, Repeated, Spaces};
 
+use crate::SettingRefusal;
 use crate::file::as_written;
+use crate::item::{Item, refused};
 use crate::table::CREDENTIALS;
-use crate::{Layer, SettingRefusal};
 
 /// The keys of a credential's table, each once.
 const KEYS: [&str; 4] = ["name", "role", "space", "sha256"];
@@ -26,7 +27,7 @@ pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<SettingRefusal>) -> O
     let Some(items) = value.as_array() else {
         let change =
             "Write `access.credentials` as a list of tables, each under `[[access.credentials]]`.";
-        refusals.push(refused(change.to_owned()));
+        refusals.push(refused(&CREDENTIALS, change.to_owned()));
         return None;
     };
     let read: Vec<(usize, ListedCredential)> = (1..)
@@ -49,7 +50,7 @@ pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<SettingRefusal>) -> O
                     in_file(again)
                 ),
             };
-            refusals.push(refused(change));
+            refusals.push(refused(&CREDENTIALS, change));
         }
     });
     listed.ok().filter(|_| refusals.len() == before)
@@ -65,7 +66,7 @@ fn credential(
         let change = format!(
             "Write credential {ordinal} as a table of `name`, `role`, `space` and `sha256`."
         );
-        refusals.push(refused(change));
+        refusals.push(refused(&CREDENTIALS, change));
         return None;
     };
     for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
@@ -73,13 +74,18 @@ fn credential(
         let change = format!(
             "Remove `{key}` from credential {ordinal}: a credential has the keys `name`, `role`, `space` and `sha256` alone."
         );
-        refusals.push(refused(change));
+        refusals.push(refused(&CREDENTIALS, change));
     }
-    let item = Item { ordinal, table };
-    let name = item.key("name", name, &names(), refusals);
-    let role = item.key("role", |role| Role::from_str(role).ok(), &roles(), refusals);
-    let spaces = item.key("space", spaces, SPACE, refusals);
-    let sha256 = item.key("sha256", sha256, SHA256, refusals);
+    let item = Item {
+        setting: &CREDENTIALS,
+        what: "credential",
+        ordinal,
+        table,
+    };
+    let name = item.text("name", name, &names(), refusals);
+    let role = item.text("role", |role| Role::from_str(role).ok(), &roles(), refusals);
+    let spaces = item.text("space", spaces, SPACE, refusals);
+    let sha256 = item.text("sha256", sha256, SHA256, refusals);
     Some(ListedCredential {
         name: name?,
         role: role?,
@@ -88,44 +94,13 @@ fn credential(
     })
 }
 
-/// One credential's table, and where it is among them.
-struct Item<'i> {
-    /// Where it is, counted from 1.
-    ordinal: usize,
-    /// Its table.
-    table: &'i toml::Table,
-}
-
-impl Item<'_> {
-    /// Returns what `read` reads of the text of the key `key`, which takes what `takes` says, or none where it is missing or `read` reads nothing of it, with a refusal in `refusals`.
-    fn key<T>(
-        &self,
-        key: &str,
-        read: impl Fn(&str) -> Option<T>,
-        takes: &str,
-        refusals: &mut Vec<SettingRefusal>,
-    ) -> Option<T> {
-        let Self { ordinal, table } = self;
-        let value = table.get(key);
-        let read = value.and_then(toml::Value::as_str).and_then(read);
-        if read.is_none() {
-            let change = match value {
-                None => format!("Give credential {ordinal} its `{key}`: {takes}."),
-                Some(_) => format!("Write the `{key}` of credential {ordinal} as {takes}."),
-            };
-            refusals.push(refused(change));
-        }
-        read
-    }
-}
-
 /// Returns `name` where it is written as a space's name is.
 fn name(name: &str) -> Option<String> {
     Space::from_str(name).ok().map(|_| name.to_owned())
 }
 
 /// Returns the spaces that `space` names: one space, or every space for `*`.
-fn spaces(space: &str) -> Option<Spaces> {
+pub(crate) fn spaces(space: &str) -> Option<Spaces> {
     if space == "*" {
         return Some(Spaces::Every);
     }
@@ -140,8 +115,8 @@ fn names() -> String {
     )
 }
 
-/// Returns what a credential's `role` takes: one of the four roles, by their names.
-fn roles() -> String {
+/// Returns what a `role` takes: one of the four roles, by their names.
+pub(crate) fn roles() -> String {
     let names: Vec<String> = (Role::ALL.iter())
         .map(|role| format!("`{}`", role.name()))
         .collect();
@@ -168,9 +143,4 @@ fn sha256(text: &str) -> Option<[u8; 32]> {
         .map(|&[high, low]| Some((nibble(high)? << 4) | nibble(low)?))
         .collect();
     bytes?.try_into().ok()
-}
-
-/// Returns the refusal of `access.credentials`, which the file alone writes, that needs `change`.
-fn refused(change: String) -> SettingRefusal {
-    SettingRefusal::new(CREDENTIALS.name, Layer::File, change)
 }

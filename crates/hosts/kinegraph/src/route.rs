@@ -6,15 +6,18 @@
 //! `/readyz` fails while the server drains, and where it does not reach its store (API §2): it asks releases' tables for the spaces in which something was deployed, and the store is reached where it answers, with what it holds or with what it cannot read back, and not where it did not serve the read. Only an adapter can make its store stop, so each adapter holds its own `Unavailable` in its own tests; the route's part is what it does with the port's answer. Held by `readyz_is_answered_by_the_phase_and_then_by_one_read_of_the_spaces`, over a stand-in of the port for each of its three answers, and, over HTTP, by `readyz_is_unavailable_from_the_signal_to_stop_until_the_server_ends`, which holds the phase.
 
 use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::SystemTime;
 
 use deployed_spaces::{DeployedSpaces, NotRead};
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{CONTENT_TYPE, HeaderName, HeaderValue};
 use hyper::{Method, Request, Response};
+use identity_provider_keys_http::KeysOverHttp;
 use listen::{Answers, Cut, Phase, Phases, read_off};
 use output::{Reason, ReasonItem, Reasons, Refusal};
-use principals::{Gate, IdentityProviders, Mode, OwnAddresses};
+use principals::{Gate, Mode, OwnAddresses};
 use release_calls::{DEPLOY, DEPLOYMENT, PLAN};
 use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
 use run_calls::{MESSAGE, READ, START};
@@ -112,18 +115,24 @@ pub(crate) struct Routes {
     /// Where the server is in its run, which readiness follows.
     phases: Phases,
     /// What judges every request but those of the open routes.
-    judge: Judge<AnsweredInSpace, AnsweredOutside>,
+    judge: Judge<AnsweredInSpace, AnsweredOutside, KeysOverHttp>,
     /// What the calls in a space are answered over.
     served: Served,
 }
 
 impl Routes {
-    /// Returns the routes of a server in `phases` whose gate is `gate`, which answers `described` where it is asked what the program says of itself, and the calls in a space over `served`.
-    pub(crate) fn new(described: String, phases: Phases, gate: Gate, served: Served) -> Self {
+    /// Returns the routes of a server in `phases` whose gate is `gate` and whose identity providers' keys are `keys`, which answers `described` where it is asked what the program says of itself, and the calls in a space over `served`.
+    pub(crate) fn new(
+        described: String,
+        phases: Phases,
+        gate: Gate,
+        keys: KeysOverHttp,
+        served: Served,
+    ) -> Self {
         Self {
             described: described.into(),
             phases,
-            judge: Judge::new(calls(served.runner.word()), gate, BOUNDS),
+            judge: Judge::new(calls(served.runner.word()), gate, BOUNDS).with_keys(keys),
             served,
         }
     }
@@ -179,7 +188,7 @@ impl Answers for Routes {
 
 /// Returns the gate of a server whose settings are `settings`, and that listens on `address`.
 ///
-/// In development, a request with no credential is the development identity where it comes from no page or from the server's own address: the settings' `address`, or else `http://localhost` and the address at which it listens, with its port where that is not the scheme's own. The settings refuse development on an address that another machine reaches. In production, the listed credentials alone are believed.
+/// In development, a request with no credential is the development identity where it comes from no page or from the server's own address: the settings' `address`, or else `http://localhost` and the address at which it listens, with its port where that is not the scheme's own. The settings refuse development on an address that another machine reaches. In either mode, a credential is believed that the settings list, or that an identity provider of the settings signed; in production, no request is without one.
 pub(crate) fn gate(settings: &Settings, address: SocketAddr) -> Gate {
     let mode = match settings.mode() {
         settings::Mode::Development => Mode::Development(settings.address().map_or_else(
@@ -190,9 +199,19 @@ pub(crate) fn gate(settings: &Settings, address: SocketAddr) -> Gate {
     };
     Gate {
         listed: settings.credentials().clone(),
-        identity_providers: IdentityProviders::default(),
+        identity_providers: settings.identity_providers().clone(),
         mode,
     }
+}
+
+/// Returns the keys of the identity providers that `settings` name, each read where the settings say once a credential needs one, over the system's clock, against which a credential's instants are judged too.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the host hands over the clock that the keys' age and a credential's instants are judged by"
+)]
+pub(crate) fn keys(settings: &Settings) -> KeysOverHttp {
+    let places = settings.identity_provider_keys().iter().cloned();
+    KeysOverHttp::new(places, Arc::new(SystemTime::now))
 }
 
 /// Returns `answer` with the header `name`, as `value`.
