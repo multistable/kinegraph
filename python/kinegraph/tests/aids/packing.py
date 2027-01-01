@@ -88,6 +88,11 @@ async def tells(job: Mounted, order: Order) -> None:
     await job.emit("packed", {"key": job.key, "trace": job.trace, "order": read})
 
 
+async def repeats(job: Mounted, order: Order) -> None:
+    """Emits its configuration, a model that holds an instant."""
+    await job.emit("packed", order)
+
+
 async def twice(job: Mounted, _order: Order) -> None:
     """Emits two things, one after the other."""
     await job.emit("packed", 1)
@@ -250,6 +255,7 @@ WORKS = {
     for work in (
         packs,
         tells,
+        repeats,
         twice,
         at_once,
         writes,

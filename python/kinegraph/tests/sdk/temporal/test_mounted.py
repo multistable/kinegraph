@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from histories import ENDS, KEY, SAYS, History, Work, asked, emission, ended, said
-from packing import VALUES, at_once, packs, persists, spoils, tells, twice, writes
+from packing import VALUES, at_once, packs, persists, repeats, spoils, tells, twice, writes
 from shop import same
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.converter import (
@@ -69,6 +69,21 @@ def test_the_work_is_handed_the_job_and_its_configuration_read_by_its_model() ->
         "order": {"order_id": "o1", "year": 2027},
     }
     assert said(history) == [emission(1, handed), ended()]
+
+
+def test_a_model_crosses_as_it_is_written_in_json() -> None:
+    """A model that is emitted crosses as it writes itself in JSON, and not as Python holds it.
+
+    Scenario: the work emits a model that holds an instant, which Python holds as an object of its
+    own and the model writes in JSON as a text.
+
+    Expected behavior:
+    - the payload holds the instant as the text of its date and its time.
+    """
+    history = History(asked(repeats)).says(2).task(ENDS)
+
+    written: JsonValue = {"order_id": "o1", "due": "2027-01-01T10:00:00Z", "work": "repeats"}
+    assert said(history) == [emission(1, written), ended()]
 
 
 @pytest.mark.parametrize("work", [twice, at_once])
