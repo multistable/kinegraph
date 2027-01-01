@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a proved credential's claims say: its audience, its instants, the claims that the settings require, and the name, the space and the role that it gives its principal (principals §2.1, checks 6 to 10; settings §3).
 
+use std::time::{Duration, UNIX_EPOCH};
+
 use access::{Check, Role};
 use kinegraph_principals::{
-    ClaimValue, Gives, IdentityProvider, NoPrincipal, Principal, Required, RoleGiven, SpaceGiven,
-    Spaces,
+    ClaimValue, Gives, IdentityProvider, NoPrincipal, Principal, Proof, Required, RoleGiven,
+    SpaceGiven, Spaces,
 };
 use serde_json::{Number, Value, json};
 
 use crate::by_name::space;
-use crate::jws::NOW;
-use crate::trusted::{claims, proved, provider, refused, with, without};
+use crate::jws::{NOW, now};
+use crate::trusted::{
+    claims, credential_of, header, judged, proved, provider, refused, with, without,
+};
 
 /// Returns the check at which the tests' server refuses a proved credential of the claims that `claims` writes, or none where it is believed.
 ///
@@ -69,29 +73,38 @@ fn an_audience_is_held_by_a_text_or_by_a_list() {
     assert_eq!(fails(&without(&claims(), "aud")), Some(Check::Audience));
 }
 
-/// The server's clock may be 30 seconds past `exp`, and 30 seconds short of `nbf` and of `iat`, and no more, to the fraction of a second.
+/// The server's clock may be 30 seconds past `exp`, and 30 seconds short of `nbf` and of `iat`, and no more, to the fraction of a second, wherever it stands.
 ///
-/// Scenario: at one instant, credentials are presented whose `exp` is 30 seconds, 30.5 and 31 before it, and 30 seconds before it less half a second; and whose `nbf`, and then whose `iat`, is as far after it.
+/// Scenario: at an instant of 2027, and at the one an hour before the first of 1970, credentials are presented whose `exp` is 30 seconds, 30.5 and 31 before it, and 30 seconds before it less half a second; and whose `nbf`, and then whose `iat`, is as far after it.
 ///
 /// Expected behavior:
 /// - 29.5 and 30 seconds are believed;
 /// - 30.5 and 31 fail `expired`, `early` and `issued`.
 #[test]
 fn a_clock_may_differ_by_thirty_seconds_and_no_more() {
-    let now = f64::from(NOW);
-    for (by, believed) in [(29.5, true), (30.0, true), (30.5, false), (31.0, false)] {
-        for (claim, instant, check) in [
-            ("exp", now - by, Check::Expired),
-            ("nbf", now + by, Check::Early),
-            ("iat", now + by, Check::Issued),
-        ] {
-            let claims = with(&claims(), claim, &json!(instant).to_string());
+    let before = UNIX_EPOCH - Duration::from_hours(1);
+    for (at, clock) in [(now(), f64::from(NOW)), (before, -3_600.0)] {
+        let mut good = claims();
+        for claim in ["exp", "nbf", "iat"] {
+            good[claim] = json!(clock);
+        }
+        for (by, believed) in [(29.5, true), (30.0, true), (30.5, false), (31.0, false)] {
+            for (claim, instant, check) in [
+                ("exp", clock - by, Check::Expired),
+                ("nbf", clock + by, Check::Early),
+                ("iat", clock + by, Check::Issued),
+            ] {
+                let claims = with(&good, claim, &json!(instant).to_string());
+                let credential = credential_of(&header().to_string(), &claims);
 
-            assert_eq!(
-                fails(&claims),
-                (!believed).then_some(check),
-                "{claim} by {by}"
-            );
+                let judged = judged(provider(), &credential, Proof::Proved { at });
+
+                assert_eq!(
+                    judged.err(),
+                    (!believed).then_some(NoPrincipal::CredentialRefused(check)),
+                    "{claim} by {by} at {clock}"
+                );
+            }
         }
     }
 }

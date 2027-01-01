@@ -179,6 +179,28 @@ fn the_keys_are_asked_only_where_no_check_before_them_decides() {
     assert_eq!(asked, 0);
 }
 
+/// A judge that was given no keys believes no identity provider's signature: where its gate trusts an identity provider, a credential of that one that passes the checks before the keys is `keys_unavailable`, and the others are judged as they are.
+///
+/// Scenario: a judge that was given no keys, over the suites' gate, which trusts two identity providers, is asked to read in `north` with an admin's credential that one of them signed, and with a listed one.
+///
+/// Expected behavior:
+/// - the first is `keys_unavailable`;
+/// - the second is admitted, as its own principal.
+#[test]
+fn a_judge_with_no_keys_believes_no_identity_provider() {
+    let judge = Judge::new(calls(), gate(Mode::Production).unwrap(), BOUNDS);
+    let replied = |credential: &str| {
+        let asked = Asked::post(&address(OWN, Permission::Read)).with("authorization", credential);
+        served(&judge, &Answering::new(Ok(BTreeSet::new())), &asked).unwrap()
+    };
+
+    let by_signed = replied(&signed(Role::Admin, For::Own, "signed"));
+    let by_listed = replied(&bearer(Role::Admin, For::Own));
+
+    assert_eq!(problem_of(&by_signed), Some(Reason::KeysUnavailable));
+    assert_eq!(by_listed.json()["principal"], json!("listed:admin-north"));
+}
+
 /// In development, a request with no credential is the development identity, from no page or from the server's own, and every call is its; from a page of another origin it is `foreign_origin` at every address, a call's or not.
 ///
 /// Scenario: a server in development mode on port 5463 is asked each planted call in `north` with no credential: with no `Origin`, from `http://localhost:5463`, and from `http://localhost:8080`; then every address from `https://elsewhere.example`.

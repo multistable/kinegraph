@@ -34,7 +34,7 @@ pub struct Judge<S, O, K = NoKeys> {
     bounds: Bounds,
 }
 
-/// The keys of a judge that was given none: a credential that an identity provider signed is refused by them as `keys_unavailable`. A gate that trusts no identity provider asks them nothing.
+/// The keys of a judge that was given none: a credential that an identity provider signed is refused by them as `keys_unavailable`. A gate that trusts no identity provider asks them nothing. They do not pass the port's suite, since with no key they prove nothing.
 #[derive(Clone, Copy, Debug)]
 pub struct NoKeys;
 
