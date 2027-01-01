@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1 to §5.5, §5.9 and §5.10 a step: a run's start, what it fires, a switch, an effect and its attempts, a mounted process and how it closes, a wait and its timer, the values that a run reads and its output, how it ends, what a start refuses, and the laws L1 to L5 and L9 to L11 over generated documents; and against bounds §1 a value's bound, at each point of entry that this build carries out.
+//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1 to §5.5 and §5.8 to §5.10 a step: a run's start, what it fires, a switch, an effect and its attempts, a mounted process and how it closes, a message and what fires under its tag, a wait and its timer, the values that a run reads and its output, how it ends, what a start refuses, and the laws L1 to L5 and L9 to L12 over generated documents; and against bounds §1 a value's bound, at each point of entry that this build carries out.
 
 #[cfg(test)]
 mod edges;
@@ -13,6 +13,8 @@ mod judgments;
 mod keys;
 #[cfg(test)]
 mod laws;
+#[cfg(test)]
+mod messages;
 #[cfg(test)]
 mod mounted;
 #[cfg(test)]
@@ -178,13 +180,19 @@ fn ended(step: &kinegraph_machine::Step) -> Option<&runs::Ended> {
     })
 }
 
-/// Returns the key of the first timer of the wait `node` in the run `r1`.
+/// Returns the key of the first timer of the wait `node` under the root tag in the run `r1`.
 #[cfg(test)]
 fn wait_timer(node: &str) -> runs::TimerKey {
+    wait_timer_under(node, &kinegraph_machine::root_tag())
+}
+
+/// Returns the key of the first timer of the wait `node` under `tag` in the run `r1`.
+#[cfg(test)]
+fn wait_timer_under(node: &str, tag: &runs::Tag) -> runs::TimerKey {
     kinegraph_machine::timer_key(
         &runs::RunId("r1".to_owned()),
         &graphs::Name(node.to_owned()),
-        &kinegraph_machine::root_tag(),
+        tag,
         runs::TimerName::Wait,
         std::num::NonZeroU32::MIN,
     )
@@ -193,28 +201,51 @@ fn wait_timer(node: &str) -> runs::TimerKey {
 /// Returns the `emitted` of the firing of `node` under the root tag, with the id `id`, on `port` with `payload`.
 #[cfg(test)]
 fn emitted(node: &str, id: &str, port: &str, payload: serde_json::Value) -> runs::Occurrence {
+    emitted_under(node, &kinegraph_machine::root_tag(), id, port, payload)
+}
+
+/// Returns the `emitted` of the firing of `node` under `tag`, with the id `id`, on `port` with `payload`.
+#[cfg(test)]
+fn emitted_under(
+    node: &str,
+    tag: &runs::Tag,
+    id: &str,
+    port: &str,
+    payload: serde_json::Value,
+) -> runs::Occurrence {
     runs::Occurrence::Emitted(runs::Emitted {
         id: runs::ArrivalId(id.to_owned()),
-        firing: firing(node),
+        firing: runs::Firing {
+            node: graphs::Name(node.to_owned()),
+            tag: tag.clone(),
+        },
         port: graphs::Name(port.to_owned()),
         payload,
     })
 }
 
-/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect `node` in the run `r1`, with `settlement`, as a worker gave it.
+/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect `node` under the root tag in the run `r1`, with `settlement`, as a worker gave it.
 #[cfg(test)]
 fn attempt_settled(node: &str, number: u32, settlement: runs::Settlement) -> runs::Occurrence {
     attempt_settled_as(node, number, runs::Settled::Given(settlement))
 }
 
-/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect or the mounted process `node` in the run `r1`, with `settled`.
+/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect or the mounted process `node` under the root tag in the run `r1`, with `settled`.
 #[cfg(test)]
 fn attempt_settled_as(node: &str, number: u32, settled: runs::Settled) -> runs::Occurrence {
-    let job = kinegraph_machine::job_key(
-        &runs::RunId("r1".to_owned()),
-        &graphs::Name(node.to_owned()),
-        &kinegraph_machine::root_tag(),
-    );
+    attempt_settled_under(node, &kinegraph_machine::root_tag(), number, settled)
+}
+
+/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect or the mounted process `node` under `tag` in the run `r1`, with `settled`.
+#[cfg(test)]
+fn attempt_settled_under(
+    node: &str,
+    tag: &runs::Tag,
+    number: u32,
+    settled: runs::Settled,
+) -> runs::Occurrence {
+    let run = runs::RunId("r1".to_owned());
+    let job = kinegraph_machine::job_key(&run, &graphs::Name(node.to_owned()), tag);
     runs::Occurrence::AttemptSettled {
         key: kinegraph_machine::attempt_key(&job, std::num::NonZeroU32::new(number).unwrap()),
         settlement: settled,

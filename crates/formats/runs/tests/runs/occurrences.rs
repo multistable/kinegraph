@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each occurrence, written as a literal and read back from it: a start, an attempt that settled with a result and with a failure that were given and with a failure that the engine made, and a timer that fired; and an attempt that settled with nothing. An emission is in `arrivals.rs`.
+//! Each occurrence, written as a literal and read back from it: a start, an attempt that settled with a result and with a failure that were given and with a failure that the engine made, and a timer that fired; and an attempt that settled with nothing. An emission is in `arrivals.rs`, and a message in `messages.rs`.
 
 use std::time::Duration;
 
@@ -277,7 +277,7 @@ fn an_occurrence_that_is_not_written_so_is_refused() {
     for (case, refused) in [
         (
             "a kind that the build does not know",
-            changed("occurrence", Some(json!("message"))),
+            changed("occurrence", Some(json!("overheard"))),
         ),
         (
             "a run's id that is a number",

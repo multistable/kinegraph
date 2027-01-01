@@ -340,6 +340,7 @@ fn rig(client: Client) -> Rig {
         deployments: Arc::new(Deployed::default()),
         queues: kinegraph_runner_temporal::Queues::new("kinegraph".to_owned(), BTreeMap::new()),
         watcher: None,
+        interceptor: None,
         waiters: Arc::default(),
     }
 }

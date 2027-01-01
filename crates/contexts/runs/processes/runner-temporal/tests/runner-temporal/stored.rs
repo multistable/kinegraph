@@ -40,6 +40,8 @@ pub(crate) enum Losing {
     FirstTries,
     /// The answer to the first try of each write, by its number: the write is kept.
     FirstAnswers,
+    /// Each try of each write, which is answered as of a run that is not kept.
+    EveryRun,
 }
 
 /// What keeps the runs and their starts, as the crate's head says.
@@ -173,10 +175,10 @@ impl Stored {
         made.wait_for(|made| *made >= number).await.unwrap();
     }
 
-    /// Returns what is lost of the try of the write numbered `number` that reaches it now, and counts it lost: nothing of a try after the first.
+    /// Returns what is lost of the try of the write numbered `number` that reaches it now, and counts it lost: nothing of a try after the first, but where each is lost.
     fn loses(&self, number: u64) -> Losing {
         match self.losing {
-            Losing::Nothing => Losing::Nothing,
+            Losing::Nothing | Losing::EveryRun => self.losing,
             Losing::FirstTries | Losing::FirstAnswers => {
                 let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
                 if lost.insert(number) {
@@ -243,6 +245,7 @@ impl KeptRuns for Stored {
             Losing::Nothing => self.keeps(space, run, write),
             Losing::FirstTries => at_once(self.refusing.write(space, run, write)).unwrap(),
             Losing::FirstAnswers => (self.keeps(space, run, write)).and(Err(NotKept::Unavailable)),
+            Losing::EveryRun => Err(NotKept::NoRun),
         };
         let tried = (number, written.is_ok());
         (self.tried.lock().unwrap_or_else(PoisonError::into_inner)).push(tried);

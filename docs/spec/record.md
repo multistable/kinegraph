@@ -80,7 +80,7 @@ A record holds every token of the run (machine §7), in the order in which the m
 | Field | What it is |
 |---|---|
 | `id` | the token's id |
-| `node`, `tag` | the firing that emitted it |
+| `node`, `tag` | the firing that emitted it. A receive has no firing: a token that it emitted has the receive's node, and the tag that the token itself makes (foundations §2.1, §2.5) |
 | `port` | the port that it was emitted on |
 | `payload` | its payload |
 | `at` | the instant at which the machine took it |

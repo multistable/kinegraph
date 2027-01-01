@@ -119,6 +119,15 @@ pub(crate) fn arrival_token_id(id: &ArrivalId) -> TokenId {
     TokenId(list([text("arrival").as_str(), text(&id.0).as_str()]))
 }
 
+/// Returns the tag that the token whose id is `token` makes, on `port` of `node`: the node, the port and the token's id (machine §4).
+pub(crate) fn tag_made(node: &Name, port: &Name, token: &TokenId) -> Tag {
+    Tag(list([
+        text(&node.0).as_str(),
+        text(&port.0).as_str(),
+        token.0.as_str(),
+    ]))
+}
+
 /// Returns the key of the firing of `node` under `tag`, the list of the two (machine §4), as it stands in the key or the id that it is a part of: a job's, a timer's, a token's, or that of an emission that a rehearsal makes (scenario §4).
 ///
 /// `tag` must be a tag that the machine wrote: the key is canonical only where the tag is, and the tag's text is not checked.

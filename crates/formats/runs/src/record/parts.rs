@@ -3,7 +3,7 @@
 //!
 //! A store keeps each part as the text that was written of it, a [`PartText`], with its kind, what names it among the parts of its kind, where it stands among them, and the number of the write that last changed it. It reads no member of a text and knows no kind by name, so a member that a later build adds to a part, and a kind of part that a later build writes, cost a store nothing: what it was given, it gives back. [`Record::parts`] makes the texts of a record, and [`Record::from_parts`] reads a record back from them.
 //!
-//! A part's name and its place are texts that a store compares byte by byte, and nothing reads a part out of them. The run's own fields are the one part of their kind, and both are empty. A firing's are its node, a space and its tag: no node's id holds a space (document §2), so the firings of one node stand together, in the byte order of their tags. A token's name is its id, and its place its position in the order in which the machine took the tokens, written in twenty digits: a token never changes (law 3), and a run's tokens only grow, so a token's place never moves.
+//! A part's name and its place are texts that a store compares byte by byte, and nothing reads a part out of them. The run's own fields are the one part of their kind, and both are empty. A firing's are its node, a space and its tag: no node's id holds a space (document §2), so the firings of one node stand together, in the byte order of their tags. A token's name is its id, and its place its position in the order in which the machine took the tokens, written in twenty digits: a token never changes (law 3), and a run's tokens only grow, so a token's place never moves. A message's name and its place are both its position in the order in which the machine took the messages, written so: two messages of a run may hold one id, and a run's messages only grow.
 //!
 //! A [`RecordWrite`] is what a runner sends of its record after a step: the record's number, each part changed after the last write that the runner knows was made, and whether the record shows the run ended (record §1, R1 and R4). [`RecordWrite::of`] makes one.
 
@@ -13,7 +13,7 @@ use std::num::NonZeroU64;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::{Firing, Record, Run, Status, Token};
+use super::{Firing, Message, Record, Run, Status, Token};
 use crate::calls::one_object;
 
 /// The kind of a record's part: the name of the list in which `read` writes it (API §7.1), or `run` for the run's own fields.
@@ -27,7 +27,7 @@ impl PartKind {
     pub const FIRINGS: Self = Self(Cow::Borrowed("firings"));
     /// A token (record §2.4).
     pub const TOKENS: Self = Self(Cow::Borrowed("tokens"));
-    /// A message (record §2.5), which no runner of this build writes.
+    /// A message (record §2.5).
     pub const MESSAGES: Self = Self(Cow::Borrowed("messages"));
     /// A receipt (record §2.5), which no runner of this build writes.
     pub const RECEIPTS: Self = Self(Cow::Borrowed("receipts"));
@@ -95,7 +95,7 @@ pub struct RecordWrite {
 }
 
 impl Record {
-    /// Returns the texts of each of the record's parts: the run's own fields, then each firing and each token, in the record's order.
+    /// Returns the texts of each of the record's parts: the run's own fields, then each firing, each token and each message, in the record's order.
     #[must_use]
     pub fn parts(&self) -> Vec<PartText> {
         let run = text(PartKind::RUN, String::new(), String::new(), &self.run);
@@ -111,15 +111,20 @@ impl Record {
                 token,
             )
         });
+        let messages = (0_u64..).zip(&self.messages).map(|(position, message)| {
+            let name = format!("{position:020}");
+            text(PartKind::MESSAGES, name.clone(), name, message)
+        });
         let mut parts = vec![run];
         parts.extend(firings);
         parts.extend(tokens);
+        parts.extend(messages);
         parts
     }
 }
 
 impl Record {
-    /// Returns the record numbered `number` whose parts are `parts`, the parts of one record as a store keeps them, in any order: its firings and its tokens stand in the order of their places, and a member of a part's text that no case holds is read past. Each part is held to what [`Record::parts`] writes of it beside its text, from what was read from the text: its name, its place and its `changed`. What it cannot tell: parts that are left out and leave no gap, such as a firing or the last tokens, read as a smaller record; and a part of another run's record that stands where its own text says reads as a part of this one, since a part names no run.
+    /// Returns the record numbered `number` whose parts are `parts`, the parts of one record as a store keeps them, in any order: its firings, its tokens and its messages stand in the order of their places, and a member of a part's text that no case holds is read past. Each part is held to what [`Record::parts`] writes of it beside its text, from what was read from the text: its name, its place and its `changed`. What it cannot tell: parts that are left out and leave no gap, such as a firing or the last tokens or messages, read as a smaller record; and a part of another run's record that stands where its own text says reads as a part of this one, since a part names no run.
     ///
     /// # Errors
     ///
@@ -130,6 +135,7 @@ impl Record {
         let mut run = None;
         let mut firings = Vec::new();
         let mut tokens = Vec::new();
+        let mut messages = Vec::new();
         for part in &ordered {
             if part.kind == PartKind::RUN {
                 let read: Run = read(part)?;
@@ -143,6 +149,8 @@ impl Record {
                 firings.push(read::<Firing>(part)?);
             } else if part.kind == PartKind::TOKENS {
                 tokens.push(read::<Token>(part)?);
+            } else if part.kind == PartKind::MESSAGES {
+                messages.push(read::<Message>(part)?);
             } else {
                 return Err(NotARecord::UnknownKind(part.kind.clone()));
             }
@@ -161,6 +169,7 @@ impl Record {
             run: run.ok_or(NotARecord::NotOneRun)?,
             firings,
             tokens,
+            messages,
         };
         let written = record.parts();
         let stands = |of: &[&PartText], kind: &PartKind| {
@@ -170,9 +179,14 @@ impl Record {
                 .map(|part| (&part.name, &part.place, part.changed))
                 .eq(made.map(|part| (&part.name, &part.place, part.changed)))
         };
-        match [PartKind::RUN, PartKind::FIRINGS, PartKind::TOKENS]
-            .into_iter()
-            .find(|kind| !stands(&ordered, kind))
+        match [
+            PartKind::RUN,
+            PartKind::FIRINGS,
+            PartKind::TOKENS,
+            PartKind::MESSAGES,
+        ]
+        .into_iter()
+        .find(|kind| !stands(&ordered, kind))
         {
             Some(kind) => Err(NotARecord::Misplaced(kind)),
             None => Ok(record),
@@ -215,13 +229,13 @@ impl RecordWrite {
     }
 }
 
-/// A part of a record (record §7): the run's own fields, a firing or a token, each of which says the number of the write that last changed it.
+/// A part of a record (record §7): the run's own fields, a firing, a token or a message, each of which says the number of the write that last changed it.
 pub trait Part {
     /// Returns the number of the write that last changed the part.
     fn changed(&self) -> NonZeroU64;
 }
 
-/// A part of a record that a later write may change: the run's own fields and a firing. A token is none: "A token never changes (law 3)." (record §2.4), so it keeps the number of the write that made it.
+/// A part of a record that a later write may change: the run's own fields and a firing. A token is none: "A token never changes (law 3)." (record §2.4), so it keeps the number of the write that made it, and nor is a message.
 pub trait Changing: Part {
     /// Returns the part, saying that the write numbered `changed` last changed it.
     #[must_use]
@@ -255,6 +269,12 @@ impl Changing for super::Firing {
 }
 
 impl Part for super::Token {
+    fn changed(&self) -> NonZeroU64 {
+        self.changed
+    }
+}
+
+impl Part for super::Message {
     fn changed(&self) -> NonZeroU64 {
         self.changed
     }

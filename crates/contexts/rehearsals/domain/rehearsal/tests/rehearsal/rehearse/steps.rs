@@ -24,6 +24,7 @@ pub(super) fn made(name: &str) -> (Rehearsed, Vec<Shown>) {
                 } => "attempt_settled",
                 Occurrence::TimerFired { key: _ } => "timer_fired",
                 Occurrence::Emitted(_) => "emitted",
+                Occurrence::Message(_) => "message",
             };
             let commands = (step.commands.iter())
                 .map(|command| match command {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run's program has open, its activities and its timers, each taken in the order in which Temporal's library ends it (Temporal runner §3).
+//! What a run's program has open, its activities, its timers, and the starts and cancels of its mounted processes' programs, each taken in the order in which Temporal's library ends it (Temporal runner §3).
 //!
 //! Temporal's library ends what a program waits on as it reads a task's history, in the order of the history, and wakes each as it ends it; it then polls the program. [`Open`] polls first what was woken first, and so hands the program what ended in that order. It never wakes the program itself: each wake that reaches the program is one of Temporal's library, as the library asks of a program, which fails the task of one that something else wakes (as `FuturesUnordered` of `futures-util` does, which wakes its own task once it has polled each of what it holds).
 
 use std::collections::{BTreeMap, VecDeque};
-use std::future::{Future, poll_fn};
+use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Wake, Waker};
@@ -61,7 +61,7 @@ impl<T> Open<T> {
         }
     }
 
-    /// Opens `future`, which is polled at the next [`Open::next`].
+    /// Opens `future`, which is polled at the next [`Open::poll_next`].
     pub(crate) fn push(&mut self, future: Pin<Box<dyn Future<Output = T>>>) {
         let number = self.next;
         self.next = self.next.saturating_add(1);
@@ -70,13 +70,8 @@ impl<T> Open<T> {
         (woken.numbers.lock().unwrap_or_else(PoisonError::into_inner)).push_back(number);
     }
 
-    /// Returns what ends first of what is open, polling what was opened or woken in that order; none where nothing is open.
-    pub(crate) async fn next(&mut self) -> Option<T> {
-        poll_fn(|context| self.poll_next(context)).await
-    }
-
-    /// Polls what was opened or woken, in that order, until one ends.
-    fn poll_next(&mut self, context: &Context<'_>) -> Poll<Option<T>> {
+    /// Returns what ends first of what is open, polling what was opened or woken, in that order, until one ends; none where nothing is open.
+    pub(crate) fn poll_next(&mut self, context: &Context<'_>) -> Poll<Option<T>> {
         *self
             .woken
             .program

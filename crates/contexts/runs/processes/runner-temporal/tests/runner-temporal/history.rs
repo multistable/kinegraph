@@ -22,10 +22,10 @@ use crate::temporal::{Rig, carried, graphs};
 const LIMIT: Duration = Duration::from_secs(60);
 
 /// How long before its program begins a test's start is taken.
-const BEHIND: Duration = Duration::from_secs(5);
+pub(crate) const BEHIND: Duration = Duration::from_secs(5);
 
 /// A clock that shows the server's time less a length: a start taken by it is taken that long before its program begins.
-struct Behind(Duration);
+pub(crate) struct Behind(pub(crate) Duration);
 
 impl Clock for Behind {
     fn now(&self) -> Instant {
