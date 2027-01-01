@@ -30,8 +30,8 @@
 #   server does not take where a setting is a whole number: one that a values' file
 #   gives, inside a list, and one that `--set` gives, each of whose digits is kept. One
 #   that Helm has rounded, as it does from 2^53 on, is refused below zero too.
-# - Each of the two containers mounts the Secret that `secrets` lists, read-only, where
-#   the settings name its files.
+# - Each of the two containers mounts each Secret that `secrets` lists, read-only, where
+#   the settings name its files, and from the volume that holds that Secret.
 # - A credential's `name`, `space` and `role` are written in the schema as the
 #   program writes a space and a role, in `$defs` of what `whoami` answers. The
 #   chart `ci/words/`, which no one installs, reads both schemas and says where
@@ -200,11 +200,19 @@ elif [[ $said != *"required.level is a whole number of 2^53"* ]]; then
   finding templates/_helpers.tpl "-2^53 is refused, and not since Helm may have rounded it: ${said//$'\n'/ }"
 fi
 
-# The Secret's volume, mounted read-only by `migrate` and by the server.
-mounted=$(sed -n '/^ *mountPath: \/etc\/kinegraph\/secrets\/the-secret$/{n;s/^ *readOnly: true$/mounted/p;}' <<< "$deployment" | xargs)
-if [ "$mounted" != "mounted mounted" ] || ! grep --quiet --line-regexp ' *secretName: "the-secret"' <<< "$deployment"; then
-  finding templates/deployment.yaml "the Secret 'the-secret' is not mounted read-only at /etc/kinegraph/secrets/the-secret by each of the two containers"
-fi
+# Each Secret's own volume, mounted read-only by `migrate` and by the server, and nothing
+# else mounted in its place. A mount and its volume share a name, and stand here on one
+# line.
+flat=$(tr -s ' \n' ' ' <<< "$deployment")
+at=0
+for name in the-secret the.second; do
+  mount="- name: secret-$at mountPath: /etc/kinegraph/secrets/$name readOnly: true"
+  mounts=$(grep --only-matching --fixed-strings -e "$mount " -e " mountPath: /etc/kinegraph/secrets/$name " <<< "$flat" || true)
+  if [ "$mounts" != "$mount "$'\n'"$mount " ] || [[ $flat != *" - name: secret-$at secret: secretName: \"$name\" "* ]]; then
+    finding templates/deployment.yaml "the Secret '$name' is not mounted read-only from its own volume at /etc/kinegraph/secrets/$name by each of the two containers"
+  fi
+  at=$((at + 1))
+done
 
 if ! said=$(helm template words "$chart/ci/words" --set-file "program=$root/contracts/schemas/whoami.v1.json" \
   --set-file "chart=$chart/values.schema.json" 2>&1); then
