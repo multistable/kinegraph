@@ -19,10 +19,10 @@ use principals::Principal;
 use release_calls::{answer_deploy, answer_deployment, answer_plan};
 use requests::problem;
 use run_calls::{answer_read, answer_start};
-use runner::{Clock as _, Unavailable};
+use runner::{Clock as _, NotAnswered, Unavailable};
 use runner_local::LocalRunner;
 use runner_temporal::TemporalRunner;
-use runs::{RunId, ServerRunner};
+use runs::{Message, MessageReply, RunId, ServerRunner};
 use runs_clock::SystemClock;
 use serde_json::{Map, Value};
 use starting::{CheckedGraphs, Waiters};
@@ -84,6 +84,19 @@ impl runner::Runner for Runner {
         match self {
             Self::Local(local) => local.carry_out(space, run).await,
             Self::Temporal(temporal) => temporal.carry_out(space, run).await,
+        }
+    }
+
+    /// Hands the run `run` of `space` the message `message` through the runner that it is.
+    async fn message(
+        &self,
+        space: &Space,
+        run: &RunId,
+        message: Message,
+    ) -> Result<MessageReply, NotAnswered> {
+        match self {
+            Self::Local(local) => local.message(space, run, message).await,
+            Self::Temporal(temporal) => temporal.message(space, run, message).await,
         }
     }
 }

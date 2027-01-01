@@ -29,6 +29,7 @@
 //! - [`KeptLiveRuns::hand_out`]: one transaction that takes the write lock at its start: the run's digest and ended mark, the attempt's marks, the record's write, the attempt's mark of its hand-out with the first limit that the hand-out carries, and the commit; `n + 7` statements.
 //! - [`KeptLiveRuns::record_settled`]: one transaction that takes the write lock at its start: the attempt's marks, the run's digest and ended mark, its progress, the occurrence, the progress, the attempt's end, and the commit; eight statements.
 //! - [`KeptLiveRuns::record_fired`]: one transaction that takes the write lock at its start: the run's digest and ended mark, the timer's removal, the run's progress, the occurrence, the progress, and the commit; seven statements.
+//! - [`KeptLiveRuns::record_message`]: one transaction that takes the write lock at its start: the run's digest and ended mark, the run's progress, the occurrence, the progress, and the commit; six statements.
 //! - [`KeptLiveRuns::live`]: one transaction that reads one state of the database: the runs that have not ended and every run's progress; four statements.
 //! - [`KeptLiveRuns::occurrences`]: one transaction that reads one state of the database: the run's digest and ended mark, and, of a live run, its `started`, its later occurrences and its progress; six statements, three where no live run of that id is kept.
 //! - [`KeptLiveRuns::timers`]: one transaction that reads one state of the database: the timers whose instant came, and the first instant after them; four statements.

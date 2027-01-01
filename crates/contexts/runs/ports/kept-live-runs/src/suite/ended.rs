@@ -5,9 +5,12 @@ use access::Space;
 use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
+use super::messages::sent;
 use super::{Broken, Clause, fires, live_of, settles, started, stepped, timers_of};
 use crate::walking::{AttemptStands, Kit, Walk, unknown_attempt, unknown_timer};
-use crate::{KeptLiveRuns, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences};
+use crate::{
+    KeptLiveRuns, NotFired, NotHandedOut, NotRecorded, NotSettled, NotStepped, Occurrences,
+};
 
 /// Holds a run of the thin workflow that ended, and every call after its end, to [`Clause::Ended`].
 pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
@@ -100,6 +103,9 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     let never = unknown_timer();
     let fired = adapter.record_fired(space, run, &never, later);
     answers(fired.await, &Err(NotFired::Ended), clause)?;
+    let told = sent("m1");
+    let recorded = adapter.record_message(space, run, &told, later);
+    answers(recorded.await, &Err(NotRecorded::Ended), clause)?;
     let handed = adapter.hand_out(space, hand_out).await;
     answers(handed, &Err(NotHandedOut::Ended), clause)?;
     same(

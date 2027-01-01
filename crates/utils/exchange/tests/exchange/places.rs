@@ -46,7 +46,7 @@ fn a_place_is_over_tls_or_on_the_machine_itself() {
 
 /// What is no place is none: no address, another scheme, `http://` at any host but the machine itself, a user, a fragment, or a path or a query with a character that is to be escaped.
 ///
-/// Scenario: texts are read as places: with no scheme, of `ftp://`, with no host; of `http://` at a name, at a private address, at another loopback address, at a name that begins as `localhost` does; with a user, in the address and written in the path's place; with a fragment after a host, a path and a query; and with a space, a control character, a brace, a letter of no ASCII, and a `%` with one digit or none that is hexadecimal after it.
+/// Scenario: texts are read as places: with no scheme, of `ftp://`, with no host; of `http://` at a name, at a private address, at another loopback address, at a name that begins as `localhost` does; with a user; with a fragment after a host, a path and a query; and with a space, a control character, a brace, a letter of no ASCII, and a `%` with one digit or none that is hexadecimal after it.
 ///
 /// Expected behavior:
 /// - each is none.

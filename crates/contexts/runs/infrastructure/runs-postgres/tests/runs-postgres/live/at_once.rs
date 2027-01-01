@@ -16,7 +16,7 @@ use crate::store::store;
 use crate::walked::{Walking, at, begin, kit};
 
 /// What locks the row of the run `a`, on which every write of it waits but a beat.
-const ITS_ROW: &str = "SELECT FROM @runs_records WHERE run = 'a' FOR UPDATE";
+pub(super) const ITS_ROW: &str = "SELECT FROM @runs_records WHERE run = 'a' FOR UPDATE";
 
 /// Keeps the run `a` of the thin workflow in `tables`, started and stepped once, which opens its attempt; returns its walk.
 async fn opened<'a>(tables: &Tables, kit: &'a Kit) -> Walk<'a> {

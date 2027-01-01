@@ -123,6 +123,8 @@ enum Occurred {
     Settled,
     /// A timer fired.
     Fired,
+    /// A message came.
+    Message,
 }
 
 /// Whether the store holds the record that a write was made from, as the adapter judges it.

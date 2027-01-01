@@ -25,7 +25,7 @@ fn each_live_call_with_no_database_to_reach_is_unavailable() {
 
         assert_eq!(
             (asks.reads(&unreached).await, asks.writes(&unreached).await),
-            ([Answer::Unavailable; 6], [Answer::Unavailable; 6])
+            ([Answer::Unavailable; 6], [Answer::Unavailable; 7])
         );
     });
 }

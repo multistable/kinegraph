@@ -12,14 +12,14 @@ use runs::{Read, ReadReply, RunId};
 
 use crate::Waiters;
 
-/// Why `read` answers no reply.
+/// Why `read` or `message` answers no reply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotReplied {
     /// No run of the id is kept in the space.
     NotFound,
-    /// What keeps the runs did not serve the call, as its [`NotRead::Unavailable`] says.
+    /// What keeps the runs did not serve the call, as its [`NotRead::Unavailable`] says; or, of a message, what keeps the deployments or the runner did not, as [`NotAnswered::Unavailable`](runner::NotAnswered::Unavailable) says, where the message may have been taken.
     Unavailable,
-    /// What keeps the runs holds what cannot be read back as it was kept, as its [`NotRead::Unreadable`] says, or a part's text from which no reply is written.
+    /// What keeps the runs holds what cannot be read back as it was kept, as its [`NotRead::Unreadable`] says, or a part's text from which no reply is written; or, of a message, the run's record or its revision's graph cannot be read, or the runner answers so, as [`NotAnswered::Unreadable`](runner::NotAnswered::Unreadable) says.
     Unreadable,
 }
 
@@ -51,8 +51,8 @@ pub async fn read(
     written(&parts(kept, space, &body.run, Some(after)).await?)
 }
 
-/// Returns what `kept` keeps of the record of `run` in `space` after `after`, or all of it where `after` is none.
-async fn parts(
+/// Returns what `kept` keeps of the record of `run` in `space` after `after`, or all of it where `after` is none; or why it gives none, `NotFound` where no such run is kept.
+pub(crate) async fn parts(
     kept: &impl KeptRuns,
     space: &Space,
     run: &RunId,

@@ -77,6 +77,15 @@ impl Arranged {
     }
 }
 
+/// Returns a runtime whose clock is stopped, so that time passes only while a call waits.
+pub(crate) fn stopped() -> Runtime {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+}
+
 /// Returns the proof that an adapter gives `seconds` after the beginning of the test's clock.
 pub(crate) fn proved(seconds: u64) -> Proof {
     Proof::Proved {

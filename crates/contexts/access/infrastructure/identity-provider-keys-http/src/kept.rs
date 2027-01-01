@@ -84,7 +84,10 @@ impl fmt::Display for Unread {
             Self::Unreplied(Unreplied::NotHttp) => {
                 formatter.write_str("what came is not an HTTP reply")
             }
-            Self::Unreplied(Unreplied::Connection(why)) => formatter.write_str(why),
+            // What the connection says is the system's own text, which no line of the log holds.
+            Self::Unreplied(Unreplied::Connection(_)) => {
+                formatter.write_str("no connection was made, or it closed before the whole reply")
+            }
         }
     }
 }
@@ -153,7 +156,7 @@ impl Kept {
         Need::Wait(reading)
     }
 
-    /// Reads the keys once, which began at `began`, and keeps what it gives; where it gives none, what was held is held on, and the log says so where the read before gave some.
+    /// Reads the keys once, which began at `began`, and keeps what it gives; where it gives none, what was held is held on, and the log says so unless the read before gave none either.
     async fn read(&self, began: SystemTime) {
         let got = self.peer.got(&self.path, LONGEST_BYTES);
         let read = match tokio::time::timeout(LIMIT, got).await {
@@ -220,5 +223,26 @@ fn document(got: Result<Replied, NotGot>) -> Result<Keys, Unread> {
         }) => Err(Unread::Status(status)),
         Err(NotGot::TooLong) => Err(Unread::TooLong),
         Err(NotGot::Unreplied(why)) => Err(Unread::Unreplied(why)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use exchange::Unreplied;
+
+    use super::Unread;
+
+    /// That an identity provider's server is not verified is said in words of its own. It stands here, since the crate's other tests have no server over TLS, whose certificate could be refused.
+    ///
+    /// Scenario: the reason is written, as the log's line ends with it.
+    ///
+    /// Expected behavior:
+    /// - it says that the certificate, or the name, is not verified.
+    #[test]
+    fn a_server_that_is_not_verified_is_said_to_be_so() {
+        assert_eq!(
+            Unread::Unreplied(Unreplied::Unverified).to_string(),
+            "the server's certificate, or its name, is not verified"
+        );
     }
 }

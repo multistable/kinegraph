@@ -6,6 +6,7 @@ mod asking;
 mod at_once;
 mod ended;
 mod gate;
+mod messages;
 mod of_one_attempt;
 mod one_state;
 mod texts;
@@ -22,7 +23,7 @@ use runs::{AttemptKey, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 use crate::answer::Answer;
 use crate::answers::answered;
 use crate::made::shop;
-use crate::walked::{Walking, at, begin, settled};
+use crate::walked::{Walking, at, begin, settled, told};
 
 /// A write of the port, as [`Asks::made`] makes it.
 #[derive(Clone, Copy, Debug)]
@@ -37,21 +38,24 @@ enum Write {
     Settlement,
     /// The recording of the firing of `b`'s first timer.
     Firing,
+    /// The recording of a message sent to `a`.
+    Message,
     /// A beat of `c`'s attempt at `again`.
     Beat,
 }
 
 /// Every write of the port.
-const WRITES: [Write; 6] = [
+const WRITES: [Write; 7] = [
     Write::Step,
     Write::Ending,
     Write::HandOut,
     Write::Settlement,
     Write::Firing,
+    Write::Message,
     Write::Beat,
 ];
 
-/// What the tests ask of the store that [`kept`] leaves: six writes, each of which it keeps, and what the reads name.
+/// What the tests ask of the store that [`kept`] leaves: seven writes, each of which it keeps, and what the reads name.
 struct Asks {
     /// The first step of `d`.
     step: StepWrite,
@@ -132,19 +136,24 @@ impl Asks {
             Write::Firing => {
                 answered((tables.record_fired(&space, &self.b, &self.timer, at(30))).await)
             }
+            Write::Message => {
+                let message = told("m1");
+                answered((tables.record_message(&space, &self.a, &message, at(3))).await)
+            }
             Write::Beat => answered(tables.beat(&space, &self.held, at(1)).await),
         }
     }
 
     /// Returns how `tables` answers each of [`WRITES`], in their order.
-    async fn writes(&self, tables: &Tables) -> [Answer; 6] {
-        let [step, ending, hand_out, settlement, firing, beat] = WRITES;
+    async fn writes(&self, tables: &Tables) -> [Answer; 7] {
+        let [step, ending, hand_out, settlement, firing, message, beat] = WRITES;
         [
             self.made(tables, step).await,
             self.made(tables, ending).await,
             self.made(tables, hand_out).await,
             self.made(tables, settlement).await,
             self.made(tables, firing).await,
+            self.made(tables, message).await,
             self.made(tables, beat).await,
         ]
     }
