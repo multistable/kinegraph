@@ -4,7 +4,7 @@
 use rehearsals::Rehearsed;
 use runs::{Command, Instant, Occurrence};
 
-/// What a rehearsal gives, with the steps that it made on the way: none where its start was refused; through the step that asked `finish` where it ended; every step where it stopped waiting; and through the step that asked for the work that nothing answers where it stopped unanswered.
+/// What a rehearsal gives, with the steps that it made on the way: none where its start was refused; through the step that asked `finish`, and then one for each arrival that was due after it, where it ended; every step where it stopped waiting; and through the step that asked for the work that nothing answers where it stopped unanswered.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Steps {
     /// What the rehearsal gives, as [`super::rehearse`] gives it.

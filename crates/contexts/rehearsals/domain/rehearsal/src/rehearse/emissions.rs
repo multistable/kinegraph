@@ -5,13 +5,14 @@ use canonical::{list, whole};
 use graphs::Example;
 use machine::firing_key;
 use rehearsals::{Emission, StandIn};
-use runs::{ArrivalId, Attempt, Emitted, Firing, Instant, Occurrence, duration_of};
+use runs::{ArrivalId, Attempt, Emitted, Firing, Occurrence};
 
 use super::answer::Owed;
+use super::due::due_at;
 use crate::Fault;
 use crate::reader::payload_of;
 
-/// Returns the emissions that are owed for `attempt` at the work of a mounted process, in the order of the entries of `stand_in`, its node's, each due its `after_seconds` after the command's instant; or, with no stand-in, the one that `example` gives, the first of its kind's manifest, as the firing starts; or none with neither (scenario §2, §4).
+/// Returns the emissions that are owed for `attempt` at the work of a mounted process, in the order of the entries of `stand_in`, its node's, each due its `after_seconds` after the instant of the command that asked for the attempt, which is the one from which the attempt may start, since the work of a mounted process is tried once and waits for nothing (machine §5.2); or, with no stand-in, the one that `example` gives, the first of its kind's manifest, as the firing starts; or none with neither (scenario §2, §4).
 ///
 /// A stand-in with no entry owes nothing, and leaves its firing open. Entries after the one that closes the firing are owed as the others are, and the machine refuses each.
 ///
@@ -44,14 +45,11 @@ pub(super) fn owed(
         },
     };
     let owed = (1..).zip(&entries);
-    let owed = owed.map(|(number, entry)| (due(entry, attempt), emitted(entry, number, attempt)));
+    let owed = owed.map(|(number, entry)| {
+        let due = due_at(attempt.not_before, entry.after_seconds);
+        (due, emitted(entry, number, attempt))
+    });
     Ok(Some(owed.collect()))
-}
-
-/// Returns the instant at which `entry` is due, its `after_seconds` after the instant of the command that asked for `attempt`, which is the one from which the attempt may start, since the work of a mounted process is tried once and waits for nothing (machine §5.2). Seconds below 0, which the scenario's schema refuses, would add nothing.
-fn due(entry: &Emission, attempt: &Attempt) -> Instant {
-    let after = duration_of(entry.after_seconds.unwrap_or_default()).unwrap_or_default();
-    attempt.not_before.later_by(after)
 }
 
 /// Returns the occurrence of `entry`, the entry numbered `number`, from 1, of what `attempt` emits. Its id, as its emitter gives it, is the canonical form of the list of its firing's key and the entry's number (scenario §4).

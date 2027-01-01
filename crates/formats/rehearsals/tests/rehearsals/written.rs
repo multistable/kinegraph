@@ -110,16 +110,16 @@ fn a_whole_scenario_writes_each_field_as_the_page_does() {
     );
 }
 
-/// What a rehearsal gives writes how it stopped under `stopped`, with what that way holds: an ended rehearsal and a waiting one the record and the differences; an unanswered one the node, its record and no difference; a refused one the start's refusal, no record and no difference (scenario §6).
+/// What a rehearsal gives writes how it stopped under `stopped`, with what that way holds: an ended rehearsal and a waiting one what each arrival was answered, the record and the differences; an unanswered one the node, what each arrival was answered, its record and no difference; a refused one the start's refusal, no arrival, no record and no difference (scenario §6).
 ///
-/// Scenario: a rehearsal that ended with three differences, one that stopped waiting with one, one that stopped unanswered at `refund`, and one whose start was refused at `event` are written as JSON.
+/// Scenario: a rehearsal that ended with three arrivals answered and three differences, one that stopped waiting with one of each, one that stopped unanswered at `refund` with no arrival, and one whose start was refused at `event` are written as JSON.
 ///
 /// Expected behavior:
 /// - each writes its members in the order named here;
-/// - the first is exactly `stopped`, `scenario`, `record` and `differences`: a difference of `/expect/status` that found `failed`; one of `/expect/tokens/1` that found a token on `main` whose payload holds `"r2"` at `/refund_id`, and nothing at `/note`, which leads nowhere; and one of `/expect/tokens/2` with no `found`;
-/// - the second is exactly the same four members, with its difference of `/expect/status`, which found `running`;
-/// - the third is exactly `stopped`, `scenario`, `node`, `record` and `differences`, which is empty;
-/// - the fourth is exactly `stopped`, `scenario`, `refusal`, the step `event` with its violation, and `differences`, which is empty;
+/// - the first is exactly `stopped`, `scenario`, `arrivals`, `record` and `differences`: `arrivals` lists the verdicts `run_ended`, `violated` with its violation, and `admitted`, each alone beside the violation; a difference of `/expect/status` that found `failed`; one of `/expect/tokens/1` that found a token on `main` whose payload holds `"r2"` at `/refund_id`, and nothing at `/note`, which leads nowhere; and one of `/expect/tokens/2` with no `found`;
+/// - the second is exactly the same five members, with the verdict `no_receive` and its difference of `/expect/status`, which found `running`;
+/// - the third is exactly `stopped`, `scenario`, `node`, `arrivals`, `record` and `differences`, of which `arrivals` and `differences` are empty;
+/// - the fourth is exactly `stopped`, `scenario`, `refusal`, the step `event` with its violation, and `arrivals` and `differences`, which are empty;
 /// - each record is the whole record as the runs crate writes it: the ended one's of a failed run, the waiting one's and the unanswered one's of a run that waits for `refund`'s job.
 #[test]
 fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
@@ -129,14 +129,28 @@ fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
     let record = written(&record_values::record(failed_run));
     let running = written(&record_values::record(record_values::running_run()));
     let name = "an order that nobody picks is refunded";
+    let compared = ["stopped", "scenario", "arrivals", "record", "differences"];
 
     assert_eq!(
         [&ended, &waiting, &unanswered, &refused].map(members),
         [
-            Some(vec!["stopped", "scenario", "record", "differences"]),
-            Some(vec!["stopped", "scenario", "record", "differences"]),
-            Some(vec!["stopped", "scenario", "node", "record", "differences"]),
-            Some(vec!["stopped", "scenario", "refusal", "differences"]),
+            Some(compared.to_vec()),
+            Some(compared.to_vec()),
+            Some(vec![
+                "stopped",
+                "scenario",
+                "node",
+                "arrivals",
+                "record",
+                "differences"
+            ]),
+            Some(vec![
+                "stopped",
+                "scenario",
+                "refusal",
+                "arrivals",
+                "differences"
+            ]),
         ]
     );
     assert_eq!(
@@ -144,6 +158,11 @@ fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
         json!({
             "stopped": "ended",
             "scenario": name,
+            "arrivals": [
+                {"verdict": "run_ended"},
+                {"verdict": "violated", "violation": {"at": "/cents", "expected": "an integer", "found": "string"}},
+                {"verdict": "admitted"}
+            ],
             "record": record,
             "differences": [
                 {"at": "/expect/status", "expected": "completed", "found": "failed"},
@@ -157,13 +176,14 @@ fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
         json!({
             "stopped": "waiting",
             "scenario": name,
+            "arrivals": [{"verdict": "no_receive"}],
             "record": running,
             "differences": [{"at": "/expect/status", "expected": "completed", "found": "running"}]
         })
     );
     assert_eq!(
         unanswered,
-        json!({"stopped": "unanswered", "scenario": name, "node": "refund", "record": running, "differences": []})
+        json!({"stopped": "unanswered", "scenario": name, "node": "refund", "arrivals": [], "record": running, "differences": []})
     );
     assert_eq!(
         refused,
@@ -171,6 +191,7 @@ fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
             "stopped": "refused",
             "scenario": name,
             "refusal": {"step": "event", "violation": {"at": "/cents", "expected": "an integer", "found": "string"}},
+            "arrivals": [],
             "differences": []
         })
     );

@@ -281,6 +281,7 @@ fn a_stand_in_that_closes_nothing_leaves_the_rehearsal_waiting() {
         let record = record_of(&rehearsed);
         let Rehearsed::Waiting {
             scenario,
+            arrivals: _,
             record: _,
             differences,
         } = rehearsed
@@ -329,6 +330,7 @@ fn a_mounted_process_is_answered_from_its_example_or_the_rehearsal_stops_unanswe
     let Rehearsed::Unanswered {
         scenario: _,
         node,
+        arrivals: _,
         record: _,
         differences,
     } = without

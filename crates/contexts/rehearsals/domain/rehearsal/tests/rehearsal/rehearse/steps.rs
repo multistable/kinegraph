@@ -102,6 +102,7 @@ fn a_refused_start_makes_no_step_and_an_unanswered_one_ends_at_its_asking() {
             Rehearsed::Refused {
                 scenario: _,
                 refusal: _,
+                arrivals: _,
                 differences: _
             }
         ),
@@ -115,6 +116,7 @@ fn a_refused_start_makes_no_step_and_an_unanswered_one_ends_at_its_asking() {
             Rehearsed::Unanswered {
                 scenario: _,
                 node: _,
+                arrivals: _,
                 record: _,
                 differences: _
             }
