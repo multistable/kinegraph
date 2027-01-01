@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run's program asks Temporal for (Temporal runner §4, §5, §8): the activity of a job, after a timer where its attempt must not start before an instant, the record's write, and a timer; each with a cancellation of its own, which Temporal's request that the program be cancelled does not reach.
+//! What a run's program asks Temporal for beside the programs of its mounted processes (Temporal runner §4, §5, §8): the activity of a job, after a timer where its attempt must not start before an instant, the record's write, and a timer; each with a cancellation of its own, which Temporal's request that the program be cancelled does not reach.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -71,7 +71,8 @@ impl Carried {
         let type_name = activity.type_name();
         self.open.push(Box::pin(async move {
             if not_before > now {
-                ctx.timer(timer(until(not_before, now))).await;
+                let wait = timer(until(not_before, now), &WorkflowCancellationToken::new());
+                ctx.timer(wait).await;
             }
             let Some(argument) = argument else {
                 return Arrived::Untaken(Untaken::JobUnwritten);
@@ -90,10 +91,10 @@ impl Carried {
     }
 }
 
-/// Returns the options of a timer of `duration`, with a cancellation of its own, which Temporal's request that the program be cancelled does not reach: such a request stays in the program's history, and the program goes on to its run's end.
-pub(super) fn timer(duration: Duration) -> TimerOptions {
+/// Returns the options of a timer of `duration`, with `cancellation`, one of its own, which Temporal's request that the program be cancelled does not reach: such a request stays in the program's history, and the program goes on to its run's end.
+pub(super) fn timer(duration: Duration, cancellation: &WorkflowCancellationToken) -> TimerOptions {
     TimerOptions::builder(duration)
-        .cancellation_token(WorkflowCancellationToken::new())
+        .cancellation_token(cancellation.clone())
         .build()
 }
 
@@ -110,7 +111,7 @@ pub(super) fn until(at: Instant, now: Instant) -> Duration {
 }
 
 /// Returns a trace for one job, made of the program's own random numbers, which Temporal keeps in its history, as [`trace_of_draw`] writes them.
-fn trace(ctx: &WorkflowContext<Program>) -> String {
+pub(super) fn trace(ctx: &WorkflowContext<Program>) -> String {
     trace_of_draw([ctx.random(), ctx.random(), ctx.random()])
 }
 

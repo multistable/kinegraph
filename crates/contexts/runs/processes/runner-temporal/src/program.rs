@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, and ends once its last write is answered, or once a write is answered as not made, of a run that the store keeps no more as live (Temporal runner §8).
+//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, hears the two signals of the program of a mounted process, and ends once its last write is answered, or once a write is answered as not made, of a run that the store keeps no more as live (Temporal runner §8), and no start or cancel of a mounted process's program is unanswered (Temporal runner §6).
 
 mod asking;
 mod carried;
+mod heard;
+mod mounts;
 
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use access::Space;
@@ -15,11 +18,12 @@ use starting::CheckedGraphs;
 use temporalio_common::UntypedActivity;
 use temporalio_common::data_converters::RawValue;
 use temporalio_macros::{workflow, workflow_methods};
-use temporalio_sdk::{WorkflowContext, WorkflowResult};
+use temporalio_sdk::{SyncWorkflowContext, WorkflowContext, WorkflowResult};
 use tokio::sync::mpsc::UnboundedSender;
 
 use self::asking::{raw_of, server_options};
 use self::carried::Carried;
+use self::heard::Heard;
 use crate::begun::Begun;
 use crate::crossing::read;
 use crate::open::Open;
@@ -41,7 +45,7 @@ pub(crate) struct Load {
     pub(crate) revision: Digest,
 }
 
-/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, the queues of the jobs, and the watcher of its steps, where it has one.
+/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, the queues of the jobs, the watcher of its steps, where it has one, and the signals that it was handed and has not taken.
 #[workflow]
 pub(crate) struct Program {
     /// The server's map of checked graphs.
@@ -52,6 +56,8 @@ pub(crate) struct Program {
     queues: Queues,
     /// Where it tells each step that it makes, where it is watched.
     watcher: Option<UnboundedSender<StepTold>>,
+    /// The signals that it was handed and has not taken, in their order.
+    heard: VecDeque<Heard>,
 }
 
 #[workflow_methods(factory_only)]
@@ -63,6 +69,18 @@ impl Program {
         argument: RawValue,
     ) -> WorkflowResult<RawValue> {
         carry(ctx.clone(), &argument).await
+    }
+
+    /// Keeps the signal by which the program of a mounted process says that it emitted, until the run's program takes it.
+    #[signal(name = "kinegraph.emission")]
+    pub(crate) fn emission(&mut self, _ctx: &mut SyncWorkflowContext<Self>, given: RawValue) {
+        self.heard.push_back(Heard::Emission(given));
+    }
+
+    /// Keeps the signal by which the program of a mounted process says that it ended, until the run's program takes it.
+    #[signal(name = "kinegraph.ended")]
+    pub(crate) fn ended(&mut self, _ctx: &mut SyncWorkflowContext<Self>, given: RawValue) {
+        self.heard.push_back(Heard::Ended(given));
     }
 }
 
@@ -79,6 +97,7 @@ impl Program {
             loads,
             queues,
             watcher,
+            heard: VecDeque::new(),
         }
     }
 }
@@ -147,6 +166,8 @@ async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResul
         record,
         steps: 0,
         writing: 0,
+        mounts: BTreeMap::new(),
+        unanswered: 0,
         open: Open::new(),
     };
     match carried

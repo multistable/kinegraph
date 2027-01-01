@@ -1,29 +1,41 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run as its program carries it (Temporal runner §3, §4, §8): each occurrence that it takes in turn, the machine's step of it, and that step's commands, issued in their order with the record's write after them.
+//! A run as its program carries it (Temporal runner §3, §4, §6, §8): each signal that it hears and each occurrence that it takes in turn, the machine's step of it, and that step's commands, issued in their order with the record's write after them.
 
-use std::future::ready;
+use std::collections::BTreeMap;
+use std::future::poll_fn;
 use std::num::NonZeroU64;
 use std::sync::Arc;
+use std::task::Poll;
 
 use access::Space;
 use check::Graph;
 use graphs::Digest;
 use machine::{Seen, apply, record_after};
 use runs::record::{Record, RecordWrite};
-use runs::{Command, Instant, Occurrence, RunId, State};
-use temporalio_sdk::{TimerResult, WorkflowContext};
+use runs::{Command, Instant, JobKey, Occurrence, RunId, State};
+use temporalio_sdk::{TimerResult, WorkflowCancellationToken, WorkflowContext};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::Program;
 use super::asking::{timer, until};
+use super::heard::Heard;
+use super::mounts::Mount;
 use crate::open::Open;
 use crate::untaken::Untaken;
 use crate::{ActivityId, Issued, Queues, StepTold, issued};
 
-/// What ends of what the program asked for.
+/// What a run's program takes next: a signal, or what ends of what it asked for.
 pub(super) enum Arrived {
     /// An occurrence of the run's: an attempt that settled, or a timer that fired.
     Occurrence(Box<Occurrence>),
+    /// A signal of a mounted process's program.
+    Heard(Heard),
+    /// The program of the mounted process of the job given started.
+    Mounted(JobKey),
+    /// The timer of the deadline of the mounted process of the job given ended, at its instant or cancelled.
+    Deadline(JobKey),
+    /// Temporal answered the cancel of a mounted process's program.
+    CancelAnswered,
     /// A write of the record, of the number given, was answered as made.
     Written(NonZeroU64),
     /// A write of the record was answered as of a run that the store keeps no more as live: no run of its id, or one whose end was written.
@@ -60,12 +72,16 @@ pub(super) struct Carried {
     pub(super) steps: u64,
     /// How many writes of the record are not answered.
     pub(super) writing: usize,
+    /// The program of each mounted process that a step asked for, by its job's key.
+    pub(super) mounts: BTreeMap<JobKey, Mount>,
+    /// How many starts and cancels of those programs are not answered.
+    pub(super) unanswered: usize,
     /// What is open, each taken in the order in which Temporal's library ends it.
     pub(super) open: Open<Arrived>,
 }
 
 impl Carried {
-    /// Takes `first`, the run's first occurrence, at `now`, and each occurrence after it as Temporal's library ends what it waits on, until the run ends and its last write is answered, or a write is answered as of a run that the store keeps no more as live.
+    /// Takes `first`, the run's first occurrence, at `now`, and each occurrence after it as Temporal's library hands it, until the run ends and its last write is answered, or a write is answered as of a run that the store keeps no more as live; and then waits for what [`Carried::end`] waits for.
     ///
     /// # Errors
     ///
@@ -73,28 +89,69 @@ impl Carried {
     pub(super) async fn go_on(&mut self, first: Occurrence, now: Instant) -> Result<(), Untaken> {
         let mut ends = self.take(&first, now)?;
         while !ends {
-            match self.open.next().await {
+            match self.next().await {
                 Some(Arrived::Occurrence(occurrence)) => {
-                    let occurrence = *occurrence;
                     let now = self.now()?;
                     ends = self.take(&occurrence, now)?;
                 }
+                Some(Arrived::Heard(heard)) => {
+                    if let Some(occurrence) = self.occurrence_of(&heard) {
+                        let now = self.now()?;
+                        ends = self.take(&occurrence, now)?;
+                    }
+                }
+                Some(Arrived::Deadline(job)) => {
+                    if let Some(settled) = self.past_deadline(&job) {
+                        let now = self.now()?;
+                        ends = self.take(&settled, now)?;
+                        self.cancel(&job);
+                    }
+                }
+                Some(Arrived::Mounted(job)) => self.mounted(&job),
+                Some(Arrived::CancelAnswered) => self.answered(),
                 Some(Arrived::Written(number)) => self.written(number),
-                Some(Arrived::NotLive) => return Ok(()),
+                Some(Arrived::NotLive) => {
+                    self.writing = 0;
+                    break;
+                }
                 Some(Arrived::Untaken(why)) => return Err(why),
                 None => return Err(Untaken::NothingOpen),
             }
         }
-        while self.writing > 0 {
-            match self.open.next().await {
+        self.end().await
+    }
+
+    /// Waits, once the run takes no occurrence more, until each write of its record is answered, or one is answered as of a run that the store keeps no more as live, and until each start of a mounted process's program is answered, and each cancel of one, those that follow a start's answer among them: Temporal starts no program and cancels none for a program that has ended.
+    ///
+    /// # Errors
+    ///
+    /// Why what ends of it cannot be taken.
+    async fn end(&mut self) -> Result<(), Untaken> {
+        while self.writing > 0 || self.unanswered > 0 {
+            match self.next().await {
                 Some(Arrived::Written(number)) => self.written(number),
-                Some(Arrived::NotLive) => return Ok(()),
-                Some(Arrived::Occurrence(_)) => {}
+                Some(Arrived::NotLive) => self.writing = 0,
+                Some(Arrived::Mounted(job)) => self.mounted(&job),
+                Some(Arrived::CancelAnswered) => self.answered(),
+                Some(Arrived::Occurrence(_) | Arrived::Heard(_) | Arrived::Deadline(_)) => {}
                 Some(Arrived::Untaken(why)) => return Err(why),
-                None => return Err(Untaken::WriteLost),
+                None => return Err(Untaken::AnswerLost),
             }
         }
         Ok(())
+    }
+
+    /// Returns what the program takes next: each signal that it was handed, in their order, before what ends of what is open, since Temporal's library hands a program the signals of a task before the ends of its timers and activities (Temporal runner §3), and two signals of one task may wake the program once. None where nothing is open and no signal waits.
+    async fn next(&mut self) -> Option<Arrived> {
+        let (ctx, open) = (&self.ctx, &mut self.open);
+        poll_fn(|context| {
+            if ctx.state(|program| program.heard.is_empty()) {
+                return open.poll_next(context);
+            }
+            let heard = ctx.state_mut(|program| program.heard.pop_front());
+            Poll::Ready(heard.map(Arrived::Heard))
+        })
+        .await
     }
 
     /// Takes the answer of the write numbered `number`, which was made.
@@ -103,7 +160,7 @@ impl Carried {
         self.made = self.made.max(number);
     }
 
-    /// Makes the step of `occurrence` at `now`, issues its commands in their order and then the record's write where the step changed the record, and returns whether the step ended the run. A timer, and the wait of a job before its attempt may start, is counted from the program's time as Temporal gives it as the step issues it (Temporal runner §3), which is later than `now` for the first step, the start's instant: so a timer ends at its instant, as it would had the start been carried out at once.
+    /// Makes the step of `occurrence` at `now`, issues its commands in their order and then the record's write where the step changed the record, and returns whether the step ended the run. A timer, the wait of a job before its attempt may start, and the deadline of a mounted process's attempt are each counted from the program's time as Temporal gives it as the step issues it (Temporal runner §3), which is later than `now` for the first step, the start's instant: so a timer ends at its instant, as it would had the start been carried out at once.
     ///
     /// # Errors
     ///
@@ -130,14 +187,15 @@ impl Carried {
                     self.job(&activity, command, at_issue);
                     kept_told(&mut told, command);
                 }
-                Issued::Settled(settled) => {
-                    (self.open).push(Box::pin(ready(Arrived::Occurrence(settled))));
+                Issued::Mounted(mounted) => {
+                    self.mount(&mounted);
                     kept_told(&mut told, command);
                 }
                 Issued::Timer { key, at } => {
                     let ctx = self.ctx.clone();
+                    let options = timer(until(at, at_issue), &WorkflowCancellationToken::new());
                     self.open.push(Box::pin(async move {
-                        match ctx.timer(timer(until(at, at_issue))).await {
+                        match ctx.timer(options).await {
                             TimerResult::Fired => {
                                 Arrived::Occurrence(Box::new(Occurrence::TimerFired { key }))
                             }
@@ -146,7 +204,10 @@ impl Carried {
                     }));
                     kept_told(&mut told, command);
                 }
-                Issued::Nothing => kept_told(&mut told, command),
+                Issued::Cancel(job) => {
+                    self.cancel(&job);
+                    kept_told(&mut told, command);
+                }
                 Issued::End => {
                     ends = true;
                     kept_told(&mut told, command);
