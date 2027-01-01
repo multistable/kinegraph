@@ -6,12 +6,11 @@
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::json;
 
 use super::LISTED;
 use crate::giving::{Giving, reply};
+use crate::jws::{compact, to_sign};
 use crate::running::{Answer, PATIENCE, Running, sent};
 use crate::shared::folder;
 use crate::signing::Signing;
@@ -78,12 +77,9 @@ role = {{ claim = "role", gives = [{gives}] }}
             "space": space,
             "role": role,
         });
-        let header = json!({"alg": "ES256", "kid": "first"});
-        let [header, claims] =
-            [header, claims].map(|part| URL_SAFE_NO_PAD.encode(part.to_string()));
-        let bytes = format!("{header}.{claims}");
-        let signature = URL_SAFE_NO_PAD.encode(key.sign(bytes.as_bytes()));
-        format!("{bytes}.{signature}")
+        let (header, claims) = (r#"{"alg":"ES256","kid":"first"}"#, claims.to_string());
+        let signature = key.sign(to_sign(header, &claims).as_bytes());
+        compact(header, &claims, signature)
     }
 
     /// Returns a credential of its own, which gives `role` in `space` for five minutes.

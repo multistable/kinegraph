@@ -47,6 +47,13 @@ mod in_space;
 #[path = "authoring/initialized.rs"]
 mod initialized;
 #[cfg(test)]
+#[path = "../../../../contexts/access/domain/principals/tests/principals/jws.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the program's tests sign at the system's time, since the program judges by it"
+)]
+mod jws;
+#[cfg(test)]
 #[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
     dead_code,

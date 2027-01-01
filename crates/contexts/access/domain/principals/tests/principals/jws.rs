@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A compact JSON Web Signature, put together from what its three parts hold, and the instant at which the tests' server judges one. It stands once, here, and the tests of `api/requests` include it by its path.
+//! A compact JSON Web Signature, put together from what its three parts hold, and the instant at which the tests' server judges one. It stands once, here, and the tests of `api/requests` and of the program include it by its path.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -14,9 +14,15 @@ pub(crate) fn now() -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(NOW.into())
 }
 
-/// Returns a compact JSON Web Signature whose header, claims and signature are the bytes of the texts `header`, `claims` and `signature`.
-pub(crate) fn compact(header: &str, claims: &str, signature: &str) -> String {
-    [header, claims, signature]
+/// Returns what a key signs of a compact JSON Web Signature whose header and claims are the texts `header` and `claims`: its first two parts.
+pub(crate) fn to_sign(header: &str, claims: &str) -> String {
+    [header, claims]
         .map(|part| URL_SAFE_NO_PAD.encode(part))
         .join(".")
+}
+
+/// Returns a compact JSON Web Signature whose header and claims are the texts `header` and `claims`, and whose signature is the bytes of `signature`.
+pub(crate) fn compact(header: &str, claims: &str, signature: impl AsRef<[u8]>) -> String {
+    let signature = URL_SAFE_NO_PAD.encode(signature);
+    format!("{}.{signature}", to_sign(header, claims))
 }
