@@ -164,6 +164,11 @@ pub(crate) fn signed(role: Role, spaces: For, signature: &str) -> String {
     format!("Bearer {}", parts.join("."))
 }
 
+/// Returns the `Authorization` headers that present the credentials of `role` for `spaces`: the listed one, and the one that an identity provider signed.
+pub(crate) fn bearers(role: Role, spaces: For) -> [String; 2] {
+    [bearer(role, spaces), signed(role, spaces, "signed")]
+}
+
 /// Returns the judge of [`calls`] in `mode`, which lists a credential of each role for [`OWN`] and for every space, and trusts an identity provider for each of the two, whose keys say what [`said`] does.
 pub(crate) fn judge(mode: Mode) -> Option<Judging> {
     let own: Space = OWN.parse().ok()?;
