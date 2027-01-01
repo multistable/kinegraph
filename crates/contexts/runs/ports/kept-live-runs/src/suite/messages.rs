@@ -38,7 +38,7 @@ async fn messaged(
 
 /// Holds the messages of one run, between two settlements, to [`Clause::Message`], beside a run of its id in another space, and a message of a run that the other space alone keeps.
 ///
-/// Two runs of one id, of the suite's own document, are started, one in each space, and the first is stepped, which opens its two attempts. A second in, the settlement of the first attempt is recorded, and a message; another second in, the same message again, and the settlement of the second attempt: five occurrences with the start's, each under its own number, and the other space's run stands as it was started. Four steps take the four, and the run's record is the walk's. Then a message names, in the first space, a run that the other alone keeps.
+/// Two runs of one id, of the suite's own document, are started, one in each space, and the first is stepped, which opens its two attempts. A second in, the settlement of the first attempt is recorded, and a message; another second in, the same message again, and the settlement of the second attempt: five occurrences with the start's, each under its own number, and the other space's run stands as it was started. Four steps take the four, and the run's record is the walk's. Then a run is sent a message before any step of it, as [`before_any_step`] says; and a message names, in the first space, a run that the other alone keeps.
 pub(super) async fn message<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -65,6 +65,7 @@ pub(super) async fn message<A: KeptRuns + KeptLiveRuns>(
     stepped(adapter, &mut walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
     holds(adapter, &walk, clause).await?;
+    before_any_step(adapter, space, kit).await?;
 
     let elsewhere = Walk::start(&kit.both, other, "message-elsewhere", at(0));
     let elsewhere = built(elsewhere, clause)?;
@@ -72,4 +73,23 @@ pub(super) async fn message<A: KeptRuns + KeptLiveRuns>(
     let recorded = adapter.record_message(space, &elsewhere.run, &told, at(3));
     answers(recorded.await, &Err(NotRecorded::NotKept), clause)?;
     holds(adapter, &elsewhere, clause).await
+}
+
+/// Holds a message of a run that was started and not stepped to [`Clause::Message`].
+///
+/// A run of the suite's own document is started in `space`, and a second in, before any step of it, a message is recorded: the run has two occurrences, of which none is taken. Two steps take the two, and the run's record is the walk's.
+async fn before_any_step<A: KeptRuns + KeptLiveRuns>(
+    adapter: &A,
+    space: &Space,
+    kit: &Kit,
+) -> Result<(), Broken> {
+    let clause = Clause::Message;
+    let walk = Walk::start(&kit.both, space, "message-before-any-step", kit.at(17, 0));
+    let mut walk = built(walk, clause)?;
+    started(adapter, &walk, clause).await?;
+    messaged(adapter, &mut walk, &sent("m1"), kit.at(17, 1)).await?;
+    holds(adapter, &walk, clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
+    holds(adapter, &walk, clause).await
 }

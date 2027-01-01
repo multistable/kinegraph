@@ -4,26 +4,17 @@
 use at_once::at_once;
 use kept_live_runs::{NotRecorded, NotStepped};
 use kept_runs::NotRead;
-use kinegraph_runner_local::{LocalRunner, NotAnswered};
+use kinegraph_runner_local::NotAnswered;
 use log::Level;
-use runs::{MessageReply, MessageVerdict, RunId};
+use runs::{MessageReply, MessageVerdict};
 use serde_json::json;
 
-use super::{asking, judged, message, nudge, refunds, sent, server};
+use super::{asking, judged, message, nudge, refunds, sent, server, waiting};
 use crate::kept::Store;
 use crate::limits::{after, warned};
+use crate::on_one_thread;
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
-use crate::{Server, on_one_thread};
-
-/// Returns a server whose run of [`asking`] waits, with its runner and the run.
-async fn waiting() -> (Server, LocalRunner, RunId) {
-    let server = server(Store::default());
-    let (runner, _task) = server.going();
-    let run = server.start(&runner, &asking()).await;
-    let _ = runner.idle().await.unwrap();
-    (server, runner, run)
-}
 
 /// A message that the store did not serve is answered unavailable, and is taken once: by the run's next step where the store kept it, and not at all where it did not; so the same message sent again is answered as that says.
 ///

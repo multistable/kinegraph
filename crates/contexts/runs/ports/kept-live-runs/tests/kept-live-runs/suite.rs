@@ -140,7 +140,7 @@ fn a_fault_of_no_runner_breaks_its_clause() {
 
 /// An adapter that keeps a message wrongly breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault of a message: it answers one of a run that it does not keep as of a run that has ended; records one of a run that has ended; answers one as recorded and drops it; records the first of an id alone; records one in the place of the run's last occurrence; or records one for the first run of that id in any space.
+/// Scenario: the suite is run over an empty adapter for each fault of a message: it answers one of a run that it does not keep as of a run that has ended; records one of a run that has ended; answers one as recorded and drops it; records the first of an id alone; records one in the place of the run's last occurrence; records one for the first run of that id in any space; or keeps a run that is sent one before any step of it as one whose first occurrence is taken.
 ///
 /// Expected behavior:
 /// - the first breaks, by its answer, `Empty`, the second `Ended`, and each of the others `Message`.
@@ -153,6 +153,7 @@ fn a_fault_of_a_message_breaks_its_clause() {
         (Fault::MessageOnce, Clause::Message),
         (Fault::MessageOverLast, Clause::Message),
         (Fault::MessageAnySpace, Clause::Message),
+        (Fault::MessageTakesTheStart, Clause::Message),
     ] {
         breaks(fault, clause);
     }
