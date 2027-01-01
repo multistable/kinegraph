@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-run-calls"
-description = "runs' calls `start` and `read`, as API §6 and §7.1 state them: each body held to its call's published schema and read, and what the use case gives written as the reply or the problem."
+description = "runs' calls `start`, `read` and `message`, as API §6 and §7.1 state them: each body held to its call's published schema and read, and what the use case gives written as the reply or the problem."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

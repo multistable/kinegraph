@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The calls in a space that the server answers, and what they are answered over.
 //!
-//! The calls in a space are runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, `plan` and `deployment`, each answered by its route once the judge admitted it, and only there: the one arm of an admitted call in a space hands each its principal, its space and its body. A `deploy` is handed its principal's name and the server's clock, read once there, as the server takes the request and before the deployment is judged (deployments §5). Every route is handed what the server holds once: releases' tables and runs' in the store, of the kind that the settings name, the map of checked graphs, the waiters of a held `read`, the server's clock and its runner, the very values that the runner is handed, so that a step, or a write of a run's record, wakes a held `read`, and a start reads the graphs that a step reads; and one count of the requests held open, which `read` and `take` count against (API §6).
+//! The calls in a space are runs' `start`, `read` and `message`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, `plan` and `deployment`, each answered by its route once the judge admitted it, and only there: the one arm of an admitted call in a space hands each its principal, its space and its body. A `deploy` is handed its principal's name and the server's clock, read once there, as the server takes the request and before the deployment is judged (deployments §5). Every route is handed what the server holds once: releases' tables and runs' in the store, of the kind that the settings name, the map of checked graphs, the waiters of a held `read`, the server's clock and its runner, the very values that the runner is handed, so that a step, or a write of a run's record, wakes a held `read`, and a start reads the graphs that a step reads; and one count of the requests held open, which `read` and `take` count against (API §6).
 //!
-//! The runner is the local runner or the Temporal runner, as the settings name it (local §1, temporal §1). A start is carried out by either. The worker's three calls are the local runner's alone: a server of the Temporal runner serves none of them, so the judge refuses a request for one as `unknown_route` (API §7.1), and its arm, which no request reaches there, answers the same.
+//! The runner is the local runner or the Temporal runner, as the settings name it (local §1, temporal §1). A start is carried out by either, and a message is handed to either. The worker's three calls are the local runner's alone: a server of the Temporal runner serves none of them, so the judge refuses a request for one as `unknown_route` (API §7.1), and its arm, which no request reaches there, answers the same.
 
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ use output::Refusal;
 use principals::Principal;
 use release_calls::{answer_deploy, answer_deployment, answer_plan};
 use requests::problem;
-use run_calls::{answer_read, answer_start};
+use run_calls::{answer_message, answer_read, answer_start};
 use runner::{Clock as _, NotAnswered, Unavailable};
 use runner_local::LocalRunner;
 use runner_temporal::TemporalRunner;
@@ -37,6 +37,8 @@ pub(crate) enum AnsweredInSpace {
     Start,
     /// runs' `read`.
     Read,
+    /// runs' `message`.
+    Message,
     /// The worker's `take`.
     Take,
     /// The worker's `beat`.
@@ -105,13 +107,13 @@ impl runner::Runner for Runner {
 pub(crate) struct Served {
     /// The store: releases' tables, which keep the deployments and say in which spaces something was deployed, and runs', which keep the runs.
     pub(crate) kept: Kept,
-    /// The map of checked graphs, which a start reads and the runner's steps read.
+    /// The map of checked graphs, which a start and a message read, and the runner's steps.
     pub(crate) graphs: Arc<CheckedGraphs>,
     /// The waiters of a held `read`, which a step or a hand-out of their run wakes.
     pub(crate) waiters: Arc<Waiters>,
     /// The server's clock.
     pub(crate) clock: Arc<SystemClock>,
-    /// The runner, through which a start is carried out, and, where it is the local runner, a worker's calls are answered.
+    /// The runner, through which a start is carried out and a message handed to its run, and, where it is the local runner, a worker's calls are answered.
     pub(crate) runner: Runner,
     /// The count of the requests held open, which `read` and `take` count against (API §6).
     pub(crate) holds: Holds,
@@ -160,6 +162,10 @@ impl Served {
             AnsweredInSpace::Read => {
                 let clock = &*served.clock;
                 answer_read(space, body, runs, &served.waiters, clock, &served.holds).await
+            }
+            AnsweredInSpace::Message => {
+                let (graphs, runner) = (&served.graphs, &served.runner);
+                answer_message(principal, space, body, runs, releases, graphs, runner).await
             }
             AnsweredInSpace::Take => match served.runner.local() {
                 Some(local) => answer_take(space, body, local, &served.holds).await,

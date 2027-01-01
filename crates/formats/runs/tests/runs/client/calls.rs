@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The two calls that a client makes of runs, `start` and `read`, against API §1 and §7.1 and starts §1 to §3: what each body and each reply writes, and each body read as a server reads it.
+//! Two of the calls that a client makes of runs, `start` and `read`, against API §1 and §7.1 and starts §1 to §3: what each body and each reply writes, and each body read as a server reads it.
 
 use kinegraph_runs::{Read, ReadReply, Start};
 use serde_json::{Value, json};

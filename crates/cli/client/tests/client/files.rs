@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The caller's files that a leaf reads and writes: an option's object, as JSON text, `@<path>` or `@-`, and the file that `--out` names.
+//! The caller's files that a leaf reads and writes: an option's object or its value of any form, as JSON text, `@<path>` or `@-`, and the file that `--out` names.
 
 use std::io::{Cursor, Read};
 use std::num::NonZeroU32;
@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use kinegraph_cli_client::{Files, Object, within, written_out};
+use cli_runtime::Expected;
+use kinegraph_cli_client::{AnyValue, Files, Object, within, written_out};
 use output::{FileRefused, FileUnreadable, InvalidArgument, NoFile, ProgramRefusal};
 use serde_json::{Map, Value, json};
 
@@ -119,6 +120,66 @@ fn an_object_is_its_text_its_file_or_standard_input() {
             Ok(deepest),
             Err(invalid()),
         ]
+    );
+}
+
+/// An option that takes a JSON value of any form takes each form, by the same three ways, and its word is judged as it is read.
+///
+/// Scenario: `--payload` is given the JSON text of an object, a list, a text, a number, a boolean and null; then `@list.json` of a file that holds a list, and `@-` with a text on standard input; then `paid`, a word that is no JSON text, and a file that holds it; and a file that holds a list of 2,097,153 bytes.
+///
+/// Expected behavior:
+/// - each of the first eight is judged as it is written, and reads as its value;
+/// - `paid` is refused as its word is judged and as it is read, and so is its file, as `invalid_argument` of `--payload`, saying a JSON value and the three ways;
+/// - the long file is `invalid_argument` of `--payload`, saying a JSON value within the bound.
+#[test]
+fn a_value_of_any_form_is_its_text_its_file_or_standard_input() {
+    let folder = folder("a_value_of_any_form_is_its_text_its_file_or_standard_input");
+    std::fs::write(folder.join("list.json"), "[1, 2]").unwrap();
+    std::fs::write(folder.join("word.json"), "paid").unwrap();
+    let long = format!("[\"{}\"]", "x".repeat(2_097_149));
+    std::fs::write(folder.join("long.json"), long).unwrap();
+    let started = || Some(folder.clone());
+    let read = |value: &str| {
+        let mut files = Files {
+            folder: &started,
+            input: Some(Box::new(Cursor::new(b"\"paid\"".to_vec()))),
+        };
+        let value = AnyValue::of("payload", value);
+        within(
+            PATIENT,
+            async move { value?.read("payload", &mut files).await },
+        )
+        .unwrap()
+        .unwrap()
+    };
+    let refused = |expected: &str| {
+        Err(ProgramRefusal::InvalidArgument(InvalidArgument {
+            argument: "--payload".to_owned(),
+            expected: expected.to_owned(),
+            valid: None,
+        }))
+    };
+    let ways = "a JSON value: its JSON text, `@` and the path of a file that holds it, or `@-` to read it from standard input";
+
+    for (word, value) in [
+        (r#"{"cents": 5}"#, json!({"cents": 5})),
+        ("[1]", json!([1])),
+        (r#""paid""#, json!("paid")),
+        ("1.5", json!(1.5)),
+        ("true", json!(true)),
+        ("null", Value::Null),
+        ("@list.json", json!([1, 2])),
+        ("@-", json!("paid")),
+    ] {
+        assert_eq!(AnyValue::form(word), Ok(json!(word)));
+        assert_eq!(read(word), Ok(value), "{word}");
+    }
+    assert_eq!(AnyValue::form("paid"), Err(Expected(ways.to_owned())));
+    assert_eq!(read("paid"), refused(ways));
+    assert_eq!(read("@word.json"), refused(ways));
+    assert_eq!(
+        read("@long.json"),
+        refused("a JSON value of 2,097,152 bytes at most, the bound of a call's body")
     );
 }
 

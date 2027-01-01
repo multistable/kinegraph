@@ -2,8 +2,8 @@
 //! The committed files against the types that they are written from, and what each case of a closed set in a generated schema takes of another case's members.
 
 use kinegraph_output::{
-    Generated, deploy_schema, deployment_schema, generated, plan_schema, read_schema,
-    scenario_schema, start_schema,
+    Generated, deploy_schema, deployment_schema, generated, message_schema, plan_schema,
+    read_schema, scenario_schema, start_schema,
 };
 use pointer::Pointer;
 
@@ -17,6 +17,9 @@ const START: &str = include_str!("../../../../../contracts/schemas/start.v1.json
 
 /// The schema of runs' call `read`, as the repository holds it.
 const READ: &str = include_str!("../../../../../contracts/schemas/read.v1.json");
+
+/// The schema of runs' call `message`, as the repository holds it.
+const MESSAGE: &str = include_str!("../../../../../contracts/schemas/message.v1.json");
 
 /// The schema of releases' call `deploy`, as the repository holds it.
 const DEPLOY: &str = include_str!("../../../../../contracts/schemas/deploy.v1.json");
@@ -95,6 +98,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/line.v1.json",
             "contracts/schemas/lock.v1.json",
             "contracts/schemas/manifest.v1.json",
+            "contracts/schemas/message.v1.json",
             "contracts/schemas/plan.v1.json",
             "contracts/schemas/problem.v1.json",
             "contracts/schemas/read.v1.json",
@@ -246,9 +250,9 @@ fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     assert_eq!(scenario_schema(), committed);
 }
 
-/// The schemas that the bodies of runs' calls `start` and `read`, and of releases' calls `deploy`, `plan` and `deployment`, are held to as a server reads them are the ones that their committed files state.
+/// The schemas that the bodies of runs' calls `start`, `read` and `message`, and of releases' calls `deploy`, `plan` and `deployment`, are held to as a server reads them are the ones that their committed files state.
 ///
-/// Scenario: `start_schema`, `read_schema`, `deploy_schema`, `plan_schema` and `deployment_schema` are read, and the committed `contracts/schemas/start.v1.json`, `contracts/schemas/read.v1.json`, `contracts/schemas/deploy.v1.json`, `contracts/schemas/plan.v1.json` and `contracts/schemas/deployment.v1.json` are parsed as JSON.
+/// Scenario: `start_schema`, `read_schema`, `message_schema`, `deploy_schema`, `plan_schema` and `deployment_schema` are read, and the committed `contracts/schemas/start.v1.json`, `contracts/schemas/read.v1.json`, `contracts/schemas/message.v1.json`, `contracts/schemas/deploy.v1.json`, `contracts/schemas/plan.v1.json` and `contracts/schemas/deployment.v1.json` are parsed as JSON.
 ///
 /// Expected behavior:
 /// - each is the same value as its file.
@@ -257,6 +261,7 @@ fn a_call_s_body_is_read_against_the_schema_that_its_file_states() {
     for (schema, committed) in [
         (start_schema(), START),
         (read_schema(), READ),
+        (message_schema(), MESSAGE),
         (deploy_schema(), DEPLOY),
         (plan_schema(), PLAN),
         (deployment_schema(), DEPLOYMENT),

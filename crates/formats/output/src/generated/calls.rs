@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The schemas of runs' calls `start` and `read`, of the worker's three calls, and of releases' calls `deploy`, `plan` and `deployment`: the types from which [`generated`](crate::generated) writes their files, with the definitions of each that a client sends, and each file's schema as it states it, opened as `generated` writes it, so that whatever holds a call's body to its schema holds it to exactly what its file states.
+//! The schemas of runs' calls `start`, `read` and `message`, of the worker's three calls, and of releases' calls `deploy`, `plan` and `deployment`: the types from which [`generated`](crate::generated) writes their files, with the definitions of each that a client sends, and each file's schema as it states it, opened as `generated` writes it, so that whatever holds a call's body to its schema holds it to exactly what its file states.
 
 use std::borrow::Cow;
 
 use releases::{Deploy, DeployReply, Deployment, DeploymentBody, PlanReply};
 use runs::{
-    Beat, BeatReplyRead, Read, ReadReply, SecretNotFound, Settle, SettleReplyRead, Start,
-    StartReply, Take, TakeReply, Violation,
+    Beat, BeatReplyRead, MessageBody, MessageReply, Read, ReadReply, SecretNotFound, Settle,
+    SettleReplyRead, Start, StartReply, Take, TakeReply, Violation,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde_json::Value;
@@ -44,6 +44,22 @@ pub fn start_schema() -> Value {
 #[must_use]
 pub fn read_schema() -> Value {
     published("contracts/schemas/read.v1.json")
+}
+
+/// Returns the schema of runs' call `message` (API §7.1), as JSON: the one from which `contracts/schemas/message.v1.json` is written, opened, its body under `$defs/MessageBody` as its type gives it and its reply under `$defs/MessageReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::message_schema;
+///
+/// let schema = message_schema();
+/// assert_eq!(schema["$defs"]["MessageBody"]["additionalProperties"], false);
+/// assert_eq!(schema["$defs"]["MessageBody"]["properties"]["id"]["minLength"], 1);
+/// ```
+#[must_use]
+pub fn message_schema() -> Value {
+    published("contracts/schemas/message.v1.json")
 }
 
 /// Returns the schema of the worker's three calls, `take`, `beat` and `settle` (API §7.1, worker §3), as JSON: the one from which `contracts/schemas/worker.v1.json` is written, opened, each body under `$defs` by its call's name as its type gives it, `Take`, `Beat` and `Settle`, and each reply as a worker reads it, so that whatever holds a body to its schema holds it to exactly what the file states.
@@ -257,6 +273,25 @@ impl JsonSchema for ReadCall {
             "anyOf": [
                 generator.subschema_for::<Read>(),
                 generator.subschema_for::<ReadReply>(),
+            ],
+        })
+    }
+}
+
+/// The call `message` of runs (API §7.1), which one file states: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+pub(super) struct MessageCall;
+
+impl JsonSchema for MessageCall {
+    fn schema_name() -> Cow<'static, str> {
+        "MessageCall".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The call `message` of runs (API §7.1, foundations §2.5): its body, `MessageBody`, a message for a receive of the run, and its reply, `MessageReply`, the verdict with the violation beside `violated`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A body holds no member that the call does not take (API §1); a reply's object takes a member that it does not state, which a client reads past (API §9).",
+            "anyOf": [
+                generator.subschema_for::<MessageBody>(),
+                generator.subschema_for::<MessageReply>(),
             ],
         })
     }

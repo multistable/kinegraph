@@ -1,23 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The body of `message`, against API §1 and §7.1: what it writes, and how a server reads it. What its sender is answered is in `messages.rs`.
 
-use graphs::Name;
-use kinegraph_runs::{ArrivalId, MessageBody, RunId};
+use kinegraph_runs::MessageBody;
 use serde_json::{Value, json};
 
-use crate::client::values::RUN;
+use crate::client::values::{RUN, message, payloads};
 use crate::literals::{read, written};
 use crate::worker::planting::as_list;
-
-/// Returns the body of a message `m-1` for the receive `payment` that carries `payload`.
-fn carrying(payload: Value) -> MessageBody {
-    MessageBody {
-        run: RunId(RUN.to_owned()),
-        id: ArrivalId("m-1".to_owned()),
-        receive: Name("payment".to_owned()),
-        payload,
-    }
-}
 
 /// A `message` writes its run, its id, its receive and its payload, any JSON value, and is read back as it was written.
 ///
@@ -28,15 +17,9 @@ fn carrying(payload: Value) -> MessageBody {
 /// - each is read back as itself: a payload past the bound is its verdict's to refuse, and no fault of the body's form (types §2.5).
 #[test]
 fn a_message_writes_what_it_carries_and_is_read_back() {
-    for payload in [
-        json!({"cents": 150}),
-        json!([1, 2]),
-        json!("paid"),
-        json!(1.5),
-        Value::Null,
-        json!("a".repeat(1_048_576)),
-    ] {
-        let sent = carrying(payload.clone());
+    let past = json!("a".repeat(1_048_576));
+    for payload in payloads().into_iter().chain([past]) {
+        let sent = message(payload.clone());
         let text = written(&sent);
         assert_eq!(
             text,
@@ -54,7 +37,7 @@ fn a_message_writes_what_it_carries_and_is_read_back() {
 /// - each is refused.
 #[test]
 fn a_message_that_the_server_finds_malformed_is_refused() {
-    let whole = written(&carrying(json!({"cents": 150})));
+    let whole = written(&message(json!({"cents": 150})));
     let members = ["run", "id", "receive", "payload"];
     let mut planted: Vec<(&str, Option<Value>)> = Vec::from(members.map(|member| (member, None)));
     for member in ["run", "id", "receive"] {

@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The bodies of `start` and `read` as the calls read them (API §1, §4; types §2.5): every body that the formats' readers refuse is refused first, `malformed` at its place, by the call's published schema in the validator's words, or, of a label's text past a value's bound, by the run's labels' own judgment; every body at a bound is read; and a label named twice is refused by access's judge before the call reads it (API §3, step 5).
+//! The bodies of `start`, `read` and `message` as the calls read them (API §1, §4; types §2.5): every body that the formats' readers refuse is refused first, `malformed` at its place, by the call's published schema in the validator's words, or, of a label's text past a value's bound, by the run's labels' own judgment; every body at a bound is read; and a label named twice is refused by access's judge before the call reads it (API §3, step 5).
 
-use kinegraph_runs::{Read, Start};
-use output::{read_schema, start_schema};
+use kinegraph_runs::{MessageBody, Read, Start};
+use output::{message_schema, read_schema, start_schema};
 use serde_json::{Value, json};
 
 use crate::replied::first_unmet;
 use crate::{Server, sent};
 
-/// One of the two calls.
+/// One of the three calls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Of {
     /// `start`.
     Start,
     /// `read`.
     Read,
+    /// `message`.
+    Message,
 }
 
 /// Returns whether the formats' reader of the body of `call` reads `body`.
@@ -22,6 +24,7 @@ fn is_read(call: Of, body: &Value) -> bool {
     match call {
         Of::Start => serde_json::from_value::<Start>(body.clone()).is_ok(),
         Of::Read => serde_json::from_value::<Read>(body.clone()).is_ok(),
+        Of::Message => serde_json::from_value::<MessageBody>(body.clone()).is_ok(),
     }
 }
 
@@ -30,6 +33,7 @@ fn expected_by_the_schema(call: Of, body: &Value) -> Option<String> {
     let (schema, definition) = match call {
         Of::Start => (start_schema(), "/$defs/Start"),
         Of::Read => (read_schema(), "/$defs/Read"),
+        Of::Message => (message_schema(), "/$defs/MessageBody"),
     };
     first_unmet(&schema, definition, body).map(|(_, expected, _)| expected)
 }
@@ -40,6 +44,7 @@ fn replied(call: Of, body: &Value) -> crate::Replied {
     match call {
         Of::Start => server.start(body),
         Of::Read => server.read(body),
+        Of::Message => server.message(body),
     }
 }
 
@@ -245,6 +250,90 @@ const REFUSED: &[(Of, &str, &str, &str)] = &[
         "/after",
         "missing",
     ),
+    (
+        Of::Message,
+        r#"{"id": "m", "receive": "paid", "payload": 1}"#,
+        "/run",
+        "missing",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "receive": "paid", "payload": 1}"#,
+        "/id",
+        "missing",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "payload": 1}"#,
+        "/receive",
+        "missing",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "receive": "paid"}"#,
+        "/payload",
+        "missing",
+    ),
+    (
+        Of::Message,
+        r#"{"run": 1, "id": "m", "receive": "paid", "payload": 1}"#,
+        "/run",
+        "number",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": null, "receive": "paid", "payload": 1}"#,
+        "/id",
+        "null",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "", "receive": "paid", "payload": 1}"#,
+        "/id",
+        "string",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "receive": null, "payload": 1}"#,
+        "/receive",
+        "null",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "receive": "a.b", "payload": 1}"#,
+        "/receive",
+        "string",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "receive": "paid", "payload": 1, "sender": "ana"}"#,
+        "/sender",
+        "string",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "receive": "paid", "payload": 1, "node": "chat"}"#,
+        "/node",
+        "string",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "receive": "paid", "payload": 1, "tag": "[]"}"#,
+        "/tag",
+        "string",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "receive": "paid", "payload": 1, "name": "said"}"#,
+        "/name",
+        "string",
+    ),
+    (
+        Of::Message,
+        r#"{"run": "r", "id": "m", "node": "chat", "tag": "[]", "name": "said", "payload": 1}"#,
+        "/name",
+        "string",
+    ),
 ];
 
 /// Holds that `body` of `call` is replied to as `malformed` at `at`, finding `found`, with what `expected` says, or the words of a label's text where it says nothing.
@@ -266,9 +355,9 @@ fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
     );
 }
 
-/// Every body that the formats' reader of `start` or of `read` refuses is refused first, `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a label's text.
+/// Every body that the formats' reader of `start`, of `read` or of `message` refuses is refused first, `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a label's text.
 ///
-/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, its text that is no text, and its text with U+0000 at its start, inside it and at its end; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, past 64 bits, written whole and as `1e20`, or past 2^53 − 1, the most (types §2.6), as 2^53; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes, in a body that the schema passes and in one whose `workflow` is a number. Each is replied to by a server.
+/// Scenario: for each refusal of the three readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, its text that is no text, and its text with U+0000 at its start, inside it and at its end; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, past 64 bits, written whole and as `1e20`, or past 2^53 − 1, the most (types §2.6), as 2^53; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; a `wait_seconds` with no `after`; and a `message` with one of its four members left out, a `run` that is a number, an `id` that is null or empty, a `receive` that is null or no name, a member `sender`, and the `node`, the `tag` and the `name` of a message for a process, each beside the receive and the three in its place. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes, in a body that the schema passes and in one whose `workflow` is a number. Each is replied to by a server.
 ///
 /// Expected behavior:
 /// - the reader refuses each of `REFUSED` and each label's text past the bound;

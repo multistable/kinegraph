@@ -15,7 +15,7 @@ use std::num::{NonZeroU32, NonZeroU64};
 use access::Whoami;
 use graphs::{Digest, KindAndVersion, KindName, KindVersion, WorkflowName};
 use releases::{Change, DeployReply, Deployment};
-use runs::{Instant, ReadReply, RunId, StartReply};
+use runs::{Instant, MessageReply, ReadReply, RunId, StartReply};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -36,6 +36,11 @@ impl LeafResult for Whoami {
 /// What `runs start` gives: the reply of the call `start` (API §7.1).
 impl LeafResult for StartReply {
     const SCHEMA: &'static str = "start.v1.json#/$defs/StartReply";
+}
+
+/// What `runs message` gives: the reply of the call `message` (API §7.1).
+impl LeafResult for MessageReply {
+    const SCHEMA: &'static str = "message.v1.json#/$defs/MessageReply";
 }
 
 /// What `runs read` and `runs wait` give: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`, not by their members, since a later build's reply may hold `counts` too.

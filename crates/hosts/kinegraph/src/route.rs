@@ -17,7 +17,7 @@ use output::{Reason, ReasonItem, Reasons, Refusal};
 use principals::{Gate, Mode, OwnAddresses};
 use release_calls::{DEPLOY, DEPLOYMENT, PLAN};
 use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
-use run_calls::{READ, START};
+use run_calls::{MESSAGE, READ, START};
 use runs::ServerRunner;
 use serde_json::Map;
 use settings::Settings;
@@ -87,6 +87,7 @@ fn calls(runner: ServerRunner) -> Calls<AnsweredInSpace, AnsweredOutside> {
     let mut in_space = vec![
         (START, AnsweredInSpace::Start),
         (READ, AnsweredInSpace::Read),
+        (MESSAGE, AnsweredInSpace::Message),
     ];
     match runner {
         ServerRunner::Local => in_space.extend([

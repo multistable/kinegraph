@@ -18,7 +18,7 @@
 
 - [`processes/runner-local`](processes/runner-local/AGENTS.md): the local runner.
 - [`processes/runner-temporal`](processes/runner-temporal/AGENTS.md): the Temporal runner: the program that carries a run, the server's two activities and its own worker of Temporal's, and the runner that starts a run's program, made with its serving, which connects by itself and looks at the server's runs; and its own values: the ids that it gives Temporal, what it issues for each command of a step, what it takes of an activity's outcome, and a value as it crosses Temporal.
-- [`api/run-calls`](api/run-calls/AGENTS.md): `start` and `read` as calls; and, in its tests, `held.rs`, a server's clock's instant, how many requests it holds open at once and a request refused for their number, which `worker-calls`' tests include by its path.
+- [`api/run-calls`](api/run-calls/AGENTS.md): `start`, `message` and `read` as calls; and, in its tests, `held.rs`, a server's clock's instant, how many requests it holds open at once and a request refused for their number, which `worker-calls`' tests include by its path.
 - [`api/worker-calls`](api/worker-calls/AGENTS.md): `take`, `beat` and `settle` as calls.
 - [`application/starting`](application/starting/AGENTS.md): what runs' calls `start`, `read` and `message` ask, a start judged and kept, a record read, held where the caller waits, and a message handed to the runner; the map of checked graphs that a start reads, and the waiters of held `read`s.
 - [`ports/kept-runs`](ports/kept-runs/AGENTS.md): the port by which runs keeps the runs of each space, and the suite that each adapter passes.
