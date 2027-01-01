@@ -48,6 +48,8 @@ A signed credential is checked in this order, and refused at the first check tha
 | 9 | `space` | the claim that holds its space is missing, or is not a space's name (§1) |
 | 10 | `role` | the claim that gives its role is missing, or none of its values gives one |
 
+What a credential writes in another form than its check reads fails that check. A header that names a parameter twice, or that holds `crit`, fails `form`. A credential with no `kid` fails `key`, and no keys are read for it. A payload that is no JSON object, or that writes `iss` twice, fails `issuer`. A claim that is there twice, or is of another kind than its check reads, fails that check; and each of `exp`, `nbf` and `iat` is a number of seconds from the first of 1970 whose instant is in the years 0 to 9999.
+
 The principal's name is the identity provider's prefix, a colon, and the text of the claim that names it. Where the role comes from a claim with more than one value, the first value that the settings give a role for, in the settings' own order, counts.
 
 ### 2.2 A session

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What every record of a generated run holds (record §1, §2, §7, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it, and each attempt that waits handed out after that step, at the step's instant where it is ready then and at its own `ready_at` where it is not ([`writes`]).
 
+mod messages;
 mod read_back;
 mod reply;
 mod writes;
@@ -323,6 +324,9 @@ fn numbered(before: &Record, after: &Record) -> Result<(), TestCaseError> {
     for (index, token) in after.tokens.iter().enumerate() {
         prop_assert_eq!(at_number(token.changed), index >= before.tokens.len());
     }
+    for (index, message) in after.messages.iter().enumerate() {
+        prop_assert_eq!(at_number(message.changed), index >= before.messages.len());
+    }
     Ok(())
 }
 
@@ -435,7 +439,7 @@ fn what_a_record_wrote_of_a_token_a_start_or_an_ended_attempt_never_changes() {
 
 /// Every part of every record passes its definition in the schema of a record's parts that the crate publishes, read alone, by the validator (record §2).
 ///
-/// Scenario: 256 generated cases; the run's own fields, each firing and each token of each record, after each step and after each hand-out, are written as JSON and validated against the definitions `Run`, `Firing` and `Token` of `contracts/schemas/record.v1.json`.
+/// Scenario: 256 generated cases; the run's own fields, each firing, each token and each message of each record, after each step and after each hand-out, are written as JSON and validated against the definitions `Run`, `Firing`, `Token` and `Message` of `contracts/schemas/record.v1.json`.
 ///
 /// Expected behavior:
 /// - each passes its definition: the validator finds no keyword unmet.
@@ -459,7 +463,7 @@ fn every_part_passes_its_definition_in_the_published_schema() {
 /// Scenario: 256 generated cases; the texts of the parts of each record are made, and each is read as JSON.
 ///
 /// Expected behavior:
-/// - the texts are read back as the run's own fields, then each firing and each token, each written as a JSON value, in the record's order.
+/// - the texts are read back as the run's own fields, then each firing, each token and each message, each written as a JSON value, in the record's order.
 #[test]
 fn each_part_s_text_reads_back_as_the_part_written_as_a_value() {
     TestRunner::default()
@@ -472,6 +476,7 @@ fn each_part_s_text_reads_back_as_the_part_written_as_a_value() {
                 written
                     .extend((after.firings.iter()).map(|firing| serde_json::to_value(firing).ok()));
                 written.extend((after.tokens.iter()).map(|token| serde_json::to_value(token).ok()));
+                written.extend((after.messages.iter()).map(|one| serde_json::to_value(one).ok()));
                 prop_assert_eq!(read, written);
             }
             Ok(())

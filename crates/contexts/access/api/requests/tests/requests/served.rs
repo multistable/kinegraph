@@ -3,15 +3,13 @@
 
 use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::time::{Duration, UNIX_EPOCH};
 
 use access::{Permission, Role, Space};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http_body_util::Full;
 use hyper::Request;
 use hyper::body::{Body, Bytes};
 use hyper::header::{CONTENT_TYPE, HeaderValue, WWW_AUTHENTICATE};
+use identity_provider_keys::IdentityProviderKeys;
 use kinegraph_requests::{
     Admitted, Call, Calls, InSpace, Judge, Judged, Method, Outside, WHOAMI, answer_whoami, json,
     problem,
@@ -25,6 +23,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use crate::answering::Answering;
+use crate::jws::{NOW, compact, now};
 use crate::keys;
 use crate::replied::{BOUNDS, Replied, on_one_thread, replied};
 
@@ -109,9 +108,6 @@ pub(crate) fn bearer(role: Role, spaces: For) -> String {
     format!("Bearer {}", credential(role, spaces))
 }
 
-/// The instant of the suites' identity providers, in seconds from the first of 1970.
-const NOW: u32 = 1_800_000_000;
-
 /// Returns the identity provider whose credentials give a role in `spaces`, by their claim `role`: in [`OWN`] by their claim `space`, or in every space.
 fn provider(spaces: For) -> IdentityProvider {
     let (prefix, space) = match spaces {
@@ -137,20 +133,21 @@ fn provider(spaces: For) -> IdentityProvider {
 }
 
 /// Says of a signature what its words are: it is proved where they are `signed`, its key's `kid` is not held where they are `no key`, its keys cannot be read where they are `unread`, and otherwise it is not proved.
-fn said(signed: &Signed) -> Proof {
+pub(crate) fn said(signed: &Signed) -> Proof {
     match signed.signature.as_slice() {
-        b"signed" => Proof::Proved {
-            at: UNIX_EPOCH + Duration::from_secs(NOW.into()),
-        },
+        b"signed" => Proof::Proved { at: now() },
         b"no key" => Proof::NoSuchKey,
         b"unread" => Proof::Unread,
         _ => Proof::NotProved,
     }
 }
 
-/// Returns the `Authorization` header that presents a credential of `role` for `spaces` that an identity provider signed, by a signature of the words `signature`.
-pub(crate) fn signed(role: Role, spaces: For, signature: &str) -> String {
-    let claims = json!({
+/// The header of a credential that an identity provider of the suites signed.
+pub(crate) const HEADER: &str = r#"{"alg":"ES256","kid":"first"}"#;
+
+/// Returns the claims of a credential of `role` for `spaces` that an identity provider signed.
+pub(crate) fn claims(role: Role, spaces: For) -> Value {
+    json!({
         "iss": provider(spaces).issuer,
         "aud": ["kinegraph"],
         "sub": role.name(),
@@ -158,10 +155,13 @@ pub(crate) fn signed(role: Role, spaces: For, signature: &str) -> String {
         "iat": NOW,
         "space": OWN,
         "role": role.name(),
-    });
-    let header = r#"{"alg":"ES256","kid":"first"}"#;
-    let parts = [header, &claims.to_string(), signature].map(|part| URL_SAFE_NO_PAD.encode(part));
-    format!("Bearer {}", parts.join("."))
+    })
+}
+
+/// Returns the `Authorization` header that presents a credential of `role` for `spaces` that an identity provider signed, by a signature of the words `signature`.
+pub(crate) fn signed(role: Role, spaces: For, signature: &str) -> String {
+    let claims = claims(role, spaces).to_string();
+    format!("Bearer {}", compact(HEADER, &claims, signature))
 }
 
 /// Returns the `Authorization` headers that present the credentials of `role` for `spaces`: the listed one, and the one that an identity provider signed.
@@ -169,8 +169,8 @@ pub(crate) fn bearers(role: Role, spaces: For) -> [String; 2] {
     [bearer(role, spaces), signed(role, spaces, "signed")]
 }
 
-/// Returns the judge of [`calls`] in `mode`, which lists a credential of each role for [`OWN`] and for every space, and trusts an identity provider for each of the two, whose keys say what [`said`] does.
-pub(crate) fn judge(mode: Mode) -> Option<Judging> {
+/// Returns what the suites' server knows of credentials in `mode`: it lists one of each role for [`OWN`] and for every space, and trusts an identity provider for each of the two.
+pub(crate) fn gate(mode: Mode) -> Option<Gate> {
     let own: Space = OWN.parse().ok()?;
     let listed = Role::ALL.iter().flat_map(|&role| {
         [
@@ -184,13 +184,17 @@ pub(crate) fn judge(mode: Mode) -> Option<Judging> {
             sha256: Sha256::digest(credential(role, given).as_bytes()).into(),
         })
     });
-    let listed = Listed::new(listed).ok()?;
-    let gate = Gate {
-        listed,
+    Some(Gate {
+        listed: Listed::new(listed).ok()?,
         identity_providers: IdentityProviders::new([For::Own, For::Every].map(provider)).ok()?,
         mode,
-    };
-    Some(Judge::new(calls(), gate, BOUNDS).with_keys(keys::Answering(said)))
+    })
+}
+
+/// Returns the judge of [`calls`] in `mode`, by what [`gate`] knows, over keys that say what [`said`] does.
+pub(crate) fn judge(mode: Mode) -> Option<Judging> {
+    let keys: keys::Answering = keys::Answering(said);
+    Some(Judge::new(calls(), gate(mode)?, BOUNDS).with_keys(keys))
 }
 
 /// Returns the judge of a server in production mode.
@@ -198,10 +202,15 @@ pub(crate) fn production() -> Option<Judging> {
     judge(Mode::Production)
 }
 
-/// Returns the judge of a server in development mode on `127.0.0.1` and [`PORT`], which its settings say no address of.
-pub(crate) fn development() -> Option<Judging> {
+/// Returns the mode of a server in development on `127.0.0.1` and [`PORT`], which its settings say no address of.
+pub(crate) fn developing() -> Mode {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, PORT));
-    judge(Mode::Development(OwnAddresses::local(address)))
+    Mode::Development(OwnAddresses::local(address))
+}
+
+/// Returns the judge of a server in development mode.
+pub(crate) fn development() -> Option<Judging> {
+    judge(developing())
 }
 
 /// A request, as a suite writes it.
@@ -265,13 +274,17 @@ impl Asked {
 }
 
 /// Returns the reply to `asked`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
-pub(crate) fn served(judge: &Judging, deployed: &Answering, asked: &Asked) -> Option<Replied> {
+pub(crate) fn served<K: IdentityProviderKeys>(
+    judge: &Judge<Permission, Planted, K>,
+    deployed: &Answering,
+    asked: &Asked,
+) -> Option<Replied> {
     served_with(judge, deployed, asked.request()?)
 }
 
 /// Returns the reply to `request`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
-pub(crate) fn served_with<B: Body>(
-    judge: &Judging,
+pub(crate) fn served_with<K: IdentityProviderKeys, B: Body>(
+    judge: &Judge<Permission, Planted, K>,
     deployed: &Answering,
     request: Request<B>,
 ) -> Option<Replied> {

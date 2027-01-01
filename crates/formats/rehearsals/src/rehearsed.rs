@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a rehearsal gives (scenario §6): how it stopped, the run's record as it then stands, and each difference between what happened and what the scenario expected.
 //!
-//! `arrivals`, what each arrival's call would have been answered, comes with the first arrival that the machine takes. Of the expectations, a difference of `status` and of an entry of `tokens` is written; one of an entry of `receipts` comes with the first message edge. The types are written, never read here.
+//! `arrivals`, what each arrival's call would have been answered, comes with the first arrival that a rehearsal gives the machine. Of the expectations, a difference of `status` and of an entry of `tokens` is written; one of an entry of `receipts` comes with the first message edge. The types are written, never read here.
 
 use graphs::Name;
 use own_members::own_members_only;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What happened to a run, as the machine takes it in (machine §2): of the ten kinds of occurrence, the four that are here so far: its start, an attempt that settled, a timer whose time came, and an emission that a firing's work made outside a turn. Each other comes with the step that takes it, and a start's caller comes with calls.
+//! What happened to a run, as the machine takes it in (machine §2): of the ten kinds of occurrence, five: its start, an attempt that settled, a timer whose time came, an emission that a firing's work made outside a turn, and a message that arrived. Each other comes with the step that takes it, and a start's caller comes with calls.
 //!
-//! An occurrence is written as an object whose member `occurrence` names its kind, beside what names it and what it carries. Its id is made from these (machine §2): the run's id for a start, the occurrence's kind and the key that it names for an attempt and a timer, and the word `arrival` and the id that its emitter gave for an emission. The runner keeps it with the instant at which it recorded it, so that applying the occurrences again gives the same state (machine §1).
+//! An occurrence is written as an object whose member `occurrence` names its kind, beside what names it and what it carries. Its id is made from these (machine §2): the run's id for a start, the occurrence's kind and the key that it names for an attempt and a timer, and the word `arrival` and the id that its emitter or its sender gave for an emission and for a message. The runner keeps it with the instant at which it recorded it, so that applying the occurrences again gives the same state (machine §1).
 
 use serde::de::{Error as _, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -10,7 +10,9 @@ use serde_json::Value;
 use access::Space;
 use graphs::Name;
 
-use crate::{ArrivalId, AttemptKey, Failure, Firing, Made, RunId, Settlement, TimerKey};
+use crate::{
+    ArrivalId, AttemptKey, Failure, Firing, Made, MessageFor, RunId, Sender, Settlement, TimerKey,
+};
 
 /// A run's start: what its first occurrence holds (machine §5.1). It holds no caller yet: a run that a call started, and the caller that the start then carries (machine §2), come with calls.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,6 +43,19 @@ pub struct Emitted {
     pub payload: Value,
 }
 
+/// A message that arrived for the run (machine §2, foundations §2.5). The machine gives it the first verdict that applies.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    /// The message's id, which its sender gave: an arrival's, of the one set that an emission's is of.
+    pub id: ArrivalId,
+    /// What the message is for.
+    pub r#for: MessageFor,
+    /// What the message carries.
+    pub payload: Value,
+    /// Who sent it.
+    pub sender: Sender,
+}
+
 /// One thing that happened to a run.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "occurrence", rename_all = "snake_case")]
@@ -61,6 +76,8 @@ pub enum Occurrence {
     },
     /// A firing that stays open emitted, outside a turn (machine §5.4).
     Emitted(Emitted),
+    /// A message arrived for the run (machine §5.8).
+    Message(Message),
 }
 
 /// How an attempt ended, as `attempt_settled` carries it (machine §2): what a worker or the program of a mounted process gave, which the machine judges (machine §5.3, errors §4); a failure that the engine made, which it takes as it stands; or nothing, as the program of a mounted process that ended without a failure settles.

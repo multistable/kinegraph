@@ -20,6 +20,7 @@ use validator::{Unmet, Validator};
 
 use crate::attempts::mounted::{closed_on_failed, failed};
 use crate::phase::advance;
+use crate::regions::Region;
 use crate::values::configuration::resolve_configuration;
 use crate::values::reading::node_sources;
 use crate::values::violation::{entered, past_the_bound, too_large, violated, violation};
@@ -33,7 +34,7 @@ pub(crate) enum Judged {
     Failed(Failure),
 }
 
-/// Starts the firing `firing` of the node `node`, an effect's or a mounted process's, which holds `manifested` and stands at `place` in the document's `nodes`, at `now`, and returns the `run` of attempt 1 (machine §5.2, types §2.5).
+/// Starts the firing of the node `node` under the tag of `region`, an effect's or a mounted process's, which holds `manifested` and stands at `place` in the document's `nodes`, at `now`, and returns the `run` of attempt 1 (machine §5.2, types §2.5).
 ///
 /// Its configuration is worked out over what the node reads, a field that gives no value left out, held to a value's bound (bounds §1), and validated against its kind's `config`. Where it passes, the job opens, with the configuration as it was resolved, and the `run` must not start before `now`. This build reads no secret, so the configuration fills no position from one and the `run` names none.
 ///
@@ -46,10 +47,11 @@ pub(crate) fn first_attempt(
     place: usize,
     node: &Node,
     manifested: &Manifested,
-    firing: &Firing,
+    region: &Region<'_>,
     now: Instant,
 ) -> Result<Command, Error> {
-    let data = Value::Object(node_sources(graph, state, node.id(), now));
+    let firing = region.firing(node.id());
+    let data = Value::Object(node_sources(graph, state, region, node.id(), now));
     let config = match resolve_configuration(manifested, place, &data) {
         Ok(config) => config,
         Err(failed) => {
@@ -66,14 +68,14 @@ pub(crate) fn first_attempt(
         manifested,
         &job,
         NonZeroU32::MIN,
-        firing,
+        &firing,
         config.clone(),
         now,
     );
     state.jobs.insert(
         job,
         OpenJob {
-            firing: firing.clone(),
+            firing,
             attempt: NonZeroU32::MIN,
             config,
             secrets: Vec::new(),

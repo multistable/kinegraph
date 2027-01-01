@@ -27,7 +27,7 @@ fn part(kind: PartKind, text: &str) -> PartText {
     }
 }
 
-/// Each part's text goes out as it was kept, in the list that its kind names: a member that this build does not know, and the spacing within the text, are passed on, and white space before and after it is not written; a part of each of the five lists that no runner of this build writes is written in its own list; a part of a kind that names no list is left out, and its text, which is no JSON, refuses nothing.
+/// Each part's text goes out as it was kept, in the list that its kind names: a member that this build does not know, and the spacing within the text, are passed on, and white space before and after it is not written; a message, and a part of each of the four lists that no runner of this build writes, is written in its own list; a part of a kind that names no list is left out, and its text, which is no JSON, refuses nothing.
 ///
 /// Scenario: the reply at 2 is written from parts whose kinds are named as a store reads them back, by the texts that name the reply's members: a part of kind `elsewhere` whose text is no JSON; a part of the run's own fields and a firing, each of whose texts holds a member `later` and a space after each colon and comma, the firing's with white space before and after it; and one part of each of `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, each with a text of its own.
 ///

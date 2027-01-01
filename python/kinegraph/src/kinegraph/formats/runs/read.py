@@ -70,6 +70,38 @@ class Failure(Model):
     """How long to wait before another attempt, in seconds, where what failed said so."""
 
 
+class MessageForReceive(Model):
+    """A receive of the run, by its name."""
+
+    receive: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
+    """A name in a document: 1 to 63 of letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."""
+
+
+class SenderPrincipal(Model):
+    """A principal, by its name (principals §2), which is access's word, written as its text."""
+
+    principal: str
+
+
+class MessageVerdict(StrEnum):
+    """The verdict of a message, by the name that foundations §2.5 gives it: the first of the seven that applies, in this order."""
+
+    run_ended = "run_ended"
+    """The run has ended, or was asked to stop."""
+    no_receive = "no_receive"
+    """The run has no such receive."""
+    violated = "violated"
+    """The payload does not pass the receive's schema."""
+    duplicate = "duplicate"
+    """An arrival with the message's id was taken before."""
+    taken = "taken"
+    """The receive takes one message, and has taken it."""
+    full = "full"
+    """The receive is at its cap."""
+    admitted = "admitted"
+    """The receive admitted the message."""
+
+
 class Read(Model):
     """The body of `read`."""
 
@@ -196,9 +228,9 @@ class Token(Model):
     id: str
     """The token's id."""
     node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
-    """The node of the firing that emitted it."""
+    """The node that emitted it."""
     tag: str
-    """The tag of the firing that emitted it."""
+    """The tag that it is under: that of the firing that emitted it or, of a message that a receive admitted, the tag that the token made."""
     port: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,63}$")]
     """The port that it was emitted on."""
     payload: JsonValue
@@ -210,6 +242,30 @@ class Token(Model):
         ),
     ]
     """The instant at which the machine took it."""
+    changed: Annotated[int, Field(ge=1, le=9007199254740991)]
+    """The record's number at the write that added it."""
+
+
+class Message(Model):
+    """A message that arrived for the run while it was live, as a record holds it (record §2.5): one part of the record. It never changes, and the record holds every one, in the order in which the machine took them."""
+
+    id: str
+    """The message's id, which its sender gave. Several messages of a record may hold one id, since only one that is admitted takes it: one that was refused may be sent again under its id, and is then judged afresh."""
+    for_: Annotated[MessageForReceive | dict[str, JsonValue], Field(alias="for")]
+    """What the message is for."""
+    sender: SenderPrincipal | dict[str, JsonValue]
+    """Who sent it."""
+    verdict: MessageVerdict | str
+    """Its verdict, by the name that foundations §2.5 gives it."""
+    at: Annotated[
+        str,
+        Field(
+            pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$"
+        ),
+    ]
+    """The instant at which the machine took it."""
+    payload: JsonValue | None = None
+    """Its payload, whole. It is left out where a receive admitted the message, whose payload is that of the token that the receive emitted."""
     changed: Annotated[int, Field(ge=1, le=9007199254740991)]
     """The record's number at the write that added it."""
 
@@ -735,8 +791,8 @@ class Record(Model):
     """The firings that the reply holds (record §2.2)."""
     tokens: list[Token]
     """The tokens that the reply holds (record §2.4)."""
-    messages: list[JsonValue]
-    """The messages that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."""
+    messages: list[Message]
+    """The messages that the reply holds (record §2.5)."""
     receipts: list[JsonValue]
     """The receipts that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."""
     asked_jobs: list[JsonValue]

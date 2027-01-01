@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The regions of a document's receives, stated once, and what the check refuses by them
 //! (foundations §2.1): a join that needs its in-edges to agree on a node where they never do, and,
-//! in a region, a node that emits more than once on a port.
+//! in a region, a node that emits more than once on a port. The graph that the check makes keeps
+//! them, and gives them by [`Graph::holding`](crate::Graph::holding).
 //!
 //! A receive makes a tag for each message that it admits, and its region is every node that a path
 //! of edges reaches from it, to the end of the graph. A receive itself, and a node that none
@@ -89,6 +90,15 @@ impl<'d> Regions<'d> {
     /// Returns the receives whose regions hold the node `id`; none where it is in the root region.
     pub(crate) fn holding(&self, id: &Name) -> Option<&BTreeSet<&'d Name>> {
         self.reached.get(id)
+    }
+
+    /// Returns what [`holding`](Self::holding) gives of each node that is in a region, as the graph
+    /// keeps it.
+    pub(crate) fn kept(&self) -> BTreeMap<Name, BTreeSet<Name>> {
+        let receives = |held: &BTreeSet<&Name>| held.iter().copied().cloned().collect();
+        (self.reached.iter())
+            .map(|(id, held)| ((*id).clone(), receives(held)))
+            .collect()
     }
 
     /// Returns the receives under the tags of whose messages an edge that leaves `from` is read;

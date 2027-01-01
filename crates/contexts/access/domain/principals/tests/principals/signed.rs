@@ -10,7 +10,8 @@ use kinegraph_principals::{
 use serde_json::{Value, json};
 
 use crate::by_name::space;
-use crate::trusted::{NOW, claims, compact, header, judged, now, provider, refused};
+use crate::jws::{NOW, now};
+use crate::trusted::{claims, credential_of, header, judged, provider, refused, with};
 
 /// A way in which a credential fails one check of the page's table; the checks are in its order, the three of its seventh row among them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,7 +103,7 @@ fn with_faults(faults: &[Fault]) -> Result<Principal, NoPrincipal> {
             Fault::Role => claims["groups"] = json!(["visitors"]),
         }
     }
-    let credential = compact(&header.to_string(), &claims.to_string());
+    let credential = credential_of(&header.to_string(), &claims.to_string());
     judged(provider(), &format!("{credential}{end}"), proof)
 }
 
@@ -147,7 +148,7 @@ fn a_credential_whose_keys_cannot_be_read_says_so_and_nothing_of_its_claims() {
     other["alg"] = json!("HS256");
 
     let judged = |header: &Value, claims: &Value| {
-        let credential = compact(&header.to_string(), &claims.to_string());
+        let credential = credential_of(&header.to_string(), &claims.to_string());
         judged(provider(), &credential, Proof::Unread)
     };
 
@@ -171,14 +172,14 @@ fn a_credential_whose_keys_cannot_be_read_says_so_and_nothing_of_its_claims() {
 #[test]
 fn what_a_credential_writes_is_refused_at_the_check_that_reads_it() {
     let good = claims().to_string();
-    let whole = compact(&header().to_string(), &good);
-    let (two, _) = whole.rsplit_once('.').unwrap();
-    let by_header = |header: &str| compact(header, &good);
-    let by_claims = |claims: &str| compact(&header().to_string(), claims);
+    let whole = credential_of(&header().to_string(), &good);
+    let (two, signature) = whole.rsplit_once('.').unwrap();
+    let by_header = |header: &str| credential_of(header, &good);
+    let by_claims = |claims: &str| credential_of(&header().to_string(), claims);
     let rows = [
         ("short".to_owned(), Check::Form),
         (two.to_owned(), Check::Form),
-        (format!("{two}.{whole}"), Check::Form),
+        (format!("{whole}.{signature}"), Check::Form),
         (format!("{whole}="), Check::Form),
         (by_header("no JSON"), Check::Form),
         (by_header("[]"), Check::Form),
@@ -220,7 +221,7 @@ fn what_a_credential_writes_is_refused_at_the_check_that_reads_it() {
         ),
         (by_header(r#"{"alg":"ES256"}"#), Check::Key),
         (by_header(r#"{"alg":"ES256","kid":1}"#), Check::Key),
-        (compact(r#"{"alg":"ES256"}"#, "{}"), Check::Issuer),
+        (credential_of(r#"{"alg":"ES256"}"#, "{}"), Check::Issuer),
     ];
 
     for (credential, check) in rows {
@@ -231,6 +232,25 @@ fn what_a_credential_writes_is_refused_at_the_check_that_reads_it() {
             "{credential}"
         );
     }
+}
+
+/// What no check reads of a credential fails none, also where its value is one that cannot be read.
+///
+/// Scenario: a credential is presented whose header holds a parameter, and whose claims hold a claim, that nothing reads and that is a number past every double, its signature proved.
+///
+/// Expected behavior:
+/// - it is believed, as `ci:deploy`.
+#[test]
+fn what_no_check_reads_fails_none() {
+    let header = r#"{"alg":"ES256","kid":"first","typ":1e999}"#;
+    let credential = credential_of(header, &with(&claims(), "weight", "1e999"));
+
+    let judged = judged(provider(), &credential, Proof::Proved { at: now() });
+
+    assert_eq!(
+        judged.map(|principal| principal.name().to_owned()),
+        Ok("ci:deploy".to_owned())
+    );
 }
 
 /// What is to be proved of a credential is its identity provider, its `kid`, its algorithm, the bytes of its first two parts as they are written, and its signature; where its header says that its key is, or what it is, is read by nothing. What the program writes of it says nothing that it holds.
@@ -249,7 +269,7 @@ fn what_is_to_be_proved_says_nothing_of_where_the_header_puts_the_key() {
         "x5u": "https://elsewhere.example.com/certificate",
         "jwk": {"kty": "RSA", "kid": "first"},
     });
-    let credential = compact(&header.to_string(), &claims().to_string());
+    let credential = credential_of(&header.to_string(), &claims().to_string());
     let (bytes, _) = credential.rsplit_once('.').unwrap();
     let gate = Gate {
         listed: Listed::default(),
@@ -330,7 +350,7 @@ fn the_credential_of_a_platform_s_program_is_believed_as_it_is_written() {
         let header = r#"{"alg":"RS256","kid":"9a1e5c2b"}"#;
         judged(
             platform.clone(),
-            &compact(header, &claims.to_string()),
+            &credential_of(header, &claims.to_string()),
             Proof::Proved { at: now() },
         )
     };

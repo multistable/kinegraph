@@ -296,7 +296,9 @@ fn an_open_firing_alone_takes_what_its_work_does() {
                     Taken::AttemptSettled { key: key.clone() },
                     vec![],
                 ),
-                Occurrence::Started(_) | Occurrence::TimerFired { key: _ } => {
+                Occurrence::Started(_)
+                | Occurrence::TimerFired { key: _ }
+                | Occurrence::Message(_) => {
                     panic!("{occurrence:?} closes nothing")
                 }
             };

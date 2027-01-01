@@ -7,12 +7,12 @@ use std::time::Duration;
 
 use graphs::{ErrorType, KindAndVersion, Name, WorkflowName};
 use kinegraph_runs::record::{
-    Attempt, Firing, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId, Worker,
-    WrittenBy,
+    Attempt, Firing, Message, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId,
+    Worker, WrittenBy,
 };
 use kinegraph_runs::{
-    Edition, Error, Failure, Instant, JobKey, Labels, RunId, SecretRead, StartKey, Tag, TimerKey,
-    TimerName,
+    ArrivalId, Edition, Error, Failure, Instant, JobKey, Labels, MessageFor, MessageVerdict, RunId,
+    SecretRead, Sender, StartKey, Tag, TimerKey, TimerName,
 };
 use pointer::Pointer;
 use serde_json::{Map, Value, json};
@@ -266,7 +266,34 @@ pub(crate) fn token() -> Token {
     }
 }
 
-/// Returns the whole record whose run's own fields are `run`: at the number 3, with the firings of [`firings`]'s first two and [`token`].
+/// Returns a message of each verdict that a live run gives, from `ana`, added at the record's number 2: `m1`, which `nudge` admitted; `m2`, for `nowhere`, no receive of the run; `m3`, whose payload does not pass; `m1` again; `m4`, for `once`, which takes one message and has taken it; and `m5`, for `nudge` at its cap, whose payload is null.
+pub(crate) fn messages() -> [Message; 6] {
+    let message = |id: &str, receive: &str, verdict, payload| Message {
+        id: ArrivalId(id.to_owned()),
+        r#for: MessageFor::Receive(name(receive)),
+        sender: Sender::Principal("ana".to_owned()),
+        verdict,
+        at: instant("2026-12-22T09:30:00Z"),
+        payload,
+        changed: number(2),
+    };
+    let cents = Some(json!({"cents": 150}));
+    [
+        message("m1", "nudge", MessageVerdict::Admitted, None),
+        message("m2", "nowhere", MessageVerdict::NoReceive, cents.clone()),
+        message(
+            "m3",
+            "nudge",
+            MessageVerdict::Violated,
+            Some(json!({"cents": "ten"})),
+        ),
+        message("m1", "nudge", MessageVerdict::Duplicate, cents.clone()),
+        message("m4", "once", MessageVerdict::Taken, cents),
+        message("m5", "nudge", MessageVerdict::Full, Some(Value::Null)),
+    ]
+}
+
+/// Returns the whole record whose run's own fields are `run`: at the number 3, with the firings of [`firings`]'s first two and [`token`], and no message.
 pub(crate) fn record(run: Run) -> Record {
     let [pending, running, ..] = firings();
     Record {
@@ -274,5 +301,6 @@ pub(crate) fn record(run: Run) -> Record {
         run,
         firings: vec![pending, running],
         tokens: vec![token()],
+        messages: Vec::new(),
     }
 }
