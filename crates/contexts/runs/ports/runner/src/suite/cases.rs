@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite's cases, over the documents and the manifest of the fixture beside the crate (`cases/`): the thin workflow, which takes a refund for an order of more than 100 cents and waits 30 days for a smaller one, its refund succeeding at once, succeeding after two failures, or failing at each attempt; and two waits whose timers are set in one order and fire in the other. The fixture's `shop.pack.json`, the manifest of a mounted process, is of no case: the tests of such work take it by its path.
+//! The suite's cases, over the documents and the manifest of the fixture beside the crate (`cases/`): the thin workflow, which takes a refund for an order of more than 100 cents and waits 30 days for a smaller one, its refund succeeding at once, succeeding after two failures, or failing at each attempt; two waits whose timers are set in one order and fire in the other; and, in [`messages`], the cases of a run that is handed a message. The fixture's `shop.pack.json`, the manifest of a mounted process, is of no case: the tests of such work take it by its path.
+
+mod messages;
 
 use std::collections::BTreeMap;
 
 use graphs::{ErrorType, Name};
 use runs::{Error, Failure, Settled, Settlement};
 use serde_json::{Value, json};
+
+pub use messages::message_cases;
 
 use super::{Case, CommandSeen, FiringSeen, Observed, PhaseSeen, RunSeen, TokenSeen};
 
@@ -21,7 +25,7 @@ const REFUND: &str = include_str!("../../cases/shop.refund.json");
 /// The root tag, under which each firing of the cases' runs is (machine §4).
 const ROOT: &str = "[]";
 
-/// Returns the suite's cases, in the order in which [`super::suite`] runs them.
+/// Returns the suite's cases of a run that is handed no message, in the order in which [`super::suite`] runs them.
 #[must_use]
 pub fn cases() -> Vec<Case> {
     vec![
@@ -33,10 +37,10 @@ pub fn cases() -> Vec<Case> {
     ]
 }
 
-/// Returns the suite's case named `name`, or none where no case has that name.
+/// Returns the case named `name`, of [`cases`] and [`message_cases`], or none where no case has that name.
 #[must_use]
 pub fn case(name: &str) -> Option<Case> {
-    cases().into_iter().find(|case| case.name == name)
+    (cases().into_iter().chain(message_cases())).find(|case| case.name == name)
 }
 
 /// An order of 500 cents, whose refund succeeds at its first attempt: the run completes.
@@ -47,10 +51,13 @@ fn thin_big() -> Case {
         manifests: &[REFUND],
         event: json!({"cents": 500}),
         settlements: refund(vec![refunded()]),
+        sending: Vec::new(),
         expected: Observed {
             run: completed(),
             firings: refunding(succeeded(&["main"])),
             tokens: refunded_tokens(),
+            messages: Vec::new(),
+            replies: Vec::new(),
             commands: Some(vec![attempt(1), finish()]),
         },
     }
@@ -64,6 +71,7 @@ fn thin_small() -> Case {
         manifests: &[REFUND],
         event: json!({"cents": 50}),
         settlements: BTreeMap::new(),
+        sending: Vec::new(),
         expected: Observed {
             run: completed(),
             firings: vec![
@@ -79,6 +87,8 @@ fn thin_small() -> Case {
                 token("shape", "main", json!({"value": {"cents": 50}})),
                 started(&json!({"cents": 50})),
             ],
+            messages: Vec::new(),
+            replies: Vec::new(),
             commands: Some(vec![timer("pause"), finish()]),
         },
     }
@@ -92,10 +102,13 @@ fn thin_retried() -> Case {
         manifests: &[REFUND],
         event: json!({"cents": 500}),
         settlements: refund(vec![busy(), busy(), refunded()]),
+        sending: Vec::new(),
         expected: Observed {
             run: completed(),
             firings: refunding(succeeded(&["main"])),
             tokens: refunded_tokens(),
+            messages: Vec::new(),
+            replies: Vec::new(),
             commands: Some(vec![attempt(1), attempt(2), attempt(3), finish()]),
         },
     }
@@ -109,6 +122,7 @@ fn thin_failed() -> Case {
         manifests: &[REFUND],
         event: json!({"cents": 500}),
         settlements: refund(vec![busy()]),
+        sending: Vec::new(),
         expected: Observed {
             run: RunSeen::Failed {
                 error: error_type("run.unanswered_failure"),
@@ -121,6 +135,8 @@ fn thin_failed() -> Case {
                 token("shape", "main", json!({"value": {"cents": 500}})),
                 started(&json!({"cents": 500})),
             ],
+            messages: Vec::new(),
+            replies: Vec::new(),
             commands: Some(vec![attempt(1), attempt(2), attempt(3), finish()]),
         },
     }
@@ -134,6 +150,7 @@ fn two_waits() -> Case {
         manifests: &[],
         event: json!({}),
         settlements: BTreeMap::new(),
+        sending: Vec::new(),
         expected: Observed {
             run: completed(),
             firings: vec![
@@ -150,6 +167,8 @@ fn two_waits() -> Case {
                 token("late", "main", waited(60)),
                 started(&json!({})),
             ],
+            messages: Vec::new(),
+            replies: Vec::new(),
             commands: Some(vec![
                 timer("late"),
                 timer("early"),

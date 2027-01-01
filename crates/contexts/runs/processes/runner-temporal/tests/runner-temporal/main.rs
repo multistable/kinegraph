@@ -5,7 +5,7 @@
 //!
 //! The runner made from plain values, and its serving, on one thread (`serving.rs`), on a clock that the test moves, which the runner port's tests keep (`moved.rs`).
 //!
-//! The runners' suite on the development server (`suite.rs`), through `driver.rs`, which runs each case on a server of its own and settles each attempt as the case says.
+//! The runners' suite and their suite of messages on the development server (`suite.rs`), through `driver.rs`, which runs each case on a server of its own, settles each attempt as the case says, and hands the run each message at the case's place.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
