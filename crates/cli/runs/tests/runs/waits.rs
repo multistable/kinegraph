@@ -33,7 +33,7 @@ fn waited(server: &str) -> Value {
 }
 
 /// Returns the problem by which a server refuses a call for `reason`, of the class `code`, with `status`.
-fn problem(reason: &str, code: &str, status: u16) -> Value {
+pub(crate) fn problem(reason: &str, code: &str, status: u16) -> Value {
     json!({
         "type": format!("/v1/reasons/{reason}"),
         "status": status,

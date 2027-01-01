@@ -19,7 +19,7 @@
 
 Owns the words that [its page](../../../docs/spec/releases.md) lists, each as the page that it names defines it; among them a deployment's label, whose type releases' format states, while a run's label stays runs' word.
 
-Reads from below: a space's name and the permissions `deploy`, `plan` and `read`, from access's format; a call in a space, a reply and a problem, and the reading of a call's body, from access's `requests`; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest, a finding, an instant and a value's bound, from graphs' format; the refusal and its reasons, a change and what differs in it, a deployment read back, a plan's reply and labels, from releases' format.
+Reads from below: a space's name and the permissions `deploy`, `plan` and `read`, from access's format; a call in a space, a reply and a problem, and the reading of a call's body, from access's `requests`; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest, a finding and an instant, from graphs' format; the refusal and its reasons, a change and what differs in it, a deployment read back, a plan's reply and labels, from releases' format.
 
 What it never says, and what it says at a boundary instead, are its page's.
 

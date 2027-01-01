@@ -16,7 +16,7 @@ use super::{
 use crate::ended::mounted::ends_with_no_runner;
 use crate::kept::{Over, calls_as_the_table_says};
 use crate::messages::ended::ended_at_a_message;
-use crate::messages::long_id::a_long_id_holds_its_run_up;
+use crate::messages::long_id::a_longest_id_is_taken_to_the_run_s_end;
 use crate::messages::verdicts::{each_verdict_is_answered, messages_of_a_run_that_has_ended};
 use crate::order::two_runs_go_on_in_turn;
 use crate::place::{Place, database, moving, row, run};
@@ -288,19 +288,19 @@ fn a_message_whose_server_is_ended_is_taken_once_over_postgres() {
     assert_eq!(kept(&place), (4, 4));
 }
 
-/// Over a store in Postgres, a message whose id is long is recorded, and the step that takes it is refused each time that it is made, since a name of what the run keeps of the message is longer than a row of an index holds: the run takes nothing after it. No page states a bound of an id.
+/// Over a store in Postgres, a message whose id is as long as one may be is taken, and its run goes on to its end: each name of what the run keeps of the message fits a row of an index (API §7.1, machine §4).
 ///
-/// Scenario: a run is sent a message whose id is 4,096 digits and letters, and then one of a short id; then the clock is moved a minute on, and to an hour on, past the wait that the run is in.
+/// Scenario: a run of a document whose nodes and receive each have a name of 63 characters is sent a message whose id is 128 characters, each of which JSON writes in six bytes; a worker is handed the refund after the receive and settles it; then the clock is moved a minute on, to the end of the wait that the run is in.
 ///
 /// Expected behavior:
-/// - each message is answered unavailable, and is the run's next occurrence, which no step has taken;
-/// - the step that takes the first is made, and refused, as each message is sent and as the clock moves;
-/// - the record is, an hour on, the one from before the first message: running, with no message and the wait not ended.
+/// - the message is answered `admitted`, and the settle `accepted`; the job holds the message's order;
+/// - the run has completed, and its record holds the message, by its id, as admitted;
+/// - the schema keeps the one run, which has ended.
 #[test]
-fn a_message_of_a_long_id_holds_its_run_up_over_postgres() {
+fn a_message_of_the_longest_id_is_taken_to_its_run_s_end_over_postgres() {
     let Some(place) = made("runner_long_id") else {
         return;
     };
-    a_long_id_holds_its_run_up(&Over::Postgres(&place));
-    assert_eq!(kept(&place), (1, 1));
+    a_longest_id_is_taken_to_the_run_s_end(&Over::Postgres(&place));
+    assert_eq!(kept(&place), (1, 0));
 }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What each setting takes (settings §2), in each layer that may give it.
+//! What each setting takes (settings §2), in each layer that may give it, and as the schema of the file says it.
+
+mod schema;
 
 use kinegraph_settings::{Address, Layer};
 

@@ -71,7 +71,7 @@ fn reasons(leaf: &Value) -> Vec<&str> {
 /// Scenario: each example of each leaf of runs is read from its description; then `runs start refunds --event [1]` is run, which its words refuse.
 ///
 /// Expected behavior:
-/// - each of the seven examples holds `--server http://127.0.0.1:5463` and `--space`;
+/// - each of the ten examples holds `--server http://127.0.0.1:5463` and `--space`;
 /// - the refusal's first next action is the leaf's first example, whose description says that it asks the server in development.
 #[test]
 fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
@@ -80,7 +80,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
         .collect();
     let (refused, _) = line(&["runs", "start", "refunds", "--event", "[1]"]);
 
-    assert_eq!(examples.len(), 7);
+    assert_eq!(examples.len(), 10);
     for example in &examples {
         assert!(
             example.contains(" --server http://127.0.0.1:5463 "),
@@ -104,7 +104,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `init`, `convert`, `check`, `test`, `dev`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `init`, `convert`, `check`, `test`, `dev`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `runs message`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -140,6 +140,7 @@ fn describe_prints_its_line_with_the_programs_description() {
             "kinegraph describe runs start",
             "kinegraph describe runs read",
             "kinegraph describe runs wait",
+            "kinegraph describe runs message",
             "kinegraph describe releases plan",
             "kinegraph describe releases deploy",
             "kinegraph describe releases deployment",
@@ -374,7 +375,7 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
                 {"word": "kinds", "description": "Write a project's lock file, and read the manifests that a folder's documents are checked against."}
             ]},
             {"first_words": [
-                {"word": "runs", "description": "Start the runs of a space, and read their records."},
+                {"word": "runs", "description": "Start the runs of a space, send them messages, and read their records."},
                 {"word": "releases", "description": "Plan, make and read the deployments of a space."},
             ]},
             {"first_words": [word("serve"), word("migrate")]},

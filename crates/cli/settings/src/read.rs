@@ -37,6 +37,19 @@ pub enum Mode {
     Production,
 }
 
+impl Mode {
+    /// The two, in the order of settings §2.
+    pub(crate) const ALL: [Self; 2] = [Self::Development, Self::Production];
+
+    /// Returns the mode's word, as `mode` writes it.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
+}
+
 /// What a start is given beside the settings' defaults: the invocation's options, the process's variables, and the folder that the program was started in.
 pub struct Given<'g> {
     /// The file that `--config` names, where it names one.

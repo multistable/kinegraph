@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-run-calls"
-description = "runs' calls `start` and `read`, as API §6 and §7.1 state them: each body held to its call's published schema and read, and what the use case gives written as the reply or the problem."
+description = "runs' calls `start`, `read` and `message`, as API §6 and §7.1 state them: each body held to its call's published schema and read, and what the use case gives written as the reply or the problem."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,14 +13,15 @@ publish.workspace = true
 workspace = true
 
 # `requests` gives a call's statement, a reply, a problem, and the reader of a body that holds
-# it to its call's definition and reads it by its type; `access` a space and a permission;
-# `principals` the principal that asks; `output` the context, a refusal and the calls'
-# published schemas, of which `validator` is the type of a definition read once, and the
-# details of a label's text past its bound; `runs` the bodies; `starting` the use cases,
-# the map of checked graphs and the waiters; `kept-runs`, `kept-deployments` and `runner`
-# the ports that the use cases ask, and the clock; `listen` the count of requests held
-# open; hyper's types and `http-body-util` a reply; `serde_json` a body, and the reply of `read` as the bytes that
-# it is (`raw_value`); and `log` the server's lines.
+# it to its call's definition and a message's payload to a value's bound, and reads it by its
+# type; `access` a space and a permission; `principals` the principal that asks; `output` the
+# context, a refusal and the calls' published schemas, of which `validator` is the type of a
+# definition read once, and the details of a label's text past its bound; `runs` the bodies;
+# `starting` the use cases, the map of checked graphs and the waiters; `kept-runs`,
+# `kept-deployments` and `runner` the ports that the use cases ask, and the clock; `listen`
+# the count of requests held open; hyper's types and `http-body-util` a reply; `serde_json` a
+# body, and the reply of `read` as the bytes that it is (`raw_value`); and `log` the server's
+# lines.
 [dependencies]
 access.workspace = true
 http-body-util.workspace = true

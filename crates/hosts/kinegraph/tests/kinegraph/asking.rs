@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The leaves that ask a server, `runs start`, `runs read` and `runs wait`, run as their caller runs them against a server that the built program runs: what they say of a run, what a server's problem and an unreachable server become, and a record past the bound of a line; in `judging`, the order in which they are judged; and, in `releasing`, the leaves of releases.
+//! The leaves that ask a server, `runs start`, `runs read`, `runs wait` and `runs message`, run as their caller runs them against a server that the built program runs: what they say of a run, what a server's problem and an unreachable server become, and a record past the bound of a line; in `judging`, the order in which they are judged; in `messaging`, a run that waits, is sent a message, and ends; and, in `releasing`, the leaves of releases.
 //!
 //! Each server is in a folder of the test's own, so its store is its own, and holds the thin workflow of the runner port's cases, deployed with the manifest of its refund.
 
@@ -16,6 +16,7 @@ use crate::running::{DEVELOPMENT, PATIENCE, Running, posted, take, thin, within}
 use crate::shared::folder;
 
 mod judging;
+mod messaging;
 mod releasing;
 mod waiting;
 

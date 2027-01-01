@@ -14,13 +14,17 @@ workspace = true
 
 # hyper's types of a request and a reply, and `http-body-util` for a reply's body.
 # `found` says the kind of value that a body that is not taken holds.
-# `nesting` reads a body within its bound.
+# `nesting` reads a body within its bound, and counts how deep a value that it carries nests,
+# `canonical` writes the form in which the value's bytes are counted, and `graphs` states the
+# bound of both, with its words.
 # `validator` holds a body that the judge admitted to its call's definition, and `log`
 # says the two faults of the program's own that reading one may meet.
 [dependencies]
 access.workspace = true
+canonical.workspace = true
 deployed-spaces.workspace = true
 found.workspace = true
+graphs.workspace = true
 http-body-util.workspace = true
 hyper = { version = "1.12.0", default-features = false }
 identity-provider-keys.workspace = true

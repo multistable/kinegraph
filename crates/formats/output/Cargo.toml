@@ -41,5 +41,9 @@ serde_json.workspace = true
 [dev-dependencies]
 # The tests validate the pages' examples, planted faults and the types' output against the generated schemas. It fetches nothing, since every feature is off.
 jsonschema = { version = "0.65.0", default-features = false }
+# The generator writes the schema of a server's settings too, which the crate `settings`
+# gives from its own table. That crate is above this one, and only the generator and the tests
+# name it.
+settings.workspace = true
 # The tests read `crates/map.toml`.
 toml = { version = "1.2.2", default-features = false, features = ["parse", "serde", "std"] }

@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The bodies of `deploy`, `plan` and `deployment`, once access's judge has taken each as one JSON object within its bound that names no key twice (API §1; §3, step 5): held to the definition of the body in the call's published schema by the one validator, then, a deployment's body, to the rules that the schema cannot state, and only then read by its type, as access's reader of a body reads the body of every call that a published schema states.
 //!
-//! Each schema is the one from which the call's file is written ([`output::deploy_schema`], [`output::plan_schema`], [`output::deployment_schema`]), read once, and never a second statement of it. The body is validated against it, and read by its type, by access's reader of a body ([`requests::validated`], [`requests::read_as`]), which says what it refuses: `malformed` with the first violation in the validator's words, and `internal_error` for a fault of the program's own. What a deployment is given, the body of `deploy` and of `plan`, is held between the two to two rules that a schema cannot state, each a value's bound, and is `malformed` at the place past it (types §2.5): a label's text, counted in bytes as JSON writes the text, which [`Labels`](releases::Labels) judges and [`MalformedDetails::label_out_of_form`] places; and the evidence, counted in bytes in its canonical form and held to a value's depth (bounds §1), as the engine judges a value. What the schema passes, and the bounds, the deployment's stages judge.
+//! Each schema is the one from which the call's file is written ([`output::deploy_schema`], [`output::plan_schema`], [`output::deployment_schema`]), read once, and never a second statement of it. The body is validated against it, and read by its type, by access's reader of a body ([`requests::validated`], [`requests::read_as`]), which says what it refuses: `malformed` with the first violation in the validator's words, and `internal_error` for a fault of the program's own. What a deployment is given, the body of `deploy` and of `plan`, is held between the two to two rules that a schema cannot state, each a value's bound, and is `malformed` at the place past it (types §2.5): a label's text, counted in bytes as JSON writes the text, which [`Labels`](releases::Labels) judges and [`MalformedDetails::label_out_of_form`] places; and the evidence, which [`value_past_its_bound`] judges and places, as the engine judges a value. What the schema passes, and the bounds, the deployment's stages judge.
 
 use std::sync::LazyLock;
 
-use found::Found;
-use graphs::{VALUE_DEEPEST, VALUE_MOST_BYTES};
-use output::{MalformedDetails, MalformedFound, Refusal};
-use pointer::Pointer;
+use output::{MalformedDetails, Refusal};
 use releases::{Deploy, DeploymentBody};
-use requests::{definition, read_as, validated};
+use requests::{definition, read_as, validated, value_past_its_bound};
 use serde_json::{Map, Value};
 use validator::Validator;
 
@@ -62,29 +59,9 @@ fn given(
 ) -> Result<Deploy, Refusal> {
     let passed = validated(definition, call, body)?;
     if let Some(details) =
-        MalformedDetails::label_out_of_form(body).or_else(|| evidence_past_its_bound(body))
+        MalformedDetails::label_out_of_form(body).or_else(|| value_past_its_bound(body, "evidence"))
     {
         return Err(Refusal::Malformed(details));
     }
     read_as(call, passed)
-}
-
-/// Returns, where `body`'s evidence is past a value's bound, its place, `/evidence`, with what was expected there, in the engine's words for a value past its bound: first where it nests deeper than a value may, and then where its canonical form takes more bytes than a value may (bounds §1); none where it is within the bound or not given.
-fn evidence_past_its_bound(body: &Map<String, Value>) -> Option<MalformedDetails> {
-    let evidence = body.get("evidence")?;
-    let form = canonical::canonical(evidence).ok();
-    let expected = match &form {
-        Some(form) if nesting::past(form, VALUE_DEEPEST).is_some() => {
-            format!("a value that nests no deeper than {VALUE_DEEPEST}")
-        }
-        Some(form) if form.len() <= VALUE_MOST_BYTES => return None,
-        Some(_) | None => {
-            format!("a value of at most {VALUE_MOST_BYTES} bytes, written in its canonical form")
-        }
-    };
-    Some(MalformedDetails {
-        at: Pointer::root().key("evidence"),
-        expected,
-        found: MalformedFound::Kind(Found::of(evidence)),
-    })
 }

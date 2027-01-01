@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-# The server's settings, which it reads once as it starts: it runs in production,
-# listens on production's own `0.0.0.0:5463`, states its store, a SQLite file at a
-# path that the chart fixes, and believes the credentials that the file lists, each
-# by its SHA-256, which is no secret. A server in production states its store.
+# The server's settings, which it reads once as it starts: those of the value
+# `settings`, and the pod's own. It runs in production, listens on `0.0.0.0:5463`, the
+# port of the container, and keeps its store in a SQLite file on the store's volume. No
+# setting holds a secret: a credential is listed by its SHA-256, and a setting that
+# needs a secret names a file of it.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,16 +12,5 @@ metadata:
     {{- include "kinegraph.labels" . | nindent 4 }}
 data:
   settings.toml: |
-    mode = "production"
-
-    [store]
-    kind = "sqlite"
-    data = "/data/kinegraph/store.db"
-    {{- range .Values.access.credentials }}
-
-    [[access.credentials]]
-    name = {{ .name | toJson }}
-    role = {{ .role | toJson }}
-    space = {{ .space | toJson }}
-    sha256 = {{ .sha256 | toJson }}
-    {{- end }}
+    {{- /* An empty line is left empty, and not indented. */ -}}
+    {{- include "kinegraph.settings" . | nindent 4 | replace "\n    \n" "\n\n" }}

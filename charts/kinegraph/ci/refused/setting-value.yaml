@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# A value that its setting does not take: the server's runner is one of two.
+# Helm says: at '/settings/runner/kind': value must be one of 'local', 'temporal'
+settings:
+  runner:
+    kind: temporary
