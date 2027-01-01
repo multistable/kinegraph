@@ -4,6 +4,7 @@
 //! The instants are the host's clock's, and each is counted from the beginning of a read, so a key counts for no longer than the page says. Where that clock is set back, an instant that it has yet to reach again is taken for the present one: keys are then kept no longer than from that moment on.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -53,6 +54,39 @@ struct State {
     reading: Option<watch::Receiver<()>>,
     /// Whether the last read gave no keys, which the log says as it begins.
     failing: bool,
+}
+
+/// Why a read gave no keys, which the log says in words that hold nothing of what came.
+#[derive(Debug)]
+enum Unread {
+    /// No whole reply came within [`LIMIT`].
+    Late,
+    /// The reply is longer than [`LONGEST_BYTES`].
+    TooLong,
+    /// The reply has this status, and not 200.
+    Status(u16),
+    /// What came is no set of keys.
+    NoSet,
+    /// No reply came.
+    Unreplied(Unreplied),
+}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Late => formatter.write_str("no whole reply came within 5 seconds"),
+            Self::TooLong => formatter.write_str("the reply is longer than 64 KiB"),
+            Self::Status(status) => write!(formatter, "the reply has status {status}, and not 200"),
+            Self::NoSet => formatter.write_str("what came is no set of keys"),
+            Self::Unreplied(Unreplied::Unverified) => {
+                formatter.write_str("the server's certificate, or its name, is not verified")
+            }
+            Self::Unreplied(Unreplied::NotHttp) => {
+                formatter.write_str("what came is not an HTTP reply")
+            }
+            Self::Unreplied(Unreplied::Connection(why)) => formatter.write_str(why),
+        }
+    }
 }
 
 /// What a call does for the keys that it needs.
@@ -124,7 +158,7 @@ impl Kept {
         let got = self.peer.got(&self.path, LONGEST_BYTES);
         let read = match tokio::time::timeout(LIMIT, got).await {
             Ok(got) => document(got),
-            Err(_) => Err("no whole reply came within 5 seconds".to_owned()),
+            Err(_) => Err(Unread::Late),
         };
         let mut state = self.state();
         match read {
@@ -171,26 +205,20 @@ fn age(since: SystemTime, now: SystemTime) -> Duration {
     now.duration_since(since).unwrap_or_default()
 }
 
-/// Returns the keys that a reply gives, or why it gives none, in words that hold nothing of what came.
-fn document(got: Result<Replied, NotGot>) -> Result<Keys, String> {
+/// Returns the keys that a reply gives, or why it gives none.
+fn document(got: Result<Replied, NotGot>) -> Result<Keys, Unread> {
     match got {
         Ok(Replied {
             status: 200,
             retry_after_seconds: _,
             body,
-        }) => Keys::read(&body).ok_or_else(|| "what came is no set of keys".to_owned()),
+        }) => Keys::read(&body).ok_or(Unread::NoSet),
         Ok(Replied {
             status,
             retry_after_seconds: _,
             body: _,
-        }) => Err(format!("the reply has status {status}, and not 200")),
-        Err(NotGot::TooLong) => Err("the reply is longer than 64 KiB".to_owned()),
-        Err(NotGot::Unreplied(Unreplied::Unverified)) => {
-            Err("the server's certificate, or its name, is not verified".to_owned())
-        }
-        Err(NotGot::Unreplied(Unreplied::NotHttp)) => {
-            Err("what came is not an HTTP reply".to_owned())
-        }
-        Err(NotGot::Unreplied(Unreplied::Connection(why))) => Err(why),
+        }) => Err(Unread::Status(status)),
+        Err(NotGot::TooLong) => Err(Unread::TooLong),
+        Err(NotGot::Unreplied(why)) => Err(Unread::Unreplied(why)),
     }
 }
