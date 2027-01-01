@@ -5,9 +5,11 @@ No server is started. Temporal's own `Replayer` runs a program over a history th
 the sandbox that its library sets for every program, and refuses a program that asks for another
 thing than the history holds. A test writes the history event by event (`History`), and reads each
 signal that the program sends over it, in order (`said`), as an interceptor of Temporal's hears it.
+Of a program that fails a task, it reads the signals up to there and the error that failed the task
+(`broken`).
 
-The program is `Pack` of `packing.py`, and its work is the one that the configuration of its
-argument names (`asked`).
+The program is one of the builds of `packing.py`, `Pack` where a test names none, and its work is
+the one that the configuration of its argument names (`asked`).
 """
 
 import asyncio

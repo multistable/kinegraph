@@ -29,6 +29,8 @@ from histories import (
 )
 from packing import (
     asks,
+    asks_in_a_group,
+    asks_in_a_nested_group,
     busy,
     closed,
     continues,
@@ -81,6 +83,16 @@ def heard_after_a_cancel(history: History) -> History:
 def refused_after_a_cancel(history: History) -> History:
     """The program is asked to cancel, and then Temporal refuses the signal that it sent last."""
     return history.cancelled().task().refused()
+
+
+def heard_before_a_cancel(history: History) -> History:
+    """Temporal has the signal, and in the same task the program is asked to cancel."""
+    return history.heard().cancelled()
+
+
+def refused_before_a_cancel(history: History) -> History:
+    """Temporal refuses the signal, and in the same task the program is asked to cancel."""
+    return history.refused().cancelled()
 
 
 @pytest.mark.parametrize(
@@ -278,6 +290,8 @@ def test_a_crash_in_an_error_of_temporal_s_says_what_caused_it(
     [
         pytest.param(waits, WAITS, WAITS_NO_MORE, id="for-a-timer"),
         pytest.param(asks, ASKS, ASKS_NO_MORE, id="for-an-activity"),
+        pytest.param(asks_in_a_group, ASKS, ASKS_NO_MORE, id="for-one-in-a-group"),
+        pytest.param(asks_in_a_nested_group, ASKS, ASKS_NO_MORE, id="for-one-in-a-nested-group"),
     ],
 )
 def test_a_cancelled_program_says_that_it_ended_and_ends_as_cancelled(
@@ -285,8 +299,9 @@ def test_a_cancelled_program_says_that_it_ended_and_ends_as_cancelled(
 ) -> None:
     """A program that is cancelled while its work waits says so, and then ends as cancelled.
 
-    Scenario: the work waits for a timer, or for an activity, and the program is asked to cancel.
-    Temporal has the signal of its end, and then the program ends.
+    Scenario: the work waits for a timer, or for an activity, by itself or in a group of tasks,
+    which may stand in another, and the program is asked to cancel. Temporal has the signal of its
+    end, and then the program ends.
 
     Expected behavior:
     - the signal goes out of the program that is being cancelled, in the task that cancels what it
@@ -321,15 +336,18 @@ def test_work_that_takes_the_cancel_ends_as_it_would_have(work: Work, word: Said
     assert said(history.heard().task(ENDS), failing=[LookupError]) == [word]
 
 
-@pytest.mark.parametrize("answer", [History.heard, History.refused])
+@pytest.mark.parametrize(
+    "answered",
+    [heard_after_a_cancel, refused_after_a_cancel, heard_before_a_cancel, refused_before_a_cancel],
+)
 def test_a_cancel_that_comes_while_an_emission_waits_is_raised_once_it_is_answered(
-    answer: Answer,
+    answered: Answer,
 ) -> None:
     """A cancel is held back until Temporal has answered the emission, and is then raised once.
 
     Scenario: the program is asked to cancel while its work waits for Temporal's answer to an
-    emission. Temporal then has the emission, or refuses it. The work hears the cancel, emits twice,
-    and lets the cancel go on.
+    emission. Temporal has the emission, or refuses it, in a later task, or just before the cancel
+    and in the same task. The work hears the cancel, emits twice, and lets the cancel go on.
 
     Expected behavior:
     - before the answer, the program sends nothing more;
@@ -337,16 +355,11 @@ def test_a_cancel_that_comes_while_an_emission_waits_is_raised_once_it_is_answer
     - its two later emissions are sent, so the cancel is raised no second time;
     - the program says last that it was cancelled, and ends as cancelled.
     """
-    waiting = History(asked(counts)).task(SAYS).cancelled().task()
-    assert said(waiting) == [emission(1, 1)]
+    assert said(History(asked(counts)).task(SAYS).cancelled().task()) == [emission(1, 1)]
 
-    history = answer(waiting).says(3).task(ENDS_CANCELLED)
-    assert said(history) == [
-        emission(1, 1),
-        emission(2, "cancelled"),
-        emission(3, "once"),
-        CANCELLED,
-    ]
+    history = answered(History(asked(counts)).task(SAYS)).says(3).task(ENDS_CANCELLED)
+    words = [emission(1, 1), emission(2, "cancelled"), emission(3, "once"), CANCELLED]
+    assert said(history) == words
 
 
 @pytest.mark.parametrize("answered", [heard_with_a_cancel, heard_after_a_cancel])

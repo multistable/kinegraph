@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from histories import (
+    ASKS,
+    ASKS_NO_MORE,
     ENDS,
     SAYS,
     WAITS,
@@ -24,7 +26,19 @@ from histories import (
     ended,
     said,
 )
-from packing import Mended, Naming, Pack, breaks, falls, joins, overruns, packs
+from packing import (
+    Mended,
+    Naming,
+    Pack,
+    breaks,
+    falls,
+    falls_in_a_group,
+    gives_up_in_a_group,
+    joins,
+    misnames,
+    overruns,
+    packs,
+)
 
 if TYPE_CHECKING:
     from pydantic import JsonValue
@@ -39,6 +53,11 @@ def emitted(work: Work) -> History:
 def cancelled(work: Work) -> History:
     """A program that is asked to cancel while its work waits for a timer."""
     return History(asked(work)).task(WAITS).cancelled()
+
+
+def cancelled_twofold(work: Work) -> History:
+    """A program that is asked to cancel while its work waits for a timer and an activity."""
+    return History(asked(work)).task(WAITS, ASKS).cancelled()
 
 
 @pytest.mark.parametrize(
@@ -68,6 +87,22 @@ def cancelled(work: Work) -> History:
             [WAITS_NO_MORE, SAYS],
             id="of-work-that-took-a-cancel",
         ),
+        pytest.param(
+            cancelled_twofold,
+            falls_in_a_group,
+            [],
+            "ExceptionGroup: unhandled errors in a TaskGroup (2 sub-exceptions)",
+            [WAITS_NO_MORE, ASKS_NO_MORE, SAYS],
+            id="a-group-of-a-cancel-and-a-fault",
+        ),
+        pytest.param(
+            emitted,
+            gives_up_in_a_group,
+            [emission(1, 1)],
+            "ExceptionGroup: what the tasks met (1 sub-exception)",
+            [SAYS],
+            id="a-group-of-a-cancel-that-nobody-asked",
+        ),
     ],
 )
 def test_a_fault_of_the_code_says_nothing_and_a_build_without_it_goes_on(
@@ -79,8 +114,9 @@ def test_a_fault_of_the_code_says_nothing_and_a_build_without_it_goes_on(
 ) -> None:
     """A fault of the work fails the program's task with no word said, and its mended build goes on.
 
-    Scenario: the work raises an error of Python's, or a group that holds an error of Temporal's,
-    once Temporal has its emission, or an error of Python's where it has taken a cancel. The
+    Scenario: the work raises an error of Python's, or a group that holds an error or a cancel of
+    Temporal's, once Temporal has its emission. Or the program is asked to cancel, and the work
+    raises an error of Python's, by itself or in a group beside the activity that was cancelled. The
     program's next build, whose work has no such fault, is run over the same history.
 
     Expected behavior:
@@ -107,6 +143,21 @@ def test_a_fault_of_the_configuration_s_model_fails_the_program_s_task() -> None
     history = History(asked(packs, given={"config": config})).says(1).task(ENDS)
 
     assert broken(history) == ([], "KeyError: 'naps'")
+
+
+def test_a_stated_failure_that_breaks_as_it_is_read_is_no_fault() -> None:
+    """A `StatedFailure` ends the work, whatever error the library meets as it reads the failure.
+
+    Scenario: the work raises a failure whose class names no error type.
+
+    Expected behavior:
+    - the program says that it ended with `attempt.crashed`, and a message of Python's error;
+    - the program itself ends with nothing.
+    """
+    history = History(asked(misnames)).says(1).task(ENDS)
+
+    unread = "AttributeError: 'Nameless' object has no attribute 'error_type'"
+    assert said(history) == [crashed(unread)]
 
 
 def test_a_last_word_that_breaks_on_its_way_fails_the_program_s_task() -> None:

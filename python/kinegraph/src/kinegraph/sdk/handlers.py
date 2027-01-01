@@ -94,8 +94,10 @@ class StatedFailure(Exception):  # noqa: N818 -- the word of errors §4 for what
     A class that derives from it is one, and `effect` lists it among the kind's `failures`:
     `error_type` names it, and opens with the kind's namespace; the class's docstring is its
     description; and the model `Details`, where the error holds details, gives their schema.
-    An instance that the handler itself raises is an attempt's failure of that error type; one
-    inside an exception group is not looked for, and the group fails the attempt as crashed.
+    An instance that the handler itself raises is an attempt's failure of that error type, and so is
+    one that the work of a mounted process raises. One inside an exception group is not looked for:
+    the group fails an effect's attempt as crashed, and of a mounted process it is a fault of its
+    code (`kinegraph.sdk.temporal.mounted`).
     """
 
     error_type: ClassVar[str]

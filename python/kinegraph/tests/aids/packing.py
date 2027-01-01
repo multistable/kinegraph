@@ -9,13 +9,14 @@ this file, so that what a work is given and what it meets is seen in what it emi
 
 import asyncio
 import math
+from contextlib import suppress
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
-from stated import Busy, Window
+from stated import Busy, Nameless, Window
 from temporalio import workflow
 from temporalio.common import RawValue
-from temporalio.exceptions import ActivityError, ApplicationError
+from temporalio.exceptions import ActivityError, ApplicationError, CancelledError
 
 from kinegraph.sdk.temporal.mounted import Mounted, mounted
 
@@ -171,6 +172,11 @@ async def misstates(_job: Mounted, _order: Order) -> None:
     raise Busy(BUSY, retryable=True, retry_after_seconds=-1)
 
 
+async def misnames(_job: Mounted, _order: Order) -> None:
+    """Ends in a failure whose class names no error type."""
+    raise Nameless(BUSY, retryable=True)
+
+
 async def breaks(job: Mounted, _order: Order) -> None:
     """Emits, and ends in an error that it does not state."""
     await job.emit("packed", 1)
@@ -204,6 +210,27 @@ async def asks(_job: Mounted, _order: Order) -> None:
     await workflow.execute_activity("weigh", start_to_close_timeout=timedelta(hours=1))
 
 
+def tasks() -> asyncio.TaskGroup:
+    """Returns a group of tasks, past the sandbox's warning of the order in which it cancels them.
+
+    Each work here puts one task in its group, so there is one order.
+    """
+    with workflow.unsafe.sandbox_unrestricted():
+        return asyncio.TaskGroup()
+
+
+async def asks_in_a_group(job: Mounted, order: Order) -> None:
+    """Waits for an activity in a group of tasks."""
+    async with tasks() as group:
+        group.create_task(asks(job, order))
+
+
+async def asks_in_a_nested_group(job: Mounted, order: Order) -> None:
+    """Waits for an activity in a group of tasks that is itself a task of a group."""
+    async with tasks() as group:
+        group.create_task(asks_in_a_group(job, order))
+
+
 async def unwraps(job: Mounted, order: Order) -> None:
     """Waits for an activity, and ends in the error of its code, raised from what held it."""
     try:
@@ -230,6 +257,19 @@ async def falls(_job: Mounted, _order: Order) -> None:
         raise LookupError(LOST) from None
 
 
+async def falls_in_a_group(job: Mounted, order: Order) -> None:
+    """Waits for an hour beside an activity, and ends in an error where the two are cancelled."""
+    async with tasks() as group:
+        group.create_task(asks(job, order))
+        await falls(job, order)
+
+
+async def takes(job: Mounted, order: Order) -> None:
+    """Waits as `falls_in_a_group` does, and returns where the two are cancelled."""
+    with suppress(ExceptionGroup):
+        await falls_in_a_group(job, order)
+
+
 async def counts(job: Mounted, _order: Order) -> None:
     """Emits, and where it is cancelled emits twice more, before it lets the cancel go on."""
     try:
@@ -243,6 +283,13 @@ async def counts(job: Mounted, _order: Order) -> None:
 async def gives_up(_job: Mounted, _order: Order) -> None:
     """Ends as cancelled code ends, which nobody asked."""
     raise asyncio.CancelledError
+
+
+async def gives_up_in_a_group(job: Mounted, _order: Order) -> None:
+    """Emits, and ends in a group that holds a cancel of Temporal's alone, which nobody asked."""
+    await job.emit("packed", 1)
+    group = "what the tasks met"
+    raise ExceptionGroup(group, [CancelledError()])
 
 
 async def continues(_job: Mounted, _order: Order) -> None:
@@ -296,17 +343,22 @@ WORKS = {
         garbles,
         quotes,
         misstates,
+        misnames,
         breaks,
         joins,
         halts,
         waits,
         overruns,
         asks,
+        asks_in_a_group,
+        asks_in_a_nested_group,
         unwraps,
         yields,
         falls,
+        falls_in_a_group,
         counts,
         gives_up,
+        gives_up_in_a_group,
         continues,
         continues_in_a_group,
         sends_off,
@@ -330,7 +382,13 @@ class Pack:
 
 
 # What the program's next build does in place of each work that has a fault, for the same argument.
-MENDED = {breaks.__name__: once, joins.__name__: once, falls.__name__: yields}
+MENDED = {
+    breaks.__name__: once,
+    joins.__name__: once,
+    gives_up_in_a_group.__name__: once,
+    falls.__name__: yields,
+    falls_in_a_group.__name__: takes,
+}
 
 
 @workflow.defn(name=PROGRAM)

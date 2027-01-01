@@ -30,10 +30,11 @@ Laws:
   error, or with `attempt.crashed` where the program was cancelled, or where the work ended in an
   exception that is no `Exception`. A `KeyboardInterrupt` and a `SystemExit`, with which Python
   stops a process, are no end of the work, and are let go;
-- an `Exception` that the work did not state, and that Temporal's library does not take for a
-  failure (`workflow.is_failure_exception`), is a fault of the code and no end of the work. It is
-  raised as it came, and no word is said: Temporal fails the program's task and hands it out again,
-  so a build without the fault goes on from where the program stood;
+- an `Exception` that the work did not state, that is not the cancel that was asked of the program,
+  and that Temporal's library does not take for a failure (`workflow.is_failure_exception`), is a
+  fault of the code and no end of the work. It is raised as it came, and no word is said: Temporal
+  fails the program's task and hands it out again, so a build without the fault goes on from where
+  the program stood;
 - a `StatedFailure` is known by the name of the class, since there may be two: the class of a
   failure that the author has passed through the sandbox derives from the worker's own
   `StatedFailure`, which is another object than the one that the program imports;
@@ -42,8 +43,10 @@ Laws:
 - a cancel that comes while an emission waits for Temporal's answer is raised once the answer is
   there: Temporal's library would take the cancel as the signal's own, and the work would not hear
   of it. One that comes while the last word waits is not raised, since the work has ended by then;
-- a program whose work ended with the cancel that was asked of it ends as cancelled; one whose
-  argument is not read fails; and every other that ends does so with nothing, which nobody reads;
+- a program whose work ended with the cancel that was asked of it ends as cancelled, and so does one
+  whose work ended in a group that holds nothing but cancels, as `asyncio.TaskGroup` raises of an
+  activity that was cancelled in it; one whose argument is not read fails; and every other that ends
+  does so with nothing, which nobody reads;
 - it carries no program that continues as new, since the numbers of the program's emissions would
   begin again at 1, and the run would take them as duplicates: a work that asks for it, and a
   program that did, has failed with `attempt.crashed`;
@@ -250,9 +253,10 @@ async def mounted(
     such as an activity's, a time limit that passed (`asyncio.TimeoutError`), and one of a type that
     the author names to that library, for the program in `failure_exception_types` or for its worker
     in `workflow_failure_exception_types`. Any other `Exception` is a fault of the code, such as a
-    `KeyError`, or an `ExceptionGroup`, whatever it holds: no run is told, and the program does not
-    end. Temporal hands its task out again, and a build without the fault goes on from where the
-    program stood. Until then the job's deadline counts.
+    `KeyError`, or an `ExceptionGroup`, even one that holds a `StatedFailure`: no run is told, and
+    the program does not end. Temporal hands its task out again, and a build without the fault goes
+    on from where the program stood. Until then the job's deadline counts. Where the program was
+    cancelled, a group that holds nothing but cancels is the cancel, and no fault.
 
     What the program does outside `mounted` is not told to the run. Where a handler of a signal,
     which the author adds to the program, raises an error of Temporal's library, such as an
@@ -263,7 +267,8 @@ async def mounted(
         ApplicationError: Where the argument is no job of a mounted process: no run is told, the
             program fails, and the run that started it learns of it at the job's deadline.
         CancelledError: Where the program was cancelled and the work ended with it, or the error
-            of Temporal's that holds it, as the work raised it.
+            of Temporal's that holds it, as the work raised it; and an `asyncio.CancelledError` in
+            the place of a group of cancels, which Temporal's library does not take for one.
         Exception: Where the code has a fault, the error as it came: Temporal fails the program's
             task, and not the program.
 
@@ -314,7 +319,8 @@ async def _worked(
 ) -> Failure | None:
     """Does the work, unless it is refused, and returns its failure, or none where it returned.
 
-    It raises the work's own error where the work did not state it.
+    It raises the work's own error where the work did not state it, and a cancel in the place of a
+    group that holds nothing else, where the program was asked to cancel.
     """
     if workflow.info().continued_run_id is not None:
         return crash(_CONTINUED)
@@ -335,6 +341,12 @@ async def _worked(
     )
     try:
         await work(job, read)
+    except BaseExceptionGroup as group:
+        _, rest = group.split(is_cancelled_exception)
+        if workflow.cancellation_reason() is None or rest is not None:
+            raise
+        # Temporal's library takes no group for a cancel.
+        raise asyncio.CancelledError from group
     except Exception as error:
         if not _stated(error):
             raise
