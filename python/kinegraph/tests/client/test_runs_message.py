@@ -140,6 +140,35 @@ def test_a_violated_with_no_violation_is_refused_as_reply_unread(desk: Desk) -> 
 
 
 @pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param({"verdict": ["admitted"]}, id="verdict-a-list"),
+        pytest.param({}, id="no-verdict"),
+        pytest.param(["admitted"], id="no-object"),
+    ],
+)
+def test_an_answer_that_names_no_verdict_is_refused_as_reply_unread(
+    desk: Desk, answer: JsonValue
+) -> None:
+    """An answer whose verdict is no text, or that holds none, is no answer of any build.
+
+    Scenario: a run is sent a message, and the server answers an object whose verdict is a list, an
+    object with no verdict, and a list.
+
+    Expected behavior:
+    - the client raises `ReplyUnread`;
+    - the message was sent once.
+    """
+    desk.replies.append(unjudged(answered(200, answer)))
+    runs = made(desk)
+
+    refusal = refused(sending(runs))
+
+    assert type(refusal) is ReplyUnread
+    assert len(desk.asked) == 1
+
+
+@pytest.mark.parametrize(
     "first",
     [
         pytest.param(raw(b""), id="no-reply"),
