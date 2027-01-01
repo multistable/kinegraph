@@ -33,6 +33,39 @@ fn keys_are_read_when_first_needed_and_again_once_they_are_five_minutes_old() {
     }
 }
 
+/// An age is counted from the beginning of a read, however long the read takes: that of the keys that are held, and that of the last read.
+///
+/// Scenario: a server gives a key, and moves the clock on by ten seconds before each reply. What the key signed is asked at the beginning, a second before five minutes have gone by since, and as they have; then, by a `kid` that no key has, a second before a minute has gone by since that, and as it has.
+///
+/// Expected behavior:
+/// - what the key signed is proved each time, and the other is no such key;
+/// - the server is asked once at the beginning, again as the five minutes are over, and again as the minute is.
+#[test]
+fn an_age_is_counted_from_the_beginning_of_a_read() {
+    let key = Signing::new();
+    let (signed, reply) = (signed(&key, "first"), gives(&[key.public("first")]));
+    let clock = Moved::new();
+    let moving = clock.clone();
+    let giving = Giving::replying(move |before| {
+        moving.to([10, 310, 370][before]);
+        reply.clone()
+    });
+    let arranged = Arranged::of(&[("ci", giving.address(), "/keys")], clock);
+    let mut made_up = signed.clone();
+    made_up.kid = "made up".to_owned();
+
+    for (seconds, signed, expected, asked) in [
+        (0, &signed, proved(10), 1),
+        (299, &signed, proved(299), 1),
+        (300, &signed, proved(310), 2),
+        (359, &made_up, Proof::NoSuchKey, 2),
+        (360, &made_up, Proof::NoSuchKey, 3),
+    ] {
+        assert_eq!(arranged.at(seconds, signed), expected, "{seconds}");
+        assert_eq!(giving.asked().len(), asked, "{seconds}");
+    }
+}
+
 /// A `kid` that the keys do not hold has them read again, and never twice within a minute: a key that an identity provider has just begun to sign with is found, and made-up ones read nothing more.
 ///
 /// Scenario: a server gives one key at first and a second beside it from its second reply on; what the second signed is asked at the beginning, 59 seconds after and a minute after; then, in that minute, ten others by `kid`s that no key has; then one of those a minute after the last read.
