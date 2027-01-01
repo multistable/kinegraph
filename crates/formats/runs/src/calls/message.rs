@@ -22,7 +22,7 @@ pub struct MessageBody {
     pub id: ArrivalId,
     /// The name of the receive that the message is for.
     pub receive: Name,
-    /// What the message carries: any JSON value, null among them.
+    /// What the message carries: any JSON value, null among them, held to a value's bound (bounds §1).
     pub payload: Value,
 }
 

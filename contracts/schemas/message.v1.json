@@ -30,7 +30,7 @@
           "description": "The name of the receive that the message is for."
         },
         "payload": {
-          "description": "What the message carries: any JSON value, null among them."
+          "description": "What the message carries: any JSON value, null among them, held to a value's bound (bounds §1)."
         }
       },
       "required": [
