@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A message in a run (machine §5.8, foundations §2.1, §2.5): in [`verdicts`], the verdict that each gets and what the state holds after it; in [`regions`], what fires under the tag of one that a receive admits, and what each node reads there; and, in [`ends`], how a run ends that took messages.
+//! A message in a run (machine §5.8, foundations §2.1, §2.5): in [`verdicts`], the verdict that each gets and what the state holds after it; in [`regions`], what fires under the tag of one that a receive admits, and what each node reads there; in [`other_regions`], that an edge from another region is not taken there; and, in [`ends`], how a run ends that took messages.
 
 mod ends;
+mod other_regions;
 mod regions;
 mod verdicts;
 
@@ -98,7 +99,7 @@ fn paying_document(more: &[Value], edges: &[Value]) -> Value {
 }
 
 /// Returns the graph of [`paying_document`], with `more` nodes and `edges` beside its own.
-fn paying(more: &[Value], edges: &[Value]) -> check::Graph {
+pub(crate) fn paying(more: &[Value], edges: &[Value]) -> check::Graph {
     graph_beside(&paying_document(more, edges), &[refund()])
 }
 
@@ -108,7 +109,7 @@ fn begun(graph: &check::Graph) -> Step {
 }
 
 /// Returns the message `id` for `nudge`, of the order `order` and `cents`.
-fn asking(id: &str, order: &str, cents: u32) -> Occurrence {
+pub(crate) fn asking(id: &str, order: &str, cents: u32) -> Occurrence {
     message(id, "nudge", json!({"order": order, "cents": cents}))
 }
 

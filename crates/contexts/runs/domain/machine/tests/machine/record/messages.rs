@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each message that a run took, as its record writes it (record §2.5).
+//! Each message that a run took, as its record writes it (record §2.5), and the work of a firing under each message's tag (record §2.2, §2.3).
 
 use check::Graph;
 use kinegraph_machine::root_tag;
 use runs::record::{Phase, Record};
 use serde_json::{Value, json};
 
-use super::{Definitions, hour, records, seen};
-use crate::messages::{message, tag};
+use super::{Definitions, attempt, hour, records, seen};
+use crate::messages::{asking, message, paying, tag};
 use crate::{graph, started, wait_timer};
 
-/// Returns the graph of a start, a wait of a minute after it, a receive `asked`, named `nudge`, which takes one message, an object, and `told`, a transform of its payload; and a receive `once` that admits two, and that no edge leaves.
+/// Returns the graph of a start, a wait of a minute after it, a receive `asked`, named `nudge`, which takes one message, an object, and `told`, a transform of its payload; and a receive `other`, named `twice`, which takes two messages, and which no edge leaves.
 fn nudged() -> Graph {
     graph(&json!({
         "kinegraph": 1,
@@ -111,4 +111,31 @@ fn a_record_holds_a_part_for_each_message_of_a_live_run() {
     );
     assert_eq!(records[10], records[9]);
     assert_eq!(written(&records[9]), expected);
+}
+
+/// A firing of a node under each message's tag holds its own work in the record: the configuration that it was given, and the attempts at it, and nothing of the node's firing under another tag (record §2.2, §2.3).
+///
+/// Scenario: in a run of [`paying`], an hour apart, a message `m1` of the order `o1` and 5 cents arrives, and then `m2` of `o2` and 7, while no worker has taken the work of `paid` for the first.
+///
+/// Expected behavior:
+/// - under `m1`'s tag, `paid` holds the configuration of `o1` and 5 cents and one attempt, ready at the instant of `m1`'s step;
+/// - under `m2`'s, that of `o2` and 7 and one attempt, ready at the instant of `m2`'s.
+#[test]
+fn a_record_holds_each_tag_s_own_work_of_a_node() {
+    let occurrences = [
+        started("start", json!({})),
+        asking("m1", "o1", 5),
+        asking("m2", "o2", 7),
+    ];
+    let records = records(&paying(&[], &[]), &occurrences, &seen());
+    let work = |id: &str| {
+        let firing = records[2].firing(&graphs::Name("paid".to_owned()), &tag("asked", id));
+        let work = firing.unwrap().work.clone().unwrap();
+        (Value::Object(work.config), work.attempts)
+    };
+    let given = |order: &str, cents: u32| json!({"order_id": order, "cents": cents});
+    let ready = |hours| vec![attempt(1, hour(hours), None, None)];
+
+    assert_eq!(work("m1"), (given("o1", 5), ready(1)));
+    assert_eq!(work("m2"), (given("o2", 7), ready(2)));
 }
