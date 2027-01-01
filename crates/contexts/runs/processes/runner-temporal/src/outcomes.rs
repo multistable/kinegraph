@@ -121,25 +121,51 @@ pub fn read(outcome: &Outcome) -> Result<Settled, Unread> {
 }
 
 /// Returns how the attempt whose activity ended with `outcome` settled: as [`read()`] reads it, and where it cannot read the outcome, as the failure that the engine makes of the attempt, `result.violated` of a result and `failure.violated` of a failure, whose message and violation say what was not read. A `failure.violated` says of another attempt what the failure said, and keeps its delay where the delay is within the most.
-///
-/// # Panics
-///
-/// Never: [`Made::new`] takes each failure that this makes, a violation as the details of either type, with what each type's row says of another attempt, as `an_outcome_that_cannot_be_read_fails_its_attempt_as_violated` holds of every case.
 #[must_use]
-#[expect(
-    clippy::expect_used,
-    reason = "`Made::new` takes each failure that this makes, as a test holds of every case"
-)]
 pub fn taken(outcome: &Outcome) -> Settled {
     let unread = match read(outcome) {
         Ok(taken) => return taken,
         Err(unread) => unread,
     };
-    let failure = match outcome {
-        Outcome::Completed(values) => result_violated(values, unread),
+    match outcome {
+        Outcome::Completed(values) => made(result_violated(values, unread)),
         Outcome::Failed(failure) => failure_violated(failure, unread),
-        Outcome::TimedOut(timeout) => return Settled::Made(timeout.failure().made()),
-    };
+        Outcome::TimedOut(timeout) => Settled::Made(timeout.failure().made()),
+    }
+}
+
+/// What a failure that cannot be read said of another attempt, as far as that much of it can be read.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct OfAnother {
+    /// Whether another attempt could help.
+    pub(crate) retryable: bool,
+    /// The wait before one, where the failure said one, within the most or past it.
+    pub(crate) wait: Option<Duration>,
+}
+
+/// Returns how an attempt settles whose failure cannot be read: as the engine's `failure.violated` (errors §3.1), whose message says `why`, and whose details are `violation`, with `at` counted from the failure. It says of another attempt what the failure `said`, and keeps its wait before one where that is within the most.
+pub(crate) fn failure_unread(why: &str, violation: &Violation, said: OfAnother) -> Settled {
+    made(Failure {
+        error: Error {
+            error_type: EngineErrorType::FailureViolated.error_type(),
+            message: format!("The attempt's failure cannot be read: {why}."),
+            details: Some(violation.details()),
+        },
+        retryable: said.retryable,
+        retry_after_seconds: said.wait.filter(|wait| *wait <= MOST_RETRY_AFTER),
+    })
+}
+
+/// Returns how an attempt settles with `failure`, which the engine makes of it: a `result.violated` or a `failure.violated`, whose details are a violation.
+///
+/// # Panics
+///
+/// Never: [`Made::new`] takes a violation as the details of either type, with what each type's row says of another attempt, as `an_outcome_that_cannot_be_read_fails_its_attempt_as_violated` holds of every case of an activity's, and `a_word_that_the_work_ended_settles_its_attempt_whatever_its_form` of a mounted process's.
+#[expect(
+    clippy::expect_used,
+    reason = "`Made::new` takes each failure that this is given, as two tests hold of every case"
+)]
+fn made(failure: Failure) -> Settled {
     Settled::Made(Made::new(failure).expect("the engine makes this failure of an attempt"))
 }
 
@@ -166,8 +192,8 @@ fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
     }
 }
 
-/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, with `at` counted from the failure as it is written (errors §3.1): at its type, at its details, at a key that its detail names twice in one object, or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
-fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
+/// Returns how an attempt settles whose failure, `failure`, is unread, `unread`: as the engine's `failure.violated`, with `at` counted from the failure as it is written (errors §3.1): at its type, at its details, at a key that its detail names twice in one object, or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
+fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Settled {
     let details = Pointer::of(&steps_to_details());
     let (at, found) = match unread {
         Unread::WaitPastTheMost => (Pointer::root().key("retry_after_seconds"), Found::Number),
@@ -198,18 +224,11 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
         expected: expected(unread),
         found,
     };
-    let delay = failure
-        .next_retry_delay
-        .filter(|delay| *delay <= MOST_RETRY_AFTER);
-    Failure {
-        error: Error {
-            error_type: EngineErrorType::FailureViolated.error_type(),
-            message: format!("The attempt's failure cannot be read: {}.", says(unread)),
-            details: Some(violation.details()),
-        },
+    let said = OfAnother {
         retryable: !failure.non_retryable,
-        retry_after_seconds: delay,
-    }
+        wait: failure.next_retry_delay,
+    };
+    failure_unread(says(unread), &violation, said)
 }
 
 /// Returns the steps from a failure, as it is written (errors §1), to its details: the one detail of an application failure.

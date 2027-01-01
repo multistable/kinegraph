@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run takes of the signals that the program of its mounted process sends (Temporal runner §6): each emission and each end, in the order in which they were sent and before the timers of their task (Temporal runner §3), by a program carried on from its history too, and what a signal that cannot be read changes.
+//! What a run takes of the signals that the program of its mounted process sends (Temporal runner §6): each emission and each end, in the order in which they were sent and before the timers of their task (Temporal runner §3), by a program carried on from its history too, what a signal that cannot be read changes, and how an attempt settles whose program's last word is not in its form.
 
 use std::time::Duration;
 
@@ -132,6 +132,89 @@ fn a_mounted_process_s_failure_is_judged_against_what_its_kind_states() {
     });
 }
 
+/// A word that the work of a mounted process ended settles its attempt at once, whatever its form, so long as its job can be read: where the rest is not in its form, as the engine's `failure.violated` (errors §3.1, §4), since nothing more comes of a program that has said its last word.
+///
+/// Scenario: a run of six mounted processes, whose work may each take 20 seconds, is carried to its end. The program of `text` says that it ended with a failure that is a text; that of `typeless` with one that has no `type`, and says that another attempt may follow after 3 seconds; that of `late` with one that the kind states, but for its wait before another attempt, which is past the most of a wait; that of `null` with a failure that is null; that of `more` with a failure that the kind states, and a member more beside it; and that of `bare` with no failure, and such a member. Those of `text`, `typeless`, `more` and `bare` hold the word `unspoken`.
+///
+/// Expected behavior:
+/// - each closes on `failed` with `failure.violated`, and none with `attempt.timed_out`;
+/// - the failure of each one's attempt is the engine's, whose violation is of the whole failure: what was expected there, and what was found, which is `missing` where there is none;
+/// - that of `typeless` says of another attempt what its program said; that of `late` allows one and keeps no wait; and the others allow none;
+/// - the timer of each deadline is cancelled, and no program is asked to be cancelled, since each ended by itself;
+/// - the server says nothing of the signals, and nothing of the record holds `unspoken`.
+///
+/// It breaks where such a word is taken as a signal that cannot be read, so that the attempt waits for its deadline, and where one with a member more is taken as one that says nothing of a failure.
+#[test]
+fn a_word_that_the_work_ended_settles_its_attempt_whatever_its_form() {
+    listen();
+    carried(LIMIT, |rig| async move {
+        let nodes =
+            ["text", "typeless", "late", "null", "more", "bare"].map(|node| (node, "shop", 20));
+        let acts = |node: &str| {
+            let ended = match node {
+                "text" => json!({"failure": "unspoken"}),
+                "typeless" => {
+                    json!({"failure": {"message": "unspoken", "retryable": true, "retry_after_seconds": 3}})
+                }
+                "late" => json!({"failure": {
+                    "type": "shop.torn", "message": "It tore.", "details": {"side": 1}, "retryable": true, "retry_after_seconds": 1e16,
+                }}),
+                "null" => json!({"failure": null}),
+                "more" => json!({
+                    "failure": {"type": "shop.torn", "message": "It tore.", "details": {"side": 1}, "retryable": false},
+                    "by": "unspoken",
+                }),
+                _ => json!({"result": "unspoken"}),
+            };
+            vec![Act::Says(ENDED, ended)]
+        };
+        let run = ran(&rig, &nodes, acts, |_| async {}).await;
+
+        let record = rig.record(&run).await;
+        let closed = told(closings(&record, &nodes));
+        let expected = ["bare", "late", "more", "null", "text", "typeless"]
+            .map(|node| (format!("{node} failed"), json!("failure.violated")));
+        assert_eq!(closed, expected);
+        let failure = |node: &str| {
+            let firing = record.firing(&Name(node.to_owned()), &root_tag());
+            json!(firing)["attempts"][0]["failure"].clone()
+        };
+        let formless = ("it is not in the form of a failure", "a failure");
+        let more = (
+            "the signal that the work ended holds a member that it does not take",
+            "no member beside `job` and `failure`",
+        );
+        let violated = |(why, expected): (&str, &str), found: &str| {
+            json!({
+                "type": "failure.violated",
+                "message": format!("The attempt's failure cannot be read: {why}."),
+                "details": {"at": "", "expected": expected, "found": found},
+                "retryable": false,
+            })
+        };
+        assert_eq!(failure("text"), violated(formless, "string"));
+        let mut typeless = violated(formless, "object");
+        typeless["retryable"] = json!(true);
+        typeless["retry_after_seconds"] = json!(3.0);
+        assert_eq!(failure("typeless"), typeless);
+        let mut late = violated(formless, "object");
+        late["retryable"] = json!(true);
+        assert_eq!(failure("late"), late);
+        assert_eq!(failure("null"), violated(formless, "null"));
+        assert_eq!(failure("more"), violated(more, "object"));
+        assert_eq!(failure("bare"), violated(more, "missing"));
+        let history = rig.history(&run).await;
+        assert_eq!(places(&history, EventType::TimerCanceled).len(), 6);
+        assert_eq!(cancelled(&history), [] as [String; 0]);
+        let said: Vec<(Level, String)> = (said_with(&run.0).into_iter())
+            .filter(|(_, line)| line.contains("a signal"))
+            .collect();
+        assert_eq!(said, []);
+        let written = json!([record.firings, record.tokens]).to_string();
+        assert!(!written.contains("unspoken"), "{written}");
+    });
+}
+
 /// The signals of one task of Temporal's are taken in the order in which they came, and before the end of each timer of that task (Temporal runner §3); and a run's program carried on from its history by another worker takes them so again, and hears the mounted process that is at work.
 ///
 /// Scenario: a run of three mounted processes is carried until Temporal has said that the program of each started, and the server's worker stops; the work of `first` and of `second` may take 3 seconds, and passes its deadline while no worker serves. The run's program is then signalled that `first` emitted parcel 1, that it emitted parcel 2 and that it ended with nothing, and that `second` ended with nothing and that it emitted. A second worker takes them, in one task, and stops; a third carries the program on from its history, and the program of `kept`, which waited, emits.
@@ -209,10 +292,10 @@ fn the_signals_of_a_task_are_taken_in_their_order_and_before_its_timers() {
 
 /// A signal that cannot be read, or that names a job that the run asked for no mounted process of, changes nothing: the server says so once, at `error`, with nothing of what the signal holds, and the run goes on.
 ///
-/// Scenario: the program of `pack` sends nine signals: emissions that are a text, that hold no payload, a member more, a number as their id, and the job of another run; and ends whose failure is none that a `settle` could hold, whose failure is null, that hold a member more, and that name the job of another run. Each holds the word `unspoken`, but the one with a null. The server's worker stops, another carries the run's program on from its history, and the program of `pack` then emits on `packed`.
+/// Scenario: the program of `pack` sends eight signals: emissions that are a text, that hold no payload, a member more, a number as their id, and the job of another run; and ends that are a text, that hold a number as their job, and that name the job of another run. Each holds the word `unspoken`. The server's worker stops, another carries the run's program on from its history, and the program of `pack` then emits on `packed`.
 ///
 /// Expected behavior:
-/// - the server said one line of each of the nine, at `error`, with the space, the run and the signal's name: that it cannot be read, or, of the two of another run's job, that it names no job of a mounted process of the run's; and none holds `unspoken`;
+/// - the server said one line of each of the eight, at `error`, with the space, the run and the signal's name: that it cannot be read, or, of the two of another run's job, that it names no job of a mounted process of the run's; and none holds `unspoken`;
 /// - no line is said again by the worker that carried the program on;
 /// - `pack` closed on `packed`, by the one emission that could be read.
 #[test]
@@ -229,9 +312,8 @@ fn a_signal_that_cannot_be_read_changes_nothing_and_is_said_once() {
                 (EMISSION, json!({"id": "e1", "port": "packed", "payload": {"parcel": 1}, "by": "unspoken"})),
                 (EMISSION, json!({"id": 1, "port": "packed", "payload": "unspoken"})),
                 (EMISSION, json!({"job": "unspoken", "id": "e1", "port": "packed", "payload": {"parcel": 1}})),
-                (ENDED, json!({"failure": {"unspoken": 1}})),
-                (ENDED, json!({"failure": null})),
-                (ENDED, json!({"result": "unspoken"})),
+                (ENDED, json!("unspoken")),
+                (ENDED, json!({"job": 1, "failure": "unspoken"})),
                 (ENDED, json!({"job": "unspoken"})),
             ]
             .into_iter()
@@ -243,7 +325,7 @@ fn a_signal_that_cannot_be_read_changes_nothing_and_is_said_once() {
         let body = authored(&rig, acts, async {
             let first = async {
                 let run = (rig.start_by(&document, &json!({}), &graphs, &Behind(BEHIND))).await;
-                let _ = seen(&rig, &run, EventType::WorkflowExecutionSignaled, 9).await;
+                let _ = seen(&rig, &run, EventType::WorkflowExecutionSignaled, 8).await;
                 run
             };
             let run = rig.serving(&graphs, Box::pin(first)).await;
@@ -271,7 +353,6 @@ fn a_signal_that_cannot_be_read_changes_nothing_and_is_said_once() {
             of(EMISSION, unread),
             of(EMISSION, unread),
             of(EMISSION, unknown),
-            of(ENDED, unread),
             of(ENDED, unread),
             of(ENDED, unread),
             of(ENDED, unknown),
