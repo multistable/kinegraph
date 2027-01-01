@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suites serve: planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem; a reply is read, and a request judged within the listener's bounds, as `replied` says.
+//! What the suites serve: planted calls, a listed and a signed credential of each role for one space and for every space, and a reply checked as a problem; a reply is read, and a request judged within the listener's bounds, as `replied` says.
 
 use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -9,16 +9,22 @@ use http_body_util::Full;
 use hyper::Request;
 use hyper::body::{Body, Bytes};
 use hyper::header::{CONTENT_TYPE, HeaderValue, WWW_AUTHENTICATE};
+use identity_provider_keys::IdentityProviderKeys;
 use kinegraph_requests::{
     Admitted, Call, Calls, InSpace, Judge, Judged, Method, Outside, WHOAMI, answer_whoami, json,
     problem,
 };
 use output::{Context, Reason};
-use principals::{Gate, Listed, ListedCredential, Mode, OwnAddresses, Spaces};
+use principals::{
+    ClaimValue, Gate, Gives, IdentityProvider, IdentityProviders, Listed, ListedCredential, Mode,
+    OwnAddresses, Proof, RoleGiven, Signed, SpaceGiven, Spaces,
+};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use crate::answering::Answering;
+use crate::jws::{NOW, compact, now};
+use crate::keys;
 use crate::replied::{BOUNDS, Replied, on_one_thread, replied};
 
 /// The most bytes of a planted call's body.
@@ -43,7 +49,7 @@ pub(crate) enum Planted {
 }
 
 /// The judge of the suites' calls.
-pub(crate) type Judging = Judge<Permission, Planted>;
+pub(crate) type Judging = Judge<Permission, Planted, keys::Answering>;
 
 /// Returns the address of the planted call that needs `permission`, in `space`. Each planted call is named for the permission that it needs.
 pub(crate) fn address(space: &str, permission: Permission) -> String {
@@ -80,7 +86,7 @@ pub(crate) fn calls() -> Calls<Permission, Planted> {
     )
 }
 
-/// Where a listed credential gives its role.
+/// Where a credential gives its role.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum For {
     /// In [`OWN`] alone.
@@ -102,8 +108,69 @@ pub(crate) fn bearer(role: Role, spaces: For) -> String {
     format!("Bearer {}", credential(role, spaces))
 }
 
-/// Returns the judge of [`calls`] in `mode`, which lists a credential of each role for [`OWN`] and for every space.
-pub(crate) fn judge(mode: Mode) -> Option<Judging> {
+/// Returns the identity provider whose credentials give a role in `spaces`, by their claim `role`: in [`OWN`] by their claim `space`, or in every space.
+fn provider(spaces: For) -> IdentityProvider {
+    let (prefix, space) = match spaces {
+        For::Own => ("own", SpaceGiven::Claim("space".to_owned())),
+        For::Every => ("every", SpaceGiven::Same(Spaces::Every)),
+    };
+    let gives = Role::ALL.iter().map(|&role| Gives {
+        value: ClaimValue::Text(role.name().to_owned()),
+        role,
+    });
+    IdentityProvider {
+        issuer: format!("https://{prefix}.example.com"),
+        audience: "kinegraph".to_owned(),
+        prefix: prefix.parse().unwrap(),
+        name: IdentityProvider::NAME.to_owned(),
+        required: Vec::new(),
+        space,
+        role: RoleGiven::Claim {
+            claim: "role".to_owned(),
+            gives: gives.collect(),
+        },
+    }
+}
+
+/// Says of a signature what its words are: it is proved where they are `signed`, its key's `kid` is not held where they are `no key`, its keys cannot be read where they are `unread`, and otherwise it is not proved.
+pub(crate) fn said(signed: &Signed) -> Proof {
+    match signed.signature.as_slice() {
+        b"signed" => Proof::Proved { at: now() },
+        b"no key" => Proof::NoSuchKey,
+        b"unread" => Proof::Unread,
+        _ => Proof::NotProved,
+    }
+}
+
+/// The header of a credential that an identity provider of the suites signed.
+pub(crate) const HEADER: &str = r#"{"alg":"ES256","kid":"first"}"#;
+
+/// Returns the claims of a credential of `role` for `spaces` that an identity provider signed.
+pub(crate) fn claims(role: Role, spaces: For) -> Value {
+    json!({
+        "iss": provider(spaces).issuer,
+        "aud": ["kinegraph"],
+        "sub": role.name(),
+        "exp": NOW + 300,
+        "iat": NOW,
+        "space": OWN,
+        "role": role.name(),
+    })
+}
+
+/// Returns the `Authorization` header that presents a credential of `role` for `spaces` that an identity provider signed, by a signature of the words `signature`.
+pub(crate) fn signed(role: Role, spaces: For, signature: &str) -> String {
+    let claims = claims(role, spaces).to_string();
+    format!("Bearer {}", compact(HEADER, &claims, signature))
+}
+
+/// Returns the `Authorization` headers that present the credentials of `role` for `spaces`: the listed one, and the one that an identity provider signed.
+pub(crate) fn bearers(role: Role, spaces: For) -> [String; 2] {
+    [bearer(role, spaces), signed(role, spaces, "signed")]
+}
+
+/// Returns what the suites' server knows of credentials in `mode`: it lists one of each role for [`OWN`] and for every space, and trusts an identity provider for each of the two.
+pub(crate) fn gate(mode: Mode) -> Option<Gate> {
     let own: Space = OWN.parse().ok()?;
     let listed = Role::ALL.iter().flat_map(|&role| {
         [
@@ -117,8 +184,17 @@ pub(crate) fn judge(mode: Mode) -> Option<Judging> {
             sha256: Sha256::digest(credential(role, given).as_bytes()).into(),
         })
     });
-    let listed = Listed::new(listed).ok()?;
-    Some(Judge::new(calls(), Gate { listed, mode }, BOUNDS))
+    Some(Gate {
+        listed: Listed::new(listed).ok()?,
+        identity_providers: IdentityProviders::new([For::Own, For::Every].map(provider)).ok()?,
+        mode,
+    })
+}
+
+/// Returns the judge of [`calls`] in `mode`, by what [`gate`] knows, over keys that say what [`said`] does.
+pub(crate) fn judge(mode: Mode) -> Option<Judging> {
+    let keys: keys::Answering = keys::Answering(said);
+    Some(Judge::new(calls(), gate(mode)?, BOUNDS).with_keys(keys))
 }
 
 /// Returns the judge of a server in production mode.
@@ -126,10 +202,15 @@ pub(crate) fn production() -> Option<Judging> {
     judge(Mode::Production)
 }
 
-/// Returns the judge of a server in development mode on `127.0.0.1` and [`PORT`], which its settings say no address of.
-pub(crate) fn development() -> Option<Judging> {
+/// Returns the mode of a server in development on `127.0.0.1` and [`PORT`], which its settings say no address of.
+pub(crate) fn developing() -> Mode {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, PORT));
-    judge(Mode::Development(OwnAddresses::local(address)))
+    Mode::Development(OwnAddresses::local(address))
+}
+
+/// Returns the judge of a server in development mode.
+pub(crate) fn development() -> Option<Judging> {
+    judge(developing())
 }
 
 /// A request, as a suite writes it.
@@ -193,13 +274,17 @@ impl Asked {
 }
 
 /// Returns the reply to `asked`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
-pub(crate) fn served(judge: &Judging, deployed: &Answering, asked: &Asked) -> Option<Replied> {
+pub(crate) fn served<K: IdentityProviderKeys>(
+    judge: &Judge<Permission, Planted, K>,
+    deployed: &Answering,
+    asked: &Asked,
+) -> Option<Replied> {
     served_with(judge, deployed, asked.request()?)
 }
 
 /// Returns the reply to `request`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
-pub(crate) fn served_with<B: Body>(
-    judge: &Judging,
+pub(crate) fn served_with<K: IdentityProviderKeys, B: Body>(
+    judge: &Judge<Permission, Planted, K>,
     deployed: &Answering,
     request: Request<B>,
 ) -> Option<Replied> {

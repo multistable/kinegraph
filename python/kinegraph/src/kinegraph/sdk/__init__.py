@@ -4,8 +4,9 @@
 - `kinegraph.sdk.worker`: the program that carries the handlers, writes their lock file, and serves
   the runner that it is told.
 - `kinegraph.sdk.temporal`: how the Temporal runner is served, and a program whose code names what
-  it is told of Temporal; it is built with the extra `kinegraph[temporal]`, and `worker` alone
-  loads it, only where it is told `temporal`.
+  it is told of Temporal; and in its `mounted`, what the program of a mounted process is written
+  with. It is built with the extra `kinegraph[temporal]`, and `worker` alone loads it, only where it
+  is told `temporal`.
 - `kinegraph.sdk.serving`: the worker's loop of calls and attempts, for the local runner.
 - `kinegraph.sdk.carried`: what the two workers share, as its head lists.
 - `kinegraph.sdk.handlers`: `effect`, and what a handler states and is given.

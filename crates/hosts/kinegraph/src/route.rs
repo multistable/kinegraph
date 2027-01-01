@@ -14,7 +14,7 @@ use hyper::header::{CONTENT_TYPE, HeaderName, HeaderValue};
 use hyper::{Method, Request, Response};
 use listen::{Answers, Cut, Phase, Phases, read_off};
 use output::{Reason, ReasonItem, Reasons, Refusal};
-use principals::{Gate, Mode, OwnAddresses};
+use principals::{Gate, IdentityProviders, Mode, OwnAddresses};
 use release_calls::{DEPLOY, DEPLOYMENT, PLAN};
 use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
 use run_calls::{MESSAGE, READ, START};
@@ -190,6 +190,7 @@ pub(crate) fn gate(settings: &Settings, address: SocketAddr) -> Gate {
     };
     Gate {
         listed: settings.credentials().clone(),
+        identity_providers: IdentityProviders::default(),
         mode,
     }
 }

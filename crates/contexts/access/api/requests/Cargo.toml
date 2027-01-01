@@ -27,6 +27,7 @@ found.workspace = true
 graphs.workspace = true
 http-body-util.workspace = true
 hyper = { version = "1.12.0", default-features = false }
+identity-provider-keys.workspace = true
 listen.workspace = true
 log.workspace = true
 nesting.workspace = true
@@ -39,9 +40,11 @@ validator.workspace = true
 whoami.workspace = true
 
 # The tests run the judge on a runtime of their own, find a listed credential by its
-# SHA-256 as the settings will write it, and read a reply's body with no runtime (`at-once`),
-# in the file of replies that the routes' tests include too.
+# SHA-256 as the settings will write it, write the parts of a signed one (`base64`), and
+# read a reply's body with no runtime (`at-once`), in the file of replies that the routes'
+# tests include too.
 [dev-dependencies]
 at-once.workspace = true
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 sha2.workspace = true
 tokio.workspace = true

@@ -22,6 +22,7 @@ members = [
     "crates/contexts/access/application/whoami",
     "crates/contexts/access/domain/principals",
     "crates/contexts/access/ports/deployed-spaces",
+    "crates/contexts/access/ports/identity-provider-keys",
     "crates/contexts/graphs/domain/check",
     "crates/contexts/rehearsals/domain/rehearsal",
     "crates/contexts/releases/api/release-calls",
@@ -121,6 +122,7 @@ deployments = { package = "kinegraph-deployments", path = "crates/contexts/relea
 exchange = { package = "kinegraph-exchange", path = "crates/utils/exchange" }
 found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
+identity-provider-keys = { package = "kinegraph-identity-provider-keys", path = "crates/contexts/access/ports/identity-provider-keys" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 kept-deployments = { package = "kinegraph-kept-deployments", path = "crates/contexts/releases/ports/kept-deployments" }

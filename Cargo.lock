@@ -1738,6 +1738,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-identity-provider-keys"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-at-once",
+ "kinegraph-principals",
+]
+
+[[package]]
 name = "kinegraph-json-strategies"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -1927,6 +1935,8 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "base64 0.23.1",
  "kinegraph-access",
+ "kinegraph-number",
+ "serde",
  "serde_json",
  "sha2",
 ]
@@ -2046,6 +2056,7 @@ dependencies = [
 name = "kinegraph-requests"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "base64 0.23.1",
  "http-body-util",
  "hyper",
  "kinegraph-access",
@@ -2054,6 +2065,7 @@ dependencies = [
  "kinegraph-deployed-spaces",
  "kinegraph-found",
  "kinegraph-graphs",
+ "kinegraph-identity-provider-keys",
  "kinegraph-listen",
  "kinegraph-nesting",
  "kinegraph-output",
