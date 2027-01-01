@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::client_values as values;
-use crate::schemas::{complaints_at, complaints_of_at, with};
+use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::values::written;
 
 /// Where the crate writes the schema of `start`.
@@ -58,6 +58,34 @@ fn what_the_types_write_passes_its_definition() {
             "{definition}: {value}"
         );
         assert_eq!(complaints_at(file, &value), Ok(Vec::new()), "{value}");
+    }
+}
+
+/// Each answer to a `message` is titled with its sum's name and its verdict, by which a model in another language names it, and the later one with the sum's name and `Later`.
+///
+/// Scenario: the definition `MessageReply` of each file that holds it, the call's own and a rehearsal's, is read.
+///
+/// Expected behavior:
+/// - the titles of its cases are those of the seven verdicts, in the order of foundations §2.5, and then the later one's.
+#[test]
+fn each_answer_to_a_message_is_titled_by_its_verdict() {
+    let titles = [
+        "MessageReplyRunEnded",
+        "MessageReplyNoReceive",
+        "MessageReplyViolated",
+        "MessageReplyDuplicate",
+        "MessageReplyTaken",
+        "MessageReplyFull",
+        "MessageReplyAdmitted",
+        "MessageReplyLater",
+    ];
+    for file in [MESSAGE, "contracts/schemas/rehearsal.v1.json"] {
+        let schema = schema_at(file).unwrap_or_default();
+        let cases = schema["$defs"]["MessageReply"]["anyOf"].as_array().cloned();
+        let titled: Vec<Value> = (cases.iter().flatten())
+            .map(|case| case["title"].clone())
+            .collect();
+        assert_eq!(titled, titles.map(Value::from), "{file}");
     }
 }
 
