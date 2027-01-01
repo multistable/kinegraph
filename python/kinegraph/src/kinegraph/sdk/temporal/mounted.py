@@ -44,8 +44,8 @@ again for each program, and the rest of the package that this module reads.
 """
 
 import asyncio
-import hashlib
 import json
+import logging
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import TypeVar
@@ -64,8 +64,13 @@ from kinegraph.formats.runs.calls import (
     SecretRead,
     SecretWhat,
 )
+from kinegraph.sdk.carried import named
 from kinegraph.sdk.handlers import Job, StatedFailure, crash, failure_of, given_violated, said
 from kinegraph.sdk.temporal.activity import PLAIN_JSON
+
+# What is said of a last word that Temporal refuses. The logger that Temporal's library gives a
+# program would add the program's type and its id to the line, which security §4 keeps out of it.
+_LOG = logging.getLogger(__name__)
 
 ConfigT = TypeVar("ConfigT", bound=BaseModel)
 
@@ -93,6 +98,8 @@ class _Argument(Model):
     kind: str
     version: str
     run: str
+    node: str
+    tag: str
     given: EffectGiven
     secrets: list[SecretRead]
     trace: str
@@ -189,8 +196,8 @@ async def mounted(
     is the attempt's failure, and any other error fails the attempt with `attempt.crashed`.
 
     Raises:
-        ApplicationError: Where the argument is no job of a mounted process, which names no run to
-            tell: the program fails, and the run learns of it at the job's deadline.
+        ApplicationError: Where the argument is no job of a mounted process: no run is told, the
+            program fails, and the run that started it learns of it at the job's deadline.
         CancelledError: Where the program was cancelled and the work ended with it, or the error
             of Temporal's that holds it, as the work raised it.
 
@@ -210,8 +217,13 @@ async def mounted(
         await _whole(line.ended(failure))
     except FailureError:
         # The run has ended, and its program with it: what is said of the work changes nothing.
-        key = hashlib.sha256(asked.key.encode()).hexdigest()
-        workflow.logger.warning("the run does not hear that the job of key %s ended", key)
+        # A program that is carried on from its history has said so already.
+        if not workflow.unsafe.is_replaying():
+            _LOG.warning(
+                "Temporal refused the word that the work of the attempt at %s ended: the run does "
+                "not hear it",
+                named(asked),
+            )
     if cancelled is not None:
         raise cancelled
 

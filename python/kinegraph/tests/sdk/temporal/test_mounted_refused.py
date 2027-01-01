@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 from histories import ENDS, FAILS, History, asked, crashed, ended, said
 from packing import Order, packs
-from temporal import argument
+from temporal import argument, value
 from temporalio.api.common.v1 import Payload
 from temporalio.common import RawValue
 from temporalio.exceptions import ApplicationError
@@ -98,6 +98,13 @@ def test_a_program_that_continued_as_new_ends_as_crashed() -> None:
     assert said(history) == [crashed(why)]
 
 
+def without(member: str) -> RawValue:
+    """Returns the argument that the runner starts a program with, without one of its members."""
+    handed = value(asked(packs))
+    assert isinstance(handed, dict)
+    return argument({name: held for name, held in handed.items() if name != member})
+
+
 @pytest.mark.parametrize(
     "given",
     [
@@ -106,6 +113,10 @@ def test_a_program_that_continued_as_new_ends_as_crashed() -> None:
             RawValue(Payload(metadata={"encoding": b"json/plain"}, data=b"[]")), id="a-list"
         ),
         pytest.param(argument({"key": "k1"}), id="an-object-of-no-run"),
+        pytest.param(without("node"), id="a-job-of-no-node"),
+        pytest.param(without("tag"), id="a-job-of-no-tag"),
+        pytest.param(asked(packs, node=7), id="a-node-that-is-no-text"),
+        pytest.param(asked(packs, tag=7), id="a-tag-that-is-no-text"),
         pytest.param(
             RawValue(Payload(metadata={"encoding": b"json/other"}, data=asked(packs).payload.data)),
             id="not-plain-json",
@@ -114,10 +125,11 @@ def test_a_program_that_continued_as_new_ends_as_crashed() -> None:
     ],
 )
 def test_a_program_whose_argument_is_no_job_fails_and_says_nothing(given: RawValue) -> None:
-    """A program whose argument is not read fails at once, since it names no run to tell.
+    """A program whose argument is no job of a mounted process fails at once, and tells no run.
 
     Scenario: the program is started with a text that is cut, a list, an object that names no run,
-    a job in another encoding than plain JSON, or nothing.
+    a job without its node or its tag, or with either as a number, a job in another encoding than
+    plain JSON, or nothing.
 
     Expected behavior:
     - the program sends no signal;

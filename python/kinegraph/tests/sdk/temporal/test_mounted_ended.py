@@ -15,7 +15,6 @@ from histories import (
     ASKS_NO_MORE,
     ENDS,
     ENDS_CANCELLED,
-    KEY,
     SAYS,
     WAITS,
     WAITS_NO_MORE,
@@ -245,25 +244,30 @@ def test_a_last_word_that_temporal_refuses_changes_nothing_of_how_the_program_en
     assert said(cancelled.task(ENDS_CANCELLED)) == [CANCELLED]
 
 
-def test_a_last_word_that_temporal_refuses_is_logged_by_the_sha_256_of_the_job_s_key(
+def test_a_last_word_that_temporal_refuses_is_logged_once_and_names_the_attempt_alone(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The log says that a last word was refused, and names the job by its key's SHA-256 alone.
+    """The log says that a last word was refused, and names the attempt as a worker's lines do.
 
-    Scenario: Temporal finds no program of the run to take the signal of the end, and the program
-    runs on in a task that it has not run before.
+    Scenario: Temporal finds no program of the run to take the signal of the end. The program runs
+    on in a task that it has run before, as one carried on from its history does, and then in a
+    task that it has not.
 
     Expected behavior:
-    - one line says so, as a warning, and holds the SHA-256 of the job's key (security §4);
-    - it holds neither the key nor anything that the run's configuration holds.
+    - of the task that it has run before, the log says nothing;
+    - of the other, one line says so, as a warning, and holds the run, the node and the SHA-256 of
+      the tag, and nothing else of the job or of the program (security §4).
     """
-    said(History(asked(packs)).says(1).task(SAYS).refused().begins())
+    said(History(asked(packs)).says(1).task(SAYS).refused().task(ENDS))
+    assert [each.getMessage() for each in caplog.records if each.levelname == "WARNING"] == []
 
-    [line] = [each.getMessage() for each in caplog.records if each.levelname == "WARNING"]
-    assert line.startswith(
-        f"the run does not hear that the job of key {sha256(KEY.encode()).hexdigest()} ended"
-    )
-    assert not any(held in line for held in (KEY, "restock", "o1"))
+    said(History(asked(packs)).says(1).task(SAYS).refused().begins())
+    assert [each.getMessage() for each in caplog.records if each.levelname == "WARNING"] == [
+        (
+            "Temporal refused the word that the work of the attempt at run `r1`, node `restock`, "
+            f"tag {sha256(b'[]').hexdigest()} ended: the run does not hear it"
+        )
+    ]
 
 
 def test_nothing_is_said_after_the_last_word() -> None:

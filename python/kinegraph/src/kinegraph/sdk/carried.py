@@ -144,7 +144,26 @@ def secrets() -> Path | None:
     return folder if folder is None or folder.is_absolute() else Path.cwd() / folder
 
 
-def named(job: EffectJob) -> str:
+class Placed(Protocol):
+    """What a job says of where its work stands, which is what a line names an attempt by."""
+
+    @property
+    def run(self) -> str:
+        """The run's id."""
+        ...
+
+    @property
+    def node(self) -> str:
+        """The firing's node."""
+        ...
+
+    @property
+    def tag(self) -> str:
+        """The firing's tag."""
+        ...
+
+
+def named(job: Placed) -> str:
     """Returns how a line names an attempt: its run, its node and its tag's SHA-256 (security §4).
 
     A job's key holds its tag, and a tag may hold an id from outside the run, so no line writes
