@@ -5,7 +5,7 @@
 //!
 //! [`read`] writes its reply from the texts that the store keeps, as the formats write it ([`ReadReply::written_from`](runs::ReadReply::written_from)), and reads no part back. A held `read` registers its waiter with [`Waiters`] and then reads, so that no write told between the two is missed (API §6); [`read`] says what ends it.
 //!
-//! [`message`] hands a live run's message to the runner, whose answer, what the machine made of it, is the call's. It answers by itself what needs no step: a run that is not kept in the space, one that has ended, and a payload past a value's bound (bounds §1), of which nothing is kept.
+//! [`message`] hands a live run's message to the runner, whose answer, what the machine made of it, is the call's. It answers by itself what needs no step: a run that is not kept in the space, and one that has ended.
 //!
 //! [`CheckedGraphs`] holds the graphs of the revisions that were checked, by space and digest, and [`CheckedGraphs::graph`] says what a read of it checks. [`Waiters`] holds the held `read`s that wait, and [`Waiters::written`] is told of a write of a record, and wakes the held `read`s of that run past their `after`.
 

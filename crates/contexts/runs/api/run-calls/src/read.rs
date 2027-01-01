@@ -70,7 +70,7 @@ pub async fn answer_read(
 }
 
 /// Returns the problem of what the use case did not reply (API §4).
-fn refused(not_replied: NotReplied) -> Response<Full<Bytes>> {
+pub(crate) fn refused(not_replied: NotReplied) -> Response<Full<Bytes>> {
     match not_replied {
         NotReplied::NotFound => problem(Refusal::NotFound),
         NotReplied::Unavailable => problem(Refusal::Unavailable),

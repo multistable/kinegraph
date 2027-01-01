@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits; each reply is read by `requests`' file of replies, included by its path.
+//! What runs' calls `start`, `read` and `message` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run and answers a message as it is told, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text and a message's payload to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; a message's verdict and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits; each reply is read by `requests`' file of replies, included by its path.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -28,6 +28,8 @@ mod keeping_runs;
 )]
 mod kept_texts;
 #[cfg(test)]
+mod messages;
+#[cfg(test)]
 #[path = "../../../../ports/runner/tests/runner/moved.rs"]
 mod moved;
 #[cfg(test)]
@@ -47,6 +49,8 @@ use std::future::{Future, ready};
 #[cfg(test)]
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::pin;
+#[cfg(test)]
+use std::sync::Mutex;
 use std::task::{Context as TaskContext, Poll, Waker};
 
 #[cfg(test)]
@@ -60,7 +64,7 @@ use hyper::body::Bytes;
 #[cfg(test)]
 use hyper::{Request, Response};
 #[cfg(test)]
-use kinegraph_run_calls::{READ, START, answer_read, answer_start};
+use kinegraph_run_calls::{MESSAGE, READ, START, answer_message, answer_read, answer_start};
 #[cfg(test)]
 use kinegraph_runner::{NotAnswered, Runner, Unavailable};
 #[cfg(test)]
@@ -85,9 +89,35 @@ use crate::moved::MovedClock;
 #[cfg(test)]
 use crate::replied::{BOUNDS, Replied, judged, on_one_thread, replied, shop};
 
-/// A runner that carries out every run that it is asked to, and hands none a message.
+/// A runner that carries out every run that it is asked to, answers each message as it is told, and keeps what it was handed.
 #[cfg(test)]
-struct Carried;
+struct Carried {
+    /// What it answers a message.
+    answer: Mutex<Result<MessageReply, NotAnswered>>,
+    /// Each message that it was handed, with its space and its run, the first handed first.
+    handed: Mutex<Vec<(Space, RunId, Message)>>,
+}
+
+#[cfg(test)]
+impl Carried {
+    /// Returns a runner that answers each message `answer`, until it is told another.
+    fn answering(answer: Result<MessageReply, NotAnswered>) -> Self {
+        Self {
+            answer: Mutex::new(answer),
+            handed: Mutex::default(),
+        }
+    }
+
+    /// Answers each message after this `answer`.
+    fn told(&self, answer: Result<MessageReply, NotAnswered>) {
+        *self.answer.lock().unwrap() = answer;
+    }
+
+    /// Returns each message that it was handed since this was last asked, with its space and its run, the first handed first.
+    fn handed(&self) -> Vec<(Space, RunId, Message)> {
+        std::mem::take(&mut self.handed.lock().unwrap())
+    }
+}
 
 #[cfg(test)]
 impl Runner for Carried {
@@ -101,15 +131,17 @@ impl Runner for Carried {
 
     fn message(
         &self,
-        _space: &Space,
-        _run: &RunId,
-        _message: Message,
+        space: &Space,
+        run: &RunId,
+        message: Message,
     ) -> impl Future<Output = Result<MessageReply, NotAnswered>> + Send {
-        ready(Err(NotAnswered::Unavailable))
+        let handed = (space.clone(), run.clone(), message);
+        self.handed.lock().unwrap().push(handed);
+        ready(self.answer.lock().unwrap().clone())
     }
 }
 
-/// What the answers are handed: the two ports' adapters in memory, the map of checked graphs and the waiters, a runner that carries out every run, a clock at [`AT`], the count of requests held open, and who asks.
+/// What the answers are handed: the two ports' adapters in memory, the map of checked graphs and the waiters, a runner that carries out every run and answers each message `admitted` until a test tells it another, a clock at [`AT`], the count of requests held open, and who asks.
 #[cfg(test)]
 struct Server {
     /// What keeps the runs: runs' adapter in memory.
@@ -126,7 +158,7 @@ struct Server {
     clock: MovedClock,
     /// How many requests are held open.
     holds: Holds,
-    /// Who asks each call that a test answers itself: the development identity.
+    /// Who asks each call that a test answers itself: the development identity, but where the test names another.
     principal: Principal,
 }
 
@@ -143,7 +175,7 @@ impl Server {
             deployments,
             graphs: CheckedGraphs::default(),
             waiters: Waiters::default(),
-            runner: Carried,
+            runner: Carried::answering(Ok(MessageReply::Admitted)),
             clock: MovedClock::new(instant(AT)),
             holds: Holds::new(held),
             principal: Principal::development(),
@@ -232,6 +264,23 @@ impl Server {
     }
 }
 
+#[cfg(test)]
+impl Server {
+    /// Returns the reply to `message` in `shop` of the server's principal with `body`, which it answers at once.
+    fn message(&self, body: &Value) -> Replied {
+        replied(at_once(self.answer_message(&shop(), body.as_object().unwrap())).unwrap())
+    }
+
+    /// Returns the `message` in `space` of the server's principal with `body`, not yet asked.
+    fn answer_message<'a>(
+        &'a self,
+        space: &'a Space,
+        body: &'a Map<String, Value>,
+    ) -> impl Future<Output = Response<Full<Bytes>>> + 'a {
+        answer_message(&self.principal, space, body, &self.runs, &self.runner)
+    }
+}
+
 /// Returns what knows the credentials of a server in development mode on `127.0.0.1:5464`, which lists none.
 #[cfg(test)]
 fn gate() -> Gate {
@@ -245,7 +294,7 @@ fn gate() -> Gate {
     }
 }
 
-/// What a server answers what access's judge admits by: one of runs' two calls.
+/// What a server answers what access's judge admits by: one of runs' three calls.
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Asked {
@@ -253,12 +302,21 @@ enum Asked {
     Start,
     /// `read`.
     Read,
+    /// `message`.
+    Message,
 }
 
-/// Returns the reply to the request of `body` sent to `path` with `POST` and no credential, judged by access's judge in development mode over runs' two calls, and answered by `server` as a server answers what the judge admits.
+/// Returns the reply to the request of `body` sent to `path` with `POST` and no credential, judged by access's judge in development mode over runs' three calls, and answered by `server` as a server answers what the judge admits.
 #[cfg(test)]
 fn sent(server: &Server, path: &str, body: &str) -> Replied {
-    let calls: Calls<Asked, ()> = Calls::new([(START, Asked::Start), (READ, Asked::Read)], []);
+    let calls: Calls<Asked, ()> = Calls::new(
+        [
+            (START, Asked::Start),
+            (READ, Asked::Read),
+            (MESSAGE, Asked::Message),
+        ],
+        [],
+    );
     let judge = Judge::new(calls, gate(), BOUNDS);
     let request = Request::post(path)
         .body(Full::<Bytes>::from(body.to_owned()))
@@ -281,6 +339,9 @@ fn sent(server: &Server, path: &str, body: &str) -> Replied {
                 .await
             }
             Asked::Read => server.answer_read(&space, &body).await,
+            Asked::Message => {
+                answer_message(&principal, &space, &body, &server.runs, &server.runner).await
+            }
         },
     ))
 }
@@ -291,12 +352,12 @@ fn instant(text: &str) -> Instant {
     text.parse().unwrap()
 }
 
-/// What `answer_start` and `answer_read` give is a future that can be sent to another thread, over ports whose adapters can be shared between threads.
+/// What `answer_start`, `answer_read` and `answer_message` give is a future that can be sent to another thread, over ports whose adapters can be shared between threads.
 ///
-/// Scenario: a `start` and a `read` that waits, each over the server's adapters, are handed to a function that takes a value that can be sent.
+/// Scenario: a `start`, a `read` that waits and a `message`, each over the server's adapters, are handed to a function that takes a value that can be sent.
 ///
 /// Expected behavior:
-/// - it compiles; and both are dropped unasked.
+/// - it compiles; and each is dropped unasked.
 #[test]
 fn what_the_answers_give_can_be_sent_between_threads() {
     fn sent<T: Send>(_: T) {}
@@ -304,6 +365,8 @@ fn what_the_answers_give_can_be_sent_between_threads() {
     let space = shop();
     let start = json!({"workflow": "orders"});
     let read = json!({"run": "r", "after": 1, "wait_seconds": 1});
+    let message = json!({"run": "r", "id": "m", "receive": "paid", "payload": null});
     sent(server.answer_start(&space, start.as_object().unwrap()));
     sent(server.answer_read(&space, read.as_object().unwrap()));
+    sent(server.answer_message(&space, message.as_object().unwrap()));
 }

@@ -1,0 +1,256 @@
+{
+  "description": "The call `message` of runs (API §7.1, foundations §2.5): its body, `MessageBody`, a message for a receive of the run, and its reply, `MessageReply`, the verdict with the violation beside `violated`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A body holds no member that the call does not take (API §1); a reply's object takes a member that it does not state, which a client reads past (API §9).",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/MessageBody"
+    },
+    {
+      "$ref": "#/$defs/MessageReply"
+    }
+  ],
+  "title": "MessageCall",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "MessageBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/RunId",
+          "description": "The id of the run that the message is for."
+        },
+        "id": {
+          "$ref": "#/$defs/ArrivalId",
+          "description": "The message's id, which its sender gives: a text of 1 to 128 characters (API §7.1). A message sent again with the same id is given the first verdict that applies then: `duplicate` where the first was taken and the run has not ended and was not asked to stop, and `run_ended` where it has ended or was asked to stop since (API §8).",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "receive": {
+          "$ref": "#/$defs/Name",
+          "description": "The name of the receive that the message is for."
+        },
+        "payload": {
+          "description": "What the message carries: any JSON value, null among them, held to a value's bound (bounds §1)."
+        }
+      },
+      "required": [
+        "run",
+        "id",
+        "receive",
+        "payload"
+      ],
+      "description": "The body of `message`: a message for a receive of the run."
+    },
+    "RunId": {
+      "type": "string",
+      "description": "A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it."
+    },
+    "ArrivalId": {
+      "type": "string",
+      "description": "An arrival's id: the text that an emission's emitter, or a message's sender, gave it (machine §2). One set of ids serves every arrival of a run (foundations §2.5), and it comes from outside the run, so it is compared as it is written, and no part is read out of it."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,63}$",
+      "description": "A name in a document: 1 to 63 of letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "MessageReply": {
+      "description": "What the machine made of a message, which is what whoever sent it is answered (machine §1, API §7.1): its verdict, and the violation beside `violated` alone.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "run_ended"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The run has ended, or was asked to stop."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "no_receive"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The run has no such receive."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "violated"
+            },
+            "violation": {
+              "$ref": "#/$defs/Violation",
+              "description": "Where the payload does not pass, and what was expected there (types §2.5)."
+            }
+          },
+          "required": [
+            "verdict",
+            "violation"
+          ],
+          "description": "The payload does not pass the receive's schema."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "duplicate"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "An arrival with the message's id was taken before."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "taken"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The receive takes one message, and has taken it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "full"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The receive is at its cap."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "admitted"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "description": "The receive admitted the message."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "run_ended",
+                  "no_receive",
+                  "violated",
+                  "duplicate",
+                  "taken",
+                  "full",
+                  "admitted"
+                ]
+              },
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "title": "MessageReplyLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
+        }
+      ]
+    },
+    "Violation": {
+      "type": "object",
+      "description": "Where a value does not pass, what was expected there, and the kind of value that was found.",
+      "properties": {
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."
+        },
+        "expected": {
+          "type": "string",
+          "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
+        },
+        "found": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Found"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
+        }
+      },
+      "required": [
+        "at",
+        "expected",
+        "found"
+      ]
+    },
+    "Found": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "null",
+          "description": "`null`."
+        },
+        {
+          "type": "string",
+          "const": "boolean",
+          "description": "`true` or `false`."
+        },
+        {
+          "type": "string",
+          "const": "number",
+          "description": "A number, whole or not."
+        },
+        {
+          "type": "string",
+          "const": "string",
+          "description": "A string."
+        },
+        {
+          "type": "string",
+          "const": "array",
+          "description": "An array."
+        },
+        {
+          "type": "string",
+          "const": "object",
+          "description": "An object."
+        },
+        {
+          "type": "string",
+          "const": "missing",
+          "description": "No value at all: a key that is required and not there, or no value where the whole value is meant."
+        }
+      ],
+      "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."
+    }
+  }
+}

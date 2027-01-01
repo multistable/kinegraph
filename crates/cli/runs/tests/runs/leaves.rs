@@ -38,14 +38,14 @@ fn wait_seconds_is_judged_within_the_bound_of_a_held_read() {
     );
 }
 
-/// A reply of 200 that holds no run, to a start, or no record's number, to a read, is `reply_unread` with the status 200.
+/// A reply of 200 that holds no run, to a start, no record's number, to a read, or no verdict, to a message, is `reply_unread` with the status 200.
 ///
-/// Scenario: a server answers `runs start wf` with a verdict and no `run`; another `runs read r1` with a record that holds no `number`.
+/// Scenario: a server answers `runs start wf` with a verdict and no `run`; another `runs read r1` with a record that holds no `number`; and a third `runs message r1` with an object that holds no `verdict`.
 ///
 /// Expected behavior:
 /// - each line is `reply_unread`, its details the status 200, and names its server.
 #[test]
-fn a_reply_with_no_run_or_no_number_is_unread() {
+fn a_reply_with_no_run_no_number_or_no_verdict_is_unread() {
     let asked = |leaf: Leaf, reply: serde_json::Value, args: serde_json::Value| {
         let answering = Answering::with(&reply);
         let mut args = members(&args);
@@ -65,6 +65,11 @@ fn a_reply_with_no_run_or_no_number_is_unread() {
             Leaf::Read,
             json!({"run": {"run": "r1"}}),
             json!({"run": "r1"}),
+        ),
+        asked(
+            Leaf::Message,
+            json!({"run": "r1"}),
+            json!({"run": "r1", "id": "m-1", "receive": "paid", "payload": "null"}),
         ),
     ];
 

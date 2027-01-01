@@ -250,6 +250,7 @@ The *tree* is the leaves of a build, in their order, and `describe` gives the wh
 | a text, a number, a word of a set that the leaf lists | the value as it is | `--key o1` |
 | a list | the option once for each item | `--status failed --status cancelled` |
 | an object | JSON text; or `@<path>`, to read it from a file; or `@-`, to read it from standard input | `--event @event.json`, `--labels '{"lead":"l1"}'` |
+| any JSON value | JSON text, so a text is given in its quotes; or `@<path>`, to read it from a file; or `@-`, to read it from standard input | `--payload '{"order":"o-2"}'` |
 
 No leaf that makes one call has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help`, `--verbose` and `--yes`. A leaf that composes takes, by their own names too, the members of its call that it does not fill itself: `releases plan` and `releases deploy` take `--prune` and `--labels`. It states the arguments of its own in its row, and a leaf that asks no server states its arguments in its row, or on the page that states it. A leaf that answers a list takes `--limit` and `--after` (§10).
 
@@ -302,9 +303,11 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `access whoami` | `whoami` | r |
 | `access acts` | `acts` | r |
 
-**The next actions of a `runs start` that is not refused are of the run that the server's reply names**, the one that the start made or the one that its key named ([starts](starts.md) §3): `kinegraph runs wait` of it, then `kinegraph runs read` of it, each as §6 says of a next action that asks a server.
+**The next actions of a `runs start` that is not refused are of the run that the server's reply names**, the one that the start made or the one that its key named ([starts](starts.md) §3): `kinegraph runs wait` of it, then `kinegraph runs read` of it, each as §6 says of a next action that asks a server. **The next action of a `runs message` that is not refused** is `kinegraph runs read` of the run that it was sent to, as §6 says too.
 
 **A record past the bound, or one that would nest deeper than anything read** (§10), is given by `runs read` and by `runs wait` as its `number`; of its `run`, its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's; and `counts`, how many items each of its lists holds. The whole record is had with `--out`: no next action asks for it, since only the caller can name the file (§10).
+
+**A verdict past the bound** (§10), which only a long violation makes one, is given by `runs message` with the violation's `at` and `expected` each cut to its first 128 characters, and `…` after one that was cut. It takes `--out`, by which the whole is had: no next action asks for it, since only the caller can name the file (§10).
 
 **A plan or a deployment past the bound** (§10) is given by `releases plan`, `releases deploy` and `releases deployment` as `counts`, how many of its changes are of each `change`, and with them, of a deployment, its `number`. The three take `--out`, by which the whole is had: no next action asks for it, since only the caller can name the file (§10).
 

@@ -30,8 +30,8 @@ pub use doctor::{
     Check, CheckId, CheckOutcome, Checks, Found, NoneFailed, NotAsChecked, NotReady, NotRun,
 };
 pub use generated::{
-    Generated, deploy_schema, deployment_schema, generated, plan_schema, read_schema,
-    scenario_schema, start_schema, worker_schema,
+    Generated, deploy_schema, deployment_schema, generated, message_schema, plan_schema,
+    read_schema, scenario_schema, start_schema, worker_schema,
 };
 pub use line::{
     ChangeWord, Checked, CheckedEvent, Code, Converted, ConvertedChange, ConvertedLeft,

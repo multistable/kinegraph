@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The messages that the local runner hands a run (local §2): what each is answered and what the record then holds of it (`verdicts`), beside the run's other occurrences and other runs (`beside`), where there is no answer (`unanswered`), where another server over the store goes on with the run (`elsewhere`), where the message's id is long (`long_id`), and where the server is ended at one of a message's writes (`ended`). Every test here starts a run of [`asking`], which waits a minute of itself, and so takes messages until then.
+//! The messages that the local runner hands a run (local §2): what each is answered and what the record then holds of it (`verdicts`), beside the run's other occurrences and other runs (`beside`), where there is no answer (`unanswered`), where another server over the store goes on with the run (`elsewhere`), where the message's id is as long as one may be (`long_id`), and where the server is ended at one of a message's writes (`ended`). Every test here starts a run of [`asking`], which waits a minute of itself, and so takes messages until then.
 
 mod beside;
 mod elsewhere;
