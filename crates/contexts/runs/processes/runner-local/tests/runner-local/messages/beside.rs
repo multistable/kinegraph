@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A message beside what else the task has to do: other messages of the run and of another, of which each sender is answered its own; the limit and the timer of the message's instant, which go first; an attempt at work; a held `read`, which the message's step ends; and another run's settlement, which many messages hold up no more than one call would.
+//! A message beside what else the task has to do: other messages of the run and of another, of which each sender is answered its own; the run's own first step, where the store did not serve it; the limit and the timer of the message's instant, which go first; an attempt at work; a held `read`, which the message's step ends; and another run's settlement, which many messages hold up no more than one call would.
 
+use std::num::NonZeroU64;
 use std::pin::pin;
 
 use at_once::at_once;
 use futures_util::future::join4;
+use kept_live_runs::NotStepped;
 use runs::record::Status;
 use runs::{MessageReply, MessageVerdict, Read, SettleReply};
 use serde_json::{Value, json};
@@ -14,7 +16,7 @@ use super::{asking, judged, message, nudge, refunded, refunds, sent, server};
 use crate::driver::handed;
 use crate::kept::Store;
 use crate::limits::after;
-use crate::plants::Method;
+use crate::plants::{Method, Plant};
 use crate::{on_one_thread, shop};
 
 /// Each sender is answered for its own message, of messages of one run and of two that are on the queue at once.
@@ -60,6 +62,40 @@ fn each_sender_is_answered_for_its_own_message() {
         assert_eq!(
             judged(&server.record(&other)),
             [("n1", MessageVerdict::NoReceive)]
+        );
+    });
+}
+
+/// A message of a run whose first step the store did not serve is taken once the store serves the run again, after the start's `started`.
+///
+/// Scenario: a run is started, and the store does not serve its first step, so that none of it is made; the store serves each call after that one, and the run is sent an order's message, with the clock where it stood.
+///
+/// Expected behavior:
+/// - the message is answered `admitted`;
+/// - the store kept the message, then the step that takes the start's `started`, occurrence 1, and then the one that takes the message, occurrence 2.
+#[test]
+fn a_message_before_the_first_step_of_its_run_is_taken_after_it() {
+    let server = server(Store::default());
+    let unserved = Plant::Stepped(NotStepped::Unavailable);
+    server.store.plant(Method::Step, 1, unserved);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &asking()).await;
+        let _ = runner.idle().await.unwrap();
+        assert_eq!(server.store.calls(Method::Step), 1);
+        assert_eq!(server.store.written(), []);
+        let answer = sent(&runner, &run, nudge("m1", "o1")).await;
+        assert_eq!(answer, Ok(MessageReply::Admitted));
+        let kept: Vec<_> = (server.store.written().iter())
+            .map(|written| (written.method, written.taken.map(NonZeroU64::get)))
+            .collect();
+        assert_eq!(
+            kept,
+            [
+                (Method::RecordMessage, None),
+                (Method::Step, Some(1)),
+                (Method::Step, Some(2)),
+            ]
         );
     });
 }

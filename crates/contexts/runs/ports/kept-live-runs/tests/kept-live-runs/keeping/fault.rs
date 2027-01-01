@@ -162,6 +162,8 @@ pub(crate) enum Fault {
     MessageOverLast,
     /// It records a message for the first run of that id in any space.
     MessageAnySpace,
+    /// It keeps a run that is sent a message before any step of it as one whose first occurrence, the start's `started`, is taken.
+    MessageTakesTheStart,
     /// It keeps a step that settles an attempt at the work of a mounted process, and drops the settlement.
     NoRunnerDropped,
     /// It records that settlement numbered next after the occurrence that the step took, whatever was recorded since.
