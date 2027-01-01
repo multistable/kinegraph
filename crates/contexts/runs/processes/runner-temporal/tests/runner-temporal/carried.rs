@@ -200,7 +200,7 @@ fn each_write_whose_first_try_is_lost_is_made_again() {
 ///
 /// Expected behavior:
 /// - the run's record gives what the runners' suite expects of the case;
-/// - each write from the second, the first after the start's, to the record's number reached the store twice: its first try not answered as made, and then a try that was; and each changed the record once;
+/// - each write from the second, the first after the start's, to the record's number reached the store twice: its first try not answered as made, and then a try that was, whatever came of another write between the two; and each changed the record once;
 /// - a line is said of each such write, at `warn`, that it is not known to be made, and none that it is not made.
 ///
 /// It breaks where the line says that the write is not made, and where a write that the store did not serve is answered as one of a run that is not kept: Temporal does not try it again.
@@ -223,10 +223,13 @@ fn a_write_kept_and_not_answered_is_made_once() {
             let run = rig.serving(&graphs, Box::pin(body)).await;
             assert_eq!(rig.observed(&run).await, expected(&case));
             let writes: Vec<u64> = (2..=rig.record(&run).await.number.get()).collect();
+            let mut tried = rig.store.tried();
+            // A step's write waits for none before it, so a later one can come between two tries of one.
+            tried.sort_by_key(|(number, _)| *number);
             let twice: Vec<(u64, bool)> = (writes.iter())
                 .flat_map(|number| [(*number, false), (*number, true)])
                 .collect();
-            assert_eq!(rig.store.tried(), twice);
+            assert_eq!(tried, twice);
             assert_eq!(rig.store.changed(), writes);
             let said: Vec<(Level, String)> = (said_with(&run.0).into_iter())
                 .filter(|(_, line)| line.contains("a write of the record"))
