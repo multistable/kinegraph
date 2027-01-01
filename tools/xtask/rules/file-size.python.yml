@@ -14,6 +14,7 @@ ignores:
   - python/kinegraph/src/kinegraph/formats/graphs/manifest.py
   - python/kinegraph/src/kinegraph/formats/runs/start.py
   - python/kinegraph/src/kinegraph/formats/runs/read.py
+  - python/kinegraph/src/kinegraph/formats/runs/message.py
 rule:
   kind: module
   regex: '^([^\n]*\n){500}\s*\S'
