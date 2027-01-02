@@ -4,6 +4,10 @@ Each file holds the history of one run's program, `kinegraph.run`, as Temporal k
 
 The library compares the kind of each command, the id and the type of an activity and of a program that is started, and a timer by its number alone. The id of a step's record write holds a digest of the step's commands with all that they carry ([§4](../../../../../../docs/spec/temporal.md#4-how-a-command-is-carried-out)), so a change to what a command carries, an instant, a configuration or the words of a run's error, is refused too. No history holds what the program then makes of a command for Temporal: the length that it counts for a timer, what it hands an activity or a program, the queue and the limits that it names for it, and the id of the program that a cancel names. Nor does one hold what a message is answered.
 
+## When one turns red
+
+**A history that turns red is not recorded again, not changed and not taken out, to turn the test green.** It stands for the live runs of a build that served. Mend the program so that it asks for what the history holds. A history goes only in a change that says why no live run has one like it. Held by a reader.
+
 ## What each holds
 
 The test reads this list beside the folder, and names a file that one of the two holds and the other does not.

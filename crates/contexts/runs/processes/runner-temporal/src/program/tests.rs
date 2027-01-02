@@ -89,7 +89,7 @@ fn gone_on_from(file: &str, kept: &Value) -> Result<(), WorkflowReplayError> {
 /// - each file that the list names stands in the folder, and the list names each that does;
 /// - of each, the library finds that what the program asks for is what the history holds, from its first task to its end.
 ///
-/// It names each file of which one of these is not so. It breaks where the program asks for anything more, such as a timer, and where a step's commands, its record's write or the answer to its message come in another place, or the end of a timer is taken before the signal of its task.
+/// It names each file of which one of these is not so, and then the part of `README.md` that says what to do. It breaks where the program asks for anything more, such as a timer, and where a step's commands, its record's write or the answer to its message come in another place, or the end of a timer is taken before the signal of its task.
 #[test]
 fn every_kept_history_is_gone_on_from() {
     let listed: BTreeSet<String> = (text_of(PAGE).lines())
@@ -119,7 +119,11 @@ fn every_kept_history_is_gone_on_from() {
         }
     }
     assert!(!listed.is_empty(), "{PAGE} lists no history");
-    assert!(stranded.is_empty(), "{}", stranded.join("\n"));
+    assert!(
+        stranded.is_empty(),
+        "{}\nWhat to do: `histories/{PAGE}`, \"When one turns red\"",
+        stranded.join("\n")
+    );
 }
 
 /// Turns about, in `kept`, the two commands of its history that ask for an activity of the type `of`: what each asks for stands at the other's place, and each event that names one of the two by its place names the other.
