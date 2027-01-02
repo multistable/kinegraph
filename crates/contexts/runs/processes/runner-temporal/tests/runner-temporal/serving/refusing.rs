@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What stands in for a Temporal that refuses: a server of a test's own, on a port of `127.0.0.1` that the system chooses, over TLS or over none, which answers each call with one status that is no success. It speaks no more of HTTP/2 (RFC 9113) than such an answer needs, a head that ends the answer, so that it needs no library for it.
+//! What stands in for a Temporal that refuses, or for a proxy that answers in its place: a server of a test's own, on a port of `127.0.0.1` that the system chooses, over TLS or over none, which answers each call alike, with a status of gRPC's that is no success or in HTML. It speaks no more of HTTP/2 (RFC 9113) than such an answer needs, a head and a page where there is one, so that it needs no library for it.
 //!
 //! The certificate is made by `openssl`, as the tests of the worker's library over HTTP make theirs, whose file is read here by its path.
 
@@ -22,7 +22,7 @@ pub(crate) use given::{Folder, certified};
 /// How a client opens HTTP/2, in bytes.
 const PREFACE: usize = 24;
 
-/// The type of a frame that holds a part of a request's body.
+/// The type of a frame that holds a part of a body.
 const DATA: u8 = 0;
 
 /// The type of a frame that holds a head.
@@ -37,13 +37,18 @@ const LAST: u8 = 1;
 /// The flag of a head that is whole in its frame.
 const WHOLE: u8 = 4;
 
-/// The status with which each call is answered: its code, by gRPC's number, and its message.
+/// What each call is answered with.
 #[derive(Clone, Copy)]
-pub(crate) struct Answer {
-    /// The code.
-    pub(crate) code: u8,
-    /// The message, the server's own text.
-    pub(crate) message: &'static str,
+pub(crate) enum Answer {
+    /// A status in gRPC's own form, as Temporal answers.
+    Grpc {
+        /// Its code, by gRPC's number.
+        code: u8,
+        /// Its message, the server's own text.
+        message: &'static str,
+    },
+    /// HTTP's status 401 in HTML, with no status of gRPC's, as a proxy before Temporal answers one who is not signed in: the page, or an empty text for none.
+    Html(&'static str),
 }
 
 /// Returns where a server listens that answers each call with `answer`, over TLS as `tls` says where it is some, one connection at a time, for as long as the test's program runs.
@@ -85,7 +90,13 @@ fn answered(mut stream: impl Read + Write, answer: Answer) -> Result<()> {
         if kind == SETTINGS && !last {
             send(&mut stream, SETTINGS, LAST, of, &[])?;
         } else if matches!(kind, DATA | HEADERS) && last {
-            send(&mut stream, HEADERS, LAST | WHOLE, of, &written(answer))?;
+            let (head, page) = written(answer);
+            if page.is_empty() {
+                send(&mut stream, HEADERS, LAST | WHOLE, of, &head)?;
+            } else {
+                send(&mut stream, HEADERS, WHOLE, of, &head)?;
+                send(&mut stream, DATA, LAST, of, page.as_bytes())?;
+            }
         }
     }
 }
@@ -99,21 +110,33 @@ fn send(stream: &mut impl Write, kind: u8, flags: u8, of: [u8; 4], payload: &[u8
     stream.flush()
 }
 
-/// Returns the head of an answer of gRPC's that is `answer` and no message, in the form of HPACK (RFC 7541): HTTP's status 200 by its place in the table, and each other field as two texts.
-fn written(answer: Answer) -> Vec<u8> {
-    let code = answer.code.to_string();
-    let fields = [
-        ("content-type", "application/grpc"),
-        ("grpc-status", &code),
-        ("grpc-message", answer.message),
-    ];
-    let mut head = vec![0x88];
-    for (name, value) in fields {
+/// Returns the head of `answer`, in the form of HPACK (RFC 7541), each field as two texts, and the page that follows it, which is empty where none does.
+fn written(answer: Answer) -> (Vec<u8>, &'static str) {
+    let (fields, page) = match answer {
+        Answer::Grpc { code, message } => {
+            let fields = vec![
+                (":status", "200".to_owned()),
+                ("content-type", "application/grpc".to_owned()),
+                ("grpc-status", code.to_string()),
+                ("grpc-message", message.to_owned()),
+            ];
+            (fields, "")
+        }
+        Answer::Html(page) => {
+            let fields = vec![
+                (":status", "401".to_owned()),
+                ("content-type", "text/html".to_owned()),
+            ];
+            (fields, page)
+        }
+    };
+    let mut head = Vec::new();
+    for (name, value) in &fields {
         head.push(0);
-        for text in [name, value] {
+        for text in [*name, value.as_str()] {
             head.push(text.len().try_into().unwrap());
             head.extend_from_slice(text.as_bytes());
         }
     }
-    head
+    (head, page)
 }

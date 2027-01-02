@@ -4,6 +4,7 @@
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::pin::pin;
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::select;
@@ -30,13 +31,13 @@ mod refusing;
 const MESSAGE: &str = "the server's own words";
 
 /// The answer that the call is not authenticated.
-const UNAUTHENTICATED: Answer = Answer {
+const UNAUTHENTICATED: Answer = Answer::Grpc {
     code: 16,
     message: MESSAGE,
 };
 
 /// The answer that the server is unavailable.
-const UNAVAILABLE: Answer = Answer {
+const UNAVAILABLE: Answer = Answer::Grpc {
     code: 14,
     message: MESSAGE,
 };
@@ -129,24 +130,26 @@ fn a_try_that_does_not_reach_temporal_meets_its_cause() {
 
 /// What fails on the way to an address that holds a name is told by its cause, though Temporal's library gives it as the status of its first call, as it gives what Temporal answers.
 ///
-/// Scenario: the library's first call is made, as it makes one to an address that holds a name, over TLS, to a server whose certificate names `t.example`: with the name `t.example` and the server's own certificate to verify it, where the server answers that it is unavailable; with the name `other.example`; with another certificate to verify it; and with the first two at an address at which nothing listens.
+/// Scenario: the library's first call is made, as it makes one to an address that holds a name, over TLS, to a server whose certificate names `t.example`: with the name `t.example` and the server's own certificate to verify it, where the server answers that it is unavailable; with the name `other.example`; with another certificate to verify it; with the first two at an address at which nothing listens; and with them at a server that answers in HTML, as a proxy before Temporal may.
 ///
 /// Expected behavior:
 /// - the first meets what the server answered, by its code;
 /// - the next two meet a certificate that is not verified;
-/// - the last meets that no connection was made.
+/// - the last two meet that no connection was made.
 #[test]
 fn a_failure_on_the_way_to_a_name_is_no_answer_of_temporal_s() {
     let (folder, other) = (Folder::new(), Folder::new());
     let (tls, own) = certified(&folder, "DNS:t.example");
     let (_, another) = certified(&other, "DNS:t.example");
-    let listens = refusing(UNAVAILABLE, Some(tls));
+    let listens = refusing(UNAVAILABLE, Some(Arc::clone(&tls)));
+    let proxy = refusing(Answer::Html(""), Some(tls));
 
     let met = [
         (listens, "t.example", &own),
         (listens, "other.example", &own),
         (listens, "t.example", &another),
         (nothing(), "t.example", &own),
+        (proxy, "t.example", &own),
     ]
     .map(|(address, name, ca)| {
         let ca = std::fs::read(ca).unwrap();
@@ -160,8 +163,23 @@ fn a_failure_on_the_way_to_a_name_is_no_answer_of_temporal_s() {
             Met::Unverified,
             Met::Unverified,
             Met::NotReached,
+            Met::NotReached,
         ]
     );
+}
+
+/// An answer that is not gRPC's, as a proxy before Temporal gives one, is no answer of Temporal's, though its library makes a status of it, with a code.
+///
+/// Scenario: a try is made at a server that answers HTTP's status 401 in HTML with no page, and at one that answers it with a page.
+///
+/// Expected behavior:
+/// - each meets that no connection was made.
+#[test]
+fn an_answer_that_is_not_grpc_s_is_no_answer_of_temporal_s() {
+    let met = ["", "<h1>Sign in</h1>"]
+        .map(|page| met_at(&refusing(Answer::Html(page), None).to_string(), None));
+
+    assert_eq!(met.map(Option::unwrap), [Met::NotReached, Met::NotReached]);
 }
 
 /// An API key that Temporal does not take is said by the code that Temporal answered, and the line holds nothing of the key, of the address and of the status's message (security §4).

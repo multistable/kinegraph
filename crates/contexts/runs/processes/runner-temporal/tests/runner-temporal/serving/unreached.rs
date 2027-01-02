@@ -80,7 +80,7 @@ fn a_try_that_does_not_reach_temporal_is_said_by_its_cause() {
     let (tls, _) = certified(&folders[0], "IP:127.0.0.1");
     let (_, another) = certified(&folders[1], "IP:127.0.0.1");
     let (elsewhere, its_own) = certified(&folders[2], "DNS:elsewhere.example");
-    let answer = Answer {
+    let answer = Answer::Grpc {
         code: 14,
         message: MESSAGE,
     };
@@ -114,6 +114,26 @@ fn a_try_that_does_not_reach_temporal_is_said_by_its_cause() {
     }
 }
 
+/// An answer that is not gRPC's, as a proxy before Temporal gives one, is said as no connection, and never as Temporal's own by the code that the library makes of it (Temporal runner §1).
+///
+/// Scenario: a serving makes its first try at a server that answers HTTP's status 401 in HTML with no page, and at one that answers it with a page.
+///
+/// Expected behavior:
+/// - each is said once, at `warn`: that no connection was made, and when it is tried again.
+///
+/// It breaks where each status that holds no cause is taken for an answer of Temporal's.
+#[test]
+fn an_answer_that_is_not_grpc_s_is_no_answer_of_temporal_s() {
+    let said = ["", "<h1>Sign in</h1>"].map(|page| {
+        let address = refusing(Answer::Html(page), None).to_string();
+        said_of(&address, None)
+    });
+
+    let line = "Temporal is not reached: no connection was made; it is tried again in 1 s";
+    let once = || vec![(Level::Warn, line.to_owned())];
+    assert_eq!(said, [once(), once()]);
+}
+
 /// An API key that Temporal does not take is said by the code that Temporal answered, and the line holds nothing of the key, of the address and of the status's message (security §4).
 ///
 /// Scenario: a serving makes its first try over TLS, with an API key, at a server whose certificate the CA's file verifies, and which answers that the call is not authenticated, with a message of its own.
@@ -128,7 +148,7 @@ fn a_key_that_temporal_refuses_is_said_by_the_status_s_code_alone() {
     let (tls, ca) = certified(&folder, "IP:127.0.0.1");
     let key = folder.path().join("the-key");
     std::fs::write(&key, "a key of the shop's\n").unwrap();
-    let answer = Answer {
+    let answer = Answer::Grpc {
         code: 16,
         message: MESSAGE,
     };

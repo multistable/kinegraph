@@ -112,7 +112,7 @@ impl<W: Work> Reaches for Library<W> {
     }
 }
 
-/// Returns what a try met whose connecting ended with `error`. Where the address holds a name other than `localhost`, the library looks the name up itself, and opens the connection only at its first call: what fails on the way is then that call's status too, one of the library's own, which holds what caused it, where a status that Temporal answers holds nothing.
+/// Returns what a try met whose connecting ended with `error`. Where the address holds a name other than `localhost`, the library looks the name up itself, and opens the connection only at its first call: what fails on the way is then that call's status too, which the library made itself and which holds what caused it. A status that holds no cause is Temporal's answer only where its metadata names gRPC's own type of content: of any other answer, as a proxy's page of HTML is, the library makes a status of its own, which holds no cause either.
 fn met(error: &ClientConnectError) -> Met {
     if let ClientConnectError::DnsResolutionError { host: _, source: _ } = error {
         return Met::NameNotFound;
@@ -120,11 +120,16 @@ fn met(error: &ClientConnectError) -> Met {
     let ClientConnectError::SystemInfoCallError(status) = error else {
         return unconnected(error);
     };
-    match status.source() {
-        Some(cause) => unconnected(cause),
-        None => Met::Refused {
+    if let Some(cause) = status.source() {
+        return unconnected(cause);
+    }
+    let form = status.metadata().get("content-type");
+    if form.is_some_and(|form| form.as_bytes().starts_with(b"application/grpc")) {
+        Met::Refused {
             code: format!("{:?}", status.code()),
-        },
+        }
+    } else {
+        Met::NotReached
     }
 }
 

@@ -31,7 +31,7 @@ pub enum Met {
     NoText,
     /// The API key holds a byte that no request's header may hold: no key is handed over, since Temporal's library would ask with none.
     NoHeader,
-    /// Temporal answered the library's first call with a status that is no success, as where it does not take the API key.
+    /// Temporal answered the library's first call with a status that is no success, as where it does not take the API key; whatever answers at its address in gRPC's own form, as a proxy may, is taken for it.
     Refused {
         /// The status's code, as gRPC names it, such as `Unauthenticated`, and never its message, which is the server's own text.
         code: String,
@@ -40,7 +40,7 @@ pub enum Met {
     Unverified,
     /// Temporal's address holds a name, and looking the name up gave no address.
     NameNotFound,
-    /// Temporal was not reached, for any other cause, a try that ended at [`TRY_LIMIT`] among them.
+    /// Temporal was not reached, for any other cause, a try that ended at [`TRY_LIMIT`] and an answer that is not gRPC's among them.
     NotReached,
     /// Temporal's library made no client of the Temporal namespace.
     NotMade,

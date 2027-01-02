@@ -63,7 +63,7 @@ async fn tried(temporal: &ServerTemporal, target: &Url) -> Result<Client, Met> {
     Client::new(connection, options).map_err(|_: ClientNewError| Met::NotMade)
 }
 
-/// Returns what a try met whose connecting ended with `error`. Where the address holds a name other than `localhost`, the library looks the name up itself, and opens the connection only at its first call: what fails on the way is then that call's status too, one of the library's own, which holds what caused it, where a status that Temporal answers holds nothing.
+/// Returns what a try met whose connecting ended with `error`. Where the address holds a name other than `localhost`, the library looks the name up itself, and opens the connection only at its first call: what fails on the way is then that call's status too, which the library made itself and which holds what caused it. A status that holds no cause is Temporal's answer only where its metadata names gRPC's own type of content: of any other answer, as a proxy's page of HTML is, the library makes a status of its own, which holds no cause either.
 fn met(error: &ClientConnectError) -> Met {
     if let ClientConnectError::DnsResolutionError { host: _, source: _ } = error {
         return Met::NameNotFound;
@@ -71,11 +71,16 @@ fn met(error: &ClientConnectError) -> Met {
     let ClientConnectError::SystemInfoCallError(status) = error else {
         return unconnected(error);
     };
-    match status.source() {
-        Some(cause) => unconnected(cause),
-        None => Met::Refused {
+    if let Some(cause) = status.source() {
+        return unconnected(cause);
+    }
+    let form = status.metadata().get("content-type");
+    if form.is_some_and(|form| form.as_bytes().starts_with(b"application/grpc")) {
+        Met::Refused {
             code: format!("{:?}", status.code()),
-        },
+        }
+    } else {
+        Met::NotReached
     }
 }
 
@@ -91,7 +96,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::future::{Future, pending, ready};
     use std::pin::pin;
-    use std::sync::{Mutex, PoisonError};
+    use std::sync::{Arc, Mutex, PoisonError};
     use std::time::Duration;
 
     use futures_util::future::{Either, select};
@@ -239,12 +244,12 @@ mod tests {
 
     /// What fails on the way to an address that holds a name is told by its cause, though Temporal's library gives it as the status of its first call, as it gives what Temporal answers.
     ///
-    /// Scenario: the library's first call is made, as it makes one to an address that holds a name, over TLS, to a server whose certificate names `t.example`: with the name `t.example` and the server's own certificate for the CA's, where the server answers that it is unavailable; with the name `other.example`; with another certificate for the CA's; and with the first two at an address at which nothing listens.
+    /// Scenario: the library's first call is made, as it makes one to an address that holds a name, over TLS, to a server whose certificate names `t.example`: with the name `t.example` and the server's own certificate for the CA's, where the server answers that it is unavailable; with the name `other.example`; with another certificate for the CA's; with the first two at an address at which nothing listens; and with them at a server that answers in HTML, as a proxy before Temporal may.
     ///
     /// Expected behavior:
     /// - the first meets what the server answered, by its code;
     /// - the next two meet a certificate that is not verified;
-    /// - the last meets that no connection was made.
+    /// - the last two meet that no connection was made.
     ///
     /// It breaks where each status of the first call is taken for an answer of Temporal's.
     #[test]
@@ -252,11 +257,12 @@ mod tests {
         let (folder, other) = (Folder::new(), Folder::new());
         let (tls, own) = certified(&folder, "DNS:t.example");
         let (_, another) = certified(&other, "DNS:t.example");
-        let answer = Answer {
+        let answer = Answer::Grpc {
             code: 14,
             message: "the server's own words",
         };
-        let listens = refusing(answer, Some(tls));
+        let listens = refusing(answer, Some(Arc::clone(&tls)));
+        let proxy = refusing(Answer::Html(""), Some(tls));
         let nothing = std::net::TcpListener::bind("127.0.0.1:0")
             .and_then(|listener| listener.local_addr())
             .unwrap();
@@ -270,6 +276,7 @@ mod tests {
             (listens, "other.example", &own),
             (listens, "t.example", &another),
             (nothing, "t.example", &own),
+            (proxy, "t.example", &own),
         ];
         let met = calls.map(|(address, name, ca)| {
             let ca = std::fs::read(ca).unwrap();
@@ -283,6 +290,7 @@ mod tests {
                 Met::Refused { code },
                 Met::Unverified,
                 Met::Unverified,
+                Met::NotReached,
                 Met::NotReached,
             ]
         );
