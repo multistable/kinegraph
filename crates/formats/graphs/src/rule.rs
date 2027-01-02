@@ -178,7 +178,7 @@ rules! {
         fix: "Say `\"on_error\": \"continue\"` on the node that the edge leaves, or take the edge out.",
     },
     PortReserved = "port_reserved" {
-        title: "A port is named `error` or `failed`, a name that the node's shape gives a port of its own.",
+        title: "A port has a name that is kept for a failure: `error` in a switch, and `error` or `failed`, with the case of letters ignored, in a manifest.",
         fix: "Give the port another name.",
     },
     ErrorTypeNotOwn = "error_type_not_own" {
