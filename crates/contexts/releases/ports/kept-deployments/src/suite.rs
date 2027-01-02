@@ -42,7 +42,7 @@ pub enum Clause {
     Apart,
     /// Each space numbers its own deployments from 1, and keeping one in a space leaves every other as it was: what is live in each is its own, and so are the revisions found in each by their digests, a revision that both keep with the texts that each was given of it. The clauses after this one ask the other reads of both spaces.
     EachSpace,
-    /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most; and each of them with the digest of its live revision in that space, whatever revision of a workflow of its name is live in another.
+    /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most. Past a name as from the first, none that another space alone has is among them, and each has the digest of its live revision in that space, whatever revision of a workflow of its name is live in another.
     Workflows,
     /// The live revision of one workflow is answered by its digest, the one that `live` and `workflows` give for it, whichever of its revisions kept is live; none where the space has no live revision of the workflow, as of a name that begins the names of two of its workflows, or of one live in another space alone.
     LiveOf,
@@ -208,7 +208,7 @@ async fn again(
     same(&found, &Vec::new(), Clause::OfItsWorkflow)
 }
 
-/// Holds the lists of the workflows of `space` to [`Clause::Workflows`]: whole, in pages, and from names that name no workflow; and the whole list of `other`, where another revision of `orders` is live.
+/// Holds the lists of the workflows of `space` to [`Clause::Workflows`]: whole, in pages, and from names that name no workflow; and the whole list of `other`, where another revision of `orders` is live and none of `refunds` is kept, from its first name and past `a`, which comes before each of its names.
 async fn workflows(
     adapter: &impl KeptDeployments,
     space: &Space,
@@ -216,21 +216,29 @@ async fn workflows(
     kept: &Revisions,
 ) -> Result<(), Broken> {
     let all = [&kept.orders, &kept.rerun, &kept.refunds];
+    let there = [&kept.changed, &kept.rerun];
     let lists = [
-        (None, NonZeroU8::MAX, all.to_vec()),
-        (None, NonZeroU8::MIN, vec![&kept.orders]),
-        (Some("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
-        (Some("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
-        (Some("refunds"), NonZeroU8::MAX, Vec::new()),
-        (Some("re"), NonZeroU8::MAX, vec![&kept.rerun, &kept.refunds]),
-        (Some("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (space, None, NonZeroU8::MAX, all.to_vec()),
+        (space, None, NonZeroU8::MIN, vec![&kept.orders]),
+        (space, Some("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
+        (space, Some("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (space, Some("refunds"), NonZeroU8::MAX, Vec::new()),
+        (
+            space,
+            Some("re"),
+            NonZeroU8::MAX,
+            vec![&kept.rerun, &kept.refunds],
+        ),
+        (space, Some("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (other, None, NonZeroU8::MAX, there.to_vec()),
+        (other, Some("a"), NonZeroU8::MAX, there.to_vec()),
     ];
-    for (after, limit, expected) in lists {
+    for (in_space, after, limit, expected) in lists {
         let after = (after.map(WorkflowName::written))
             .map(|name| name.ok_or(Broken::Unequal(Clause::Workflows)))
             .transpose()?;
         let listed = read(
-            adapter.workflows(space, after.as_ref(), limit).await,
+            adapter.workflows(in_space, after.as_ref(), limit).await,
             Clause::Workflows,
         )?;
         same(
@@ -239,15 +247,7 @@ async fn workflows(
             Clause::Workflows,
         )?;
     }
-    let there = read(
-        adapter.workflows(other, None, NonZeroU8::MAX).await,
-        Clause::Workflows,
-    )?;
-    same(
-        &there,
-        &vec![workflow(&kept.changed), workflow(&kept.rerun)],
-        Clause::Workflows,
-    )
+    Ok(())
 }
 
 /// Holds the live revision of each workflow to [`Clause::LiveOf`]: in `space`, that of `orders` while its later revision was live, beside what `live` and `workflows` gave then; that of each of its three workflows now, when the first revision of `orders` is live again and is not the last of it kept, beside what `live` and `workflows` give; and none of `re`, which begins `re-run` and `refunds`, nor of `returns`, never deployed; in `other`, the later revision of `orders` live there, and none of `refunds`, live in `space` alone.

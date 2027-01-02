@@ -317,6 +317,7 @@ impl KeptDeployments for Keeping {
         after: Option<&WorkflowName>,
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send {
+        let strays = self.strays(after);
         let listed: Result<Vec<Workflow>, NotRead> = self.reading(space, |kept| {
             let skipping = [Fault::HyphenSkipped, Fault::ListHyphenSkipped];
             let skipped = self.has_any(&skipping);
@@ -327,6 +328,7 @@ impl KeptDeployments for Keeping {
             if !self.has(Fault::RetiredUnlisted) {
                 let retired: BTreeSet<String> = (kept.revisions.iter())
                     .map(|revision| revision.workflow.as_str().to_owned())
+                    .chain(strays)
                     .filter(|name| live.iter().all(|(live, _)| live != name))
                     .collect();
                 live.extend(retired.into_iter().map(|name| (name, None)));

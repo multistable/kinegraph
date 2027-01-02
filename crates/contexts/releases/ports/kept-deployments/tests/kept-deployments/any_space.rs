@@ -3,6 +3,7 @@
 
 use kinegraph_access::Space;
 use kinegraph_deployments::Kept;
+use kinegraph_graphs::WorkflowName;
 use kinegraph_releases::{Change, Workflow};
 
 use super::{Fault, Keeping};
@@ -56,6 +57,17 @@ impl Keeping {
             own.revision.clone()
         };
         Workflow { revision, ..own }
+    }
+
+    /// Returns the names that a list asked past `after` has beside those of its space: none, or, where it keeps with [`Fault::PagedOfAnySpace`] and `after` is given, that of each workflow of every space.
+    pub(super) fn strays(&self, after: Option<&WorkflowName>) -> Vec<String> {
+        if !self.has(Fault::PagedOfAnySpace) || after.is_none() {
+            return Vec::new();
+        }
+        (self.spaces.lock().unwrap().values())
+            .flat_map(|kept| &kept.revisions)
+            .map(|revision| revision.workflow.as_str().to_owned())
+            .collect()
     }
 
     /// Returns `own`, a revision as its space keeps it, or, where it keeps with [`Fault::TextsOfAnySpace`], as the first space, in the order of their names, that keeps it does.

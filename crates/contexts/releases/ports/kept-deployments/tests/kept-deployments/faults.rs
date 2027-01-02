@@ -56,6 +56,8 @@ pub(crate) enum Fault {
     AfterUnknown,
     /// It lists each live workflow of a space with the digest of its live revision in the last space, in the order of their names, in which it has one.
     ListedOfAnySpace,
+    /// It lists the workflows of every space past a name, each with its live revision in the space asked or with none, and from the first name those of that space alone.
+    PagedOfAnySpace,
     /// It answers the live revision of a workflow by the digest of the revision of it kept last.
     LiveOfLastKept,
     /// It answers the live revision of a workflow by the digest of the revision of it kept first.
