@@ -2,7 +2,6 @@
 //! What the serving says of a try that does not reach Temporal, by its cause, as its line of the log holds it: over what stands in for a Temporal that refuses (`refusing.rs`), with no development server. Each test reads the lines that its own thread said, since none of them holds a text of the test's own. The server's clock never moves, so a serving makes one try.
 
 use std::collections::BTreeMap;
-use std::net::TcpListener;
 use std::path::Path;
 use std::pin::pin;
 use std::sync::Arc;
@@ -17,6 +16,7 @@ use log::Level;
 use super::refusing::{Answer, Folder, certified, refusing};
 use super::{AT, on_one_thread};
 use crate::deployed::Deployed;
+use crate::dev_process::free_port;
 use crate::instant;
 use crate::moved::MovedClock;
 use crate::said::{listen, said_by};
@@ -85,10 +85,7 @@ fn a_try_that_does_not_reach_temporal_is_said_by_its_cause() {
         message: MESSAGE,
     };
     let at = |tls| refusing(answer, tls).to_string();
-    let nothing = TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .unwrap()
-        .to_string();
+    let nothing = format!("127.0.0.1:{}", free_port());
 
     for (address, tls, cause) in [
         (at(None), None, "Temporal answers Unavailable"),
