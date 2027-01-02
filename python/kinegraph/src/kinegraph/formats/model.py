@@ -7,6 +7,7 @@ that the schema gives, and writes neither again.
 """
 
 from pydantic import BaseModel, ConfigDict
+from pydantic_core import to_json
 
 
 class Model(BaseModel):
@@ -38,10 +39,15 @@ class Model(BaseModel):
         refuse where it is made is refused here too, as pydantic's `ValidationError`, such as a
         number that is not finite inside a JSON value read from a text, which pydantic would
         write as null.
+
+        A text that UTF-8 does not write, as one that holds half a surrogate, is refused as
+        pydantic's `PydanticSerializationError`, and so is such a name in an object. It is `to_json`
+        that refuses every name: pydantic's `model_dump_json` writes U+FFFD in place of the half
+        in a name at the top of a member that is an object, such as a start's event.
         """
         # The copy holds what was set, unjudged, and the judging that follows says what is wrong.
         judged = type(self).model_validate(self.model_dump(by_alias=True, warnings=False))
-        return judged.model_dump_json(exclude_defaults=True, by_alias=True)
+        return to_json(judged.model_dump(exclude_defaults=True, by_alias=True)).decode()
 
 
 class _UnboundedError(TypeError):

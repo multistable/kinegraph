@@ -427,6 +427,7 @@ CUT: str = json.loads('"cut short \\ud83d"')
 # Each call that is given such a text where its model takes it, by the argument.
 UNWRITTEN_TEXTS: dict[str, Act] = {
     "start-event": lambda runs: runs.start("refunds", event={"note": CUT}),
+    "start-event-name": lambda runs: runs.start("refunds", event={CUT: "o1"}),
     "message-payload": lambda runs: runs.message(RUN, "paid", {"note": CUT}, message_id="p1"),
     "message-run": lambda runs: runs.message(CUT, "paid", None, message_id="p1"),
     "read-run": lambda runs: runs.read(CUT),
@@ -442,8 +443,9 @@ def test_a_text_that_utf_8_does_not_write_is_raised_before_anything_is_sent(
     """A text that holds half a surrogate raises pydantic's error as it is written, and is not sent.
 
     Scenario: a run is started with an event that holds a text cut in the middle of an emoji, as
-    JSON's reader gives it; a run is sent a message whose payload holds it, and one to a run whose
-    id is that text; and the record of such a run is read.
+    JSON's reader gives it, and one with an event that has a member of that name; a run is sent a
+    message whose payload holds it, and one to a run whose id is that text; and the record of such
+    a run is read.
 
     Expected behavior:
     - the client raises pydantic's `PydanticSerializationError`, a `ValueError`;
