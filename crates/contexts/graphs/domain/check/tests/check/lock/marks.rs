@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Where an `x-takes` stands in a kind's `config` (manifest §2, §7, 4): one that this build does not
-//! read is refused where it stands, and what only looks like one is none.
+//! read is refused where it stands, what only looks like one is none, and one in another schema of
+//! the manifest says nothing.
 
 use graphs::Rule;
 use serde_json::{Value, json};
 
-use super::{checked, lock_file, refused};
+use super::{checked, lock_file, pack, refused};
 use crate::document::{Found, changed, found};
 
 /// The place of the field `to` of the effect's configuration.
@@ -205,13 +206,16 @@ fn an_x_takes_beside_a_ref_in_draft_7_is_refused() {
 }
 
 /// An `x-takes` at each position that the walk of `config` comes to is taken, and so is what is
-/// named `x-takes` and is none: a property, and a member of a value.
+/// named `x-takes` and is none: a property, a member of a value, and the keyword in the schema of a
+/// port or of a message, where it says nothing.
 ///
 /// Scenario: `to` says `x-takes: template` itself, beneath `properties`, `additionalProperties`,
 /// `items` and, in the 2020-12 draft, `prefixItems` and, in Draft 7, a list of `items` and
 /// `additionalItems`, one inside another; beneath `properties` beside an `allOf`; `to` declares a
 /// property named `x-takes`, there and in a definition, and `dependentRequired` names it; and
-/// `const`, `enum`, `default` and `examples` each hold an object with the member `x-takes`.
+/// `const`, `enum`, `default` and `examples` each hold an object with the member `x-takes`. Then the
+/// keyword stands in the schema of an effect's port, and, beneath an `anyOf`, in that of a mounted
+/// process's message.
 ///
 /// Expected behavior:
 /// - each is taken.
@@ -249,4 +253,11 @@ fn an_x_takes_that_is_read_and_what_is_none_are_taken() {
             assert!(taken.is_ok(), "{draft} {to}: {taken:?}");
         }
     }
+    let port = "/kinds/0/ports/main/schema/properties/refund_id/x-takes";
+    let taken = checked(&changed(lock_file(), port, Some(json!("expression"))));
+    assert!(taken.is_ok(), "{port}: {taken:?}");
+    let by = "/messages/hurry/properties/by";
+    let message = changed(pack(), by, Some(json!({"anyOf": [marked()]})));
+    let taken = checked(&json!({"lock": 1, "kinds": [message]}));
+    assert!(taken.is_ok(), "{by}: {taken:?}");
 }
