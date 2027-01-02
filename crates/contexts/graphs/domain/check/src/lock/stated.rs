@@ -14,7 +14,7 @@ use super::schemas;
 use crate::attempts;
 use crate::check::list;
 use crate::findings::{Findings, Format, Object};
-use crate::forms::takes::{self, Takes};
+use crate::forms::takes::{self, Takes, marks};
 use crate::read::{self, Reading, Schema};
 
 /// The schemas of a manifest that the check reads whole, each read by the validator once and each
@@ -139,7 +139,8 @@ pub(super) fn holds_none(
     }
 }
 
-/// Judges `config`, at `at`: the schema of an exact object, and what each `x-takes` in it says
+/// Judges `config`, at `at`: the schema of an exact object, and each `x-takes` in it, which is
+/// refused where this build does not read it, as `marks.rs` says, and else judged by what it says
 /// (manifest §2, §7, 3 and 4). Returns whether its fields were read: where a `$ref` gives it
 /// its type, they were not.
 fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Value>) -> bool {
@@ -153,7 +154,20 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
                        \"patternProperties\", and this schema does not.";
         findings.add(at.clone(), Rule::SchemaNotTaken, message.to_owned());
     }
+    let unread_marks: BTreeMap<_, _> = marks::unread(&Value::Object(config.clone()))
+        .into_iter()
+        .map(|(mark, message)| {
+            let at = mark.steps().fold(at.clone(), |at, step| at.key(&step));
+            (at, message)
+        })
+        .collect();
+    for (at, message) in &unread_marks {
+        findings.add(at.key("x-takes"), Rule::NotChecked, message.clone());
+    }
     schemas::positions(config, at, &mut |position, at| {
+        if unread_marks.contains_key(at) {
+            return;
+        }
         let read = match findings
             .one_of(at, position, "x-takes", &takes::said())
             .ok()

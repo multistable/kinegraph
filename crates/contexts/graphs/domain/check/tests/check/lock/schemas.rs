@@ -64,19 +64,16 @@ fn config_is_the_schema_of_an_exact_object() {
     );
 }
 
-/// `x-takes` says `expression`, `template` or `secret`, at any position of `config`, and
-/// `template` or `secret` only at a position that text may fit, as its own `type`, `const` and
-/// `enum` say.
+/// `x-takes` says `expression`, `template` or `secret`, and `template` or `secret` only at a
+/// position that text may fit, as its own `type`, `const` and `enum` say.
 ///
 /// Scenario: `cents` says `x-takes: literal`; `cents`, an integer, says `template`, and then
-/// `secret`; a position inside a list's items, inside `anyOf`, says `template` where it is an
-/// integer, and so does the first of a list of items in a `config` of Draft 7; a position with no type says `template` where its `const` is 5, or its `enum` lists
-/// numbers alone; `cents` says `template` where its type is an integer or null; `x-takes:
-/// bogus` stands in a schema under `config`'s `$defs`, and in a branch of a `oneOf` at a
-/// position that takes an expression, whose type is not read; a position says `template` where
-/// an `anyOf` gives it an integer or null, and where an `anyOf` gives it a `$ref`; and, in lock
-/// files that are taken, `template` stands where the type is text or null, where no type is
-/// named, and where an `enum` lists a text.
+/// `secret`; the items of a list say `template` where they are integers, and so does the first of a
+/// list of items in a `config` of Draft 7; a position with no type says `template` where its `const`
+/// is 5, or its `enum` lists numbers alone; `cents` says `template` where its type is an integer or
+/// null; a position says `template` where an `anyOf` gives it an integer or null, and where an
+/// `anyOf` gives it a `$ref`; and, in lock files that are taken, `template` stands where the type
+/// is text or null, where no type is named, and where an `enum` lists a text.
 ///
 /// Expected behavior:
 /// - one finding at each `x-takes` that is wrong, which says why, wherever it stands;
@@ -99,10 +96,9 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
                    is text.";
     let refused = refused_with(&at, Some(json!("secret")));
     assert_eq!(refused, [schema_not_taken(&at, message)]);
-    let deep =
-        json!({"type": "array", "items": {"anyOf": [{"type": "integer", "x-takes": "template"}]}});
+    let deep = json!({"type": "array", "items": {"type": "integer", "x-takes": "template"}});
     let refused = refused_with(&format!("{CONFIG}/properties/tags"), Some(deep));
-    let inside = format!("{CONFIG}/properties/tags/items/anyOf/0/x-takes");
+    let inside = format!("{CONFIG}/properties/tags/items/x-takes");
     assert_eq!(refused, [schema_not_taken(&inside, template)]);
     let draft_7 = json!("http://json-schema.org/draft-07/schema#");
     let listed = json!({"type": "array", "items": [{"type": "integer", "x-takes": "template"}]});
@@ -133,17 +129,6 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
         refused_with(&at_cents, Some(nullable)),
         [schema_not_taken(&format!("{at_cents}/x-takes"), template)]
     );
-    let bogus =
-        "\"x-takes\" is one of expression, template, secret, and this value is none of them.";
-    let defined = json!({"Thing": {"type": "string", "x-takes": "bogus"}});
-    let thing = format!("{CONFIG}/$defs/Thing/x-takes");
-    let refused = refused_with(&format!("{CONFIG}/$defs"), Some(defined));
-    assert_eq!(refused, [found(&thing, Rule::NotOneOf, bogus)]);
-    let branch =
-        json!({"oneOf": [{"type": "string", "x-takes": "bogus"}], "x-takes": "expression"});
-    let branched = format!("{at}/oneOf/0/x-takes");
-    let refused = refused_with(&at, Some(branch));
-    assert_eq!(refused, [found(&branched, Rule::NotOneOf, bogus)]);
     let unread = "This build does not check \"anyOf\" where the type of a position is read.";
     for branches in [
         json!({"anyOf": [{"type": "integer"}, {"type": "null"}], "x-takes": "template"}),

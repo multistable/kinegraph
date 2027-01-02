@@ -264,7 +264,7 @@ The check refuses a manifest in which:
 1. an object holds a field that it does not take, or a field holds a value of a form that this page does not give it, or `manifest` is not `1`;
 2. `kind` or `version` is not written as a document writes one, or a kind that is not kinegraph's own has no namespace;
 3. `config` is not the schema of an exact object;
-4. `x-takes` holds another value, or says `template` or `secret` at a position that text does not fit;
+4. `x-takes` holds another value, or says `template` or `secret` at a position that text does not fit, or stands anywhere but at the root of `config` and at the positions that `properties`, `additionalProperties` with no `patternProperties` beside it and the keywords of a list's items give from there, so not in a definition, nor beneath an `anyOf`;
 5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression; or another keyword stands beside it in its position;
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect, or a process that names a runner, holds `node_kinds`; or its `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `kind`, a text, and declares `with`, an object, and `connection`, a text, or that takes an expression or holds a position that carries `x-takes`;

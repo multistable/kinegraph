@@ -292,8 +292,7 @@ fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
 /// `obj`, a `$ref` to a loose object beside `properties` that give `a` an integer, holds an
 /// expression at `e` and text at `a`, then text at `a` alone, then a number. `pair`, with a
 /// 2020-12 `prefixItems` of text and `items` of integers, holds `"x"` and an expression; and
-/// `bare`, which takes no expression and has a `prefixItems` that says it takes one, holds an
-/// expression.
+/// `bare`, which takes no expression and has a `prefixItems`, holds an expression.
 ///
 /// Expected behavior:
 /// - one finding at the list's second item, which takes an integer;
@@ -350,7 +349,7 @@ fn the_walk_reads_config_in_its_draft() {
     assert_eq!(referred(json!(5)).unwrap_err(), object);
     let listed = seven(json!({
         "pair": {"x-takes": "expression", "prefixItems": [{"type": "string"}], "items": {"type": "integer"}},
-        "bare": {"prefixItems": [{"x-takes": "expression"}]}
+        "bare": {"prefixItems": [{"type": "string"}]}
     }));
     let with = json!({"with": {"pair": ["x", order], "bare": [order]}});
     let takes_none = "This position takes no expression, as the kind's manifest leaves it \
@@ -369,16 +368,15 @@ fn the_walk_reads_config_in_its_draft() {
 }
 
 /// An expression where the position that holds it takes a literal, and where a keyword that the
-/// walk does not reach may give the position a schema that says it takes one, is refused as
-/// what this build does not read, naming the keyword: never as a position that takes none.
+/// walk does not reach may give the position a schema, is refused as what this build does not read,
+/// naming the keyword: never as a position that takes none.
 ///
 /// Scenario: `note`, with no `x-takes`, holds `{"a": {"$expr": "input.x"}}`, where
-/// `patternProperties` may give `a` a schema that takes an expression; where `properties` reach
-/// `a/b` through `a`, and `patternProperties` may give `a` one whose `b` takes one; where
-/// `properties` give `a` a schema that says nothing and an `allOf` may give it one that takes
-/// one; where `dependencies` lists keys alone, which gives no schema, and then where it holds a
-/// schema that may give `a` one that takes one; and, in Draft 7, where `note` holds a `$ref` to a
-/// schema that takes one, beside an `x-takes` that the draft ignores.
+/// `patternProperties` may give `a` a schema; where `properties` reach `a/b` through `a`, and
+/// `patternProperties` may give `a` one that gives `b` one; where `properties` give `a` a schema
+/// and an `allOf` may give it another; where `dependencies` lists keys alone, which gives no
+/// schema, and then where it holds a schema that may give `a` one; and, in Draft 7, where `note`
+/// holds a `$ref` to a schema.
 ///
 /// Expected behavior:
 /// - each is refused where the expression stands, `note/a` or `note/a/b`: this build does not
@@ -395,7 +393,7 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
              may give it a schema, and this value is one."
         )
     };
-    let patterned = json!({"note": {"patternProperties": {"^a": {"x-takes": "expression"}}}});
+    let patterned = json!({"note": {"patternProperties": {"^a": {}}}});
     let refused = pinged_with(&patterned, &inside);
     let pattern = unread("\"patternProperties\"");
     assert_eq!(
@@ -404,7 +402,7 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     );
     let deep = json!({"note": {
         "properties": {"a": {"properties": {"b": {}}}},
-        "patternProperties": {"^a": {"properties": {"b": {"x-takes": "expression"}}}}
+        "patternProperties": {"^a": {"properties": {"b": {}}}}
     }});
     let below = json!({"note": {"a": {"b": {"$expr": "input.x"}}}});
     let refused = pinged_with(&deep, &below);
@@ -412,7 +410,7 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
         refused,
         [found("/nodes/1/with/note/a/b", Rule::NotChecked, &pattern)]
     );
-    let joined = json!({"note": {"properties": {"a": {}}, "allOf": [{"properties": {"a": {"x-takes": "expression"}}}]}});
+    let joined = json!({"note": {"properties": {"a": {}}, "allOf": [{"properties": {"a": {}}}]}});
     let refused = pinged_with(&joined, &inside);
     assert_eq!(
         refused,
@@ -435,7 +433,7 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     );
     let schema = json!({"note": {
         "properties": {"a": {}},
-        "dependencies": {"a": {"properties": {"a": {"x-takes": "expression"}}}}
+        "dependencies": {"a": {"properties": {"a": {}}}}
     }});
     assert_eq!(
         pinged_with(&schema, &inside),
@@ -448,8 +446,8 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     let drafted = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "properties": {"note": {"$ref": "#/definitions/n", "x-takes": "expression"}},
-        "definitions": {"n": {"type": "object", "x-takes": "expression"}},
+        "properties": {"note": {"$ref": "#/definitions/n"}},
+        "definitions": {"n": {"type": "object"}},
         "additionalProperties": false
     });
     let refused = pinged(&json!({"with": inside}), &json!({"config": drafted})).unwrap_err();

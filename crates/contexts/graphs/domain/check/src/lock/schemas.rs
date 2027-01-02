@@ -33,7 +33,7 @@ const ONE: [&str; 12] = [
 ];
 
 /// The keywords whose value is an object of schemas, each by its key.
-const BY_KEY: [&str; 6] = [
+pub(crate) const BY_KEY: [&str; 6] = [
     "properties",
     "patternProperties",
     "$defs",
