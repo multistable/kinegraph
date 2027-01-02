@@ -6,7 +6,7 @@
 use graphs::Rule;
 use serde_json::{Value, json};
 
-use super::{Found, effect, form, found, pinged};
+use crate::document::{Found, effect, form, found, pinged};
 
 /// The 2020-12 draft, as a schema's root names it.
 const LATEST: &str = "https://json-schema.org/draft/2020-12/schema";
