@@ -99,6 +99,7 @@ fn production_refuses_a_request_without_a_good_credential_everywhere() {
             .with("authorization", &bearer(Role::Admin, For::Every))
             .with("authorization", &bearer(Role::Admin, For::Every));
         let replied = in_production(&twice).unwrap();
+        assert_eq!(problem_of(&replied), Some(Reason::CredentialRefused));
         assert_eq!(replied.json()["details"], json!({"check": "form"}));
     }
 }
@@ -264,4 +265,5 @@ fn development_judges_a_credential_and_never_turns_it_into_dev() {
     )
     .unwrap();
     assert_eq!(problem_of(&other), Some(Reason::CredentialRefused));
+    assert_eq!(other.json()["details"], json!({"check": "form"}));
 }

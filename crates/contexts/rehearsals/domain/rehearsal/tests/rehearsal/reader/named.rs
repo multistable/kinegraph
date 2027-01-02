@@ -21,10 +21,10 @@ fn naming_no_trigger(more: &Value) -> Value {
 /// Scenario: a scenario of `returns`, which has the triggers `start` and `again`, is fitted naming `again`, naming none, naming `pause`, a wait, and naming `nobody`; and one that names none is fitted to a document of the trigger `start` alone.
 ///
 /// Expected behavior:
-/// - naming `again`, it fits, and the run starts from `again`;
+/// - naming `again`, it fits, with `again` as its trigger;
 /// - naming none, it is refused with `trigger_not_named` at the scenario's root;
 /// - naming `pause` or `nobody`, it is refused with `unknown_trigger` at `/trigger`;
-/// - naming none, of the document of one trigger, it fits, and the run starts from it.
+/// - naming none, of the document of one trigger, it fits, with that one as its trigger.
 #[test]
 fn a_scenario_names_a_trigger_of_its_document_or_none_of_one() {
     let again = fitted(&scenario(&json!({"trigger": "again"}))).unwrap();

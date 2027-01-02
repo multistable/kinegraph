@@ -131,13 +131,16 @@ fn a_guard_that_is_neither_or_not_read_is_refused() {
 /// Scenario: the last transform's guard is a predicate `and` whose conditions are, in turn: a
 /// test of `op` `near`; `or` of one condition; `not` whose condition is a text; a test whose
 /// subject is no path; one whose value is an expression; `less_than` against `true`; `in`
-/// against a text; `starts_with` with no `value` and a field it does not take; and `matches`
-/// against a text that the regex crate does not read.
+/// against a text; `starts_with` with no `value` and a field it does not take; `matches`
+/// against a text that the regex crate does not read; and an `and`, an `or` and a `not`, each
+/// well formed but for a field more that it does not take: `condition` beside the first two,
+/// and `conditions` beside the third, each the other's own.
 ///
 /// Expected behavior:
 /// - one finding for each, at the field that is wrong, in the order written.
 #[test]
 fn a_predicate_not_of_its_form_is_refused_at_each_fault() {
+    let there = json!({"op": "exists", "subject": "input.a"});
     let guard = json!({"op": "and", "conditions": [
         {"op": "near", "subject": "input.a"},
         {"op": "or", "conditions": [{"op": "exists", "subject": "input.a"}]},
@@ -147,9 +150,17 @@ fn a_predicate_not_of_its_form_is_refused_at_each_fault() {
         {"op": "less_than", "subject": "input.a", "value": true},
         {"op": "in", "subject": "input.a", "value": "ab"},
         {"op": "starts_with", "subject": "input.a", "prefix": "a"},
-        {"op": "matches", "subject": "input.a", "value": "("}
+        {"op": "matches", "subject": "input.a", "value": "("},
+        {"op": "and", "conditions": [there, there], "condition": there},
+        {"op": "or", "conditions": [there, there], "condition": there},
+        {"op": "not", "condition": there, "conditions": [there, there]}
     ]});
     let at = |index: usize, field: &str| format!("{WHEN}/conditions/{index}{field}");
+    let not_taken = |index: usize, field: &str| {
+        let message = format!("A predicate takes no field \"{field}\".");
+        let at = at(index, &format!("/{field}"));
+        found(&at, Rule::FieldNotTaken, &message)
+    };
     let refused = refused_with(WHEN, Some(guard));
     let operators = "\"op\" is one of and, or, not, equals, not_equals, greater_than, \
                      greater_than_or_equal, less_than, less_than_or_equal, in, not_in, contains, \
@@ -197,16 +208,15 @@ fn a_predicate_not_of_its_form_is_refused_at_each_fault() {
                 Rule::FieldNotStated,
                 "A predicate states \"value\", and this one does not."
             ),
-            found(
-                &at(7, "/prefix"),
-                Rule::FieldNotTaken,
-                "A predicate takes no field \"prefix\"."
-            ),
+            not_taken(7, "prefix"),
             found(
                 &at(8, "/value"),
                 Rule::NotParsed,
                 "The regex crate reads no pattern in this text."
             ),
+            not_taken(9, "condition"),
+            not_taken(10, "condition"),
+            not_taken(11, "conditions"),
         ]
     );
 }
