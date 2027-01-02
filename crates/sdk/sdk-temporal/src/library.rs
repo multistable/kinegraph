@@ -4,13 +4,14 @@
 //! The worker names to Temporal's library one type for each kind and version that it carries, as a node writes the kind, such as `shop.refund@1`, and none that takes any type: Temporal's library fails at once a job of any other type that reaches the worker, as an application failure of the type `NotFoundError`, which the runner settles as `attempt.no_worker` (Temporal runner §5). Every argument reaches the activity as it crossed, however many there are, since the activity takes a raw value.
 
 use std::cell::RefCell;
+use std::error::Error;
 use std::marker::PhantomData;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use futures_util::future::{BoxFuture, Either, select};
-use reach::temporal::{Met, TRY_LIMIT};
+use reach::temporal::{Met, TRY_LIMIT, unconnected};
 use runs::MaxJobs;
 use temporalio_client::errors::{ClientConnectError, ClientNewError};
 use temporalio_client::{Client, ClientOptions, Connection, ConnectionOptions, TlsOptions, Url};
@@ -104,10 +105,31 @@ impl<W: Work> Reaches for Library<W> {
         let connection = timeout(TRY_LIMIT, connecting)
             .await
             .map_err(|_: Elapsed| Met::NotReached)?
-            .map_err(|_: ClientConnectError| Met::NotReached)?;
+            .map_err(|error| met(&error))?;
         let options = ClientOptions::new(self.namespace.clone()).build();
         // The library fails so only by a plugin of its feature `experimental`, which this build leaves off; its type of the error is no empty one that a match could leave out.
         Client::new(connection, options).map_err(|_: ClientNewError| Met::NotMade)
+    }
+}
+
+/// Returns what a try met whose connecting ended with `error`. Where the address holds a name other than `localhost`, the library looks the name up itself, and opens the connection only at its first call: what fails on the way is then that call's status too, which the library made itself and which holds what caused it. A status that holds no cause is Temporal's answer only where its metadata names gRPC's own type of content: of any other answer, as a proxy's page of HTML is, the library makes a status of its own, which holds no cause either.
+fn met(error: &ClientConnectError) -> Met {
+    if let ClientConnectError::DnsResolutionError { host: _, source: _ } = error {
+        return Met::NameNotFound;
+    }
+    let ClientConnectError::SystemInfoCallError(status) = error else {
+        return unconnected(error);
+    };
+    if let Some(cause) = status.source() {
+        return unconnected(cause);
+    }
+    let form = status.metadata().get("content-type");
+    if form.is_some_and(|form| form.as_bytes().starts_with(b"application/grpc")) {
+        Met::Refused {
+            code: format!("{:?}", status.code()),
+        }
+    } else {
+        Met::NotReached
     }
 }
 

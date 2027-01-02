@@ -37,6 +37,8 @@ temporalio-sdk.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 
 # tokio's `test-util` lets a test stop the clock, so that a wait of a minute passes at once, and
-# `macros` writes a test that awaits.
+# `macros` writes a test that awaits. rustls serves what stands in for a Temporal that refuses a
+# try over TLS.
 [dev-dependencies]
+rustls.workspace = true
 tokio = { workspace = true, features = ["macros", "test-util"] }

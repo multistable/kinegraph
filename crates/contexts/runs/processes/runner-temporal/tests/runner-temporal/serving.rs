@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The Temporal runner made from plain values, on Temporal's development server: its serving connects by itself, looks at its runs and wakes held `read`s. Each test serves on tokio's runtime of one thread, as a host serves, with the server's clock one that the test moves (`moved.rs` of the runner port's tests), so that no test waits for a look's 5 minutes or a try's wait.
+//! The Temporal runner made from plain values, on Temporal's development server: its serving connects by itself, looks at its runs and wakes held `read`s. Each test serves on tokio's runtime of one thread, as a host serves, with the server's clock one that the test moves (`moved.rs` of the runner port's tests), so that no test waits for a look's 5 minutes or a try's wait. What the serving says of a try that fails, by its cause, `serving/unreached.rs` holds, with no development server.
+
+mod refusing;
+mod unreached;
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 use std::pin::pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
+use std::thread;
 use std::time::Duration;
 
 use access::Space;
@@ -26,7 +30,7 @@ use crate::deployed::Deployed;
 use crate::dev_server::DevServer;
 use crate::limits::{begins, within};
 use crate::moved::MovedClock;
-use crate::said::{listen, said_with};
+use crate::said::{listen, said_by, said_with};
 use crate::stored::Stored;
 use crate::temporal::{Rig, graphs};
 use crate::{instant, shop};
@@ -213,8 +217,10 @@ fn a_start_taken_while_temporal_is_away_runs_once_temporal_is_back() {
         };
         let (outcome, _back) = Box::pin(join(serving.serve(), away)).await;
         outcome.unwrap();
-        let said =
-            said_with("Temporal is not reached: no connection was made; it is tried again in");
+        let said = said_by(
+            Some(thread::current().id()),
+            "Temporal is not reached: no connection was made; it is tried again in",
+        );
         assert!(
             said.iter().any(|(level, _)| *level == Level::Warn),
             "{said:?}"
