@@ -1,8 +1,8 @@
 # The kept histories
 
-Each file holds the history of one run's program, `kinegraph.run`, as Temporal kept it, of an invented workflow about a shop. `every_kept_history_is_gone_on_from`, in [`src/program/tests.rs`](../src/program/tests.rs), goes on from each with no server, as a worker does that takes a program up from its history. Where the program asks Temporal for anything else than a history holds, or in another order, the test names its file: a server of that build carries no live run of such a history on ([law E1](../../../../../../docs/spec/temporal.md#11-laws)).
+Each file holds the history of one run's program, `kinegraph.run`, as Temporal kept it, of an invented workflow about a shop. `every_kept_history_is_gone_on_from`, in [`src/program/tests.rs`](../src/program/tests.rs), goes on from each with no server, as a worker does that takes a program up from its history. Where Temporal's library finds that the program asks for anything else than a history holds, or in another order, the test names its file: a server of that build carries no live run of such a history on ([law E1](../../../../../../docs/spec/temporal.md#11-laws)).
 
-Temporal's library compares the kind of each command, the id and the type of an activity and of a program that is started, and a timer by its number alone. So a history is kept for what is asked and in which order, and not for what its values are.
+The library compares the kind of each command, the id and the type of an activity and of a program that is started, and a timer by its number alone. The id of a step's record write holds a digest of the step's commands with all that they carry ([§4](../../../../../../docs/spec/temporal.md#4-how-a-command-is-carried-out)), so a change to what a command carries, an instant, a configuration or the words of a run's error, is refused too. No history holds what the program then makes of a command for Temporal: the length that it counts for a timer, what it hands an activity or a program, the queue and the limits that it names for it, and the id of the program that a cancel names. Nor does one hold what a message is answered.
 
 ## What each holds
 
@@ -15,12 +15,25 @@ The test reads this list beside the folder, and names a file that one of the two
 - `messages.json`: a wait of 3 seconds, which kept the run open, and a receive with a job after it, and a transform after the job. Three messages came, each in a task of its own: one that was admitted, whose job and transform followed; the same one again, a duplicate; and one that the receive's schema refused.
 - `failed_run.json`: a job whose first attempt failed with a failure that allows no other, and for which nothing answers, and a wait of 2 seconds, open as it failed. The run failed once the timer of the wait ended.
 
+## What none holds
+
+The list is not of each way that a run can go. No history holds:
+
+- a mounted process that its own `kinegraph.ended` settles, one whose start Temporal refuses, or one that is to be cancelled before its program has started;
+- an attempt that one of Temporal's limits ends, since no worker took it, its worker stopped or its time ran out;
+- two waits that one step sets, or two timers that end in one task, or two messages that one task hands over;
+- a message that came before the run's first step or once the run had ended, or that cannot be read, or a signal that cannot be read;
+- a start or a write that is answered as of a run that the store does not keep as live;
+- a task that failed as the run's graph was loaded, or a request that the program be cancelled.
+
+Of a live run that met one of these, the test says nothing.
+
 ## What a file holds
 
 - `document` and `manifests`: the texts of the run's revision, and `revision`, its digest;
 - `history`: `{"events": [...]}`, the events of the program.
 
-None holds what Temporal kept of who carried the program: the names of its clients and workers, the ids of their requests and the workers' build.
+None holds what Temporal kept of who carried the program: the names of its clients and workers, the `request_id` of each request, and the workers' build. The `update_id` of a message stands as Temporal's client library made it, at random.
 
 ## How one is recorded
 
