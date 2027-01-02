@@ -407,8 +407,9 @@ fn inside(
 
 /// Returns the text `text`, at `at`, a position that takes `takes`, by its form: a template
 /// where the position takes one and the text has a slot, and else a literal. Refused where the
-/// text holds `{{` and a keyword may give the position a schema that the check does not read; and where the position takes an expression, as one that takes a
-/// template does, and the literal is a path from a source, with the expression meant.
+/// text holds `{{` and a keyword may give the position a schema that the check does not read; and
+/// where the position takes an expression, as one that takes a template does, and the literal is a
+/// path from a source, with the expression meant.
 fn text(
     findings: &mut Findings,
     at: &Pointer,
