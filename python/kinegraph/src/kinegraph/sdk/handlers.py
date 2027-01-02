@@ -60,18 +60,14 @@ class Job:
 class Takes(Enum):
     """What a position of a configuration takes, which its schema says with `x-takes`.
 
-    A field marks its position by holding a member in its `Annotated`, as in
-    `Annotated[str, Takes.expression]`, and the mark covers every position inside it. A position
-    that no mark covers takes a literal alone.
+    A field holds a member in its `Annotated`, as in `Annotated[str, Takes.expression]`, and this
+    mark covers every position inside it. A position that no mark covers takes a literal alone.
 
-    The check takes a mark at some positions alone (manifest §7, 4), so:
-
-    - a mark stands outside the `| None`, as in `Annotated[str | None, Takes.expression]`;
-    - a text with `Takes.template` or `Takes.secret` is never `| None`: one that a node may leave
-      out has a default, as in `Annotated[str, Takes.template] = ""`;
-    - a mark on a field of a model within the configuration is refused. The configuration's own
-      field says `Takes.expression`, as in `Annotated[Address, Takes.expression]`, and covers the
-      model; a text that takes a template or a secret is a field of the configuration itself.
+    The check refuses a mark inside a `| None`, and one on a field of a model within the
+    configuration (manifest §7, 4). So write `Annotated[str | None, Takes.expression]`, and
+    `Annotated[Address, Takes.expression]`, which covers the model. A text that takes a template or
+    a secret is a field of the configuration itself, and never `| None`: one that a node may leave
+    out has a default, as in `Annotated[str, Takes.template] = ""`.
     """
 
     expression = "expression"
@@ -222,9 +218,8 @@ class Effect(Generic[ConfigT, OutputT]):
         which judges it, and read back, and then each secret's value that the attempt was given is
         withheld from its texts and its keys, where it stands as it was given; one that a text
         holds escaped or cut, as an error's text may, is not found (worker §2). It is not judged
-        again: once a value was withheld,
-        it may no longer be in its model's form, as where an error type held one, and the engine
-        judges it, as it judges every body.
+        again: once a value was withheld, it may no longer be in its model's form, as where an error
+        type held one, and the engine judges it, as it judges every body.
 
         Raises:
             NotInForm: Where a read of a secret names no position of the configuration that holds
@@ -345,8 +340,6 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
 
 # What a handler takes, in its order.
 _PARAMETERS = ("the job", "its configuration")
-
-
 # The kinds of a parameter that the library can pass the job and the configuration to.
 _POSITIONAL = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
 
@@ -484,8 +477,7 @@ def failure_of(stated: StatedFailure) -> Failure:
 def crash(message: str) -> Failure:
     """Returns the failure `attempt.crashed`, with the message given, which has no bound.
 
-    It is one that the model cannot refuse: its type is a constant, and it holds no details and no
-    wait.
+    The model cannot refuse it: its type is a constant, and it holds no details and no wait.
     """
     return Failure(type="attempt.crashed", message=message, retryable=True)
 
