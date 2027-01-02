@@ -89,15 +89,18 @@ def test_a_stop_waits_for_no_answer_of_the_resolver(monkeypatch: pytest.MonkeyPa
     stopped.
 
     Expected behavior:
-    - no client is reached, and the event loop is closed, before the resolver answers.
+    - no client is reached, and the event loop is closed, before the resolver answers;
+    - the thread that asks the resolver is a daemon, which the program does not wait for as it ends.
     """
     answering = threading.Event()
     answered: list[str] = []
+    daemons: list[bool] = []
 
     async def stopped() -> object:
         loop, asked = asyncio.get_running_loop(), asyncio.Event()
 
         def slow(host: str, _port: None) -> list[str]:
+            daemons.append(threading.current_thread().daemon)
             loop.call_soon_threadsafe(asked.set)
             answering.wait(RESOLVER)
             answered.append(host)
@@ -109,6 +112,6 @@ def test_a_stop_waits_for_no_answer_of_the_resolver(monkeypatch: pytest.MonkeyPa
     Tried(monkeypatch, fails=1)
 
     try:
-        assert (asyncio.run(stopped()), answered) == (None, [])
+        assert (asyncio.run(stopped()), answered, daemons) == (None, [], [True])
     finally:
         answering.set()
