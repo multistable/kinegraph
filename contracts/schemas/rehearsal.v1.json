@@ -242,6 +242,7 @@
           "required": [
             "verdict"
           ],
+          "title": "MessageReplyRunEnded",
           "description": "The run has ended, or was asked to stop."
         },
         {
@@ -255,6 +256,7 @@
           "required": [
             "verdict"
           ],
+          "title": "MessageReplyNoReceive",
           "description": "The run has no such receive."
         },
         {
@@ -273,6 +275,7 @@
             "verdict",
             "violation"
           ],
+          "title": "MessageReplyViolated",
           "description": "The payload does not pass the receive's schema."
         },
         {
@@ -286,6 +289,7 @@
           "required": [
             "verdict"
           ],
+          "title": "MessageReplyDuplicate",
           "description": "An arrival with the message's id was taken before."
         },
         {
@@ -299,6 +303,7 @@
           "required": [
             "verdict"
           ],
+          "title": "MessageReplyTaken",
           "description": "The receive takes one message, and has taken it."
         },
         {
@@ -312,6 +317,7 @@
           "required": [
             "verdict"
           ],
+          "title": "MessageReplyFull",
           "description": "The receive is at its cap."
         },
         {
@@ -325,6 +331,7 @@
           "required": [
             "verdict"
           ],
+          "title": "MessageReplyAdmitted",
           "description": "The receive admitted the message."
         },
         {

@@ -92,21 +92,28 @@ pub enum MessageVerdict {
 #[schemars(transform = own_members_only)]
 pub enum MessageReply {
     /// The run has ended, or was asked to stop.
+    #[schemars(title = "MessageReplyRunEnded")]
     RunEnded,
     /// The run has no such receive.
+    #[schemars(title = "MessageReplyNoReceive")]
     NoReceive,
     /// The payload does not pass the receive's schema.
+    #[schemars(title = "MessageReplyViolated")]
     Violated {
         /// Where the payload does not pass, and what was expected there (types §2.5).
         violation: Violation,
     },
     /// An arrival with the message's id was taken before.
+    #[schemars(title = "MessageReplyDuplicate")]
     Duplicate,
     /// The receive takes one message, and has taken it.
+    #[schemars(title = "MessageReplyTaken")]
     Taken,
     /// The receive is at its cap.
+    #[schemars(title = "MessageReplyFull")]
     Full,
     /// The receive admitted the message.
+    #[schemars(title = "MessageReplyAdmitted")]
     Admitted,
 }
 

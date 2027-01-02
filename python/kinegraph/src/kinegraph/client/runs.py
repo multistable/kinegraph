@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A client of the runs of one space: it starts a run by name, reads its record, and waits on it.
+"""A client of the runs of one space: it starts a run, sends it messages, reads it and waits on it.
 
 A client is told its server, its space and its credential as a worker is (`kinegraph.server`). It
 holds the credential's source: the credential's own text, for `KINEGRAPH_CREDENTIAL`, and the
@@ -8,14 +8,19 @@ credential that a file holds by then is presented at the next. Each call is asyn
 caller that wants it to end sooner cancels it, as any `await` is cancelled.
 
 Laws:
-- an argument that the call's model refuses raises pydantic's `ValidationError`, and nothing is
-  sent;
+- an argument that a call cannot send raises an error of pydantic's, a `ValueError`, and nothing is
+  sent: its `ValidationError` where the call's model refuses the argument, and its
+  `PydanticSerializationError` where the model takes it and it cannot be written, as a text that
+  holds half a surrogate, which UTF-8 does not write;
 - a refused call raises the exception of its reason, or of its class where the client knows none
   (`kinegraph.client.refusals`), and a reply is read past what its model does not know (API §9);
-- a call is asked again with the bytes of its first try (API §8): a `read`, and each read of a
-  `wait`, after no reply or a problem of the class `transient`; a `start` so only where it
-  carries a key, since a start sent again with its key gets the same run (starts §3), and one
-  with none would make another;
+- a call is asked again with the bytes of its first try (API §8): a `read`, each read of a
+  `wait`, and a `message`, after no reply or a problem of the class `transient`; a `start` so only
+  where it carries a key, since a start sent again with its key gets the same run (starts §3), and
+  one with none would make another;
+- a `message` carries the id that its caller gives, and the client makes none: a message sent again
+  with its id is taken once (API §8); each verdict is given as its class, and none raises; an
+  answer of a verdict that this build knows, and not in that verdict's form, is `reply_unread`;
 - any call is asked once more, at once, after a problem of the class `unauthenticated`, whenever
   that problem comes, with its credential read again, and that try is asked whatever the asking
   seconds say: a request that the check of its credential refuses was not done, and one made
@@ -31,21 +36,82 @@ Laws:
 
 import asyncio
 import os
+from typing import Annotated, TypeAlias, get_args
 
-from pydantic import JsonValue
+from pydantic import Discriminator, JsonValue, Tag, TypeAdapter
 
 from kinegraph import server
 from kinegraph.client.refusals import raised
 from kinegraph.formats.describe import Context
 from kinegraph.formats.model import bounds
 from kinegraph.formats.problem import Class
+from kinegraph.formats.runs.message import (
+    MessageBody,
+    MessageReplyAdmitted,
+    MessageReplyDuplicate,
+    MessageReplyFull,
+    MessageReplyLater,
+    MessageReplyNoReceive,
+    MessageReplyRunEnded,
+    MessageReplyTaken,
+    MessageReplyViolated,
+)
 from kinegraph.formats.runs.read import Read, Record
 from kinegraph.formats.runs.start import Start, Started
-from kinegraph.server import Answered, ReplyT, Server, waited, written
+from kinegraph.server import Answered, ReplyT, Server, verdict_case, waited, written
 
 # How long each read of a `wait` asks the server to hold it, in seconds: the most that `Read` takes
 # (API §6).
 _HOLD_SECONDS = bounds(Read, "wait_seconds")[1]
+
+MessageReply: TypeAlias = (
+    MessageReplyRunEnded
+    | MessageReplyNoReceive
+    | MessageReplyViolated
+    | MessageReplyDuplicate
+    | MessageReplyTaken
+    | MessageReplyFull
+    | MessageReplyAdmitted
+    | MessageReplyLater
+)
+"""What `message` answers: a class for each verdict of a message, in the order in which they apply
+(foundations §2.5), and `MessageReplyLater` for a verdict that a later build adds (versions §2)."""
+
+# The case of what `message` answers that each verdict of this build names, by the verdict that
+# its model takes.
+_MESSAGE_CASES = {
+    get_args(case.model_fields["verdict"].annotation)[0]: case.__name__
+    for case in (
+        MessageReplyRunEnded,
+        MessageReplyNoReceive,
+        MessageReplyViolated,
+        MessageReplyDuplicate,
+        MessageReplyTaken,
+        MessageReplyFull,
+        MessageReplyAdmitted,
+    )
+}
+
+
+def _message_case(reply: object) -> str | None:
+    """Returns the case of what `message` answers that its verdict names, or none for no text."""
+    return verdict_case(reply, _MESSAGE_CASES, MessageReplyLater.__name__)
+
+
+# The reader of what `message` answers, through its verdict.
+_MESSAGED: TypeAdapter[MessageReply] = TypeAdapter(
+    Annotated[
+        Annotated[MessageReplyRunEnded, Tag(MessageReplyRunEnded.__name__)]
+        | Annotated[MessageReplyNoReceive, Tag(MessageReplyNoReceive.__name__)]
+        | Annotated[MessageReplyViolated, Tag(MessageReplyViolated.__name__)]
+        | Annotated[MessageReplyDuplicate, Tag(MessageReplyDuplicate.__name__)]
+        | Annotated[MessageReplyTaken, Tag(MessageReplyTaken.__name__)]
+        | Annotated[MessageReplyFull, Tag(MessageReplyFull.__name__)]
+        | Annotated[MessageReplyAdmitted, Tag(MessageReplyAdmitted.__name__)]
+        | Annotated[MessageReplyLater, Tag(MessageReplyLater.__name__)],
+        Discriminator(_message_case),
+    ]
+)
 
 
 class Runs:
@@ -83,13 +149,44 @@ class Runs:
         (starts §3).
 
         Raises:
-            ValidationError: Where the start's model refuses an argument, before anything is
-                sent; it is pydantic's, a `ValueError`.
+            ValueError: Pydantic's, before anything is sent, where an argument cannot be sent, as
+                the laws of the module say.
             Refusal: The exception of what the start met, as the laws of the module say.
 
         """
         body = Start(workflow=workflow, event=event, key=key, labels=labels, trigger=trigger)
         return await self._called("start", written(body), Started, again=key is not None)
+
+    async def message(
+        self, run: str, receive: str, payload: JsonValue, *, message_id: str
+    ) -> MessageReply:
+        """Sends a run a message for one of its receives, and returns what the run made of it.
+
+        `payload` is any JSON value, `None` among them, which is sent as null.
+
+        `message_id` is the message's id, a text of 1 to 128 characters, by which a run takes a
+        message once, whichever of its receives the message is for. It is the caller's to give,
+        and the same each time that the caller sends the message, after a crash too: the id that
+        what the caller passes on has already, such as a payment's or a webhook's event's. An id
+        made up for the call would be another once the program starts again, and the message would
+        count twice.
+
+        The answer is a class for each verdict (foundations §2.5), and no verdict raises. A message
+        whose reply was lost is sent again with its id (API §8), and the answer is that of the last
+        try: `MessageReplyDuplicate` where the run took the message at an earlier one, and
+        `MessageReplyRunEnded` where the run has ended since, or was asked to stop, whether it took
+        the message or not. The run's record says which.
+
+        Raises:
+            ValueError: Pydantic's, before anything is sent: its `ValidationError` where the
+                message's model refuses an argument, and its `PydanticSerializationError` where a
+                text of the payload, or the run's id, holds half a surrogate, which UTF-8 does not
+                write.
+            Refusal: The exception of what the message met, as the laws of the module say.
+
+        """
+        body = MessageBody(run=run, id=message_id, receive=receive, payload=payload)
+        return await self._called("message", written(body), _MESSAGED, again=True)
 
     async def read(self, run: str, *, after: int | None = None, wait_seconds: int = 0) -> Record:
         """Returns the record of a run, or, after a number, the update after it (record §7).
@@ -98,8 +195,8 @@ class Runs:
         number is greater than `after`, and is given only with it (API §6).
 
         Raises:
-            ValidationError: Where the read's model refuses an argument, before anything is
-                sent; it is pydantic's, a `ValueError`.
+            ValueError: Pydantic's, before anything is sent, where an argument cannot be sent, as
+                the laws of the module say.
             Refusal: The exception of what the read met, as the laws of the module say.
 
         """
@@ -116,8 +213,8 @@ class Runs:
         asking seconds have passed.
 
         Raises:
-            ValidationError: Where the read's model refuses the run's id, as one that is no
-                text, before anything is sent; it is pydantic's, a `ValueError`.
+            ValueError: Pydantic's, before anything is sent, where the run's id cannot be sent,
+                as the laws of the module say.
             Refusal: The exception of what a read met, as the laws of the module say.
 
         """
@@ -130,7 +227,7 @@ class Runs:
         self,
         name: str,
         content: bytes,
-        reply: type[ReplyT],
+        reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
         again: bool,
         hold: int = 0,

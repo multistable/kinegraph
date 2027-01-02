@@ -36,6 +36,9 @@ Laws:
   nothing, from a second, doubling to thirty, as `waited` says for the worker and the client alike;
   whether it is asked again is its caller's to say: `kinegraph.sdk.serving` says the worker's, and
   `kinegraph.client` a client's;
+- an answer that is a sum of cases told apart by a verdict, as of `settle` and of `message`, is
+  read in the form of the case that its verdict names, as `verdict_case` says for the worker and
+  the client alike;
 - a client asks a call again only within its asking seconds, as `ASKING_SECONDS` says; a worker
   asks with no such bound.
 """
@@ -122,6 +125,9 @@ Unstarted = Literal["invalid_variable", "invalid_argument", "no_space", "credent
 """Why a worker or a client is not made: the command line's reason for what refuses a leaf."""
 
 ReplyT = TypeVar("ReplyT", bound=Model)
+
+# The members of a reply, read as an object of any members before its verdict is known.
+_MEMBERS: TypeAdapter[dict[str, object]] = TypeAdapter(dict[str, object])
 
 
 class NotStarted(Exception):  # noqa: N818 -- named as the package names a refusal, `NotAnEffect`
@@ -401,6 +407,24 @@ def unread(status: int | None) -> Met:
         details={} if status is None else {"status": status},
         fix="Ask whoever runs the server, or what stands in front of it, why it answers so.",
     )
+
+
+def verdict_case(reply: object, cases: Mapping[str, str], later: str) -> str | None:
+    """Returns the case that an answer's verdict names, or None where it bears no verdict of text.
+
+    `cases` holds the case of each verdict of this build, so that an answer of one is read in the
+    form of its own case alone, as a `violated` with its violation; any other text names `later`,
+    the case of a verdict that a later build adds (versions §2). A model's union would read a
+    known case that is not in its form as the later case, which holds what every case holds.
+    """
+    try:
+        members = _MEMBERS.validate_python(reply)
+    except ValidationError:
+        return None
+    verdict = members.get("verdict")
+    if not isinstance(verdict, str):
+        return None
+    return cases.get(verdict, later)
 
 
 def _address(text: str) -> SplitResult | None:

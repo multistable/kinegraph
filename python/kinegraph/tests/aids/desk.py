@@ -62,13 +62,14 @@ FIRST_WAIT = 0.01
 LONGEST_HOLD = 3.0
 
 # The schema of each call, and its definitions that the call's body and its reply are judged by:
-# the worker's three, and a client's two of the runs.
+# the worker's three, and a client's three of the runs.
 CALLS = {
     "take": ("worker.v1.json", "Take", "TakeReply"),
     "beat": ("worker.v1.json", "Beat", "BeatReply"),
     "settle": ("worker.v1.json", "Settle", "SettleReply"),
     "start": ("start.v1.json", "Start", "StartReply"),
     "read": ("read.v1.json", "Read", "ReadReply"),
+    "message": ("message.v1.json", "MessageBody", "MessageReply"),
 }
 
 
