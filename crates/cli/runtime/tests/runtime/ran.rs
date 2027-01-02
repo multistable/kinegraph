@@ -247,7 +247,7 @@ fn a_refusal_of_scenarios_holds_as_many_as_fit_and_the_counts_of_all() {
     let refused: Vec<RefusedScenario> = (0..40)
         .map(|at| RefusedScenario {
             file: file(at),
-            name: Some(ScenarioName(format!("s{at}"))),
+            scenario: Some(ScenarioName(format!("s{at}"))),
             reasons: vec![Unfit::DocumentUnreadable {
                 at: "/document".parse().unwrap(),
             }],

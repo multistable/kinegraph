@@ -217,7 +217,7 @@ fn a_key_of_an_identity_provider_that_takes_something_else_is_refused() {
         (
             "required",
             &[r#"["a"]"#, r#""a""#],
-            "a table from a claim's name to the value that the claim must have",
+            "a table from a claim's name, of one character or more, to the value that the claim must have",
         ),
         (
             "space",
@@ -276,6 +276,26 @@ fn a_key_of_an_identity_provider_that_takes_something_else_is_refused() {
             "Write item {place} of the `gives` of identity provider 1 as a table of `value`, a text, a number, or `true` or `false`, and `role`, one of `viewer`, `operator`, `admin` and `worker`."
         ))
     );
+}
+
+/// An identity provider requires no claim whose name is empty, as no other key of it names one.
+///
+/// Scenario: the `required` of a file's one identity provider holds a claim whose name is the empty text, beside one that is right, and then beside one whose value is a table.
+///
+/// Expected behavior:
+/// - the first is refused once, for the name;
+/// - the second is refused for the name and for the other claim's value.
+#[test]
+fn a_claim_that_an_identity_provider_requires_has_a_name() {
+    let unnamed =
+        "Give each claim in the `required` of identity provider 1 a name of one character or more.";
+    let value = "Write the value of `tag` in the `required` of identity provider 1 as a text, a number, or `true` or `false`.";
+
+    let one = table(&[], r#"required = { branch = "main", "" = "a" }"#);
+    let two = table(&[], r#"required = { "" = "a", tag = {} }"#);
+
+    assert_eq!(changes(&one), [unnamed]);
+    assert_eq!(changes(&two), [unnamed, value]);
 }
 
 /// More than eight identity providers are refused, and two of one issuer or of one prefix, each pair by its places in the file; one that is refused for a key keeps its place, and is compared with none.

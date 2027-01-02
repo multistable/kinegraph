@@ -14,7 +14,7 @@ use crate::findings::Findings;
 
 /// The keywords of the language of types that this build does not read: two that give a
 /// position a type from elsewhere, and two that give it of its branches.
-const UNREAD: [&str; 4] = ["$ref", "$dynamicRef", "anyOf", "oneOf"];
+pub(crate) const UNREAD: [&str; 4] = ["$ref", "$dynamicRef", "anyOf", "oneOf"];
 
 /// The keywords whose value is one schema, at a position inside the one that holds them.
 const ONE: [&str; 12] = [
@@ -33,7 +33,7 @@ const ONE: [&str; 12] = [
 ];
 
 /// The keywords whose value is an object of schemas, each by its key.
-const BY_KEY: [&str; 6] = [
+pub(crate) const BY_KEY: [&str; 6] = [
     "properties",
     "patternProperties",
     "$defs",

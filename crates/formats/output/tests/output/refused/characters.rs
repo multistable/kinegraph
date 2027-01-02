@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use super::documents::document;
-use super::manifests::{effect, trigger};
+use super::manifests::{effect, process, trigger};
 use super::passed;
 use crate::schemas::File;
 
@@ -86,9 +86,9 @@ fn a_name_in_a_document_with_a_character_outside_its_classes_is_refused() {
     );
 }
 
-/// A manifest's schema refuses a kind or a version with a character outside the classes that the manifest page gives.
+/// A manifest's schema refuses a kind, a version or the name of a process's message with a character outside the classes that the manifest page gives.
 ///
-/// Scenario: an effect and a trigger that pass are planted, one at a time, with a capital or a space at the start of or past the start of a kind's namespace and its name, and a space in a version.
+/// Scenario: an effect and a trigger that pass are planted, one at a time, with a capital or a space at the start of or past the start of a kind's namespace and its name, and a space in a version; and a process that passes with a message whose name holds a space, and with one whose name is empty.
 ///
 /// Expected behavior:
 /// - each of the manifests is refused.
@@ -135,6 +135,20 @@ fn a_name_in_a_manifest_with_a_character_outside_its_classes_is_refused() {
         ),
         ("a space in a namespace", "", "kind", json!("tick ets.x")),
     ];
+    let process_cases = [
+        (
+            "a space in a message's name",
+            "",
+            "messages",
+            json!({"pick up": {"type": "object"}}),
+        ),
+        (
+            "an empty name of a message",
+            "",
+            "messages",
+            json!({"": {"type": "object"}}),
+        ),
+    ];
 
     assert_eq!(
         passed(File::Manifest, &effect(), &effect_cases),
@@ -142,6 +156,10 @@ fn a_name_in_a_manifest_with_a_character_outside_its_classes_is_refused() {
     );
     assert_eq!(
         passed(File::Manifest, &trigger(), &trigger_cases),
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        passed(File::Manifest, &process(), &process_cases),
         Ok(Vec::new())
     );
 }

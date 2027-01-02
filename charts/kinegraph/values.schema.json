@@ -193,8 +193,12 @@
                     "minLength": 1
                   },
                   "required": {
-                    "description": "The claims that each of its credentials has, and the value of each. It takes a table from a claim's name to the value that the claim must have.",
+                    "description": "The claims that each of its credentials has, and the value of each. It takes a table from a claim's name, of one character or more, to the value that the claim must have.",
                     "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "additionalProperties": {
                       "type": ["string", "number", "boolean"]
                     }

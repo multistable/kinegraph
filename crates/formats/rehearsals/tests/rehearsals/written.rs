@@ -104,7 +104,7 @@ fn a_whole_scenario_writes_each_field_as_the_page_does() {
                     {"node": "pick", "port": "expired"},
                     {"node": "refund", "holds": {"/refund_id": "r1"}}
                 ],
-                "receipts": [{"edge": "tell_desk", "receipt": "delivered"}]
+                "receipts": [{"edge": "tell_desk", "receipt": "sent"}]
             }
         })
     );

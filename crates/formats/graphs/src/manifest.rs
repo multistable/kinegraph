@@ -97,7 +97,7 @@ pub struct Process {
     pub node_kinds: Option<NodeKinds>,
     /// The messages that the process takes, each a schema by its name.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub messages: Option<BTreeMap<String, Map<String, Value>>>,
+    pub messages: Option<BTreeMap<Name, Map<String, Value>>>,
     /// The schema of what a process that takes turns keeps between its turns.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<Map<String, Value>>,

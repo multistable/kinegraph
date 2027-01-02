@@ -127,9 +127,12 @@
         },
         "messages": {
           "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": true
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]{1,63}$": {
+              "type": "object",
+              "additionalProperties": true
+            }
           },
           "description": "The messages that the process takes, each a schema by its name."
         },

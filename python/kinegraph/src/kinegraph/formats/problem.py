@@ -60,7 +60,7 @@ class Check(StrEnum):
     issued = "issued"
     """The server's clock is not short of its `iat` by more than 30 seconds, and it has an `iat`."""
     claims = "claims"
-    """The required claims have the values given, and the claim that names the principal is there and not empty."""
+    """The required claims have the values given, and the claim that names the principal is there, is not empty and holds no U+0000."""
     space = "space"
     """The claim that holds its space is there, and is a space's name."""
     role = "role"

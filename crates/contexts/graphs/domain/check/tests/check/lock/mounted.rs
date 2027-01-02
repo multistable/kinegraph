@@ -4,6 +4,7 @@
 //! a node, and which of them close; its messages; and its examples, each held to its own port. What
 //! its ports may be named beside one another is in `mounted/port_names.rs`.
 
+mod message_names;
 mod port_names;
 
 use graphs::{KindName, KindVersion, Rule};

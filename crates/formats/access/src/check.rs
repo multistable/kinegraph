@@ -31,7 +31,7 @@ pub enum Check {
     Early,
     /// The server's clock is not short of its `iat` by more than 30 seconds, and it has an `iat`.
     Issued,
-    /// The required claims have the values given, and the claim that names the principal is there and not empty.
+    /// The required claims have the values given, and the claim that names the principal is there, is not empty and holds no U+0000.
     Claims,
     /// The claim that holds its space is there, and is a space's name.
     Space,

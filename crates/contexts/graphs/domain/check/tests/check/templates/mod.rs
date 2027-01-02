@@ -263,8 +263,8 @@ fn a_graph_gives_each_template_of_a_value_at_its_position() {
 ///
 /// Scenario: `note` holds `{"a": "{{ input.x }}"}`, where an `allOf` may give `a` a schema: with
 /// nothing more; where `note` takes an expression; and where it takes a template. In place of the
-/// `allOf`, `patternProperties` may give `a` a schema; a `$ref` may, to a schema whose `a` takes a
-/// template; and `dependencies` lists keys alone, which gives none. `a` is then declared beside the
+/// `allOf`, `patternProperties` may give `a` a schema; a `$ref` may, to a schema that declares `a`;
+/// and `dependencies` lists keys alone, which gives none. `a` is then declared beside the
 /// `$ref` as one that takes a template, and, in a `note` that takes one, beside the `allOf` as one
 /// that takes an expression. In Draft 7, `note` is a `$ref`; and `a` is one, declared beside an
 /// `allOf`. Beside the `allOf`, `a` holds a text whose slot is never closed, and one with no `{{`.
@@ -313,9 +313,9 @@ fn a_text_with_a_slot_where_this_build_does_not_read_x_takes_is_refused_as_such(
         told_to(&mend, way)
     };
     let literal = |text: &str| Ok(json!({"literal": {"a": text}}));
-    let all = json!([{"properties": {"a": {"x-takes": "template"}}}]);
+    let all = json!([{"properties": {"a": {}}}]);
     let joined = |own: Value| changed(own, "/allOf", Some(all.clone()));
-    let patterned = json!({"patternProperties": {"^a": {"x-takes": "template"}}});
+    let patterned = json!({"patternProperties": {"^a": {}}});
     let keys = json!({"properties": {"a": {}}, "dependencies": {"b": ["a"]}});
     let all_of = "\"allOf\"";
     assert_eq!(formed(joined(json!({})), slotted), refused(all_of));
@@ -326,7 +326,8 @@ fn a_text_with_a_slot_where_this_build_does_not_read_x_takes_is_refused_as_such(
     assert_eq!(formed(joined(json!({})), "{{ input.x"), refused(all_of));
     assert_eq!(formed(patterned, slotted), refused("\"patternProperties\""));
     let takes = |word: &str| json!({"a": {"x-takes": word}});
-    let inner = json!({"$ref": "#/properties/note/$defs/n", "$defs": {"n": {"properties": takes("template")}}});
+    let inner =
+        json!({"$ref": "#/properties/note/$defs/n", "$defs": {"n": {"properties": {"a": {}}}}});
     assert_eq!(formed(inner.clone(), slotted), refused("\"$ref\""));
     let declared = changed(inner, "/properties", Some(takes("template")));
     let template = json!({"object": [["a", {"template": [{"slot": "input.x"}]}]]});

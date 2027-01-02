@@ -76,7 +76,7 @@ A kind has one *manifest* for each of its versions, but for the thirteen of kine
 | `template` | a literal, a template or an expression. A template gives text, so text fits the position |
 | `secret` | the read of a secret, alone (document §4), and nothing else |
 
-The keyword covers its position and every position inside it. A position inside may carry the keyword again, and what it says holds there. The schema at a position that takes an expression says what the value must be once the node's reads are resolved. The check proves that each read fits it (types §2.3), and the engine validates the whole configuration against `config` before any work is asked for (types §2.5).
+The keyword covers its position and every position inside it. A position inside may carry the keyword again, where §7 lets it stand, and what it says holds there. In any other schema of a manifest the keyword says nothing. The schema at a position that takes an expression says what the value must be once the node's reads are resolved. The check proves that each read fits it (types §2.3), and the engine validates the whole configuration against `config` before any work is asked for (types §2.5).
 
 **A position that takes a secret alone** is filled by a document's author alone. The turn of a process gives none in an asked job's `with` (machine §5.11), and an agent's model is not shown one ([agent](agent.md) §2). What a kind's code owes of a secret's value that it is given is said on the [worker](worker.md) page (§2).
 
@@ -191,7 +191,7 @@ The node gives a refund its order, as an expression, since `order_id` takes one 
 
 The check refuses a node whose item names a kind that is not an effect, or the kind and version of another item; whose item's `with` states a field that its kind's `config` does not take, or a value that does not fit it (types §2.3); whose item names a connection where its kind takes none, or none where its kind requires one (providers §3); and whose item's `with` leaves out a position that its kind requires and that takes a secret alone (§2). A node that leaves the list out, or writes it empty, names no kind there.
 
-**A process says two things more.** `messages` gives a name and a schema to each message of its own that it takes. `state`, of a process that takes turns, is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
+**A process says two things more.** `messages` gives each message of its own that it takes a name, written as a node's id is, and a schema. `state`, of a process that takes turns, is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
 
 ```json
 {
@@ -264,11 +264,11 @@ The check refuses a manifest in which:
 1. an object holds a field that it does not take, or a field holds a value of a form that this page does not give it, or `manifest` is not `1`;
 2. `kind` or `version` is not written as a document writes one, or a kind that is not kinegraph's own has no namespace;
 3. `config` is not the schema of an exact object;
-4. `x-takes` holds another value, or says `template` or `secret` at a position that text does not fit;
+4. in `config`, `x-takes` holds another value, or says `template` or `secret` at a position that text does not fit, or stands anywhere but at the root and at the positions that `properties`, `additionalProperties` with no `patternProperties` beside it and the keywords of a list's items give from there, so not in a definition, nor beneath an `anyOf`; or stands, in Draft 7, beside a `$ref` or beneath a keyword beside one;
 5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression; or another keyword stands beside it in its position;
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect, or a process that names a runner, holds `node_kinds`; or its `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `kind`, a text, and declares `with`, an object, and `connection`, a text, or that takes an expression or holds a position that carries `x-takes`;
-8. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`, or two ports share a name, with the case of letters ignored in both;
+8. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`, or two ports, or two messages, share a name, with the case of letters ignored in each;
 9. an effect holds `messages`, `state` or `runner`; a process that names no runner holds no `state`; a process names a runner other than `temporal`; or a process that names one holds `state` or `retry`, or states no `timeout_seconds`;
 10. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to;
 11. `failures` names an error type that is not written as one is, that does not open with the namespace of a kind that has one, or that the engine makes ([errors](errors.md) §2, §3); or gives one a `details` that is not the schema of an object;

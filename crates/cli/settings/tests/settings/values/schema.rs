@@ -259,6 +259,7 @@ const PROVIDER_REFUSED: &[(&str, &str)] = &[
         r#""main""#,
     ),
     (r#""main""#, r#"["main"]"#),
+    ("branch = ", r#""" = "#),
     (r#"{ claim = "team" }"#, r#""North""#),
     (r#"{ claim = "team" }"#, r#"{ claim = "" }"#),
     (r#"{ claim = "team" }"#, r#"{ claim = "team", of = "a" }"#),

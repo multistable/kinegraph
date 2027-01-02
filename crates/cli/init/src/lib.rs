@@ -14,7 +14,6 @@ mod rust;
 mod spelt;
 mod written;
 
-use std::io;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
@@ -107,10 +106,10 @@ pub fn judged(member: &str, value: &str) -> Result<Value, Expected> {
 ///
 /// # Errors
 ///
-/// `invalid_argument` of `name` where `args` holds no name that the leaf takes, which the reader of the words refuses first; `path_taken` where anything stands at the new folder's path; and `write_refused`, with the path and the system's words, of the first write that the system refuses, after which the folder that the leaf made is removed where the system lets it.
+/// `invalid_argument` of `name` where `args` holds no name that the leaf takes, which the reader of the words refuses first; `path_taken` where anything stands at the new folder's path; and `write_refused`, where the folder in which the program was started cannot be read, or, with the path and the system's words, of the first write that the system refuses, after which the folder that the leaf made is removed where the system lets it.
 pub fn ran(
     args: &Map<String, Value>,
-    folder: &dyn Fn() -> io::Result<PathBuf>,
+    folder: &dyn Fn() -> Option<PathBuf>,
 ) -> Result<Written, ProgramRefusal> {
     let text = args.get("name").and_then(Value::as_str).unwrap_or_default();
     let named = Named::written(text).map_err(|Expected(expected)| {

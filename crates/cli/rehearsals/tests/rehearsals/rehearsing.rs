@@ -50,7 +50,7 @@ fn a_scenario_that_does_not_fit_refuses_and_none_is_rehearsed() {
     assert_eq!(
         (
             &scenario["file"],
-            scenario.get("name"),
+            scenario.get("scenario"),
             &scenario["reasons"][0]["reason"]
         ),
         (&json!(file(&nameless)), None, &json!("malformed"))
@@ -85,8 +85,8 @@ fn a_document_that_cannot_be_read_is_its_scenario_s_document_unreadable() {
     assert_eq!(
         details(&refused),
         json!({"count": 2, "scenarios": [
-            {"file": file(&missing), "name": "a", "reasons": unreadable},
-            {"file": file(&bytes), "name": "b", "reasons": unreadable},
+            {"file": file(&missing), "scenario": "a", "reasons": unreadable},
+            {"file": file(&bytes), "scenario": "b", "reasons": unreadable},
         ]})
     );
 }

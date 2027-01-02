@@ -712,7 +712,7 @@
         {
           "type": "string",
           "const": "generic",
-          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails."
+          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, a check of `doctor` that fails, and a lock file that `kinds lock --check` finds stale."
         },
         {
           "type": "string",

@@ -687,7 +687,7 @@
         {
           "type": "string",
           "const": "claims",
-          "description": "The required claims have the values given, and the claim that names the principal is there and not empty."
+          "description": "The required claims have the values given, and the claim that names the principal is there, is not empty and holds no U+0000."
         },
         {
           "type": "string",

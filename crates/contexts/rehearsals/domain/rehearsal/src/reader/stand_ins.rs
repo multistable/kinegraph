@@ -13,7 +13,7 @@ use super::{Fault, emission, failure};
 
 /// Returns what item 4 finds of `stand_ins`, by node in the order of their ids: a node that the graph does not have; one that takes no stand-in; a stand-in of another shape than its node's; of an effect's answers, in their order, an `output` that is past a value's bound or does not pass the schema of `main`, or an `error` that its node cannot fail with or that says of another attempt what its type's row does not; and of a mounted process's emissions, in their order, what [`emission::refused`] finds of each.
 ///
-/// A node either takes no stand-in, the machine doing its work itself, or, of a receive, none being done; or is an effect, whose work settles once and for which `emits` is of another shape; or is a mounted process's, whose firing stays open and for which an answer, or a list of them, is. Whether this build carries out the work that a stand-in answers is not asked here: a receive, and a port that does not close, are the machine's to name ([`NotCarriedOut`](machine::NotCarriedOut)).
+/// A node either takes no stand-in, the machine doing its work itself, or, of a receive, none being done; or is an effect, whose work settles once and for which `emits` is of another shape; or is a mounted process's, whose firing stays open and for which an answer, or a list of them, is. Whether this build carries out the work that a stand-in answers is not asked here: a port that does not close is the machine's to name ([`NotCarriedOut`](machine::NotCarriedOut)).
 ///
 /// # Errors
 ///

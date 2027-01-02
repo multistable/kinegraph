@@ -68,7 +68,7 @@ pub use graphs::{
     GivenInstant, Instant, NotAnInstant, VALUE_DEEPEST, VALUE_MOST_BYTES, duration_of,
 };
 pub use keys::{ArrivalId, AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey, hashed};
-pub use message::{MessageFor, MessageReply, MessageVerdict, Sender};
+pub use message::{MessageFor, MessageReply, MessageVerdict, Receipt, Sender};
 /// Exported again for a pack, which may not import the plumbing (`crates/map.toml`).
 pub use nesting::{Unread, read_json};
 /// Exported again for a pack, which may not import the plumbing (`crates/map.toml`).

@@ -434,7 +434,7 @@ pub(crate) fn full_manifests() -> [Manifest; 4] {
         node_kinds: Some(NodeKinds {
             stated_by: "remedies".to_owned(),
         }),
-        messages: Some(BTreeMap::from([("pick".to_owned(), Map::new())])),
+        messages: Some(BTreeMap::from([(name("pick"), Map::new())])),
         failures: Some(failures()),
         retry: Some(full_retry(None, None)),
         timeout_seconds: Some(3600),

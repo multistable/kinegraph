@@ -5,9 +5,9 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use cli_runtime::cut_path;
-use kinegraph_cli_convert::{Gave, PATH, description};
-use output::{Converted, ConvertedWhat, PathTaken, ProgramRefusal};
+use cli_runtime::{NO_START_FOLDER, cut_path};
+use kinegraph_cli_convert::{Gave, PATH, description, ran};
+use output::{Converted, ConvertedWhat, FileRefused, PathTaken, ProgramRefusal};
 use serde_json::{Value, json};
 
 use crate::aids::{WAIT, beside, converted, current, of_node};
@@ -45,6 +45,30 @@ fn standing(at: &Path) -> Vec<String> {
 #[test]
 fn the_leaf_describes_itself() {
     assert_eq!(description().unwrap().leaf().path, PATH);
+}
+
+/// A relative `--dir` where the folder that the program was started in cannot be read is `write_refused`, which says so and what to do.
+///
+/// Scenario: an old file is named by its whole path, and `--dir` is `new`, where the program has no start folder.
+///
+/// Expected behavior:
+/// - it is `write_refused` of `new`, with that sentence, and nothing is written beside the old file.
+#[test]
+fn a_relative_dir_with_no_start_folder_says_what_to_do() {
+    let at = folder("ardwnsfswtd");
+    fs::write(at.join("old.json"), old()).unwrap();
+    let args = json!({"file": at.join("old.json"), "dir": "new"});
+
+    let refused = ran(args.as_object().unwrap(), &|| None).unwrap_err();
+
+    assert_eq!(
+        refused,
+        ProgramRefusal::WriteRefused(FileRefused {
+            path: "new".to_owned(),
+            why: NO_START_FOLDER.to_owned(),
+        })
+    );
+    assert_eq!(standing(&at), ["old.json"]);
 }
 
 /// Writes in the folder `at` what is converted there: `old.json`, a document named `refunds`, and a copy of it in `own`; `said.json`, one whose name is a sentence; and `late.json`, a scenario, with the document that it rehearses.

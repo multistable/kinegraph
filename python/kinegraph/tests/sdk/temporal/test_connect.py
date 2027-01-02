@@ -1,99 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0
 """The tests of how a worker for the Temporal runner reaches Temporal: its tries and its waits.
 
-Temporal's client is stood in for, so that no test connects to anything, and so is the wait between
-two tries, which is recorded and ends at once. Where a try meets its limit, the event loop's clock
-is stood in for in place of that wait (`Clock` of `tests/aids/temporal.py`), so that neither the
-limit nor the wait takes any time. What a signal does to a worker that has not reached Temporal,
-`test_temporal.py` holds.
+Temporal's client is stood in for, so that no test connects to anything, and so are the wait between
+two tries, which is recorded and ends at once, and the system's resolver, which finds each name.
+Where a try meets its limit, the event loop's clock is stood in for in place of that wait (`Clock`
+of `tests/aids/temporal.py`), so that neither the limit nor the wait takes any time. What a try says
+of the name that Temporal's address holds, `test_connect_named.py` holds, and what a signal does to
+a worker that has not reached Temporal, `test_temporal.py`.
 """
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Coroutine
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 import temporalio.client
 from shop import INVENTED
-from temporal import Clock, Clocked
+from temporal import Clock, Clocked, Tried, finds, until
 from temporalio.service import TLSConfig
 
-from kinegraph.sdk.temporal import connect
 from kinegraph.sdk.temporal.activity import RAW
 from kinegraph.sdk.temporal.connect import TRY_LIMIT, Unreached, keyed, reached, tried_again_after
 from kinegraph.sdk.temporal.told import Told
 
-# What Temporal's library says where it cannot connect, which holds the address.
-LIBRARY = "Failed client connect: Server connection error: t.example:7233 is not there"
 
-
-class Waited:
-    """The connect module's `asyncio`, which records each wait between two tries and ends it.
-
-    Each other name is `asyncio`'s own. What `between` does is done at each wait.
-    """
-
-    def __init__(self, between: Callable[[int], None]) -> None:
-        """Makes the module, with no wait recorded."""
-        self.waits: list[float] = []
-        self._between = between
-
-    def __getattr__(self, name: str) -> object:
-        """Returns `asyncio`'s own name."""
-        return getattr(asyncio, name)
-
-    async def sleep(self, wait: float) -> None:
-        """Records a wait, and does what is done between two tries."""
-        self.waits.append(wait)
-        self._between(len(self.waits))
-
-
-class Tried:
-    """Temporal's own way to connect, stood in for: it fails as many times as is said, and records.
-
-    `handed` holds what each try handed Temporal's library, and `waited` each wait between two.
-    """
-
-    def __init__(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        fails: int,
-        between: Callable[[int], None] = lambda _waits: None,
-        raised: Exception | None = None,
-    ) -> None:
-        """Stands in for the client's `connect` and for the wait between two tries."""
-        self.handed: list[tuple[str, dict[str, object]]] = []
-        self.client = object()
-        self.waited = Waited(between)
-        error = raised or RuntimeError(LIBRARY)
-
-        async def connected(address: str, **given: object) -> object:
-            self.handed.append((address, given))
-            if len(self.handed) <= fails:
-                raise error
-            return self.client
-
-        monkeypatch.setattr(temporalio.client.Client, "connect", connected)
-        monkeypatch.setattr(connect, "asyncio", self.waited)
-
-    def reached(self, *, ca: Path | None = None, key: Path | None = None) -> object:
-        """Returns what a worker that is never stopped reaches, told the files given."""
-        return asyncio.run(until(asyncio.Event(), ca=ca, key=key))
-
-
-async def until(
-    stopped: asyncio.Event, *, ca: Path | None = None, key: Path | None = None
-) -> object:
-    """Returns what a worker that is stopped once `stopped` is set reaches, told the files given."""
-    tls = ca is not None or key is not None
-    told = Told("t.example:7233", "prod", tls=tls, ca=ca, api_key_file=key, queues=("shop",))
-    stopping = asyncio.create_task(stopped.wait())
-    try:
-        return await reached(told, stopping)
-    finally:
-        stopping.cancel()
+@pytest.fixture(autouse=True)
+def found(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Has the system's resolver find each name, so that no test asks it for one."""
+    finds(monkeypatch)
 
 
 def clocked(clock: Clock, work: Coroutine[object, object, object]) -> object:

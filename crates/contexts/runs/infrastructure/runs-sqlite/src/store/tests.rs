@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the five functions over a caller's transaction, which stand beside them since they are the crate's own, each as the head of `src/store.rs` lists it: the record's write, the run's end, and the reads of the run's first occurrence, of its digest and ended mark, and of the runs that have not ended.
+//! The tests of the functions over a caller's transaction that the live runs' module calls, which stand beside them since they are the crate's own, each as the head of `src/store.rs` lists it: the record's write, the run's end, and the reads of the run's first occurrence, of its digest and ended mark, and of the runs that have not ended.
 
 #[path = "../../tests/runs-sqlite/made.rs"]
 mod made;

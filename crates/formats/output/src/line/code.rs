@@ -12,7 +12,7 @@ use crate::Class;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Code {
-    /// A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails.
+    /// A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, a check of `doctor` that fails, and a lock file that `kinds lock --check` finds stale.
     Generic,
     /// The invocation, or a variable that the program reads, is not in a form that the leaf takes.
     Usage,

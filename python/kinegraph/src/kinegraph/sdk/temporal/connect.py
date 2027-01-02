@@ -12,6 +12,10 @@ Laws:
   off or judged but that a request's header may hold it;
 - a connection that Temporal's library cannot make, which it raises as `RuntimeError`, is a try
   that has not reached Temporal;
+- the name that the address holds is looked up here too, beside the connecting, so that a resolver
+  that is slow to answer takes its time once: where the library cannot connect and the name is not
+  found, the worker says so. Of any other cause it says that no connection was made: the library
+  raises them all alike, with its text alone to tell them apart, which nothing here is judged by;
 - a try ends at its limit, whole: one whose connecting has not ended after `TRY_LIMIT` is given up,
   its connecting is cancelled, and it is a try that has not reached Temporal;
 - a try that has not reached Temporal is tried again, after a wait of one second that doubles after
@@ -25,7 +29,11 @@ Laws:
 """
 
 import asyncio
+import contextlib
+import ipaddress
 import logging
+import socket
+import threading
 from datetime import timedelta
 from enum import Enum
 from pathlib import Path
@@ -60,6 +68,7 @@ class Unreached(Enum):
     KEY_UNREAD = "the API key's file cannot be read"
     NO_TEXT = "the API key's file holds no text"
     NO_HEADER = "the API key is no text that a request's header may hold"
+    NAME_NOT_FOUND = "its name is not found"
     NOT_CONNECTED = "no connection was made"
 
 
@@ -108,7 +117,7 @@ async def _tried(told: Told) -> temporalio.client.Client | Unreached:
     the latest, which cancels it: the try has then not reached Temporal. A stop cancels it too, and
     that cancel is raised as it comes, also once the limit has passed. The library raises
     `RuntimeError` for a connection that it cannot make. Its text may hold the address, so it is
-    not said.
+    not said. The address's name is waited for only then, and within the same limit.
     """
     tls: bool | TLSConfig = told.tls
     if told.ca is not None:
@@ -124,16 +133,53 @@ async def _tried(told: Told) -> temporalio.client.Client | Unreached:
             return key
     try:
         async with asyncio.timeout(TRY_LIMIT.total_seconds()):
-            return await temporalio.client.Client.connect(
-                told.address,
-                namespace=told.temporal_namespace,
-                api_key=key,
-                tls=tls,
-                connect_timeout=TRY_LIMIT,
-                data_converter=RAW,
-            )
-    except (RuntimeError, TimeoutError):
+            found = _found(told.address)
+            try:
+                return await temporalio.client.Client.connect(
+                    told.address,
+                    namespace=told.temporal_namespace,
+                    api_key=key,
+                    tls=tls,
+                    connect_timeout=TRY_LIMIT,
+                    data_converter=RAW,
+                )
+            except RuntimeError:
+                return Unreached.NOT_CONNECTED if await found else Unreached.NAME_NOT_FOUND
+    except TimeoutError:
         return Unreached.NOT_CONNECTED
+
+
+def _found(address: str) -> asyncio.Future[bool]:
+    """Looks up the name that Temporal's address holds, and gives whether it is found.
+
+    An address of IPv4 or IPv6 holds no name, and nothing is asked of one: it is found. A name is
+    looked up in a thread that the program does not wait for as it ends: one of the event loop's
+    own would hold a stopped worker until the resolver has answered.
+    """
+    loop = asyncio.get_running_loop()
+    found: asyncio.Future[bool] = loop.create_future()
+    host = address.rpartition(":")[0].strip("[]")
+
+    def given(answer: bool) -> None:  # noqa: FBT001 -- the event loop hands it on by its place
+        if not found.done():
+            found.set_result(answer)
+
+    def looked_up() -> None:
+        try:
+            answer = bool(socket.getaddrinfo(host, None))
+        except OSError:
+            answer = False
+        # The event loop is closed where the worker has ended before the resolver has answered.
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(given, answer)
+
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        threading.Thread(target=looked_up, daemon=True).start()
+    else:
+        found.set_result(True)
+    return found
 
 
 def _read(path: Path) -> bytes | None:

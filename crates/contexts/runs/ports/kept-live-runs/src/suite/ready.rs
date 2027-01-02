@@ -142,7 +142,7 @@ async fn ended_waiting<A: KeptRuns + KeptLiveRuns>(
     Ok(walk.run)
 }
 
-/// Returns the kinds of every attempt that the suite's documents ask for: `shop.refund@1`.
+/// Returns the kind of every attempt that the suite's documents have a worker handed: `shop.refund@1`.
 pub(super) fn refunds(clause: Clause) -> Result<Vec<KindAndVersion>, Broken> {
     built(KindAndVersion::written("shop.refund@1"), clause).map(|kind| vec![kind])
 }

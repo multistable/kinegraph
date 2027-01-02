@@ -120,7 +120,7 @@ pub(crate) const STORE_POOL: Setting = Setting {
     takes: taken::<Connections>,
 };
 
-/// `store.timeout`: how many seconds the database is waited for.
+/// `store.timeout`: the most seconds that one call to the database may take, its wait for a connection among them.
 pub(crate) const STORE_TIMEOUT: Setting = Setting {
     name: "store.timeout",
     variable: Some("KINEGRAPH_STORE_TIMEOUT"),
