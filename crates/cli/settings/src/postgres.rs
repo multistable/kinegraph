@@ -30,7 +30,7 @@ const POOL: u16 = 8;
 /// The most connections to its database that the settings may say.
 const MOST_CONNECTIONS: u16 = 64;
 
-/// How many seconds its database is waited for unless the settings say another number.
+/// The most seconds that one call to its database may take, its wait for a connection among them, unless the settings say another number.
 const TIMEOUT: u16 = 10;
 
 /// The most seconds that the settings may say.
@@ -61,7 +61,7 @@ pub struct Postgres {
     pub schema: String,
     /// How many connections to the database are held: 1 to 64.
     pub pool: NonZeroUsize,
-    /// How long the database is waited for: 1 to 300 seconds.
+    /// The most that one call to the database may take, its wait for a connection among them: 1 to 300 seconds.
     pub timeout: Duration,
 }
 
@@ -180,7 +180,7 @@ impl Connections {
     }
 }
 
-/// How many seconds the database is waited for.
+/// The most seconds that one call to the database may take, its wait for a connection among them.
 pub(crate) struct Seconds(u16);
 
 impl Takes for Seconds {

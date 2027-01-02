@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A file that the caller names, read as text, in two steps: [`resolved`] reads its path from the folder that the program was started in where it is relative, and [`file_text`] or [`file_text_within`] reads its text, or says why it gives none, [`NotText`], by the details of command line §5's reasons; [`file_toml`] reads it so, and then as TOML, for the file that `--config` names and a project file. [`read_within`] reads a stream within a bound, for [`file_text_within`] and for a caller's own stream, such as standard input.
 //!
-//! A folder is `file_unreadable` of `folder`; a file that is not there, or a path through something that is no folder, `no_file`; any other refusal of the system's `read_refused`, with its words; and bytes that are not UTF-8 `file_unreadable` of `not_utf8`. A text that is no TOML is `file_unreadable` of `not_toml`, with where it stops being TOML: its line and its column, each counted from 1, the column in code points (types §3), a line ending, as the check's parser ends one, at a line feed, at a carriage return and the line feed after it, or at a carriage return alone; what the reader of TOML says there is not kept, since the place is the caller's to read. Each refusal holds the path as a line carries a text that the caller gave, by [`cut_path`]. The two steps are apart so that a caller may read the text on a thread of its own, and each caller says its own refusal of a relative path where the folder is gone.
+//! A folder is `file_unreadable` of `folder`; a file that is not there, or a path through something that is no folder, `no_file`; any other refusal of the system's `read_refused`, with its words; and bytes that are not UTF-8 `file_unreadable` of `not_utf8`. A text that is no TOML is `file_unreadable` of `not_toml`, with where it stops being TOML: its line and its column, each counted from 1, the column in code points (types §3), a line ending, as the check's parser ends one, at a line feed, at a carriage return and the line feed after it, or at a carriage return alone; what the reader of TOML says there is not kept, since the place is the caller's to read. Each refusal holds the path as a line carries a text that the caller gave, by [`cut_path`]. The two steps are apart so that a caller may read the text on a thread of its own, and each caller says its own refusal of a relative path where the folder is gone; one that says `why` says [`NO_START_FOLDER`].
 
 use std::fs::File;
 use std::io::{ErrorKind, Read};
@@ -13,6 +13,9 @@ use output::{FileRefused, FileUnreadable, NoFile};
 pub use reach::resolved;
 
 use super::cut_path;
+
+/// What a refusal says as its `why` where [`resolved`] gives nothing, since the folder that the program was started in cannot be read: that, and what to do.
+pub const NO_START_FOLDER: &str = "the folder that the program was started in cannot be read: start the program in a folder that is there, or give an absolute path where a path is taken";
 
 /// Why a file that the caller names gives no text (command line §5): the details of the line's reason.
 #[derive(Clone, Debug, PartialEq, Eq)]

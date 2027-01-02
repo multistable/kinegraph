@@ -158,12 +158,8 @@ pub fn written_out(
         let path = cli_runtime::cut_path(path);
         ProgramRefusal::WriteRefused(FileRefused { path, why })
     };
-    let path = cli_runtime::resolved(named, folder).ok_or_else(|| {
-        refused(
-            named,
-            "the folder that the program was started in cannot be read".to_owned(),
-        )
-    })?;
+    let path = cli_runtime::resolved(named, folder)
+        .ok_or_else(|| refused(named, cli_runtime::NO_START_FOLDER.to_owned()))?;
     let bytes = result.to_string().into_bytes();
     std::fs::write(&path, &bytes).map_err(|error| refused(&path, error.to_string()))?;
     let digest = graphs::digits_of(Sha256::digest(&bytes).into());

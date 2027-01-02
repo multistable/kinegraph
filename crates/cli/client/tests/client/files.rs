@@ -280,12 +280,13 @@ fn a_read_that_does_not_end_is_ended_by_the_leafs_time() {
 
 /// `--out` writes the whole result to its file, and the line holds the file, its bytes and their SHA-256 in its place.
 ///
-/// Scenario: a result is written to `record.json`, a path relative to the folder that the program was started in; then to a file in a folder whose own name is 150 characters long; then to a file in a folder that is not there.
+/// Scenario: a result is written to `record.json`, a path relative to the folder that the program was started in; then to a file in a folder whose own name is 150 characters long; then to a file in a folder that is not there; and to `record.json` where the folder that the program was started in cannot be read.
 ///
 /// Expected behavior:
 /// - the file holds the result as one JSON value, and the line names it whole, as resolved, with its 27 bytes and `sha256:` and the digits of their hash, as `sha256sum` writes them;
 /// - the second line names its file whole too, past 128 characters;
-/// - the third is `write_refused`, naming the path, cut as a text that the caller gave is.
+/// - the third is `write_refused`, naming the path, cut as a text that the caller gave is;
+/// - the last is `write_refused` of `record.json`, which says that the folder cannot be read and what to do.
 #[test]
 fn out_writes_the_whole_result_and_names_its_file() {
     let folder = folder("out_writes_the_whole_result_and_names_its_file");
@@ -315,6 +316,13 @@ fn out_writes_the_whole_result_and_names_its_file() {
     assert_eq!(
         path,
         cli_runtime::cut(&folder.join("none/record.json").to_string_lossy())
+    );
+    let gone = written_out(Path::new("record.json"), &result, &|| None).unwrap_err();
+    let why = cli_runtime::NO_START_FOLDER.to_owned();
+    let path = "record.json".to_owned();
+    assert_eq!(
+        gone,
+        ProgramRefusal::WriteRefused(FileRefused { path, why })
     );
 }
 

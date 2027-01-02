@@ -27,7 +27,9 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use cli_graphs::checked_nodes;
-use cli_runtime::{Expected, NotText, cut_path, file_text, resolved, same_file, shell_word};
+use cli_runtime::{
+    Expected, NO_START_FOLDER, NotText, cut_path, file_text, resolved, same_file, shell_word,
+};
 use output::{
     Asks, Converted, ConvertedWhat, Effect, Lasting, Leaf as Fields, LeafDescription, LeafError,
     NewFile, NextAction, NoFile, NotALeaf, NotConverted, NotConvertedWhy, PROGRAM, ProgramReason,
@@ -262,10 +264,8 @@ impl Converting<'_> {
     fn placed(&self, name: &OsStr, document: Option<&Path>) -> Result<PathBuf, ProgramRefusal> {
         let folder = match &self.words.dir {
             Some(dir) => {
-                let dir = resolved(dir, self.folder).ok_or_else(|| {
-                    let why = "the folder that the program was started in cannot be read";
-                    placed::refused(dir, &std::io::Error::other(why))
-                })?;
+                let dir = resolved(dir, self.folder)
+                    .ok_or_else(|| placed::refused(dir, &std::io::Error::other(NO_START_FOLDER)))?;
                 placed::standing(&dir)
             }
             None => self.from.parent().map_or_default(Path::to_owned),

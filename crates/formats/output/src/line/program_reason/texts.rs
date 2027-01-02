@@ -129,7 +129,9 @@ impl ProgramReason {
                 "Name the space with `--space`, or with the variable `KINEGRAPH_SPACE`."
             }
             Self::CredentialUnusable => CREDENTIAL_UNUSABLE,
-            Self::NoFile => "Name a file that is there: `path` is where the system looked.",
+            Self::NoFile => {
+                "Name a file that is there: `path` is where the system looked, or, where the folder that the program was started in cannot be read, the path that was given; then start the program in a folder that is there, or give an absolute path."
+            }
             Self::ReadRefused => {
                 "Let the program read the file at `path`, or name another: `why` is what the system said."
             }
