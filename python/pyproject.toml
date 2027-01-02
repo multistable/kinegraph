@@ -31,7 +31,7 @@ dev = [
     "pyright[nodejs]>=1.1.414",
     "pytest>=9.2.0",
     "pytest-timeout>=2.4.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 
 # Writes the model from the schema: `uv run --directory python --locked
