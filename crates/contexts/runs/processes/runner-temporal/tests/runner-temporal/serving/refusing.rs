@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What stands in for a Temporal that refuses, or for a proxy that answers in its place: a server of a test's own, on a port of `127.0.0.1` that the system chooses, over TLS or over none, which answers each call alike, with a status of gRPC's that is no success or in HTML. It speaks no more of HTTP/2 (RFC 9113) than such an answer needs, a head and a page where there is one, so that it needs no library for it.
+//! What stands in for a Temporal that refuses, or for a proxy that answers in its place: a server of a test's own, on a port of `127.0.0.1` that the system chooses, over TLS or over none, which answers each call alike: with a status of gRPC's that is no success, in HTML, or with the head of an answer that it then cuts. It speaks no more of HTTP/2 (RFC 9113) than such an answer needs, a head, and a page or a reset where there is one, so that it needs no library for it.
 //!
 //! The certificate is made by `openssl`, as the tests of the worker's library over HTTP make theirs, whose file is read here by its path.
 
@@ -98,14 +98,17 @@ fn answering(later: Duration, answer: Answer, tls: Option<Arc<ServerConfig>>) ->
     address
 }
 
-/// Starts a server that answers each call with `answer` over TLS as `tls` says, [`LATER`] than it is connected to, and returns its address by a name that gives another address beside it, to which no connection can be made; fails where the name does not. The name is `localhost.`, with the dot that ends a whole name: each system gives it an address of either family, as it gives `localhost`, and Temporal's library, which takes `localhost` for an address and no name, takes this one for a name.
+/// Starts a server that answers each call with `answer` over TLS as `tls` says, [`LATER`] than it is connected to, and returns its address by a name that gives another address beside it, to which no connection can be made; fails where the name does not. The name is `localhost.`, with the dot that ends a whole name: macOS gives it an address of either family, and so does a Linux whose resolver answers for `localhost`, as systemd's does, where a hosts file alone does not. Temporal's library, which takes `localhost` for an address and no name, takes this one for a name.
 pub(crate) fn beside_a_dead_one(answer: Answer, tls: Arc<ServerConfig>) -> String {
     let address = answering(LATER, answer, Some(tls));
     let named = format!("localhost.:{}", address.port());
-    let given: Vec<SocketAddr> = named.to_socket_addrs().unwrap().collect();
-    assert!(given.contains(&address), "{given:?}");
+    let given: Vec<SocketAddr> = (named.to_socket_addrs())
+        .expect("this system finds an address of `localhost.`")
+        .collect();
+    let needs = "the test needs a name that gives, beside the server's address, one that refuses a connection, and this system gives";
+    assert!(given.contains(&address), "{needs} {given:?}");
     let dead = |given: &SocketAddr| *given != address && TcpStream::connect(given).is_err();
-    assert!(given.iter().any(dead), "{given:?}");
+    assert!(given.iter().any(dead), "{needs} {given:?}");
     named
 }
 

@@ -10,7 +10,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use futures_util::future::{BoxFuture, Either, select};
+use futures_util::future::{BoxFuture, Either, join, select};
 use reach::temporal::{Met, TRY_LIMIT, unconnected};
 use runs::MaxJobs;
 use temporalio_client::errors::{ClientConnectError, ClientNewError};
@@ -104,18 +104,22 @@ impl<W: Work> Reaches for Library<W> {
     type Client = Client;
 
     async fn tried(&self, handed: Option<Handed>) -> Result<Client, Met> {
-        let connecting = async {
-            // The library says that a name is not found by a text alone, so the name is looked up here first.
-            if lookup_host(&self.address).await.is_err() {
-                return Err(Met::NameNotFound);
-            }
-            let connected = Connection::connect(connection(&self.target, handed)).await;
-            connected.map_err(|error| met(&error))
-        };
+        // The library says that a name is not found by a text alone, so the name is looked up here too: beside the connecting, which looks it up itself, so that a resolver that is slow to answer takes its time once.
+        let connecting = join(
+            lookup_host(&self.address),
+            Connection::connect(connection(&self.target, handed)),
+        );
         // The try's own limit: what the library bounds by itself is less, as `TRY_LIMIT` says.
-        let connection = timeout(TRY_LIMIT, connecting)
+        let (found, connected) = timeout(TRY_LIMIT, connecting)
             .await
-            .map_err(|_: Elapsed| Met::NotReached)??;
+            .map_err(|_: Elapsed| Met::NotReached)?;
+        let connection = connected.map_err(|error| {
+            if found.is_err() {
+                Met::NameNotFound
+            } else {
+                met(&error)
+            }
+        })?;
         let options = ClientOptions::new(self.namespace.clone()).build();
         // The library fails so only by a plugin of its feature `experimental`, which this build leaves off; its type of the error is no empty one that a match could leave out.
         Client::new(connection, options).map_err(|_: ClientNewError| Met::NotMade)
