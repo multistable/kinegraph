@@ -3353,7 +3353,7 @@
           "type": "string",
           "description": "The path of the scenario's file, as the system resolves it."
         },
-        "name": {
+        "scenario": {
           "description": "The scenario's name. It is left out where item 1 of scenario §6 refuses the scenario, since no name was read.",
           "$ref": "#/$defs/ScenarioName"
         },

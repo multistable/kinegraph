@@ -391,7 +391,7 @@ fn own_folder(file: &Path) -> &Path {
 fn refused(file: &Path, name: Option<ScenarioName>, refusal: ScenarioRefusal) -> RefusedScenario {
     RefusedScenario {
         file: cut_path(file),
-        name,
+        scenario: name,
         reasons: refusal.reasons,
     }
 }
