@@ -1410,7 +1410,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -1470,7 +1470,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-access"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "schemars",
  "serde",
@@ -1479,11 +1479,11 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-at-once"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 
 [[package]]
 name = "kinegraph-canonical"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-json-strategies",
  "proptest",
@@ -1493,7 +1493,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-check"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jsonc-parser",
  "kinegraph-access",
@@ -1514,7 +1514,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-client"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "hyper",
  "jsonschema",
@@ -1535,7 +1535,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-convert"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jsonc-parser",
  "kinegraph-cli-graphs",
@@ -1555,7 +1555,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-dev"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "ignore",
  "kinegraph-cli-client",
@@ -1575,7 +1575,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-graphs"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-check",
  "kinegraph-cli-project",
@@ -1587,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-init"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-cli-project",
  "kinegraph-cli-runtime",
@@ -1598,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-log"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-output",
  "log",
@@ -1607,7 +1607,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-project"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-found",
@@ -1620,7 +1620,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-rehearsals"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-cli-project",
  "kinegraph-cli-runtime",
@@ -1632,7 +1632,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-releases"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-client",
@@ -1648,7 +1648,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-runs"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-client",
@@ -1661,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-cli-runtime"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-graphs",
  "kinegraph-number",
@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-deployed-spaces"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -1682,7 +1682,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-deploying"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -1696,7 +1696,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-deployments"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-check",
  "kinegraph-graphs",
@@ -1708,7 +1708,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-exchange"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -1721,7 +1721,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-found"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "schemars",
  "serde",
@@ -1730,7 +1730,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-graphs"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jiff",
  "kinegraph-access",
@@ -1743,7 +1743,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-identity-provider-keys"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-at-once",
  "kinegraph-principals",
@@ -1751,7 +1751,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-identity-provider-keys-http"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "kinegraph-at-once",
@@ -1766,7 +1766,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-json-strategies"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-found",
  "proptest",
@@ -1775,7 +1775,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-jsonata"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jsonata-core",
  "kinegraph-json-strategies",
@@ -1786,7 +1786,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-kept-deployments"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -1799,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-kept-live-runs"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -1814,7 +1814,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-kept-runs"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -1828,7 +1828,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-kept-starts"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -1839,7 +1839,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-listen"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "hyper",
  "hyper-util",
@@ -1848,7 +1848,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-machine"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-canonical",
@@ -1868,7 +1868,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-nesting"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-found",
  "kinegraph-pointer",
@@ -1878,7 +1878,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-number"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-json-strategies",
  "proptest",
@@ -1888,7 +1888,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-output"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jsonschema",
  "kinegraph-access",
@@ -1910,7 +1910,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-own-members"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "schemars",
  "serde_json",
@@ -1918,7 +1918,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-pointer"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "regex",
@@ -1929,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-postgres"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "deadpool-postgres",
  "rustls",
@@ -1941,7 +1941,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-predicate"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-json-strategies",
  "proptest",
@@ -1951,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-principals"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "kinegraph-access",
@@ -1963,14 +1963,14 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-reach"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "rustls",
 ]
 
 [[package]]
 name = "kinegraph-rehearsal"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -1993,7 +1993,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-rehearsals"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-graphs",
@@ -2007,7 +2007,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-release-calls"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -2033,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-releases"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-graphs",
@@ -2047,7 +2047,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-releases-postgres"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-deployed-spaces",
@@ -2062,7 +2062,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-releases-sqlite"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -2077,7 +2077,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-requests"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "http-body-util",
@@ -2105,7 +2105,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-run-calls"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -2133,7 +2133,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-runner"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -2146,7 +2146,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-runner-local"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "futures-util",
  "getrandom 0.4.3",
@@ -2179,7 +2179,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-runner-temporal"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "futures-util",
  "kinegraph-access",
@@ -2214,7 +2214,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-runs"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-found",
@@ -2233,7 +2233,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-runs-clock"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-runner",
  "kinegraph-runs",
@@ -2242,7 +2242,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-runs-postgres"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-graphs",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-runs-sqlite"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -2274,7 +2274,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-sdk"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "hyper",
  "jsonschema",
@@ -2299,7 +2299,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-sdk-temporal"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "futures-util",
  "kinegraph-access",
@@ -2318,7 +2318,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-settings"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jsonschema",
  "kinegraph-access",
@@ -2337,14 +2337,14 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-sqlite"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "rusqlite",
 ]
 
 [[package]]
 name = "kinegraph-starting"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "futures-util",
  "kinegraph-access",
@@ -2367,7 +2367,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-store"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-output",
@@ -2379,18 +2379,18 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-template"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
 name = "kinegraph-ui-files"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 
 [[package]]
 name = "kinegraph-validator"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jsonschema",
  "kinegraph-found",
@@ -2402,7 +2402,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-whoami"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
@@ -2412,7 +2412,7 @@ dependencies = [
 
 [[package]]
 name = "kinegraph-worker-calls"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -3407,7 +3407,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "replay"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "jsonc-parser",
  "kinegraph-graphs",
@@ -5217,7 +5217,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "nix",
  "serde",
