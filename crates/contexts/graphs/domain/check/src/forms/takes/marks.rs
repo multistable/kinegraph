@@ -17,16 +17,11 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use super::{MEMBERS, Position, REFERRED, Word, listing, other};
-use crate::lock::schemas::BY_KEY;
+use crate::lock::schemas::{BY_KEY, UNREAD};
 
 /// The keywords in whose value no `x-takes` is a position's: four hold values that a node may
 /// write, and the keys of the fifth are the names of properties.
 const NO_POSITION: [&str; 5] = ["const", "enum", "default", "examples", "dependentRequired"];
-
-/// The schema that the position of a template or of a secret has, as a finding asks for it: its type
-/// is read by its `type` alone.
-const TEXT: &str = "a \"type\" of its own that text fits, as [\"string\", \"null\"], and neither \
-                    an \"anyOf\" nor a \"$ref\" to a definition";
 
 /// Returns the finding of each `x-takes` in `config`, a kind's, that this build does not read, by
 /// where the schema that holds it stands in `config`.
@@ -101,6 +96,17 @@ fn marked(value: &Value, at: &Pointer, visit: &mut impl FnMut(&Pointer, &Value))
     }
 }
 
+/// Returns what the position of a template or of a secret is to have, as a finding asks for it: its
+/// type is read by its `type` alone, and beside none of the keywords that the check does not read
+/// there.
+fn typed() -> String {
+    let [first, second, third, last] = UNREAD.map(|keyword| Value::from(keyword).to_string());
+    format!(
+        "a \"type\" of its own that text fits, as [\"string\", \"null\"], and none of {first}, \
+         {second}, {third} and {last} beside it"
+    )
+}
+
 /// Returns the finding of an `x-takes` of the schema at `at`, which says `says`, in a `config` whose
 /// walk comes to the positions `reached`, each by where its schema stands; none where it is read
 /// there, and none inside a list where a schema is to stand, which the draft's own schema refuses in
@@ -128,8 +134,9 @@ fn passed_by(
     };
     if last.read().is_none() {
         let mend = if text {
+            let typed = typed();
             format!(
-                "write the schema without the \"$ref\", give this position {TEXT}, and say it there."
+                "write the schema without the \"$ref\", give this position {typed}, and say it there."
             )
         } else {
             "write the schema without the \"$ref\", and say there what the position takes."
@@ -144,20 +151,25 @@ fn passed_by(
         });
     }
     let past = past?;
-    let beside = if past == "additionalProperties" {
+    let loose = past == "additionalProperties";
+    let beside = if loose {
         " beside \"patternProperties\""
     } else {
         ""
     };
     let declared = "declare this position itself by \"properties\", \"additionalProperties\" or \
                     \"items\" from the root of \"config\"";
-    let mend = if text {
-        format!("{declared}, with {TEXT}, and say it there.")
-    } else {
-        format!(
+    let mend = match (text, loose) {
+        (true, true) => format!(
+            "declare the member by its name in \"properties\", or write the object without \
+             \"patternProperties\", give this position {}, and say it there.",
+            typed()
+        ),
+        (true, false) => format!("{declared}, with {}, and say it there.", typed()),
+        (false, true | false) => format!(
             "say it at the field of \"config\" that holds this position, where it covers each one \
              inside, or {declared}, and say it there."
-        )
+        ),
     };
     Some(format!(
         "This build does not read an \"x-takes\" beneath {}{beside}: {mend}",

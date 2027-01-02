@@ -18,6 +18,10 @@ const LATEST: &str = "https://json-schema.org/draft/2020-12/schema";
 /// Draft 7, as a schema's root names it.
 const DRAFT_7: &str = "http://json-schema.org/draft-07/schema#";
 
+/// What a finding asks of the position of a template or of a secret.
+const TYPED: &str = "a \"type\" of its own that text fits, as [\"string\", \"null\"], and none of \
+                     \"$ref\", \"$dynamicRef\", \"anyOf\" and \"oneOf\" beside it";
+
 /// Returns the lock file whose effect's `config`, which names `draft`, declares the field `to` as
 /// `to`.
 fn declared(draft: &str, to: &Value) -> Value {
@@ -42,9 +46,19 @@ fn beneath(at: &str, way: &str) -> Found {
 fn text_beneath(at: &str, way: &str) -> Found {
     let message = format!(
         "This build does not read an \"x-takes\" beneath {way}: declare this position itself by \
-         \"properties\", \"additionalProperties\" or \"items\" from the root of \"config\", with a \
-         \"type\" of its own that text fits, as [\"string\", \"null\"], and neither an \"anyOf\" nor \
-         a \"$ref\" to a definition, and say it there."
+         \"properties\", \"additionalProperties\" or \"items\" from the root of \"config\", with \
+         {TYPED}, and say it there."
+    );
+    found(&format!("{at}/x-takes"), Rule::NotChecked, &message)
+}
+
+/// Returns the finding of an `x-takes` that says `template` or `secret`, of the schema at `at` in
+/// an `additionalProperties` beside `patternProperties`.
+fn text_beside_patterns(at: &str) -> Found {
+    let message = format!(
+        "This build does not read an \"x-takes\" beneath \"additionalProperties\" beside \
+         \"patternProperties\": declare the member by its name in \"properties\", or write the \
+         object without \"patternProperties\", give this position {TYPED}, and say it there."
     );
     found(&format!("{at}/x-takes"), Rule::NotChecked, &message)
 }
@@ -113,10 +127,9 @@ fn an_x_takes_that_the_walk_of_config_does_not_come_to_is_refused_where_it_stand
     }
 
     let loose = json!({"patternProperties": {}, "additionalProperties": marked()});
-    let way = "\"additionalProperties\" beside \"patternProperties\"";
     assert_eq!(
         refused(&declared(LATEST, &loose)),
-        [text_beneath(&format!("{TO}/additionalProperties"), way)]
+        [text_beside_patterns(&format!("{TO}/additionalProperties"))]
     );
     let deep = json!({"items": {"allOf": [{"properties": {"a": {"items": marked()}}}]}});
     assert_eq!(
@@ -186,15 +199,19 @@ fn a_mark_in_a_definition_is_refused_and_taken_where_the_field_says_it() {
 /// A `template` and a `secret` that the walk does not come to are each refused with a way that the
 /// check takes, since the field that holds the position may not say what a text alone takes.
 ///
-/// Scenario: `to` is text or null by an `anyOf`, whose text says `x-takes`; it is an object of the
-/// definition `Address`, whose `city` says it; and it is a list of them. Then each does what its
-/// finding says: `to` has the `type` `["string", "null"]` and the mark; it declares `city` as that,
-/// beside the `$ref` and with none; and its items declare it. Last, in Draft 7, `city` is declared
-/// beside the `$ref`, and then with none. The mark says `template`, and then `secret`.
+/// Scenario: `to` is text or null by an `anyOf`, and by a `oneOf`, whose text says `x-takes`; it is
+/// an object of the definition `Address`, whose `city` says it; and it is a list of them. Then each
+/// does what its finding says: `to` has the `type` `["string", "null"]` and the mark; it declares
+/// `city` as that, beside the `$ref` and with none; and its items declare it. Then `to` has
+/// `patternProperties`, and the mark stands in the `additionalProperties` beside it, itself and one
+/// level deeper, and each is mended in the two ways that its finding gives. Last, in Draft 7, `city`
+/// is declared beside the `$ref`, and then with none. The mark says `template`, and then `secret`.
 ///
 /// Expected behavior:
-/// - each of the first three is refused with one finding, at the mark, which says to declare the
+/// - each of the first four is refused with one finding, at the mark, which says to declare the
 ///   position with a `type` of its own;
+/// - each beside `patternProperties` is refused so too, and is told to declare the member by its
+///   name, or to write the object without `patternProperties`;
 /// - in Draft 7 the one beside the `$ref` is refused so too, and is told to write the schema without
 ///   the `$ref`;
 /// - each that does what its finding says is taken.
@@ -208,26 +225,46 @@ fn an_unread_template_or_secret_is_refused_with_a_way_that_is_taken() {
             let defs = "/kinds/0/config/$defs";
             changed(declared(draft, to), defs, Some(defined))
         };
-        let either = json!({"anyOf": [marked, {"type": "null"}]});
-        let any_of = text_beneath(&format!("{TO}/anyOf/0"), "\"anyOf\"");
-        assert_eq!(refused(&declared(LATEST, &either)), [any_of], "{says}");
+        for either in ["anyOf", "oneOf"] {
+            let to = json!({either: [marked, {"type": "null"}]});
+            let way = text_beneath(&format!("{TO}/{either}/0"), &format!("\"{either}\""));
+            assert_eq!(refused(&declared(LATEST, &to)), [way], "{says}");
+        }
         let city = "/kinds/0/config/$defs/Address/properties/city";
         for to in [referred(), json!({"type": "array", "items": referred()})] {
             let refused = refused(&declared_with(LATEST, &to, &marked));
             assert_eq!(refused, [text_beneath(city, "\"$defs\"")], "{says} {to}");
         }
-        let message = "This build does not read an \"x-takes\" beside a \"$ref\" in Draft 7, which \
-                       reads no keyword there: write the schema without the \"$ref\", give this \
-                       position a \"type\" of its own that text fits, as [\"string\", \"null\"], and \
-                       neither an \"anyOf\" nor a \"$ref\" to a definition, and say it there.";
+        let message = format!(
+            "This build does not read an \"x-takes\" beside a \"$ref\" in Draft 7, which reads no \
+             keyword there: write the schema without the \"$ref\", give this position {TYPED}, and \
+             say it there."
+        );
         let text = json!({"type": ["string", "null"], "x-takes": says});
         let held = json!({"properties": {"city": text}});
+        for (member, inside) in [(&text, ""), (&held, "/properties/city")] {
+            let patterns = json!({"^a": {"type": "integer"}});
+            let loose = json!({"patternProperties": patterns, "additionalProperties": member});
+            let at = format!("{TO}/additionalProperties{inside}");
+            assert_eq!(
+                refused(&declared(LATEST, &loose)),
+                [text_beside_patterns(&at)],
+                "{loose}"
+            );
+            for to in [
+                json!({"patternProperties": patterns, "properties": {"note": member}}),
+                json!({"additionalProperties": member}),
+            ] {
+                let taken = checked(&declared(LATEST, &to));
+                assert!(taken.is_ok(), "{to}: {taken:?}");
+            }
+        }
         let beside = changed(held.clone(), "/$ref", Some(json!("#/$defs/Address")));
         let at = format!("{TO}/properties/city/x-takes");
         let plain = json!({"type": "string"});
         assert_eq!(
             refused(&declared_with(DRAFT_7, &beside, &plain)),
-            [found(&at, Rule::NotChecked, message)]
+            [found(&at, Rule::NotChecked, &message)]
         );
         for (draft, to) in [
             (LATEST, text.clone()),
