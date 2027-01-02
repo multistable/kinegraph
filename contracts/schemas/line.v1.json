@@ -4571,7 +4571,7 @@
         {
           "type": "string",
           "const": "claims",
-          "description": "The required claims have the values given, and the claim that names the principal is there and not empty."
+          "description": "The required claims have the values given, and the claim that names the principal is there, is not empty and holds no U+0000."
         },
         {
           "type": "string",
@@ -5264,7 +5264,7 @@
         {
           "type": "string",
           "const": "generic",
-          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails."
+          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, a check of `doctor` that fails, and a lock file that `kinds lock --check` finds stale."
         },
         {
           "type": "string",

@@ -163,8 +163,8 @@ fn a_later_rehearsal_passes_the_schema() {
         json!([{"file": file, "reasons": [{"reason": "scenario_too_large", "bytes": 1_048_577}]}]);
     let receipts = json!({
         "at": "/expect/receipts/0",
-        "expected": {"edge": "tell_desk", "receipt": "delivered"},
-        "found": "dropped",
+        "expected": {"edge": "tell_desk", "receipt": "sent"},
+        "found": "not_live",
     });
 
     let later = [

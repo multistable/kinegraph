@@ -54,8 +54,8 @@ No two cases name one port, though `default_port` may name a case's port. Neithe
 | Field | What it holds | Takes | |
 |---|---|---|---|
 | `over` | the list | an expression | required |
-| `max_items` | the most items that the map takes. It is at least 1, and 500 where left out (foundations §2.6) | a literal | |
-| `max_concurrent` | how many items' work goes on at one time. It is at least 1, and where left out there is no limit | a literal | |
+| `max_items` | the most items that the map takes, an integer from 1 to 4,294,967,295. It is 500 where left out (foundations §2.6) | a literal | |
+| `max_concurrent` | how many items' work goes on at one time, an integer from 1 to 4,294,967,295. Where left out there is no limit | a literal | |
 
 A map has one port, `each`, which emits one token for each item: an object with `value`, the item, and `index`, its position in the list from 0. Each token has a tag of its own, and opens the map's region (foundations §2.1).
 
@@ -65,8 +65,8 @@ A map takes the first `max_items` items of its list and leaves the rest out. Wit
 
 | Field | What it holds | Takes | |
 |---|---|---|---|
-| `tolerated_failures` | how many failed items the collect tolerates, as an object with one of two keys: `{"count": n}`, a number of items, or `{"fraction": f}`, a part of the items taken, from 0 to 1. Left out, it tolerates every failure | a literal | |
-| `straggler_timeout_seconds` | how long the collect waits for the items' work, from when the map emitted. It is at least 1, and where left out the collect waits for all of it | a literal | |
+| `tolerated_failures` | how many failed items the collect tolerates, as an object with one of two keys: `{"count": n}`, a number of items, which is an integer from 0 to 4,294,967,295, or `{"fraction": f}`, a part of the items taken, from 0 to 1. Left out, it tolerates every failure | a literal | |
+| `straggler_timeout_seconds` | how long the collect waits for the items' work, from when the map emitted, an integer of seconds from 1 to 4,294,967,295. Where left out the collect waits for all of it | a literal | |
 
 A collect has one port, `main`, which emits an object:
 
@@ -110,7 +110,7 @@ The check refuses a literal that is out of range. A value that is worked out in 
 | `name` | the emission's name, written as a node's id is | a literal | required |
 | `payload` | what is emitted, an object. Left out, it is an empty object | an expression | |
 | `data_schema` | the schema of the payload | a literal | |
-| `cap` | the most emissions under this name that a caller takes from one called run. It is 500 where left out | a literal | |
+| `cap` | the most emissions under this name that a caller takes from one called run, an integer from 1 to 4,294,967,295. It is 500 where left out | a literal | |
 
 An emit hands its payload to the run's caller: the call node that started the run emits it, on its port of that name. So a workflow's emits are part of its interface (types §2.7).
 
@@ -124,7 +124,7 @@ Where `data_schema` is stated, the engine validates the payload against it, and 
 |---|---|---|---|
 | `name` | the receive's name, written as a node's id is | a literal | required |
 | `data_schema` | the schema of a message's payload | a literal | |
-| `cap` | the most messages that the receive admits. It is 500 where left out. A receive that takes one message states 1 | a literal | |
+| `cap` | the most messages that the receive admits, an integer from 1 to 4,294,967,295. It is 500 where left out. A receive that takes one message states 1 | a literal | |
 
 A receive has one port, `main`. Each message that it admits is a token there, with the message's payload as it came and a tag of its own (foundations §2.5). A receive has no in-edge and no firing, so it takes no `join`, `when` or `on_error` (document §7).
 

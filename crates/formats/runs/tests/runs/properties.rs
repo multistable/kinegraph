@@ -249,7 +249,7 @@ fn commands() -> impl Strategy<Value = Command> {
 
 /// Each occurrence is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated occurrences of the four kinds, with texts of any characters, values of every kind, and failures with and without details and a wait, are written as JSON and read back.
+/// Scenario: 256 generated occurrences of the five kinds, with texts of any characters, values of every kind, and failures with and without details and a wait, are written as JSON and read back.
 ///
 /// Expected behavior:
 /// - each reads back as the occurrence that was written.
