@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run's program asks Temporal for, read from the program's history on Temporal's development server, which is exact: the length of each timer, the one before a job's next attempt among them, the order and the ids of what is asked, and the queue, the limits and the most attempts of a job's activity.
+//! What a run's program asks Temporal for, read from the program's history on Temporal's development server, which is exact: the length of each timer, those before a job's attempts among them, the order and the ids of what is asked, and the queue, the limits and the most attempts of a job's activity.
 
 use std::future::Future;
 use std::time::{Duration, UNIX_EPOCH};
@@ -36,6 +36,21 @@ impl Clock for Behind {
 
     fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
         SystemClock.until(at.later_by(self.0))
+    }
+}
+
+/// A clock that shows the server's time and a length more: a start taken by it is taken, as the run has it, that long after the server took it.
+struct Ahead(Duration);
+
+impl Clock for Ahead {
+    fn now(&self) -> Instant {
+        SystemClock.now().later_by(self.0)
+    }
+
+    fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
+        let ahead = u64::try_from(self.0.as_millis()).unwrap();
+        let at = Duration::from_millis(at.unix_milliseconds() - ahead);
+        SystemClock.until(Instant::of(UNIX_EPOCH + at))
     }
 }
 
@@ -333,6 +348,29 @@ fn job_scheduled(event: &HistoryEvent) -> Option<Scheduled> {
     })
 }
 
+/// Returns what `history` holds that was asked for of the one job of its program, in order: `attempt` for each activity of the job, and `timer` for each timer.
+fn of_the_job(history: &[HistoryEvent]) -> Vec<&'static str> {
+    (history.iter())
+        .filter_map(|event| {
+            let timer = event.event_type() == EventType::TimerStarted;
+            let job = job_scheduled(event).map(|_| "attempt");
+            job.or_else(|| timer.then_some("timer"))
+        })
+        .collect()
+}
+
+/// Reads the history of the program of `run` until it holds something asked for of its job, and returns it as it then is.
+async fn asked_of_the_job(rig: &Rig, run: &RunId) -> Vec<HistoryEvent> {
+    begins("the wait for a program to ask for its job");
+    loop {
+        let history = rig.history(run).await;
+        if !of_the_job(&history).is_empty() {
+            return history;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 /// An activity of a job is scheduled with one attempt of Temporal's, so that Temporal never tries an attempt again and the machine alone decides another; with the limits that keep what the worker page says of an attempt; and on its kind's queue (Temporal runner §5).
 ///
 /// Scenario: a run of a workflow of one job, whose `timeout_seconds` is 120, is started, where the settings name no queue for the namespace `shop` and no worker asks on its queue; its program's history is read until it schedules the job's activity. The job may take longer than the 90 seconds with no heartbeat, since Temporal writes down a heartbeat's limit past the job's own as the job's own.
@@ -350,18 +388,11 @@ fn an_activity_is_scheduled_with_one_attempt() {
         let graphs = graphs();
         let body = async {
             let run = rig.start_of(&document, &json!({}), &graphs).await;
-            begins("the wait for a job's activity to be scheduled");
-            loop {
-                let history = rig.history(&run).await;
-                if let Some(job) = history.iter().find_map(job_scheduled) {
-                    return job;
-                }
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
+            asked_of_the_job(&rig, &run).await
         };
-        let scheduled = rig.serving(&graphs, Box::pin(body)).await;
+        let history = rig.serving(&graphs, Box::pin(body)).await;
         assert_eq!(
-            scheduled,
+            history.iter().find_map(job_scheduled).unwrap(),
             Scheduled {
                 queue: "shop".to_owned(),
                 schedule_to_start: Duration::from_secs(120),
@@ -409,13 +440,34 @@ fn a_job_s_next_attempt_waits_for_a_timer_that_ends_at_its_instant() {
         let (length, issued_at) = first_timer(&history);
         let left = ready_at.seconds_since(issued_at).as_f64().unwrap();
         assert_eq!((length, to_the_millisecond_above(left)), (wait, wait));
-        let asked: Vec<&str> = (history.iter())
-            .filter_map(|event| {
-                let timer = event.event_type() == EventType::TimerStarted;
-                let job = job_scheduled(event).map(|_| "attempt");
-                job.or_else(|| timer.then_some("timer"))
-            })
-            .collect();
-        assert_eq!(asked, ["attempt", "timer", "attempt"]);
+        assert_eq!(of_the_job(&history), ["attempt", "timer", "attempt"]);
+    });
+}
+
+/// A job's wait is counted from the program's time as it asks for the wait, and not from the instant of the step that asks for the job: a run whose start was taken by a clock that is ahead of Temporal's holds its first attempt back until the start's instant, before which that attempt must not start (Temporal runner §3).
+///
+/// Scenario: a run of a workflow of one job is started by a clock that is a minute ahead, as long as the test may last, so the start's instant has not come as the program asks for the job; and the program's history is read until it holds something asked for of the job.
+///
+/// Expected behavior:
+/// - the first thing asked for of the job is a timer, and no activity;
+/// - the timer's length is the time from the program's time as it asked for it to the run's `started_at`, to the millisecond above.
+///
+/// It breaks where the wait is counted from the step's own instant, which is the start's for the first step: the program then schedules the activity at once, before the instant at which it may start.
+#[test]
+fn a_job_s_first_attempt_waits_for_the_instant_of_a_start_by_a_clock_that_is_ahead() {
+    carried(LIMIT, |rig| async move {
+        let document = deployed_job(&rig, 1);
+        let graphs = graphs();
+        let body = async {
+            let run = (rig.start_by(&document, &json!({}), &graphs, &Ahead(LIMIT))).await;
+            let history = asked_of_the_job(&rig, &run).await;
+            (run, history)
+        };
+        let (run, history) = rig.serving(&graphs, Box::pin(body)).await;
+        assert_eq!(of_the_job(&history), ["timer"]);
+        let (length, issued_at) = first_timer(&history);
+        let started_at = rig.record(&run).await.run.started_at;
+        let left = started_at.seconds_since(issued_at).as_f64().unwrap();
+        assert_eq!(length, to_the_millisecond_above(left));
     });
 }
