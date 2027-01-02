@@ -3,7 +3,9 @@
 //! position that the walk of `takes.rs` does not come to, or comes to and reads none of, beside a
 //! `$ref` in Draft 7. The check of the manifest refuses each once, where it stands, as what this
 //! build does not read. So a kind's author learns of it there, and not from a node that is refused
-//! or from a text that a run hands on with its braces.
+//! or from a text that a run hands on with its braces. Each finding ends with a way that the check
+//! takes: of an expression, which covers any position, the field that holds this one may say it; of a
+//! template or a secret, whose position text fits, the position says it beside a `type` of its own.
 //!
 //! An `x-takes` is looked for in each object of `config`, under a keyword that no draft names and
 //! in a definition that no `$ref` gives too. A property that is itself named `x-takes` is none, and
@@ -14,12 +16,17 @@ use std::collections::BTreeMap;
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use super::{MEMBERS, Position, REFERRED, listing, other};
+use super::{MEMBERS, Position, REFERRED, Word, listing, other};
 use crate::lock::schemas::BY_KEY;
 
 /// The keywords in whose value no `x-takes` is a position's: four hold values that a node may
 /// write, and the keys of the fifth are the names of properties.
 const NO_POSITION: [&str; 5] = ["const", "enum", "default", "examples", "dependentRequired"];
+
+/// The schema that the position of a template or of a secret has, as a finding asks for it: its type
+/// is read by its `type` alone.
+const TEXT: &str = "a \"type\" of its own that text fits, as [\"string\", \"null\"], and neither \
+                    an \"anyOf\" nor a \"$ref\" to a definition";
 
 /// Returns the finding of each `x-takes` in `config`, a kind's, that this build does not read, by
 /// where the schema that holds it stands in `config`.
@@ -31,8 +38,8 @@ pub(crate) fn unread(config: &Value) -> BTreeMap<Pointer, String> {
         reached.insert(position.at.clone(), position);
     }
     let mut unread = BTreeMap::new();
-    marked(config, &Pointer::root(), &mut |at| {
-        if let Some(finding) = passed_by(&reached, at) {
+    marked(config, &Pointer::root(), &mut |at, says| {
+        if let Some(finding) = passed_by(&reached, at, says) {
             unread.insert(at.clone(), finding);
         }
     });
@@ -59,13 +66,13 @@ impl Position<'_> {
     }
 }
 
-/// Calls `visit` with the place of each object that holds an `x-takes` of a position: `value`, which
-/// stands at `at` in a `config`, and then each inside it.
-fn marked(value: &Value, at: &Pointer, visit: &mut impl FnMut(&Pointer)) {
+/// Calls `visit` with the place of each object that holds an `x-takes` of a position, and with what
+/// that says: `value`, which stands at `at` in a `config`, and then each inside it.
+fn marked(value: &Value, at: &Pointer, visit: &mut impl FnMut(&Pointer, &Value)) {
     match value {
         Value::Object(schema) => {
-            if schema.contains_key("x-takes") {
-                visit(at);
+            if let Some(says) = schema.get("x-takes") {
+                visit(at, says);
             }
             for (keyword, value) in schema {
                 let at = at.key(keyword);
@@ -94,10 +101,15 @@ fn marked(value: &Value, at: &Pointer, visit: &mut impl FnMut(&Pointer)) {
     }
 }
 
-/// Returns the finding of an `x-takes` of the schema at `at` in a `config` whose walk comes to the
-/// positions `reached`, each by where its schema stands; none where it is read there, and none
-/// inside a list where a schema is to stand, which the draft's own schema refuses in its place.
-fn passed_by(reached: &BTreeMap<Pointer, Position<'_>>, at: &Pointer) -> Option<String> {
+/// Returns the finding of an `x-takes` of the schema at `at`, which says `says`, in a `config` whose
+/// walk comes to the positions `reached`, each by where its schema stands; none where it is read
+/// there, and none inside a list where a schema is to stand, which the draft's own schema refuses in
+/// its place.
+fn passed_by(
+    reached: &BTreeMap<Pointer, Position<'_>>,
+    at: &Pointer,
+    says: &Value,
+) -> Option<String> {
     let mut here = Pointer::root();
     let mut last = reached.get(&here)?;
     let mut past = None;
@@ -110,13 +122,24 @@ fn passed_by(reached: &BTreeMap<Pointer, Position<'_>>, at: &Pointer) -> Option<
             past = Some(step);
         }
     }
+    let text = match says.as_str().and_then(Word::written) {
+        Some(Word::Template | Word::Secret) => true,
+        Some(Word::Expression) | None => false,
+    };
     if last.read().is_none() {
+        let mend = if text {
+            format!(
+                "write the schema without the \"$ref\", give this position {TEXT}, and say it there."
+            )
+        } else {
+            "write the schema without the \"$ref\", and say there what the position takes."
+                .to_owned()
+        };
         let referring = last.schema.is_some_and(Value::is_object);
         return referring.then(|| {
             format!(
                 "This build does not read an \"x-takes\" beside {REFERRED}, which reads no \
-                 keyword there: write the schema without the \"$ref\", and say there what the \
-                 position takes."
+                 keyword there: {mend}"
             )
         });
     }
@@ -126,11 +149,18 @@ fn passed_by(reached: &BTreeMap<Pointer, Position<'_>>, at: &Pointer) -> Option<
     } else {
         ""
     };
+    let declared = "declare this position itself by \"properties\", \"additionalProperties\" or \
+                    \"items\" from the root of \"config\"";
+    let mend = if text {
+        format!("{declared}, with {TEXT}, and say it there.")
+    } else {
+        format!(
+            "say it at the field of \"config\" that holds this position, where it covers each one \
+             inside, or {declared}, and say it there."
+        )
+    };
     Some(format!(
-        "This build does not read an \"x-takes\" beneath {}{beside}: say it at the field of \
-         \"config\" that holds this position, where it covers each one inside, or declare this \
-         position itself by \"properties\", \"additionalProperties\" or \"items\" from the root of \
-         \"config\", and say it there.",
+        "This build does not read an \"x-takes\" beneath {}{beside}: {mend}",
         Value::from(past)
     ))
 }
