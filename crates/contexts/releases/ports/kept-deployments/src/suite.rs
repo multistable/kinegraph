@@ -40,7 +40,7 @@ pub enum Clause {
     OfItsWorkflow,
     /// What is kept in one space is not in another, by any read of the port.
     Apart,
-    /// Each space numbers its own deployments from 1, and keeping one in a space leaves every other as it was: what is live in each is its own, and so are the revisions found in each by their digests. The clauses after this one ask the other reads of both spaces.
+    /// Each space numbers its own deployments from 1, and keeping one in a space leaves every other as it was: what is live in each is its own, and so are the revisions found in each by their digests, a revision that both keep with the texts that each was given of it. The clauses after this one ask the other reads of both spaces.
     EachSpace,
     /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most; and each of them with the digest of its live revision in that space, whatever revision of a workflow of its name is live in another.
     Workflows,

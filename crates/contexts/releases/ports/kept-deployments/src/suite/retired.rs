@@ -41,10 +41,10 @@ pub(super) async fn retired(
                 vec![kept.rerun.clone()],
             ),
             (
-                standing(Some(1), &[&kept.changed, &kept.rerun]),
+                standing(Some(1), &[&kept.changed, &kept.rerun_elsewhere]),
                 Some(kept.rerun.digest.clone()),
                 vec![workflow(&kept.changed), workflow(&kept.rerun)],
-                vec![kept.rerun.clone()],
+                vec![kept.rerun_elsewhere.clone()],
             ),
         ),
         clause,

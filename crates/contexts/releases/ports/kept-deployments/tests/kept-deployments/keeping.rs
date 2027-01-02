@@ -267,7 +267,7 @@ impl Keeping {
 
 impl KeptDeployments for Keeping {
     fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, NotRead>> + Send {
-        ready(self.reading(space, |kept| {
+        let live = self.reading(space, |kept| {
             let live = if self.has(Fault::InOrderMade) {
                 kept.live.clone()
             } else {
@@ -280,6 +280,14 @@ impl KeptDeployments for Keeping {
                     .filter_map(|(workflow, digest)| {
                         self.found(kept, workflow, digest).into_iter().next()
                     })
+                    .collect(),
+            }
+        });
+        ready(live.map(|live| {
+            LiveKept {
+                last: live.last,
+                revisions: (live.revisions.into_iter())
+                    .map(|own| self.read_back(own))
                     .collect(),
             }
         }))
@@ -295,9 +303,11 @@ impl KeptDeployments for Keeping {
                 .flat_map(|(workflow, digest)| self.found(kept, workflow.as_str(), digest))
                 .collect()
         });
-        ready(found.map(|mut found| {
-            found.retain(|revision| self.finds(space, revision));
-            found
+        ready(found.map(|found| {
+            (found.into_iter())
+                .filter(|revision| self.finds(space, revision))
+                .map(|own| self.read_back(own))
+                .collect()
         }))
     }
 

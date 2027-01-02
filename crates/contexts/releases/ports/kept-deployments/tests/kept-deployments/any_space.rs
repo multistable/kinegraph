@@ -58,6 +58,17 @@ impl Keeping {
         Workflow { revision, ..own }
     }
 
+    /// Returns `own`, a revision as its space keeps it, or, where it keeps with [`Fault::TextsOfAnySpace`], as the first space, in the order of their names, that keeps it does.
+    pub(super) fn read_back(&self, own: Kept) -> Kept {
+        if !self.has(Fault::TextsOfAnySpace) {
+            return own;
+        }
+        let first = (self.spaces.lock().unwrap().values())
+            .flat_map(|kept| self.found(kept, own.workflow.as_str(), &own.digest))
+            .next();
+        first.unwrap_or(own)
+    }
+
     /// Returns whether `space` finds `revision`, which it keeps: always, or, where it keeps with [`Fault::FoundInOneSpace`], where no space after it, in the order of their names, keeps it too.
     pub(super) fn finds(&self, space: &Space, revision: &Kept) -> bool {
         let (workflow, digest) = (revision.workflow.as_str(), &revision.digest);

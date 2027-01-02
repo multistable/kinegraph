@@ -42,7 +42,7 @@ pub(super) async fn empty(
     )
 }
 
-/// Holds a first deployment in `other`, after the four of `space`, to [`Clause::EachSpace`]: in each space, what is live and which of the suite's revisions are found.
+/// Holds a first deployment in `other`, after the four of `space`, to [`Clause::EachSpace`]: in each space, what is live and which of the suite's revisions are found, that of `re-run` live in both with the texts that each was given.
 pub(super) async fn each_space(
     adapter: &impl KeptDeployments,
     space: &Space,
@@ -65,8 +65,8 @@ pub(super) async fn each_space(
         &(there, here),
         &(
             (
-                standing(Some(1), &[&kept.changed, &kept.rerun]),
-                unordered(vec![kept.changed.clone(), kept.rerun.clone()]),
+                standing(Some(1), &[&kept.changed, &kept.rerun_elsewhere]),
+                unordered(vec![kept.changed.clone(), kept.rerun_elsewhere.clone()]),
             ),
             (
                 standing(Some(4), &[&kept.orders, &kept.rerun, &kept.refunds]),

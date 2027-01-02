@@ -46,6 +46,8 @@ pub(crate) enum Fault {
     OneCounter,
     /// It finds a revision asked for by its digest in one space alone, the last, in the order of their names, that keeps it.
     FoundInOneSpace,
+    /// It reads a revision's texts from the first space, in the order of their names, that keeps it.
+    TextsOfAnySpace,
     /// It lists every workflow of a space, whatever it is asked.
     WholeList,
     /// It lists the workflows as a collation does that skips `-`, and reads back `live` in byte order.
