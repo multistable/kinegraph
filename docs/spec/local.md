@@ -26,7 +26,7 @@ A store that is in memory is lost when its server stops, and its runs with it (s
 
 ## 2. How an occurrence arrives
 
-An occurrence is first *recorded*, and then *taken*. To record it is to write it in the store with a number: a run's occurrences are numbered from 1, in the order in which the store wrote them. `now` is the server's clock as the occurrence is recorded, and it is written with it (machine §1). To take it is to make the machine's step for it (§3). A run's occurrences are taken one at a time, in the order of their numbers (foundations §2.4). The steps of two runs wait for nothing of each other.
+An occurrence is first *recorded*, and then *taken*. To record it is to write it in the store with a number: a run's occurrences are numbered from 1, in the order in which the store wrote them. `now` is the server's clock as the occurrence is recorded, and it is written with it (machine §1). To take it is to make the machine's step for it (§3). A run's occurrences are taken one at a time, in the order of their numbers (foundations §2.4). Of what is due for a run at one instant, the runner records first that an attempt failed by a limit of its own (§4), then that a timer fired, and then what the server is sent. The steps of two runs wait for nothing of each other.
 
 | Occurrence | What records it |
 |---|---|
@@ -40,7 +40,7 @@ An occurrence is first *recorded*, and then *taken*. To record it is to write it
 | `answered`, `hold_answered` | the server, for an `answer` that it is sent |
 | `stop_requested` | the server, for a `stop` that it is sent; or the caller's step |
 
-An occurrence that arrives twice has one id, and the machine takes the first (L4), but for an `answered` that changed nothing, whose id is not taken (machine §2). Nothing is recorded for a run that has ended: an occurrence would change nothing there (machine §5.10).
+An occurrence that arrives twice has one id, and the machine takes the first (L4), but for the two that take no id (machine §2). Nothing is recorded for a run that has ended: an occurrence would change nothing there (machine §5.10).
 
 **What is recorded is taken.** An occurrence that the store holds for a live run is taken, however the server ends meanwhile (§6). The `started` of a start that the store kept while its answer to the server was lost is taken once a server next starts.
 

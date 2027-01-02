@@ -91,7 +91,7 @@ For a process, `port` is one of the node's ports, `failed` among them, where the
 
 A rehearsal starts no run for a call, so it shows none of the four ways in which a call fails before its run exists (kinds §5).
 
-**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2), or a value's bound ([bounds](bounds.md) §1). A call's ports are the exception, for the schema alone. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to no schema, and one on `failed` to the form of an error (errors §1).
+**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2), or a value's bound ([bounds](bounds.md) §1). A call's ports are the exception, for the schema alone. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to no schema, and one on `failed` to the form of an error (errors §1). Of an entry whose `port` its node does not have, the refusal names the port and judges no payload (§6).
 
 ## 3. Arrivals
 
@@ -123,7 +123,7 @@ An arrival is due at the run's start and its `after_seconds`. Every `after_secon
 | `set_timer` | `timer_fired`, unless `cancel_timer` names the timer first | at the timer's instant |
 | any other | nothing | |
 
-An `emitted` of a stand-in carries, as the id that its emitter gave, the canonical form of the list of its firing's key and the entry's number in the stand-in's list, from 1. Like any emission's, its id is written with the word `arrival` first (machine §2). A rehearsed run has no caller, so its emits are handed to no one (kinds §5).
+An `emitted` of a stand-in carries, as the id that its emitter gave, the canonical form of the list of its firing's key and the entry's number in the stand-in's list, from 1, which is 1 where the kind's example is the firing's one emission (§2). Like any emission's, its id is written with the word `arrival` first (machine §2). A rehearsed run has no caller, so its emits are handed to no one (kinds §5).
 
 The rehearsal takes what is due soonest, sets the clock to its instant, and gives the machine the occurrence with that instant as `now`. Of two things that are due at one instant, the one that was owed first goes first. Every arrival is owed before anything that a step calls for, the start's own step too, and arrivals among themselves in the list's order. What a command calls for is owed from the step that asked for it, in the order of that step's commands (machine §6), and for one command in the order of the stand-in's list.
 
@@ -169,7 +169,7 @@ Of items 3 to 5 the refusal says each thing: in the order of the scenario's fiel
 | `stopped` | `ended`, where the run ended. `waiting`, where the run is live and nothing more is due: its record says what it waits for (record §2.6). `unanswered`, where the machine asked for the work of a node that has neither a stand-in nor an example. `refused`, where the start was refused |
 | `node` | beside `unanswered`, the node's id |
 | `refusal` | beside `refused`, the step at which the start was refused and its violation, as a start's refusal says both (starts §2) |
-| `arrivals` | for each arrival that was made, in the list's order, what its call would have been answered (api §7.1): the reply's fields, or the reason of its refusal |
+| `arrivals` | for each arrival that was made, in the list's order, what its call would have been answered (api §7.1): the reply's fields, or the reason of its refusal. Where every arrival was made, each answer is of the scenario's entry at the same place. Beside `unanswered` some may not have been made: the list is then the shorter one, and the record's messages say which were (record §2.5) |
 | `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (§2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`. A start that was refused has none |
 | `differences` | each way in which what happened is not what was expected |
 
