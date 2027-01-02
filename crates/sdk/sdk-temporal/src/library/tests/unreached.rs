@@ -119,20 +119,22 @@ fn a_try_that_does_not_reach_temporal_meets_its_cause() {
 
 /// Temporal is reached though its name gives an address that no connection can be made to, beside the one where it serves (Temporal runner §1).
 ///
-/// Scenario: a try is made at the name `localhost.`, which gives an address of IPv6 and one of IPv4, with the port of a server that listens on the second alone and answers that it is unavailable.
+/// Scenario: a try is made at the name `localhost.`, which gives an address of IPv6 and one of IPv4, with the port of a server that listens on the second alone, over TLS that the certificate verifies, and answers that it is unavailable.
 ///
 /// Expected behavior:
 /// - it meets what the server answered, so it reached it.
 #[test]
 fn a_name_is_reached_though_one_of_its_addresses_is_not() {
-    let address = beside_a_dead_one(refusing(UNAVAILABLE, None));
+    let folder = Folder::new();
+    let (tls, ca) = certified(&folder, "DNS:localhost");
+    let address = beside_a_dead_one(UNAVAILABLE, tls);
 
-    assert_eq!(met_at(&address, None), Some(refused("Unavailable")));
+    assert_eq!(met_at(&address, Some(&ca)), Some(refused("Unavailable")));
 }
 
 /// An answer that is not gRPC's, as a proxy before Temporal gives one, or that is cut before its status, is no answer of Temporal's, though its library makes a status of it, with a code.
 ///
-/// Scenario: a try is made at a server that answers HTTP's status 401 in HTML with no page, at one that answers it with a page, and at one that closes the connection after the head of an answer of gRPC's.
+/// Scenario: a try is made at a server that answers HTTP's status 401 in HTML with no page, at one that answers it with a page, and at one that resets the call after the head of an answer of gRPC's.
 ///
 /// Expected behavior:
 /// - each meets that no connection was made.

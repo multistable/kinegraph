@@ -7,6 +7,7 @@ use std::io::{Read, Result, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs as _};
 use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 
@@ -28,6 +29,12 @@ const DATA: u8 = 0;
 /// The type of a frame that holds a head.
 const HEADERS: u8 = 1;
 
+/// The type of a frame that ends a call at once, and holds why.
+const RESET: u8 = 3;
+
+/// Why a call is ended at once, as HTTP/2 numbers it: an error of the server's own.
+const INTERNAL_ERROR: [u8; 4] = [0, 0, 0, 2];
+
 /// The type of a frame that holds settings.
 const SETTINGS: u8 = 4;
 
@@ -36,6 +43,9 @@ const LAST: u8 = 1;
 
 /// The flag of a head that is whole in its frame.
 const WHOLE: u8 = 4;
+
+/// How much later than it is connected to a server takes a connection up that stands beside a dead address, as one far away does: the dead address has failed long before.
+const LATER: Duration = Duration::from_millis(200);
 
 /// What each call is answered with.
 #[derive(Clone, Copy)]
@@ -49,12 +59,21 @@ pub(crate) enum Answer {
     },
     /// HTTP's status 401 in HTML, with no status of gRPC's, as a proxy before Temporal answers one who is not signed in: the page, or an empty text for none.
     Html(&'static str),
-    /// The head of an answer in gRPC's own form, after which the server closes the connection, before the answer's status.
+    /// The head of an answer in gRPC's own form, after which the server resets the call, before the answer's status, as a proxy may that loses Temporal.
     Cut,
 }
 
-/// Returns where a server listens that answers each call with `answer`, over TLS as `tls` says where it is some, one connection at a time, for as long as the test's program runs.
+/// Returns where a server listens that answers each call with `answer`, over TLS as `tls` says where it is some.
 pub(crate) fn refusing(answer: Answer, tls: Option<Arc<ServerConfig>>) -> SocketAddr {
+    answering(Duration::ZERO, answer, tls)
+}
+
+/// Returns where a server listens as [`refusing`] has it, one connection at a time, each taken up `later` than it is made, for as long as the test's program runs.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a server far away takes its time by the wall's clock, as the connection of a dead address fails by it"
+)]
+fn answering(later: Duration, answer: Answer, tls: Option<Arc<ServerConfig>>) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let tls = tls.map(|tls| {
@@ -65,6 +84,7 @@ pub(crate) fn refusing(answer: Answer, tls: Option<Arc<ServerConfig>>) -> Socket
     thread::spawn(move || {
         for stream in listener.incoming() {
             let stream = stream.unwrap();
+            thread::sleep(later);
             // A client that leaves, as one does that does not take the certificate, is the test's to judge.
             let _left = match &tls {
                 Some(tls) => {
@@ -78,12 +98,13 @@ pub(crate) fn refusing(answer: Answer, tls: Option<Arc<ServerConfig>>) -> Socket
     address
 }
 
-/// Returns `address`, one of `127.0.0.1`, by a name that gives another address beside it, to which no connection can be made, and fails where the name does not. The name is `localhost.`, with the dot that ends a whole name: each system gives it an address of either family, as it gives `localhost`, and Temporal's library, which takes `localhost` for an address and no name, takes this one for a name.
-pub(crate) fn beside_a_dead_one(address: SocketAddr) -> String {
+/// Starts a server that answers each call with `answer` over TLS as `tls` says, [`LATER`] than it is connected to, and returns its address by a name that gives another address beside it, to which no connection can be made; fails where the name does not. The name is `localhost.`, with the dot that ends a whole name: each system gives it an address of either family, as it gives `localhost`, and Temporal's library, which takes `localhost` for an address and no name, takes this one for a name.
+pub(crate) fn beside_a_dead_one(answer: Answer, tls: Arc<ServerConfig>) -> String {
+    let address = answering(LATER, answer, Some(tls));
     let named = format!("localhost.:{}", address.port());
     let given: Vec<SocketAddr> = named.to_socket_addrs().unwrap().collect();
     assert!(given.contains(&address), "{given:?}");
-    let dead = |given: &SocketAddr| TcpStream::connect(given).is_err();
+    let dead = |given: &SocketAddr| *given != address && TcpStream::connect(given).is_err();
     assert!(given.iter().any(dead), "{given:?}");
     named
 }
@@ -104,9 +125,9 @@ fn answered(mut stream: impl Read + Write, answer: Answer) -> Result<()> {
         } else if matches!(kind, DATA | HEADERS) && last {
             let (head, page) = written(answer);
             if matches!(answer, Answer::Cut) {
-                return send(&mut stream, HEADERS, WHOLE, of, &head);
-            }
-            if page.is_empty() {
+                send(&mut stream, HEADERS, WHOLE, of, &head)?;
+                send(&mut stream, RESET, 0, of, &INTERNAL_ERROR)?;
+            } else if page.is_empty() {
                 send(&mut stream, HEADERS, LAST | WHOLE, of, &head)?;
             } else {
                 send(&mut stream, HEADERS, WHOLE, of, &head)?;
