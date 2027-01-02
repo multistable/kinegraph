@@ -9,7 +9,9 @@ that Temporal's library names an activity by is read from its definition, as the
 when its worker is made (`named`).
 
 Where a worker serves, Temporal's client (`connects`) and Temporal's worker of each queue (`Stood`)
-are stood in for, and `ran` runs the worker until a signal stops it.
+are stood in for, and `ran` runs the worker until a signal stops it. Where a worker reaches Temporal
+by several tries, `Tried` stands in for the client and for the waits between them, `finds` for the
+system's resolver, and `until` reaches it until it is told to stop.
 
 What waits by the event loop's time runs on a loop (`Clocked`) whose clock moves to the end of each
 wait at once (`Clock`), so that a test reads the seconds of a wait, whole, and waits none of them.
@@ -21,7 +23,8 @@ import json
 import os
 import selectors
 import signal
-from collections.abc import Sequence
+import socket
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -39,7 +42,9 @@ from temporalio.testing import ActivityEnvironment
 from kinegraph import Worker
 from kinegraph.sdk.carried import Carried
 from kinegraph.sdk.temporal import Worker as OnTemporal
+from kinegraph.sdk.temporal import connect as connecting
 from kinegraph.sdk.temporal.activity import Activity, carrying
+from kinegraph.sdk.temporal.told import Told
 
 # The instant at which the tests' attempts start, as Temporal keeps it, and the job's deadline
 # then, half a minute later, as the engine writes it.
@@ -203,6 +208,96 @@ def connects(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
 
     monkeypatch.setattr(temporalio.client.Client, "connect", connect)
     return connected
+
+
+# What Temporal's library says where it cannot connect, which holds the address.
+LIBRARY = "Failed client connect: Server connection error: t.example:7233 is not there"
+
+
+def finds(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Stands in for the system's resolver, which finds each name that it is asked for.
+
+    Returns where each name is recorded as it is asked for.
+    """
+    asked: list[str] = []
+
+    def found(host: str, _port: None) -> list[str]:
+        asked.append(host)
+        return ["an address"]
+
+    monkeypatch.setattr(socket, "getaddrinfo", found)
+    return asked
+
+
+class Waited:
+    """The connect module's `asyncio`, which records each wait between two tries and ends it.
+
+    Each other name is `asyncio`'s own. What `between` does is done at each wait.
+    """
+
+    def __init__(self, between: Callable[[int], None]) -> None:
+        """Makes the module, with no wait recorded."""
+        self.waits: list[float] = []
+        self._between = between
+
+    def __getattr__(self, name: str) -> object:
+        """Returns `asyncio`'s own name."""
+        return getattr(asyncio, name)
+
+    async def sleep(self, wait: float) -> None:
+        """Records a wait, and does what is done between two tries."""
+        self.waits.append(wait)
+        self._between(len(self.waits))
+
+
+class Tried:
+    """Temporal's own way to connect, stood in for: it fails as many times as is said, and records.
+
+    `handed` holds what each try handed Temporal's library, and `waited` each wait between two.
+    """
+
+    def __init__(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        fails: int,
+        between: Callable[[int], None] = lambda _waits: None,
+        raised: Exception | None = None,
+    ) -> None:
+        """Stands in for the client's `connect` and for the wait between two tries."""
+        self.handed: list[tuple[str, dict[str, object]]] = []
+        self.client = object()
+        self.waited = Waited(between)
+        error = raised or RuntimeError(LIBRARY)
+
+        async def connected(address: str, **given: object) -> object:
+            self.handed.append((address, given))
+            if len(self.handed) <= fails:
+                raise error
+            return self.client
+
+        monkeypatch.setattr(temporalio.client.Client, "connect", connected)
+        monkeypatch.setattr(connecting, "asyncio", self.waited)
+
+    def reached(self, *, ca: Path | None = None, key: Path | None = None) -> object:
+        """Returns what a worker that is never stopped reaches, told the files given."""
+        return asyncio.run(until(asyncio.Event(), ca=ca, key=key))
+
+
+async def until(
+    stopped: asyncio.Event,
+    *,
+    address: str = "t.example:7233",
+    ca: Path | None = None,
+    key: Path | None = None,
+) -> object:
+    """Returns what a worker that is stopped once `stopped` is set reaches, told what is given."""
+    tls = ca is not None or key is not None
+    told = Told(address, "prod", tls=tls, ca=ca, api_key_file=key, queues=("shop",))
+    stopping = asyncio.create_task(stopped.wait())
+    try:
+        return await connecting.reached(told, stopping)
+    finally:
+        stopping.cancel()
 
 
 class Clock(selectors.DefaultSelector):
