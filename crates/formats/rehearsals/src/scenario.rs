@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use access::Space;
 use graphs::{Name, One};
 use pointer::Pointer;
-use runs::{Failure, GivenInstant, Status};
+use runs::{Failure, GivenInstant, Receipt, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -152,6 +152,6 @@ pub struct ExpectedToken {
 pub struct ExpectedReceipt {
     /// The message edge's id.
     pub edge: Name,
-    /// The receipt, by the name that the foundations give it (foundations §2.5). It is a text until runs' formats give a receipt's name a type, and then takes it.
-    pub receipt: String,
+    /// The receipt, by the name that the foundations give it (foundations §2.5).
+    pub receipt: Receipt,
 }

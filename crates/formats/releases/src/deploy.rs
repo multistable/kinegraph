@@ -94,7 +94,7 @@ pub enum Change {
 pub struct Differs {
     /// Each node, by its id, that only one of the two documents has, and each that both have and whose objects differ.
     pub nodes: Vec<Name>,
-    /// Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6). It is a text until graphs' formats give a field's name a type, and then takes it.
+    /// Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6).
     pub fields: Vec<String>,
     /// Each kind, with its version, that only one of the two names, and each whose manifest differs.
     pub kinds: Vec<KindAndVersion>,

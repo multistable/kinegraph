@@ -19,8 +19,8 @@ workspace = true
 # the joins. `jsonc-parser` parses the old file into a tree that says where each value stands,
 # and `nesting` how deep it goes. `number` writes a count as a line holds one. `output` states
 # the leaf's description, its result and the program's reasons. `pointer` writes the JSON
-# Pointer of each thing that the result names. `serde_json` holds the leaf's arguments, and
-# writes a text as JSON does.
+# Pointer of each thing that the result names. `runs` names the receipts. `serde_json` holds
+# the leaf's arguments, and writes a text as JSON does.
 [dependencies]
 cli-graphs.workspace = true
 cli-project.workspace = true
@@ -31,6 +31,7 @@ nesting.workspace = true
 number.workspace = true
 output.workspace = true
 pointer.workspace = true
+runs.workspace = true
 serde_json.workspace = true
 
 # `cli-rehearsals` runs `test` over a converted scenario. `json-strategies` generates the

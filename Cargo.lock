@@ -1548,6 +1548,7 @@ dependencies = [
  "kinegraph-number",
  "kinegraph-output",
  "kinegraph-pointer",
+ "kinegraph-runs",
  "proptest",
  "serde_json",
 ]
