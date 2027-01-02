@@ -4,6 +4,7 @@
 //! a node, and which of them close; its messages; and its examples, each held to its own port. What
 //! its ports may be named beside one another is in `mounted/port_names.rs`.
 
+mod message_names;
 mod port_names;
 
 use graphs::{KindName, KindVersion, Rule};
@@ -390,22 +391,15 @@ fn each_port_s_schema_is_read_and_may_leave_positions_to_the_node() {
     assert!(checked(&with(&stated_by, Some(json!("parcel_schema")))).is_ok());
 }
 
-/// A mounted process gives each of its messages a name, written as a node's id is, and a schema,
-/// which the validator reads.
+/// A mounted process gives each of its messages a schema, which the validator reads.
 ///
-/// Scenario: the messages are a list; one is named `pick up`, one the empty text, and one with 64
-/// letters, each with a schema; the schema of `hurry` is a text; and its `type` is 5. Then a message
-/// is named with 63 letters.
+/// Scenario: the messages are a list; the schema of `hurry` is a text; and its `type` is 5.
 ///
 /// Expected behavior:
-/// - each of the six is refused with its one finding: at the messages, at each message whose name is
-///   none, at `hurry`, and at the keyword, in the sentence that names the message;
-/// - the one of 63 letters is taken.
+/// - each is refused with its one finding, at the messages, at the message, and at the keyword, in
+///   the sentence that names the message.
 #[test]
-fn each_message_of_a_mounted_process_has_a_name_and_a_schema_that_is_read() {
-    let no_name = "This is not a name, which is 1 to 63 of letters, digits, `_` and `-`.";
-    let schema = json!({"type": "object"});
-    let long = |letters: usize| format!("/messages/{}", "m".repeat(letters));
+fn each_message_of_a_mounted_process_has_a_schema_that_is_read() {
     each_is_refused_where_it_stands(&[
         (
             "/messages",
@@ -413,9 +407,6 @@ fn each_message_of_a_mounted_process_has_a_name_and_a_schema_that_is_read() {
             Rule::WrongForm,
             "\"messages\" is an object of messages by their names, and this value is not one.",
         ),
-        ("/messages/pick up", schema.clone(), Rule::NotAName, no_name),
-        ("/messages/", schema.clone(), Rule::NotAName, no_name),
-        (&long(64), schema.clone(), Rule::NotAName, no_name),
         (
             "/messages/hurry",
             json!("by"),
@@ -430,7 +421,6 @@ fn each_message_of_a_mounted_process_has_a_name_and_a_schema_that_is_read() {
              refuses it here.",
         ),
     ]);
-    assert!(checked(&with(&long(63), Some(schema))).is_ok());
 }
 
 /// Each example of a mounted process names a port that the manifest states, and its output is held
