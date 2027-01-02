@@ -76,7 +76,7 @@ A kind has one *manifest* for each of its versions, but for the thirteen of kine
 | `template` | a literal, a template or an expression. A template gives text, so text fits the position |
 | `secret` | the read of a secret, alone (document §4), and nothing else |
 
-The keyword covers its position and every position inside it. A position inside may carry the keyword again, and what it says holds there. In any other schema of a manifest the keyword says nothing. The schema at a position that takes an expression says what the value must be once the node's reads are resolved. The check proves that each read fits it (types §2.3), and the engine validates the whole configuration against `config` before any work is asked for (types §2.5).
+The keyword covers its position and every position inside it. A position inside may carry the keyword again, where §7 lets it stand, and what it says holds there. In any other schema of a manifest the keyword says nothing. The schema at a position that takes an expression says what the value must be once the node's reads are resolved. The check proves that each read fits it (types §2.3), and the engine validates the whole configuration against `config` before any work is asked for (types §2.5).
 
 **A position that takes a secret alone** is filled by a document's author alone. The turn of a process gives none in an asked job's `with` (machine §5.11), and an agent's model is not shown one ([agent](agent.md) §2). What a kind's code owes of a secret's value that it is given is said on the [worker](worker.md) page (§2).
 
