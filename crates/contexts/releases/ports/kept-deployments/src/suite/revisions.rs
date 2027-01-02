@@ -13,8 +13,10 @@ pub(super) struct Revisions {
     pub(super) orders: Kept,
     /// The same revision of `orders`, written on one line: one document written two ways is one revision (law D3).
     pub(super) orders_again: Kept,
-    /// A revision of `re-run`, whose name differs from `refunds` first at a hyphen.
+    /// A revision of `re-run`, whose name differs from `refunds` first at a hyphen, with a manifest; its document and the manifest written across lines.
     pub(super) rerun: Kept,
+    /// The same revision of `re-run` as the other space keeps it, its document and its manifest each written on one line.
+    pub(super) rerun_elsewhere: Kept,
     /// A revision of `refunds` whose document is written with a byte order mark, tabs, carriage returns and characters past ASCII, one past the basic plane, and whose manifest's text is no JSON: what keeps it judges nothing.
     pub(super) refunds: Kept,
     /// A later revision of `orders`, with a manifest.
@@ -24,9 +26,10 @@ pub(super) struct Revisions {
 }
 
 impl Revisions {
-    /// Returns the five, with what differs between the two of `orders`, or none where a name of theirs is no workflow's name, or one of what differs is no name of its list.
+    /// Returns the six, with what differs between the two of `orders`, or none where a name of theirs is no workflow's name, or one of what differs is no name of its list.
     pub(super) fn new() -> Option<Self> {
         let orders = revision("orders", &json!(1), &[])?;
+        let rerun = revision("re-run", &json!(1), &[pay()])?;
         let refunds = revision("refunds", &json!("é 𝄞"), &[pay()])?;
         Some(Self {
             orders_again: Kept {
@@ -34,7 +37,12 @@ impl Revisions {
                 ..orders.clone()
             },
             orders,
-            rerun: revision("re-run", &json!(1), &[])?,
+            rerun_elsewhere: Kept {
+                document: document("re-run", &json!(1), &[pay()]).to_string(),
+                manifests: vec![pay().to_string()],
+                ..rerun.clone()
+            },
+            rerun,
             refunds: Kept {
                 document: format!(
                     "\u{feff}{}",

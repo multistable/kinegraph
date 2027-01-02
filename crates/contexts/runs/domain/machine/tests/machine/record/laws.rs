@@ -383,7 +383,7 @@ fn no_attempt_is_handed_out_before_it_is_ready() {
 
 /// What a record wrote of a token, of a firing's start and settling, and of an attempt never changes: when it was ready, the worker that it was handed out to, and when, and all of it once it ended (law 3, R1).
 ///
-/// Scenario: 256 generated cases; each record is compared with the record before it.
+/// Scenario: 256 generated cases; each record, after each step and after each hand-out, is compared with the record before it.
 ///
 /// Expected behavior:
 /// - the tokens before are the start of the tokens after, each as it was written;
@@ -393,9 +393,7 @@ fn no_attempt_is_handed_out_before_it_is_ready() {
 fn what_a_record_wrote_of_a_token_a_start_or_an_ended_attempt_never_changes() {
     TestRunner::default()
         .run(&cases(), |case| {
-            for write in writes(&case) {
-                let before = &write.before;
-                let after = &write.after;
+            for (before, after) in writes(&case).iter().flat_map(Write::pairs) {
                 proptest::prop_assert!(after.tokens.starts_with(&before.tokens));
                 for was in &before.firings {
                     let now = after.firing(&was.node, &was.tag);

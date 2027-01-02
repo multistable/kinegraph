@@ -13,7 +13,7 @@ use crate::served::{Asked, For, OWN, PLANTED, address, bearers, in_production, p
 /// Scenario: each planted call, one for each permission, is asked in `north` with the listed credential of each role for `north` and for every space and with the signed ones, once with an empty body and once with a body past the call's bound and named as text.
 ///
 /// Expected behavior:
-/// - where the table of principals §3 gives the role the permission, the empty body passes, named by the principal, and the other is refused for its body;
+/// - where the table of principals §3 gives the role the permission, the empty body passes, in `north`, and the other is refused for its body;
 /// - where it does not, both are `forbidden`, with the permission's name and the role's, and the same bytes: the body was not read.
 #[test]
 fn every_role_is_judged_by_the_table_over_every_call() {

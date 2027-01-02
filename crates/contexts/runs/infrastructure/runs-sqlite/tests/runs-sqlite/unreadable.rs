@@ -221,7 +221,7 @@ fn a_column_that_is_gone_is_unreadable_each_time_it_is_asked() {
 
 /// Each call over a table that another tool dropped answers that what is kept cannot be read.
 ///
-/// Scenario: on a new database, another connection drops runs' four tables, and the adapter is asked each of its calls.
+/// Scenario: on a new database, another connection drops the four tables of `KeptRuns` and `KeptStarts`, and the adapter is asked each of its calls.
 ///
 /// Expected behavior:
 /// - each answers that what is kept cannot be read.

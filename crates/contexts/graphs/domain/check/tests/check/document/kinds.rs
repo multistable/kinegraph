@@ -65,7 +65,7 @@ fn a_kind_with_no_namespace_that_kinegraph_does_not_carry_is_refused() {
 }
 
 /// A node of a kind that this build does not check is refused, with a finding that says so,
-/// and the document gives no graph: one of kinegraph's own, and one with a namespace.
+/// and the document gives no graph.
 ///
 /// Scenario: the wait is made a node of each of kinegraph's twelve other kinds, at version
 /// `1`.

@@ -45,7 +45,7 @@ impl Rehearsal {
     }
 }
 
-/// Returns every scenario that the rehearsal's tests rehearse, each once.
+/// Returns every scenario of the suite, each once: the ones that a test takes by their names, and that law N1 is held over.
 #[cfg(test)]
 pub(super) fn suite() -> Vec<Rehearsal> {
     [
@@ -143,6 +143,7 @@ fn answering() -> Vec<Rehearsal> {
         ),
         refund("busy, one answer", busy()),
         refund("an error that the engine makes", json!({"error": made()})),
+        refund("a worker that crashed", json!({"error": crashed()})),
         rehearsal(
             "big, with an example, expecting failed",
             Document::ThinAndCancel,
@@ -291,6 +292,12 @@ pub(super) fn made() -> Value {
         "retryable": false,
         "details": {"at": "/a", "expected": "a text", "found": "number"}
     })
+}
+
+/// Returns the error `attempt.crashed`, a type of the engine's that a worker's library gives, saying that no other attempt could help.
+#[cfg(test)]
+pub(super) fn crashed() -> Value {
+    json!({"type": "attempt.crashed", "message": "m", "retryable": false})
 }
 
 /// Returns the manifest of the effect `shop.refund`, as the runners' suite has it, and where `example` says so with two examples, whose outputs hold the `refund_id` `r0` and then `r9`.

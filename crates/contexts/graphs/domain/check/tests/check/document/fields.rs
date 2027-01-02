@@ -101,15 +101,15 @@ fn a_description_is_text_and_a_label_at_most_120_characters() {
     assert!(crate::document::checked(&labelled).is_ok());
 }
 
-/// A node of the four kinds takes no `retry` and no `timeout_seconds`, since none of them does
-/// its work in attempts, and no `connection`, since none acts under one.
+/// A wait takes no `retry` and no `timeout_seconds`, since its work is not done in attempts, and
+/// no `connection`, since it acts under none.
 ///
 /// Scenario: the wait is given `retry`, `timeout_seconds` and `connection`.
 ///
 /// Expected behavior:
 /// - one finding at each, which names the kind.
 #[test]
-fn a_node_of_the_four_kinds_takes_no_retry_timeout_or_connection() {
+fn a_wait_takes_no_retry_timeout_or_connection() {
     let document = changed(document(), "/nodes/3/retry", Some(json!({"attempts": 2})));
     let document = changed(document, "/nodes/3/timeout_seconds", Some(json!(5)));
     let document = changed(document, "/nodes/3/connection", Some(json!("shop")));

@@ -186,7 +186,7 @@ fn a_run_that_is_not_final_has_a_timer_or_a_job_open() {
         .unwrap();
 }
 
-/// Adds to `seen` what `step`, made at `at`, of the run of `graph`, came to: each run's end by its status or its error's type, each firing's failure by its error's type, `another attempt` where it asks for an attempt after the first, `a named wait` where that attempt waits longer than any wait that a generated node's `retry` gives, and, of a switch that succeeded, its mode, whether it states a default port, `a port made active` and `a port left inactive` where a port of its cases or its default, each of which an edge leaves, was not made active.
+/// Adds to `seen` what `step`, made at `at`, of the run of `graph`, came to: each run's end by its status, or as `the run failed with` and its error's type; each firing's failure as `a firing failed with` and its error's type; `another attempt` where it asks for an attempt after the first, `a named wait` where that attempt waits longer than any wait that a generated node's `retry` gives, and, of a switch that succeeded, its mode, whether it states a default port, `a port made active` and `a port left inactive` where a port of its cases or its default, each of which an edge leaves, was not made active.
 fn tally(
     step: &Step,
     graph: &check::Graph,
@@ -197,7 +197,9 @@ fn tally(
         match command {
             Command::Finish { key: _, ended } => {
                 seen.insert(match ended {
-                    Ended::Failed { error } => error.error_type.0.clone(),
+                    Ended::Failed { error } => {
+                        format!("the run failed with {}", error.error_type.0)
+                    }
                     Ended::Completed { output: _ } | Ended::Cancelled => {
                         written(ended).as_str().unwrap().to_owned()
                     }
@@ -228,7 +230,7 @@ fn tally(
         };
         match reached {
             runs::Reached::Failed { error } => {
-                seen.insert(error.error_type.0.clone());
+                seen.insert(format!("a firing failed with {}", error.error_type.0));
                 if choice.is_some() {
                     seen.insert("a switch failed".to_owned());
                 }
@@ -268,7 +270,7 @@ fn tally(
     }
 }
 
-/// Adds to `seen` what `step` of the run of `graph` came to of its mounted processes: `closed on` and the port of each that closed, the type of the error of each that closed on `failed`, and `a job told to stop` where it asks `cancel`.
+/// Adds to `seen` what `step` of the run of `graph` came to of its mounted processes: `closed on` and the port of each that closed, `closed on failed with` and the type of the error of each that closed so, and `a job told to stop` where it asks `cancel`.
 fn tally_closings(
     step: &Step,
     graph: &check::Graph,
@@ -279,7 +281,8 @@ fn tally_closings(
         if let Some(check::Shape::Mounted(_)) = node.map(check::Node::shape) {
             seen.insert(format!("closed on {}", token.port.0));
             if token.port.0 == "failed" {
-                seen.insert(token.payload["type"].as_str().unwrap().to_owned());
+                let error_type = token.payload["type"].as_str().unwrap();
+                seen.insert(format!("closed on failed with {error_type}"));
             }
         }
     }
@@ -331,21 +334,21 @@ fn a_completed_run_has_every_firing_settled() {
         })
         .unwrap();
     assert!(
-        !seen.borrow().contains("run.stalled"),
+        !seen.borrow().contains("the run failed with run.stalled"),
         "a generated run stalled"
     );
     for outcome in [
         "completed",
-        "expression.failed",
-        "config.violated",
-        "result.violated",
-        "failure.violated",
-        "shop.busy",
+        "the run failed with run.unanswered_failure",
+        "the run failed with run.no_output",
+        "a firing failed with expression.failed",
+        "a firing failed with config.violated",
+        "a firing failed with result.violated",
+        "a firing failed with failure.violated",
+        "a firing failed with shop.busy",
+        "a firing failed with attempt.crashed",
         "another attempt",
         "a named wait",
-        "attempt.crashed",
-        "run.unanswered_failure",
-        "run.no_output",
         "a switch under FirstMatch",
         "a switch under AllMatches",
         "a default port",
@@ -357,8 +360,8 @@ fn a_completed_run_has_every_firing_settled() {
         "closed on done",
         "closed on left",
         "closed on failed",
-        "emission.violated",
-        "closing.missing",
+        "closed on failed with emission.violated",
+        "closed on failed with closing.missing",
         "a job told to stop",
     ] {
         assert!(seen.borrow().contains(outcome), "{outcome}");

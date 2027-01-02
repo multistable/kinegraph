@@ -15,7 +15,7 @@ use cases::cases;
 
 /// Law N1: the same scenario, the same rehearsal. Each scenario of this suite, each by a name that no other has, is rehearsed twice, and the two give the same: what a rehearsal gives, the same in its canonical form, or the same answer where it is not rehearsed (scenario §7).
 ///
-/// Scenario: every scenario that the rehearsal's tests rehearse, each read, fitted and rehearsed twice.
+/// Scenario: every scenario of [`suite`], each read, fitted and rehearsed twice.
 ///
 /// Expected behavior:
 /// - no two scenarios have one name, so a test that takes a scenario by its name takes that one;

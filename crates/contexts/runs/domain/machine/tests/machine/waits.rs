@@ -128,7 +128,7 @@ fn a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited() 
 
 /// An occurrence that names nothing open in the run changes nothing and records no taken id, and a timer that has fired changes nothing when it fires again.
 ///
-/// Scenario: the run of [`held`] waits; it is handed a `timer_fired` of a timer that it never set, and an `attempt_settled`, which no job of this build can be open for; then its timer fires, and fires again.
+/// Scenario: the run of [`held`] waits; it is handed a `timer_fired` of a timer that it never set, and an `attempt_settled`, which no job of this run is open for; then its timer fires, and fires again.
 ///
 /// Expected behavior:
 /// - the first two each give the state that they were applied to, with no taken id more, and ask for no command;

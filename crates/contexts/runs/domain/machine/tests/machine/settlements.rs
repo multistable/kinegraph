@@ -210,33 +210,36 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
 /// Scenario: attempt 1 of `refund` fails, apart: with a `shop.busy` that may not be tried again; with a result that does not pass; with a failure of `shop.lost`, which the kind does not state, that says another attempt could help, with one that says it could not, and with one that names a wait of 10 seconds.
 ///
 /// Expected behavior:
-/// - the `shop.busy` fails the firing at once, and so does the `shop.lost` that says it could not;
+/// - the `shop.busy` fails the firing at once, with `shop.busy`, and so does the `shop.lost` that says it could not, with `failure.violated`; neither is tried again;
 /// - the result is tried again after 1.5 s, since `result.violated` allows another attempt;
 /// - the `shop.lost` that could help is tried again after 1.5 s, and the one that names 10 s after 10 s: `failure.violated` keeps what the failure said.
 #[test]
 fn what_a_failed_attempt_says_decides_another_attempt() {
     let graph = refunds(&json!({}));
     let state = begun(&graph);
+    let settled = |settlement: Settlement| {
+        let settled = attempt_settled("refund", 1, settlement);
+        step(&graph, Some(&state), &settled).unwrap()
+    };
     let tried_again = |settlement: Settlement| {
-        let stepped = step(
-            &graph,
-            Some(&state),
-            &attempt_settled("refund", 1, settlement),
-        )
-        .unwrap();
-        (runs(&stepped).iter())
+        (runs(&settled(settlement)).iter())
             .map(|run| (run.attempt.get(), run.not_before))
             .collect::<Vec<_>>()
     };
     let after = |millis: u64| vec![(2, now().later_by(Duration::from_millis(millis)))];
     let lost = |again| settlement("shop.lost", &Value::Null, again);
-    assert_eq!(
-        tried_again(settlement("shop.busy", &Value::Null, Again::MayNot)),
-        vec![]
-    );
+    let busy = settlement("shop.busy", &Value::Null, Again::MayNot);
+    for (last, error_type) in [
+        (busy, "shop.busy"),
+        (lost(Again::MayNot), "failure.violated"),
+    ] {
+        let stepped = settled(last);
+        assert_eq!(runs(&stepped), Vec::<&Attempt>::new(), "{error_type}");
+        let (failed, _) = failed_with(&stepped.state, "refund");
+        assert_eq!(failed, ErrorType(error_type.to_owned()));
+    }
     assert_eq!(tried_again(Settlement::Result(json!([]))), after(1_500));
     assert_eq!(tried_again(lost(Again::May)), after(1_500));
-    assert_eq!(tried_again(lost(Again::MayNot)), vec![]);
     assert_eq!(
         tried_again(lost(Again::After(Duration::from_secs(10)))),
         after(10_000)

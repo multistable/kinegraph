@@ -4,7 +4,7 @@
 use kinegraph_rehearsals::Rehearsed;
 use serde_json::{Value, json};
 
-use super::aids::{START, attempts, made, record_of, rehearsed, tokens};
+use super::aids::{START, attempts, crashed, made, record_of, rehearsed, tokens};
 
 /// Each attempt is answered from the node's stand-in by its number, an attempt past the list's end by its last, and every attempt by a stand-in that is one answer, at the instant from which it may start, so a wait before another attempt passes on the held clock; and the record hands out no job: an attempt names no worker, has no `handed_out_at`, and ends at its `ready_at` (scenario §2, §4, §6).
 ///
@@ -83,6 +83,21 @@ fn an_error_that_the_engine_makes_is_taken_as_it_stands() {
     let attempts = attempts(&record, "refund");
     assert_eq!(attempts.len(), 1);
     assert_eq!(attempts[0]["failure"], made());
+}
+
+/// An `error` of a type of the engine's that a worker gives, and with which the engine fails no attempt, settles the attempt as a failure that a worker gave, so the rehearsal goes on as the run does, and is no fault of the program (scenario §2, errors §4).
+///
+/// Scenario: `thin` is rehearsed with 500 cents and `refund`'s stand-in `attempt.crashed`, which a worker's library gives where the kind's code ended in an error that it did not give as a failure, saying that no other attempt could help.
+///
+/// Expected behavior:
+/// - the run fails after one attempt, whose failure is the stand-in's.
+#[test]
+fn an_error_of_the_engine_s_that_a_worker_gives_fails_its_attempt() {
+    let record = record_of(&rehearsed("a worker that crashed").unwrap());
+    assert_eq!(record["run"]["status"], "failed");
+    let attempts = attempts(&record, "refund");
+    assert_eq!(attempts.len(), 1);
+    assert_eq!(attempts[0]["failure"], crashed());
 }
 
 /// A node with no stand-in is answered from the first example of its own kind's manifest, and one with neither a stand-in nor an example stops the rehearsal as `unanswered` at the step that asked for its work, which compares nothing: its record holds the job open and not handed out (scenario §2, §6).

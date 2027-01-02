@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the space and the event that it starts with, a start that is refused, the difference of `status`, what this build does not carry out, and how the record that it stops with is numbered.
+//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the trigger, the space and the event that it starts with, a start that is refused, the difference of `status`, what this build does not carry out, and how the record that it stops with is numbered.
 
 use graphs::Name;
 use kinegraph_rehearsal::{Beside, NotRehearsed, Uncarried, fit, read, rehearse};
@@ -84,6 +84,21 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
             ])
         );
     }
+}
+
+/// A run starts from the trigger that its scenario names, where its document has more than one (scenario §1, §4).
+///
+/// Scenario: a scenario of `returns` names `again`, the second of its two triggers, which leads to the wait `pause`; the first, `start`, leads to the effect `refund`, for which the scenario has no stand-in.
+///
+/// Expected behavior:
+/// - the run completes, and its tokens are those of `again` and of `pause`, and none of `start`.
+#[test]
+fn a_run_starts_from_the_trigger_that_its_scenario_names() {
+    let named = crate::scenario(&json!({"trigger": "again"}));
+    let record = record_of(&rehearse(&crate::fitted(&named).unwrap()).unwrap());
+    assert_eq!(record["run"]["status"], "completed");
+    let named = ["again", "pause"].map(|node| (node.to_owned(), "main".to_owned()));
+    assert_eq!(tokens(&record), named);
 }
 
 /// A rehearsed record is numbered as a runner that keeps its runs numbers it: the start writes the record numbered 1, and the run's first step the one numbered 2 (record §1, scenario §6).

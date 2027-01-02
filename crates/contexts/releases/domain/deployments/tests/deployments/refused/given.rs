@@ -150,7 +150,7 @@ fn an_unasked_manifest_is_manifest_unasked_once_for_its_kind_and_not_judged_agai
                 finding,
             }),
     );
-    assert!(reasons.len() > 3);
+    assert!(reasons.len() > 4);
     assert_eq!(refused, at_given(reasons));
 }
 
