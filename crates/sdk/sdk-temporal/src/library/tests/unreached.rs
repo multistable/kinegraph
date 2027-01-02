@@ -15,6 +15,7 @@ use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
 
 use self::named::first_call;
+use self::refusing::given::ran;
 use self::refusing::{Answer, Folder, certified, refusing};
 use super::super::{Library, met, target};
 use super::{Kind, activities, told};
@@ -41,15 +42,6 @@ const UNAVAILABLE: Answer = Answer::Grpc {
     code: 14,
     message: MESSAGE,
 };
-
-/// Returns what a future gives, run to its end on a runtime of one thread whose clock is the machine's, since the tries reach a server of another thread.
-fn ran<F: Future>(work: F) -> F::Output {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap()
-        .block_on(work)
-}
 
 /// Returns the worker's part of Temporal's library at `address`, over TLS where `tls` is some.
 fn library(address: &str, tls: Option<Tls>) -> Library<Kind> {

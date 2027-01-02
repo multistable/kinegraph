@@ -13,9 +13,9 @@ use rustls::{ServerConfig, ServerConnection, StreamOwned};
 #[path = "../../../../../../../sdk/sdk/tests/sdk/aids/given.rs"]
 #[expect(
     dead_code,
-    reason = "these tests take the certificate and the folder that holds it alone"
+    reason = "these tests take the certificate, the folder that holds it and the runtime of one thread alone"
 )]
-mod given;
+pub(crate) mod given;
 
 pub(crate) use given::{Folder, certified};
 
