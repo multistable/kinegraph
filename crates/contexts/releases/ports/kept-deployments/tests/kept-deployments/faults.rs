@@ -76,6 +76,8 @@ pub(crate) enum Fault {
     DiffersReversed,
     /// It reads a deployment back by its number from the first space, in the order of their names, that kept one of that number.
     WholeOfAnySpace,
+    /// It reads whether a deployment pruned from the first space, in the order of their names, that kept one of its number.
+    PruneOfAnySpace,
     /// It reads a deployment's labels from the first space, in the order of their names, that kept one of its number.
     LabelsOfAnySpace,
     /// It reads a deployment's evidence from the first space, in the order of their names, that kept one of its number.

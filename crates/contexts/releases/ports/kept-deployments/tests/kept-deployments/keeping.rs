@@ -205,12 +205,15 @@ impl Keeping {
         }
     }
 
-    /// Returns `own`, a deployment read back from its space, or, where it keeps with that fault, with the labels or the evidence of the first of `every`, the deployments of its number of every space that kept one, in the order of their names; or with what differs in each change of `own`'s workflows in any of them.
+    /// Returns `own`, a deployment read back from its space, or, where it keeps with that fault, with whether it pruned, the labels or the evidence of the first of `every`, the deployments of its number of every space that kept one, in the order of their names; or with what differs in each change of `own`'s workflows in any of them.
     fn hung(
         &self,
         mut own: kinegraph_releases::Deployment,
         every: &[kinegraph_releases::Deployment],
     ) -> kinegraph_releases::Deployment {
+        if self.has(Fault::PruneOfAnySpace) {
+            own.prune = every[0].prune;
+        }
         if self.has(Fault::LabelsOfAnySpace) {
             own.labels.clone_from(&every[0].labels);
         }

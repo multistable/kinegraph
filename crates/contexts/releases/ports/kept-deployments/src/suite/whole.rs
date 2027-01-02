@@ -60,11 +60,12 @@ fn kept_by_the_suite<'s>(
 
 /// Returns the one deployment of the other space, over none, which makes the later revision of `orders` and the revision of `re-run` live, both workflows of the first space too.
 ///
-/// Everything of it that is read back is its own: no deployment of the first space has its principal, its instant, its evidence or its two labels, one of a name that the first space's first deployment has; and its change of `orders` is of `changed`, with what differs, where the first space's deployment of the same number, 1, added `orders`. A port judges no change, so it keeps one of `changed` in a space where nothing was live.
+/// Everything of it that is read back is its own: no deployment of the first space has its principal, its instant, its evidence or its two labels, one of a name that the first space's first deployment has; it pruned, where the first space's deployment of the same number, 1, did not; and it has two changes where that one has three, and its change of `orders` is of `changed`, with what differs, where that one added `orders`. A port judges no change, so it keeps one of `changed` in a space where nothing was live.
 pub(super) fn elsewhere(kept: &Revisions) -> Deployment {
     Deployment {
         made_by: "listed:auditor".to_owned(),
         made_at: made_at(60),
+        prune: true,
         labels: labelled(&[("commit", "9be1d02"), ("team", "audit")]),
         evidence: object(json!({"audited": ["orders", "re-run"]})),
         live: vec![kept.changed.clone(), kept.rerun.clone()],
