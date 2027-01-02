@@ -11,7 +11,7 @@ import socket
 import threading
 
 import pytest
-from temporal import Tried, finds, until
+from temporal import Clock, Clocked, Tried, finds, until
 
 # How long a stood-in resolver that is slow takes to answer, in seconds, at most: less than the time
 # that a test is given.
@@ -115,3 +115,44 @@ def test_a_stop_waits_for_no_answer_of_the_resolver(monkeypatch: pytest.MonkeyPa
         assert (asyncio.run(stopped()), answered, daemons) == (None, [], [True])
     finally:
         answering.set()
+
+
+def test_an_answer_of_the_resolver_that_comes_after_the_try_s_limit_is_dropped(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A name that is found only once the try has ended changes nothing, and nothing is said of it.
+
+    Scenario: Temporal's library cannot connect, and then connects, and the resolver has answered
+    for neither try as its limit passes. Then it answers, while the event loop still runs. The
+    loop's time moves to the end of each wait at once.
+
+    Expected behavior:
+    - the worker's line of the first try, that no connection was made, is all that is logged: the
+      event loop logs no error of its own.
+    """
+    before = threading.enumerate()
+    answering = threading.Event()
+
+    def slow(_host: str, _port: None) -> list[str]:
+        answering.wait(RESOLVER)
+        return ["an address"]
+
+    async def answered_late() -> None:
+        await until(asyncio.Event())
+        answering.set()
+        for asking in set(threading.enumerate()).difference(before):
+            asking.join()
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(socket, "getaddrinfo", slow)
+    Tried(monkeypatch, fails=1)
+
+    with asyncio.Runner(loop_factory=lambda: Clocked(Clock())) as runner:
+        runner.run(answered_late())
+
+    assert [(each.name, each.getMessage()) for each in caplog.records] == [
+        (
+            "kinegraph.sdk.temporal.connect",
+            "Temporal is not reached: no connection was made; it is tried again in 1 s",
+        )
+    ]
