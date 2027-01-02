@@ -31,7 +31,7 @@ pub(crate) struct Schemas {
     /// The `details` of each failure that states them, by error type.
     pub(crate) details: BTreeMap<ErrorType, Schema>,
     /// The schema of each message that a process takes, by the message's name.
-    pub(crate) messages: BTreeMap<String, Schema>,
+    pub(crate) messages: BTreeMap<Name, Schema>,
     /// The fields of `config` that `x-stated-by` names in the schema of a port, each of which
     /// holds a schema on a node (manifest §3).
     pub(crate) stated_by: BTreeSet<String>,

@@ -110,7 +110,7 @@ pub struct Effect {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mounted {
     pub(crate) ports: BTreeMap<Name, Port>,
-    pub(crate) messages: BTreeMap<String, Schema>,
+    pub(crate) messages: BTreeMap<Name, Schema>,
     pub(crate) manifested: Manifested,
 }
 
@@ -286,8 +286,8 @@ impl Mounted {
 
     /// Returns the messages that the kind takes, by name, each with the validator of its schema,
     /// which the check read once: a run holds a message to it as it enters (manifest §3).
-    pub fn messages(&self) -> impl Iterator<Item = (&str, &Validator)> {
-        (self.messages.iter()).map(|(name, schema)| (name.as_str(), schema.validator()))
+    pub fn messages(&self) -> impl Iterator<Item = (&Name, &Validator)> {
+        (self.messages.iter()).map(|(name, schema)| (name, schema.validator()))
     }
 
     /// Returns what the node holds as a node of any kind that has a manifest does.

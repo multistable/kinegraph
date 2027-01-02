@@ -111,9 +111,10 @@ fn a_schema_that_two_ports_name_by_one_field_is_at_the_position_of_each() {
 fn a_graph_gives_each_message_of_a_mounted_process_with_its_validator() {
     let graph = checked_with("/nodes/1/label", Some(json!("Pack it"))).unwrap();
     let messages: Vec<_> = mounted(&graph).messages().collect();
-    let [("hurry", validator)] = messages[..] else {
-        panic!("the kind takes the one message `hurry`");
+    let [(name, validator)] = messages[..] else {
+        panic!("the kind takes one message");
     };
+    assert_eq!(name.0, "hurry");
     let schema = &pack()["messages"]["hurry"];
     judges_as(
         validator,

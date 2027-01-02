@@ -191,7 +191,7 @@ The node gives a refund its order, as an expression, since `order_id` takes one 
 
 The check refuses a node whose item names a kind that is not an effect, or the kind and version of another item; whose item's `with` states a field that its kind's `config` does not take, or a value that does not fit it (types §2.3); whose item names a connection where its kind takes none, or none where its kind requires one (providers §3); and whose item's `with` leaves out a position that its kind requires and that takes a secret alone (§2). A node that leaves the list out, or writes it empty, names no kind there.
 
-**A process says two things more.** `messages` gives a name and a schema to each message of its own that it takes. `state`, of a process that takes turns, is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
+**A process says two things more.** `messages` gives each message of its own that it takes a name, written as a node's id is, and a schema. `state`, of a process that takes turns, is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
 
 ```json
 {

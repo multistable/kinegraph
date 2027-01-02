@@ -198,9 +198,10 @@ pub(crate) fn cap(port: &Value) -> Option<NonZeroU32> {
     port.get("cap").map_or(Some(NonZeroU32::MIN), positive)
 }
 
-/// Judges a process's `messages`, at `at`: a schema by each message's name, which the validator
-/// reads, as `read.rs` reads a schema (manifest §3). Returns each that it read, by name.
-fn messages(findings: &mut Findings, at: &Pointer, messages: &Value) -> BTreeMap<String, Schema> {
+/// Judges a process's `messages`, at `at`: a schema by each message's name, which is written as a
+/// node's id is, and which the validator reads, as `read.rs` reads a schema (manifest §3). Returns
+/// each that it read, by name. The schema of a message whose name is none is not read.
+fn messages(findings: &mut Findings, at: &Pointer, messages: &Value) -> BTreeMap<Name, Schema> {
     let mut read = BTreeMap::new();
     let Some(messages) = messages.as_object() else {
         let message = "\"messages\" is an object of messages by their names, and this value is not \
@@ -210,10 +211,13 @@ fn messages(findings: &mut Findings, at: &Pointer, messages: &Value) -> BTreeMap
     };
     for (name, schema) in messages {
         let at = at.key(name);
+        let Ok(name) = findings.name(&at, &Value::from(name.as_str())) else {
+            continue;
+        };
         if let Ok(schema) = findings.schema(&at, schema)
-            && let Ok(schema) = read::schema(findings, &at, &schema, Reading::Message(name))
+            && let Ok(schema) = read::schema(findings, &at, &schema, Reading::Message(&name.0))
         {
-            read.insert(name.clone(), schema);
+            read.insert(name, schema);
         }
     }
     read
