@@ -86,6 +86,7 @@ fn gone_on_from(file: &str, kept: &Value) -> Result<(), WorkflowReplayError> {
 /// Scenario: each `.json` file that stands in `histories/`, or that the list of its `README.md` names, is read, and the program is carried through the whole of its history.
 ///
 /// Expected behavior:
+/// - the list names at least one history;
 /// - each file that the list names stands in the folder, and the list names each that does;
 /// - of each, the library finds that what the program asks for is what the history holds, from its first task to its end.
 ///
