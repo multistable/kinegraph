@@ -70,7 +70,7 @@ A firing's `attempts` are those at its job, in the order of their numbers, and f
 | `attempt` | the attempt's number, from 1 |
 | `worker` | the name and the build of the worker that it was handed out to (worker §3), where it was handed out to one |
 | `ready_at` | the instant from which the attempt could be handed out: for a first attempt, the instant of the step that asked for it; for another, the instant before which it must not start, which its command carried (machine §3, §5.3) |
-| `handed_out_at`, `ended_at` | the instants at which it was handed out and at which it ended. The Temporal runner writes neither a `worker` nor a `handed_out_at`, of an effect's attempt or of a mounted process's: Temporal hands an effect's attempt out, and does not tell the run's program so. An open job's `handed_out` is therefore always `false` in its records (§2.6) |
+| `handed_out_at`, `ended_at` | the instants at which it was handed out and at which it ended. The Temporal runner writes neither a `worker` nor a `handed_out_at`, of any attempt. Temporal hands an activity's attempt out, and does not tell the run's program so. An open job's `handed_out` is therefore always `false` in its records (§2.6) |
 | `failure` | where it failed: the failure as the worker, the runner of a mounted process or the engine settled it ([errors](errors.md) §1) |
 
 ### 2.4 Of a token
