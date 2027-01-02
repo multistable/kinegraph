@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An adapter of the port that keeps the deployments of each space in memory, and can be told to keep them with one fault of `faults.rs`, beside it; [`Keeping::deploy`] keeps a deployment over a space's last, as the tests of the port's callers arrange what is live. It stands once, here, and the tests of the port's callers include it by its path, naming the port's crate `kinegraph_kept_deployments`, access's, deployments', graphs' and releases' `kinegraph_access`, `kinegraph_deployments`, `kinegraph_graphs` and `kinegraph_releases`, and at-once's `at_once`.
+//! An adapter of the port that keeps the deployments of each space in memory, and can be told to keep them with one fault of `faults.rs`, beside it, as `any_space.rs`, beside it too, answers those of one space by what others keep; [`Keeping::deploy`] keeps a deployment over a space's last, as the tests of the port's callers arrange what is live. It stands once, here, and the tests of the port's callers include it by its path, naming the port's crate `kinegraph_kept_deployments`, access's, deployments', graphs' and releases' `kinegraph_access`, `kinegraph_deployments`, `kinegraph_graphs` and `kinegraph_releases`, and at-once's `at_once`.
 
+#[path = "any_space.rs"]
+mod any_space;
 #[path = "faults.rs"]
 mod faults;
 
@@ -205,29 +207,6 @@ impl Keeping {
         }
     }
 
-    /// Returns `own`, a deployment read back from its space, or, where it keeps with that fault, with whether it pruned, the labels or the evidence of the first of `every`, the deployments of its number of every space that kept one, in the order of their names; or with what differs in each change of `own`'s workflows in any of them.
-    fn hung(
-        &self,
-        mut own: kinegraph_releases::Deployment,
-        every: &[kinegraph_releases::Deployment],
-    ) -> kinegraph_releases::Deployment {
-        if self.has(Fault::PruneOfAnySpace) {
-            own.prune = every[0].prune;
-        }
-        if self.has(Fault::LabelsOfAnySpace) {
-            own.labels.clone_from(&every[0].labels);
-        }
-        if self.has(Fault::EvidenceOfAnySpace) {
-            own.evidence.clone_from(&every[0].evidence);
-        }
-        if self.has(Fault::DiffersOfAnySpace) {
-            for change in &mut own.changes {
-                *change = differing_elsewhere(change, every);
-            }
-        }
-        own
-    }
-
     /// Returns `change` as it keeps it: as it is given, or, where it keeps with that fault, with the nodes that differ in it reversed.
     fn differing(&self, mut change: Change) -> Change {
         if self.has(Fault::DiffersReversed)
@@ -286,33 +265,6 @@ impl Keeping {
     }
 }
 
-/// Returns `change`, or, where it added a workflow whose live revision a deployment of `every` changed, a change of `changed` with what differs in that one.
-fn differing_elsewhere(change: &Change, every: &[kinegraph_releases::Deployment]) -> Change {
-    let Change::Added { workflow, revision } = change else {
-        return change.clone();
-    };
-    let differs = (every.iter().flat_map(|deployment| &deployment.changes)).find_map(|other| {
-        if let Change::Changed {
-            workflow: changed,
-            revision: _,
-            differs,
-        } = other
-            && changed == workflow
-        {
-            return Some(differs);
-        }
-        None
-    });
-    differs.map_or_else(
-        || change.clone(),
-        |differs| Change::Changed {
-            workflow: workflow.clone(),
-            revision: revision.clone(),
-            differs: differs.clone(),
-        },
-    )
-}
-
 impl KeptDeployments for Keeping {
     fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, NotRead>> + Send {
         ready(self.reading(space, |kept| {
@@ -338,10 +290,14 @@ impl KeptDeployments for Keeping {
         space: &Space,
         asked: &BTreeSet<(WorkflowName, Digest)>,
     ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send {
-        ready(self.reading(space, |kept| {
+        let found: Result<Vec<Kept>, NotRead> = self.reading(space, |kept| {
             (asked.iter())
                 .flat_map(|(workflow, digest)| self.found(kept, workflow.as_str(), digest))
                 .collect()
+        });
+        ready(found.map(|mut found| {
+            found.retain(|revision| self.finds(space, revision));
+            found
         }))
     }
 
@@ -351,7 +307,7 @@ impl KeptDeployments for Keeping {
         after: Option<&WorkflowName>,
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send {
-        ready(self.reading(space, |kept| {
+        let listed: Result<Vec<Workflow>, NotRead> = self.reading(space, |kept| {
             let skipping = [Fault::HyphenSkipped, Fault::ListHyphenSkipped];
             let skipped = self.has_any(&skipping);
             let mut live: Vec<(String, Option<Digest>)> = (self.ordered(kept, &skipping))
@@ -399,7 +355,8 @@ impl KeptDeployments for Keeping {
                     revision: digest,
                 })
                 .collect()
-        }))
+        });
+        ready(listed.map(|listed| (listed.into_iter()).map(|own| self.listed(own)).collect()))
     }
 
     fn live_of(
@@ -414,8 +371,9 @@ impl KeptDeployments for Keeping {
                 .find(|(live, _)| live == name)
                 .map(|(_, digest)| digest.clone())));
         }
+        let retired = self.retired_anywhere(name);
         ready(self.reading(space, |kept| {
-            if self.has(Fault::LiveOfNone) {
+            if retired || self.has(Fault::LiveOfNone) {
                 return None;
             }
             if self.has(Fault::LiveOfLastKept) {

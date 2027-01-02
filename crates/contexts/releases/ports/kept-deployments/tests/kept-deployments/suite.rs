@@ -31,7 +31,7 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault: it answers a space in which nothing was kept as one with a deployment; it numbers with a gap; trims its texts; drops a byte order mark and carriage returns; reads back the live revisions in the order made live; orders names with `-` skipped; keeps over any number; answers a stale deployment with a number and keeps nothing of it; answers a stale deployment as moved and keeps its revisions; keeps a deployment over a number ahead; drops a revision when another of its workflow is made live; keeps a revision again; keeps the texts given last of a revision made live again; finds a revision for any workflow; keeps every space as one; numbers every space from one counter; lists every workflow whatever it is asked; lists with `-` skipped; lists from the start past a name that is no workflow; answers a workflow's live revision by the one of it kept last, by the one of it kept first, by the first workflow whose name begins with the one asked, or by the first space in which the workflow has one; answers that no workflow has a live revision; leaves a retired workflow live; takes the live revision of a retired workflow away in every space; lists the live workflows alone; drops a retired workflow's revisions; keeps evidence of no member as none; keeps no label; keeps the nodes that differ in a change of `changed` in the other order; reads a deployment back from any space, or whether it pruned, its labels, its evidence or what differs in its changes alone; or answers a number past the last with the last deployment.
+/// Scenario: the suite is run over an empty adapter for each fault: it answers a space in which nothing was kept as one with a deployment; it numbers with a gap; trims its texts; drops a byte order mark and carriage returns; reads back the live revisions in the order made live; orders names with `-` skipped; keeps over any number; answers a stale deployment with a number and keeps nothing of it; answers a stale deployment as moved and keeps its revisions; keeps a deployment over a number ahead; drops a revision when another of its workflow is made live; keeps a revision again; keeps the texts given last of a revision made live again; finds a revision for any workflow; keeps every space as one; answers a workflow's live revision by the first space in which the workflow has one; reads a deployment back from any space; numbers every space from one counter; finds a revision in one space alone of those that keep it; lists every workflow whatever it is asked; lists with `-` skipped; lists from the start past a name that is no workflow; lists a workflow with the revision of it live in another space; answers a workflow's live revision by the one of it kept last, by the one of it kept first, or by the first workflow whose name begins with the one asked; answers that no workflow has a live revision; leaves a retired workflow live; takes the live revision of a retired workflow away in every space; answers in two of its reads that a workflow that any space retired has none; lists the live workflows alone; drops a retired workflow's revisions; keeps evidence of no member as none; keeps no label; keeps the nodes that differ in a change of `changed` in the other order; reads whether a deployment pruned, its labels, its evidence or what differs in its changes from any space; or answers a number past the last with the last deployment.
 ///
 /// Expected behavior:
 /// - each breaks, by its answer, the clause named beside it below.
@@ -54,23 +54,26 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::Replaced, Clause::Again),
         (Fault::AnyWorkflow, Clause::OfItsWorkflow),
         (Fault::OneSpace, Clause::Apart),
+        (Fault::LiveOfAnySpace, Clause::Apart),
+        (Fault::WholeOfAnySpace, Clause::Apart),
         (Fault::OneCounter, Clause::EachSpace),
+        (Fault::FoundInOneSpace, Clause::EachSpace),
         (Fault::WholeList, Clause::Workflows),
         (Fault::ListHyphenSkipped, Clause::Workflows),
         (Fault::AfterUnknown, Clause::Workflows),
+        (Fault::ListedOfAnySpace, Clause::Workflows),
         (Fault::LiveOfLastKept, Clause::LiveOf),
         (Fault::LiveOfFirstKept, Clause::LiveOf),
         (Fault::LiveOfBeginning, Clause::LiveOf),
-        (Fault::LiveOfAnySpace, Clause::LiveOf),
         (Fault::LiveOfNone, Clause::LiveOf),
         (Fault::RetiredStaysLive, Clause::Retired),
         (Fault::RetiredInEverySpace, Clause::Retired),
+        (Fault::RetiredOfAnySpace, Clause::Retired),
         (Fault::RetiredUnlisted, Clause::Retired),
         (Fault::RetiredDropped, Clause::Retired),
         (Fault::EmptyEvidenceDropped, Clause::Whole),
         (Fault::LabelsDropped, Clause::Whole),
         (Fault::DiffersReversed, Clause::Whole),
-        (Fault::WholeOfAnySpace, Clause::Whole),
         (Fault::PruneOfAnySpace, Clause::Whole),
         (Fault::LabelsOfAnySpace, Clause::Whole),
         (Fault::EvidenceOfAnySpace, Clause::Whole),

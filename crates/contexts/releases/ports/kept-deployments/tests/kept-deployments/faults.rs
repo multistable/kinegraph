@@ -44,12 +44,16 @@ pub(crate) enum Fault {
     OneSpace,
     /// It numbers the deployments of every space from one counter.
     OneCounter,
+    /// It finds a revision asked for by its digest in one space alone, the last, in the order of their names, that keeps it.
+    FoundInOneSpace,
     /// It lists every workflow of a space, whatever it is asked.
     WholeList,
     /// It lists the workflows as a collation does that skips `-`, and reads back `live` in byte order.
     ListHyphenSkipped,
     /// It lists from the start where `after` names no workflow of the space.
     AfterUnknown,
+    /// It lists each live workflow of a space with the digest of its live revision in the last space, in the order of their names, in which it has one.
+    ListedOfAnySpace,
     /// It answers the live revision of a workflow by the digest of the revision of it kept last.
     LiveOfLastKept,
     /// It answers the live revision of a workflow by the digest of the revision of it kept first.
@@ -64,6 +68,8 @@ pub(crate) enum Fault {
     RetiredStaysLive,
     /// It takes the live revision of a retired workflow away in every space.
     RetiredInEverySpace,
+    /// It reads in `live_of` and in `workflows` that a workflow was retired of any space, so neither gives its live revision in another, and answers `live` as it should.
+    RetiredOfAnySpace,
     /// It lists the live workflows alone, a retired one not among them.
     RetiredUnlisted,
     /// It drops the revisions of a workflow that it retires.

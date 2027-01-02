@@ -3,6 +3,7 @@
 
 mod retired;
 mod revisions;
+mod spaces;
 mod whole;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,7 +17,8 @@ use serde_json::{Map, Value, json};
 
 use self::retired::retired;
 use self::revisions::Revisions;
-use self::whole::{elsewhere, whole};
+use self::spaces::{each_space, empty};
+use self::whole::whole;
 use crate::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -36,15 +38,15 @@ pub enum Clause {
     Again,
     /// A revision is found under its digest for its own workflow alone.
     OfItsWorkflow,
-    /// What is kept in one space is not in another.
+    /// What is kept in one space is not in another, by any read of the port.
     Apart,
-    /// Each space numbers its own deployments from 1, and keeping one in a space leaves every other as it was.
+    /// Each space numbers its own deployments from 1, and keeping one in a space leaves every other as it was: what is live in each is its own, and so are the revisions found in each by their digests. The clauses after this one ask the other reads of both spaces.
     EachSpace,
-    /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most.
+    /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most; and each of them with the digest of its live revision in that space, whatever revision of a workflow of its name is live in another.
     Workflows,
     /// The live revision of one workflow is answered by its digest, the one that `live` and `workflows` give for it, whichever of its revisions kept is live; none where the space has no live revision of the workflow, as of a name that begins the names of two of its workflows, or of one live in another space alone.
     LiveOf,
-    /// A workflow of a `retired` change has no live revision after the deployment: `live` and `live_of` give none of it, `workflows` lists it with none, and its revisions stay kept (deployments §1, §5); and a workflow of its name in another space is live there as it was.
+    /// A workflow of a `retired` change has no live revision after the deployment: `live` and `live_of` give none of it, `workflows` lists it with none, and its revisions stay kept (deployments §1, §5); and a workflow of its name in another space is live there as it was, by each of the three, and its revisions are found there.
     Retired,
     /// Each deployment is read back by its number as it was kept: who made it and when, whether it pruned, its labels, its evidence, an empty object among them, and its changes, a change of `changed` among them with what differs in it, each list as it was given; and none for a number that names no deployment of the space (deployments §5). Of two spaces' deployments of one number, each is read back with what is its own alone.
     Whole,
@@ -83,7 +85,7 @@ pub async fn suite(
     again(adapter, space, &kept).await?;
     empty(adapter, other, &kept, Clause::Apart).await?;
     each_space(adapter, space, other, &kept).await?;
-    workflows(adapter, space, &kept).await?;
+    workflows(adapter, space, other, &kept).await?;
     live_of(adapter, space, other, &kept, changed).await?;
     retired(adapter, space, other, &kept).await?;
     whole(adapter, space, other, &kept).await
@@ -97,24 +99,6 @@ struct Changed {
     listed: Result<Vec<Workflow>, NotRead>,
     /// What `live_of` answered of `orders`.
     live_of: Result<Option<Digest>, NotRead>,
-}
-
-/// Holds that `space` is empty: no deployment, no live revision, no workflow, and none of the suite's revisions kept.
-async fn empty(
-    adapter: &impl KeptDeployments,
-    space: &Space,
-    kept: &Revisions,
-    clause: Clause,
-) -> Result<(), Broken> {
-    let live = read(adapter.live(space).await, clause)?;
-    let listed = read(adapter.workflows(space, None, NonZeroU8::MAX).await, clause)?;
-    let every = [&kept.orders, &kept.rerun, &kept.refunds, &kept.changed];
-    let found = read(adapter.revisions(space, &asked(&every)).await, clause)?;
-    same(
-        &(live, listed, found),
-        &(standing(None, &[]), Vec::new(), Vec::new()),
-        clause,
-    )
 }
 
 /// Holds the first two deployments to [`Clause::Numbered`], and what they leave to [`Clause::ReadBack`].
@@ -224,31 +208,11 @@ async fn again(
     same(&found, &Vec::new(), Clause::OfItsWorkflow)
 }
 
-/// Holds a first deployment in `other`, after the four of `space`, to [`Clause::EachSpace`].
-async fn each_space(
-    adapter: &impl KeptDeployments,
-    space: &Space,
-    other: &Space,
-    kept: &Revisions,
-) -> Result<(), Broken> {
-    let first = adapter.keep(other, &elsewhere(kept)).await;
-    numbers(first, Ok(number(1)), Clause::EachSpace)?;
-    let there = read(adapter.live(other).await, Clause::EachSpace)?;
-    let here = read(adapter.live(space).await, Clause::EachSpace)?;
-    same(
-        &(there, here),
-        &(
-            standing(Some(1), &[&kept.changed, &kept.rerun]),
-            standing(Some(4), &[&kept.orders, &kept.rerun, &kept.refunds]),
-        ),
-        Clause::EachSpace,
-    )
-}
-
-/// Holds the lists of the space's workflows to [`Clause::Workflows`]: whole, in pages, and from names that name no workflow.
+/// Holds the lists of the workflows of `space` to [`Clause::Workflows`]: whole, in pages, and from names that name no workflow; and the whole list of `other`, where another revision of `orders` is live.
 async fn workflows(
     adapter: &impl KeptDeployments,
     space: &Space,
+    other: &Space,
     kept: &Revisions,
 ) -> Result<(), Broken> {
     let all = [&kept.orders, &kept.rerun, &kept.refunds];
@@ -275,7 +239,15 @@ async fn workflows(
             Clause::Workflows,
         )?;
     }
-    Ok(())
+    let there = read(
+        adapter.workflows(other, None, NonZeroU8::MAX).await,
+        Clause::Workflows,
+    )?;
+    same(
+        &there,
+        &vec![workflow(&kept.changed), workflow(&kept.rerun)],
+        Clause::Workflows,
+    )
 }
 
 /// Holds the live revision of each workflow to [`Clause::LiveOf`]: in `space`, that of `orders` while its later revision was live, beside what `live` and `workflows` gave then; that of each of its three workflows now, when the first revision of `orders` is live again and is not the last of it kept, beside what `live` and `workflows` give; and none of `re`, which begins `re-run` and `refunds`, nor of `returns`, never deployed; in `other`, the later revision of `orders` live there, and none of `refunds`, live in `space` alone.
