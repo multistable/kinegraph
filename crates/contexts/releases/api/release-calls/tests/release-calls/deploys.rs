@@ -3,6 +3,8 @@
 
 use at_once::at_once;
 use deploying::{NotDeployed, deploy};
+use graphs::WorkflowName;
+use kept_deployments::KeptDeployments;
 use releases::Deploy;
 use serde_json::{Value, json};
 
@@ -14,7 +16,7 @@ use crate::{MADE_BY, deployed, document, made_at, on_one_thread, shop, stating, 
 ///
 /// Expected behavior:
 /// - it is replied to with status 200, as JSON;
-/// - its number is 1, and its one change is `orders` added, with the digest of its revision.
+/// - its number is 1, and its one change is `orders` added, with the digest of the revision that is live in the space after it.
 #[test]
 fn a_first_deployment_is_replied_to_with_its_number_and_each_workflow_added() {
     on_one_thread(async {
@@ -31,8 +33,9 @@ fn a_first_deployment_is_replied_to_with_its_number_and_each_workflow_added() {
             (&changes[0]["change"], &changes[0]["workflow"]),
             (&json!("added"), &json!("orders"))
         );
-        let revision = changes[0]["revision"].as_str().unwrap();
-        assert!(revision.starts_with("sha256:"), "{revision}");
+        let orders = WorkflowName::written("orders").unwrap();
+        let live = kept.live_of(&shop(), &orders).await.unwrap();
+        assert_eq!(changes[0]["revision"], json!(live.unwrap().as_str()));
     });
 }
 

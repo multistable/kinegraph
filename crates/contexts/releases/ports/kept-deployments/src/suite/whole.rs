@@ -4,10 +4,11 @@
 use std::num::NonZeroU32;
 
 use access::Space;
+use serde_json::json;
 
 use super::retired::retiring;
 use super::revisions::Revisions;
-use super::{Broken, Clause, changing, number, over, read, same};
+use super::{Broken, Clause, changing, labelled, made_at, number, object, over, read, same};
 use crate::{Deployment, KeptDeployments};
 
 /// Holds each deployment that the suite kept to [`Clause::Whole`]: the five of `space` and the one of `other`, each read back by its number, and none past the last of each space.
@@ -52,9 +53,24 @@ fn kept_by_the_suite<'s>(
         (space, 2, over(1, &[])),
         (space, 3, changing(kept)),
         (space, 4, over(3, &[&kept.orders_again])),
-        (other, 1, over(0, &[&kept.changed])),
+        (other, 1, elsewhere(kept)),
         (space, 5, retiring(kept)),
     ]
+}
+
+/// Returns the one deployment of the other space, over none, which makes the later revision of `orders` and the revision of `re-run` live, both workflows of the first space too.
+///
+/// Everything of it that is read back is its own: no deployment of the first space has its principal, its instant, its evidence or its two labels, one of a name that the first space's first deployment has; and its change of `orders` is of `changed`, with what differs, where the first space's deployment of the same number, 1, added `orders`. A port judges no change, so it keeps one of `changed` in a space where nothing was live.
+pub(super) fn elsewhere(kept: &Revisions) -> Deployment {
+    Deployment {
+        made_by: "listed:auditor".to_owned(),
+        made_at: made_at(60),
+        labels: labelled(&[("commit", "9be1d02"), ("team", "audit")]),
+        evidence: object(json!({"audited": ["orders", "re-run"]})),
+        live: vec![kept.changed.clone(), kept.rerun.clone()],
+        changes: [changing(kept).changes, over(0, &[&kept.rerun]).changes].concat(),
+        ..over(0, &[])
+    }
 }
 
 /// Returns `deployment` as it is read back under `number`.

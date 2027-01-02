@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An adapter of the port that keeps the deployments of each space in memory, and can be told to keep them with one fault; [`Keeping::deploy`] keeps a deployment over a space's last, as the tests of the port's callers arrange what is live. It stands once, here, and the tests of the port's callers include it by its path, naming the port's crate `kinegraph_kept_deployments`, access's, deployments', graphs' and releases' `kinegraph_access`, `kinegraph_deployments`, `kinegraph_graphs` and `kinegraph_releases`, and at-once's `at_once`.
+//! An adapter of the port that keeps the deployments of each space in memory, and can be told to keep them with one fault of `faults.rs`, beside it; [`Keeping::deploy`] keeps a deployment over a space's last, as the tests of the port's callers arrange what is live. It stands once, here, and the tests of the port's callers include it by its path, naming the port's crate `kinegraph_kept_deployments`, access's, deployments', graphs' and releases' `kinegraph_access`, `kinegraph_deployments`, `kinegraph_graphs` and `kinegraph_releases`, and at-once's `at_once`.
+
+#[path = "faults.rs"]
+mod faults;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
@@ -12,82 +15,7 @@ use kinegraph_graphs::{Digest, Instant, WorkflowName};
 use kinegraph_kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases::{Change, Labels, Workflow};
 
-/// A fault that the adapter keeps with, each against one clause of the port.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Fault {
-    /// It answers that it is unavailable, at every call.
-    Unavailable,
-    /// It answers that what it keeps cannot be read, at every call.
-    Unreadable,
-    /// It answers that it is unavailable at every keep, and reads as it should.
-    KeepUnavailable,
-    /// It answers that what a keep reads cannot be read, at every keep, and reads as it should.
-    KeepUnreadable,
-    /// It answers a space in which nothing was kept as one whose last deployment is numbered 1.
-    NeverEmpty,
-    /// It numbers each deployment two after the last.
-    Gap,
-    /// It keeps each text with its white space trimmed at its ends.
-    Trimmed,
-    /// It keeps each text with its byte order mark taken off and each carriage return before a line feed dropped.
-    Normalised,
-    /// It reads back the live revisions in the order in which they were made live.
-    InOrderMade,
-    /// It orders names as a collation does that skips `-`, in `live` and in `workflows`.
-    HyphenSkipped,
-    /// It keeps a deployment over any number.
-    OverAny,
-    /// It answers a deployment over a number that is not the last with the next number, and keeps nothing of it.
-    Unrefused,
-    /// It answers a deployment over a number that is not the last as moved, and keeps its revisions.
-    MovedButKept,
-    /// It refuses a deployment only over a number below the last, and keeps one over a number ahead.
-    AheadTaken,
-    /// It drops a revision when another of its workflow is made live.
-    Dropped,
-    /// It keeps a revision again each time it is made live.
-    Twice,
-    /// It keeps the texts given last of a revision made live again.
-    Replaced,
-    /// It finds a revision under its digest for any workflow.
-    AnyWorkflow,
-    /// It keeps every space's deployments as one space's.
-    OneSpace,
-    /// It numbers the deployments of every space from one counter.
-    OneCounter,
-    /// It lists every workflow of a space, whatever it is asked.
-    WholeList,
-    /// It lists the workflows as a collation does that skips `-`, and reads back `live` in byte order.
-    ListHyphenSkipped,
-    /// It lists from the start where `after` names no workflow of the space.
-    AfterUnknown,
-    /// It answers the live revision of a workflow by the digest of the revision of it kept last.
-    LiveOfLastKept,
-    /// It answers the live revision of a workflow by the digest of the revision of it kept first.
-    LiveOfFirstKept,
-    /// It answers the live revision of a workflow by that of the first live workflow whose name begins with the one asked.
-    LiveOfBeginning,
-    /// It answers the live revision of a workflow by that of the first space, in the order of their names, in which the workflow has one.
-    LiveOfAnySpace,
-    /// It answers that no workflow has a live revision.
-    LiveOfNone,
-    /// It leaves the live revision of a retired workflow live.
-    RetiredStaysLive,
-    /// It lists the live workflows alone, a retired one not among them.
-    RetiredUnlisted,
-    /// It drops the revisions of a workflow that it retires.
-    RetiredDropped,
-    /// It keeps evidence of no member as no evidence.
-    EmptyEvidenceDropped,
-    /// It keeps no label.
-    LabelsDropped,
-    /// It keeps the nodes that differ in a change of `changed` in the other order.
-    DiffersReversed,
-    /// It reads a deployment back by its number from the first space, in the order of their names, that kept one of that number.
-    WholeOfAnySpace,
-    /// It answers a number past the space's last with its last deployment.
-    PastLastAnswered,
-}
+pub(crate) use self::faults::Fault;
 
 /// What it keeps of a space.
 #[derive(Default)]
@@ -239,6 +167,17 @@ impl Keeping {
         }
     }
 
+    /// Makes each workflow that `deployment` retires have no live revision in any space.
+    fn retire_everywhere(&self, deployment: &Deployment) {
+        for kept in self.spaces.lock().unwrap().values_mut() {
+            for change in &deployment.changes {
+                if let Change::Retired { workflow } = change {
+                    self.retire(kept, workflow);
+                }
+            }
+        }
+    }
+
     /// Returns `deployment` as it is read back under `number`, or as it keeps it with a fault.
     fn whole(&self, deployment: &Deployment, number: NonZeroU32) -> kinegraph_releases::Deployment {
         let empty = deployment
@@ -264,6 +203,26 @@ impl Keeping {
                 .map(|change| self.differing(change))
                 .collect(),
         }
+    }
+
+    /// Returns `own`, a deployment read back from its space, or, where it keeps with that fault, with the labels or the evidence of the first of `every`, the deployments of its number of every space that kept one, in the order of their names; or with what differs in each change of `own`'s workflows in any of them.
+    fn hung(
+        &self,
+        mut own: kinegraph_releases::Deployment,
+        every: &[kinegraph_releases::Deployment],
+    ) -> kinegraph_releases::Deployment {
+        if self.has(Fault::LabelsOfAnySpace) {
+            own.labels.clone_from(&every[0].labels);
+        }
+        if self.has(Fault::EvidenceOfAnySpace) {
+            own.evidence.clone_from(&every[0].evidence);
+        }
+        if self.has(Fault::DiffersOfAnySpace) {
+            for change in &mut own.changes {
+                *change = differing_elsewhere(change, every);
+            }
+        }
+        own
     }
 
     /// Returns `change` as it keeps it: as it is given, or, where it keeps with that fault, with the nodes that differ in it reversed.
@@ -322,6 +281,33 @@ impl Keeping {
             .cloned()
             .collect()
     }
+}
+
+/// Returns `change`, or, where it added a workflow whose live revision a deployment of `every` changed, a change of `changed` with what differs in that one.
+fn differing_elsewhere(change: &Change, every: &[kinegraph_releases::Deployment]) -> Change {
+    let Change::Added { workflow, revision } = change else {
+        return change.clone();
+    };
+    let differs = (every.iter().flat_map(|deployment| &deployment.changes)).find_map(|other| {
+        if let Change::Changed {
+            workflow: changed,
+            revision: _,
+            differs,
+        } = other
+            && changed == workflow
+        {
+            return Some(differs);
+        }
+        None
+    });
+    differs.map_or_else(
+        || change.clone(),
+        |differs| Change::Changed {
+            workflow: workflow.clone(),
+            revision: revision.clone(),
+            differs: differs.clone(),
+        },
+    )
 }
 
 impl KeptDeployments for Keeping {
@@ -464,6 +450,9 @@ impl KeptDeployments for Keeping {
             return ready(Err(NotKept::Unreadable));
         }
         let kept = self.reading(space, |kept| self.kept(kept, deployment));
+        if self.has(Fault::RetiredInEverySpace) {
+            self.retire_everywhere(deployment);
+        }
         ready(kept.unwrap_or_else(|not_read| match not_read {
             NotRead::Unavailable => Err(NotKept::Unavailable),
             NotRead::Unreadable => Err(NotKept::Unreadable),
@@ -475,11 +464,13 @@ impl KeptDeployments for Keeping {
         space: &Space,
         number: NonZeroU32,
     ) -> impl Future<Output = Result<Option<kinegraph_releases::Deployment>, NotRead>> + Send {
+        let every: Vec<_> = (self.spaces.lock().unwrap().values())
+            .flat_map(|kept| &kept.deployments)
+            .filter(|deployment| deployment.number == number)
+            .cloned()
+            .collect();
         if self.has(Fault::WholeOfAnySpace) {
-            let spaces = self.spaces.lock().unwrap();
-            return ready(Ok((spaces.values().flat_map(|kept| &kept.deployments))
-                .find(|deployment| deployment.number == number)
-                .cloned()));
+            return ready(Ok(every.first().cloned()));
         }
         ready(self.reading(space, |kept| {
             let found = (kept.deployments.iter())
@@ -488,7 +479,7 @@ impl KeptDeployments for Keeping {
             if self.has(Fault::PastLastAnswered) && number.get() > kept.last {
                 return kept.deployments.last().cloned();
             }
-            found
+            found.map(|own| self.hung(own, &every))
         }))
     }
 }

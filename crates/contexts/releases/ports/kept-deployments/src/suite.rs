@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 
 use self::retired::retired;
 use self::revisions::Revisions;
-use self::whole::whole;
+use self::whole::{elsewhere, whole};
 use crate::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -44,9 +44,9 @@ pub enum Clause {
     Workflows,
     /// The live revision of one workflow is answered by its digest, the one that `live` and `workflows` give for it, whichever of its revisions kept is live; none where the space has no live revision of the workflow, as of a name that begins the names of two of its workflows, or of one live in another space alone.
     LiveOf,
-    /// A workflow of a `retired` change has no live revision after the deployment: `live` and `live_of` give none of it, `workflows` lists it with none, and its revisions stay kept (deployments §1, §5).
+    /// A workflow of a `retired` change has no live revision after the deployment: `live` and `live_of` give none of it, `workflows` lists it with none, and its revisions stay kept (deployments §1, §5); and a workflow of its name in another space is live there as it was.
     Retired,
-    /// Each deployment is read back by its number as it was kept: who made it and when, whether it pruned, its labels, its evidence, an empty object among them, and its changes, a change of `changed` among them with what differs in it, each list as it was given; and none for a number that names no deployment of the space (deployments §5).
+    /// Each deployment is read back by its number as it was kept: who made it and when, whether it pruned, its labels, its evidence, an empty object among them, and its changes, a change of `changed` among them with what differs in it, each list as it was given; and none for a number that names no deployment of the space (deployments §5). Of two spaces' deployments of one number, each is read back with what is its own alone.
     Whole,
 }
 
@@ -63,7 +63,7 @@ pub enum Broken {
 
 /// Holds an adapter to each clause of the port, in order, and returns why it does not pass at the first clause where it does not: how the adapter breaks it, or that the suite cannot make a workflow's name of its own there.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, then one in `other`, and then a fifth in `space`, which retires a workflow.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, then one in `other`, and then a fifth in `space`, which retires a workflow that is live in both.
 ///
 /// # Errors
 ///
@@ -85,7 +85,7 @@ pub async fn suite(
     each_space(adapter, space, other, &kept).await?;
     workflows(adapter, space, &kept).await?;
     live_of(adapter, space, other, &kept, changed).await?;
-    retired(adapter, space, &kept).await?;
+    retired(adapter, space, other, &kept).await?;
     whole(adapter, space, other, &kept).await
 }
 
@@ -231,14 +231,14 @@ async fn each_space(
     other: &Space,
     kept: &Revisions,
 ) -> Result<(), Broken> {
-    let first = adapter.keep(other, &over(0, &[&kept.changed])).await;
+    let first = adapter.keep(other, &elsewhere(kept)).await;
     numbers(first, Ok(number(1)), Clause::EachSpace)?;
     let there = read(adapter.live(other).await, Clause::EachSpace)?;
     let here = read(adapter.live(space).await, Clause::EachSpace)?;
     same(
         &(there, here),
         &(
-            standing(Some(1), &[&kept.changed]),
+            standing(Some(1), &[&kept.changed, &kept.rerun]),
             standing(Some(4), &[&kept.orders, &kept.rerun, &kept.refunds]),
         ),
         Clause::EachSpace,
@@ -379,13 +379,11 @@ fn number(number: u32) -> NonZeroU32 {
 
 /// Returns a deployment over the deployment numbered `after`, or over none where it is 0, that made `live` live, each revision as a change of its workflow, the changes in the order of their workflows' names, as a deployment makes them, and that did not prune.
 ///
-/// Each is made by its own principal, at its own instant, a millisecond and `after` seconds past one instant. The first is given a label and evidence that holds a text past ASCII, one past the basic plane, a number with a fraction and an object in a list; the second is given evidence of no member; the others are given neither.
+/// The one over each `after` has its own principal and its own instant, a millisecond and `after` seconds past one instant; and the one deployment of the other space has its own of both ([`elsewhere`]). The first is given a label and evidence that holds a text past ASCII, one past the basic plane, a number with a fraction and an object in a list; the second is given evidence of no member; the others are given neither.
 fn over(after: u32, live: &[&Kept]) -> Deployment {
     let (labels, evidence) = match after {
         0 => (
-            ("commit".parse().ok())
-                .and_then(|name| Labels::new(BTreeMap::from([(name, "4fc4313".to_owned())])))
-                .unwrap_or_default(),
+            labelled(&[("commit", "4fc4313")]),
             object(
                 json!({"note": "é 𝄞", "scenarios": [{"name": "refund", "passed": true, "seconds": 0.25}]}),
             ),
@@ -423,6 +421,15 @@ fn changing(kept: &Revisions) -> Deployment {
         }],
         ..over(2, &[&kept.changed])
     }
+}
+
+/// Returns the labels `named`, each a name and its text, or no label where one of the names is no label's.
+fn labelled(named: &[(&str, &str)]) -> Labels {
+    (named.iter())
+        .map(|&(name, text)| Some((name.parse().ok()?, text.to_owned())))
+        .collect::<Option<BTreeMap<_, _>>>()
+        .and_then(Labels::new)
+        .unwrap_or_default()
 }
 
 /// Returns the instant at which the deployment over `after` was made: a millisecond and `after` seconds past one instant.
