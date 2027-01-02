@@ -63,6 +63,15 @@ class Takes(Enum):
     A field marks its position by holding a member in its `Annotated`, as in
     `Annotated[str, Takes.expression]`, and the mark covers every position inside it. A position
     that no mark covers takes a literal alone.
+
+    The check takes a mark at some positions alone (manifest §7, 4), so:
+
+    - a mark stands outside the `| None`, as in `Annotated[str | None, Takes.expression]`;
+    - a text with `Takes.template` or `Takes.secret` is never `| None`: one that a node may leave
+      out has a default, as in `Annotated[str, Takes.template] = ""`;
+    - a mark on a field of a model within the configuration is refused. The configuration's own
+      field says `Takes.expression`, as in `Annotated[Address, Takes.expression]`, and covers the
+      model; a text that takes a template or a secret is a field of the configuration itself.
     """
 
     expression = "expression"
