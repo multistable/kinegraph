@@ -4,7 +4,7 @@
 //! The certificate is made by `openssl`, as the tests of the worker's library over HTTP make theirs, whose file is read here by its path.
 
 use std::io::{Read, Result, Write};
-use std::net::{SocketAddr, TcpListener};
+use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs as _};
 use std::sync::Arc;
 use std::thread;
 
@@ -49,6 +49,8 @@ pub(crate) enum Answer {
     },
     /// HTTP's status 401 in HTML, with no status of gRPC's, as a proxy before Temporal answers one who is not signed in: the page, or an empty text for none.
     Html(&'static str),
+    /// The head of an answer in gRPC's own form, after which the server closes the connection, before the answer's status.
+    Cut,
 }
 
 /// Returns where a server listens that answers each call with `answer`, over TLS as `tls` says where it is some, one connection at a time, for as long as the test's program runs.
@@ -76,6 +78,16 @@ pub(crate) fn refusing(answer: Answer, tls: Option<Arc<ServerConfig>>) -> Socket
     address
 }
 
+/// Returns `address`, one of `127.0.0.1`, by a name that gives another address beside it, to which no connection can be made, and fails where the name does not. The name is `localhost.`, with the dot that ends a whole name: each system gives it an address of either family, as it gives `localhost`, and Temporal's library, which takes `localhost` for an address and no name, takes this one for a name.
+pub(crate) fn beside_a_dead_one(address: SocketAddr) -> String {
+    let named = format!("localhost.:{}", address.port());
+    let given: Vec<SocketAddr> = named.to_socket_addrs().unwrap().collect();
+    assert!(given.contains(&address), "{given:?}");
+    let dead = |given: &SocketAddr| TcpStream::connect(given).is_err();
+    assert!(given.iter().any(dead), "{given:?}");
+    named
+}
+
 /// Answers each call that comes over `stream` with `answer`, once the call has wholly come, until the client leaves.
 fn answered(mut stream: impl Read + Write, answer: Answer) -> Result<()> {
     stream.read_exact(&mut [0; PREFACE])?;
@@ -91,6 +103,9 @@ fn answered(mut stream: impl Read + Write, answer: Answer) -> Result<()> {
             send(&mut stream, SETTINGS, LAST, of, &[])?;
         } else if matches!(kind, DATA | HEADERS) && last {
             let (head, page) = written(answer);
+            if matches!(answer, Answer::Cut) {
+                return send(&mut stream, HEADERS, WHOLE, of, &head);
+            }
             if page.is_empty() {
                 send(&mut stream, HEADERS, LAST | WHOLE, of, &head)?;
             } else {
@@ -128,6 +143,13 @@ fn written(answer: Answer) -> (Vec<u8>, &'static str) {
                 ("content-type", "text/html".to_owned()),
             ];
             (fields, page)
+        }
+        Answer::Cut => {
+            let fields = vec![
+                (":status", "200".to_owned()),
+                ("content-type", "application/grpc".to_owned()),
+            ];
+            (fields, "")
         }
     };
     let mut head = Vec::new();
