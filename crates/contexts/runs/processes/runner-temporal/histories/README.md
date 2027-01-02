@@ -21,14 +21,14 @@ The test reads this list beside the folder, and names a file that one of the two
 
 ## What none holds
 
-The list is not of each way that a run can go. No history holds:
+The six are not each way that a run can go. No history holds:
 
 - a mounted process that its own `kinegraph.ended` settles, one whose start Temporal refuses, or one that is to be cancelled before its program has started;
 - an attempt that one of Temporal's limits ends, since no worker took it, its worker stopped or its time ran out;
-- two waits that one step sets, or two timers that end in one task, or two messages that one task hands over;
+- two waits that one step sets, or two occurrences that one task hands over, such as the ends of two jobs or of two timers, two signals or two messages, but for the timer and the emission of `no_message.json`;
 - a message that came before the run's first step or once the run had ended, or that cannot be read, or a signal that cannot be read;
 - a start or a write that is answered as of a run that the store does not keep as live;
-- a task that failed as the run's graph was loaded, or a request that the program be cancelled.
+- a task that failed as the run's graph was loaded, or that timed out as its server stopped, or a request that the program be cancelled.
 
 Of a live run that met one of these, the test says nothing.
 
