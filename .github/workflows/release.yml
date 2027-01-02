@@ -33,10 +33,11 @@ name: release
 on:
   push:
     branches: [main]
-    # What the release is built from: the program's crates and their lock, the page
-    # it serves, the two clients, the packaging, the pins, the licence files and this
-    # workflow. `python/uv.lock` names the client's dependencies, which its proof
-    # installs by their hashes.
+    # What the release is built from: the program's crates and their lock, the pages
+    # of the specification, which it holds and answers from, the page it serves, the
+    # two clients, the packaging, the pins, the licence files and this workflow.
+    # `python/uv.lock` names the client's dependencies, which its proof installs by
+    # their hashes.
     paths:
       - .cargo/**
       - .github/workflows/release.yml
@@ -45,6 +46,7 @@ on:
       - LICENSE
       - NOTICE
       - crates/**
+      - docs/spec/**
       - packaging/**
       - python/kinegraph/**
       - python/uv.lock
