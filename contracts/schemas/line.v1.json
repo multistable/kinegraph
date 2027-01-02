@@ -2553,7 +2553,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The file, as the system resolves it."
+          "description": "The file, as the system resolves it; but where the folder that the program was started in cannot be read, which a relative path is resolved from, as it was given."
         }
       },
       "required": [
@@ -2566,11 +2566,11 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The file, as the system resolves it."
+          "description": "The file, as the system resolves it; but of `write_refused`, where the folder that the program was started in cannot be read, which a relative path is resolved from, as it was given."
         },
         "why": {
           "type": "string",
-          "description": "What the system says, in its words."
+          "description": "What the system says, in its words; but of `write_refused`, where the folder that the program was started in cannot be read, the program's one sentence of that cause, the same each time."
         }
       },
       "required": [

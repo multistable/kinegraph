@@ -177,7 +177,7 @@ impl ProgramReason {
             }
             Self::NotPassed => NOT_PASSED,
             Self::WriteRefused => {
-                "Let the program write at `path`, or name another path: `why` is what the system said."
+                "Let the program write at `path`, or name another path: `why` is what the system said, or, where the folder that the program was started in cannot be read, that and what to do."
             }
             Self::PathTaken => PATH_TAKEN,
             Self::ProjectRefused => PROJECT_REFUSED,

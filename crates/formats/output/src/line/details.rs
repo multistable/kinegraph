@@ -142,16 +142,16 @@ impl CredentialWhy {
 /// The details of `no_file`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct NoFile {
-    /// The file, as the system resolves it.
+    /// The file, as the system resolves it; but where the folder that the program was started in cannot be read, which a relative path is resolved from, as it was given.
     pub path: String,
 }
 
 /// The details of `read_refused` and of `write_refused`: a file that the system refuses to read or to write.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FileRefused {
-    /// The file, as the system resolves it.
+    /// The file, as the system resolves it; but of `write_refused`, where the folder that the program was started in cannot be read, which a relative path is resolved from, as it was given.
     pub path: String,
-    /// What the system says, in its words.
+    /// What the system says, in its words; but of `write_refused`, where the folder that the program was started in cannot be read, the program's one sentence of that cause, the same each time.
     pub why: String,
 }
 
