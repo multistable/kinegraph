@@ -35,17 +35,17 @@ What is not known is typed as unknown, and the code narrows it before use.
 
 ## A part imports only what is below it, in one listed order
 
-- **In Rust:** the order of `crates/map.toml`, from the top down. Held by a reader.
+- **In Rust:** the order of `crates/map.toml`, from the top down. Held by the check `map`; for a dependency of tests alone, by a reader.
 - **In Python:** the order of `[tool.importlinter]` in `python/pyproject.toml`: a list of the package's four folders, and one inside each. Held by the check `imports`.
-- **In TypeScript:** the same order as the map's. Held by a reader. Another package is read through its `exports` alone, as `typescript/kinegraph/package.json` names them. Held by `tsc/TS2307` for a path by the package's name; a relative path that leaves the package is held by a reader.
+- **In TypeScript:** the same order as the map's. Held by the check `map`, for a relative path that stands on one line with the word that imports it; for any other, by a reader. Another package is read through its `exports` alone, as `typescript/kinegraph/package.json` names them. Held by `tsc/TS2307` for a path by the package's name; a relative path that leaves the package by the check `map`, where it stands on such a line.
 
 ## The six contexts have one name each, in every language
 
 The names are those that `crates/map.toml` lists, and what belongs to a context is named for it.
 
-- **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's description names the map's six: held by `the_answer_and_the_map_agree`.
+- **In Rust:** `crates/contexts/<context>/`. A crate there in a folder that names no context is refused by the check `map`. That the program's description names the map's six: held by `the_answer_and_the_map_agree`.
 - **In Python:** `kinegraph.formats.<context>`, a folder of `kinegraph/formats/`. One there that names no context is refused by the check `map`, and a folder or a module at the package's top that the order does not list by the check `imports`.
-- **In TypeScript:** `kinegraph/<context>`. Held by a reader.
+- **In TypeScript:** `kinegraph/<context>`, a folder of the package's `src/`. One there that names no context is refused by the check `map`.
 
 ## Alternatives are a closed set, and a new case breaks the build
 
