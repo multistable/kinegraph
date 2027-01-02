@@ -245,6 +245,7 @@ fn went(answers: Answers, time: Duration, stop: Option<Duration>) -> Went {
         let told = told("t.example:7233", None);
         let over = Stood {
             library: Library {
+                address: told.address().to_owned(),
                 target: target(&told).unwrap(),
                 namespace: "prod".to_owned(),
                 runtime: Runtime::from_current_tokio(RuntimeOptions::default()).unwrap(),
