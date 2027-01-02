@@ -175,14 +175,14 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 }
 
 /// Returns whether `name`, a port's at `at`, is one that no port of a manifest has, whatever its
-/// shape, with a finding that it is (manifest §3, §7, 8).
+/// shape and the case of its letters, with a finding that it is (manifest §3, §7, 8).
 pub(super) fn reserved(findings: &mut Findings, at: &Pointer, name: &str) -> bool {
-    let reserved = name == "error" || name == "failed";
+    let reserved = (["error", "failed"].iter()).any(|held| name.eq_ignore_ascii_case(held));
     if reserved {
         let quoted = Value::from(name);
         let message = format!(
             "This port is named {quoted}, and no port of a manifest is named \"error\" or \
-             \"failed\"."
+             \"failed\", the case of letters ignored."
         );
         findings.add(at.clone(), Rule::PortReserved, message);
     }
