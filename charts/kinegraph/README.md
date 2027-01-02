@@ -90,11 +90,11 @@ helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse
 
 `--reuse-values` reuses the last release's values, so it is right only with the chart that runs. `--reset-then-reuse-values` takes the new chart's values and lays the release's own over them.
 
-The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
+The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut down for kinegraph.
 
 ## Deploy a project and run it
 
-A [project](../../docs/spec/project.md) holds the document of a workflow, and the program of a worker that does the work of the project's own kinds. The server carries the workflow's runs. The chart starts no worker: run yours wherever it reaches the Service.
+A [project](../../docs/spec/project.md) holds the document of a workflow, and the program of a worker that does the work of the project's own kinds. The server carries the workflow's runs. The chart starts no worker: run yours wherever it reaches the Service. The steps are those of a server of the local runner, which a server has where its settings name no `runner`. What differs for a server on Temporal stands after them.
 
 **The credentials.** A credential gives one role ([principals](../../docs/spec/principals.md) §3), and to deploy, to run and to work take three, so the release lists three credentials, each for the one space that the project is deployed to. This is the `credentials.yaml` that the install takes:
 
@@ -139,6 +139,20 @@ KINEGRAPH_CREDENTIAL_FILE=starter.credential kinegraph runs wait <run>
 - `init` writes a new project, whose worker is in Python. `uv run worker.py` is the `command` of its `kinegraph.toml`, and the worker asks the server for jobs until it is told to end.
 - `runs start` answers with the run's id, as `result.run`, and `runs wait` takes it. `runs wait` answers once the run has ended, with its record, whose `result.run.status` is `completed`.
 
+**With a server on Temporal,** the worker takes its jobs from Temporal's own queues ([worker](../../docs/spec/worker.md) §5), and the server serves no call of a worker's. So run the worker wherever it reaches Temporal, and change three things:
+
+- **Two credentials, and not three.** The worker calls no server of kinegraph's and presents no credential to one: leave the credential `worker` out.
+- **The library with its part for Temporal.** In the project's `pyproject.toml`, write `kinegraph[temporal]` in place of `kinegraph`, at the same version.
+- **The worker is told Temporal,** as the server is, by variables. It has no mode, so TLS is off unless it is told `true`. For the server of "The server's settings", whose `tls` is `true` as production gives it, this line stands in place of the one that starts the worker:
+
+```sh
+(cd refunds && KINEGRAPH_RUNNER_KIND=temporal KINEGRAPH_RUNNER_TEMPORAL_ADDRESS=temporal.example.com:7233 \
+  KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE=orders KINEGRAPH_RUNNER_TEMPORAL_TLS=true \
+  KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE=<the file of the API key> exec uv run worker.py) &
+```
+
+Where the server's settings have a `ca`, name that file in `KINEGRAPH_RUNNER_TEMPORAL_CA`; where they have `queues`, no variable says them, and the worker's code names them (worker §5).
+
 ## The values
 
 `values.schema.json` refuses any other key.
@@ -156,6 +170,8 @@ KINEGRAPH_CREDENTIAL_FILE=starter.credential kinegraph runs wait <run>
 
 ## What has no value yet
 
+- **A store in Postgres.** The program serves one ([settings](../../docs/spec/settings.md) §2), and the chart writes the SQLite store of "The store" into every server's settings.
+- **The log's level,** which is `warn`. The program takes another by the variable `KINEGRAPH_LOG` or the option `--verbose`, and the chart gives its pod neither.
 - **How long a stop takes.** A stopped server serves on for 5 seconds while `/readyz` fails, then lets each call in flight end within 10. Kubernetes waits for 30.
 - **The port**, which is 5463. A pod has its own network, so nothing else there can hold that port.
 - **A claim made beforehand,** in place of the one that the chart makes.
