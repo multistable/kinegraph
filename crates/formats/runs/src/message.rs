@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a message says beside its payload, and what the machine made of one (foundations §2.5, record §2.5): what the message is for, who sent it, the verdict by its name, and what whoever sent it is answered.
+//! What a message says beside its payload, and what the machine made of one (foundations §2.5, record §2.5): what the message is for, who sent it, the verdict by its name, what whoever sent it is answered, and what became of one that a message edge was to send, its receipt by its name.
 //!
 //! What a message is for and who sent it are each a sum that grows by adding: this build writes a receive of the run, by its name, and a principal, by its name. A process's firing with the message's name, and a run with the message edge that sent the message, each come with what takes such a message or sends one. Each is written as an object, whose members say which case it is, and a published schema of one takes a case that it does not state, which a reader takes as one of a later build (versions §2).
 
@@ -84,6 +84,39 @@ pub enum MessageVerdict {
     Full,
     /// The receive admitted the message.
     Admitted,
+}
+
+/// A receipt: what became of a message that a message edge was to send, by the name that foundations §2.5 gives it, `sent`, or why it was not sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Receipt {
+    /// The message was sent.
+    Sent,
+    /// The edge's guard was false.
+    GuardFalse,
+    /// The edge's guard could not be evaluated.
+    GuardFailed,
+    /// The message's payload could not be worked out.
+    PayloadFailed,
+    /// The called run was no longer live.
+    NotLive,
+    /// The sending failed.
+    SendFailed,
+}
+
+impl Receipt {
+    /// Returns the receipt's name, as foundations §2.5 and a file write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Sent => "sent",
+            Self::GuardFalse => "guard_false",
+            Self::GuardFailed => "guard_failed",
+            Self::PayloadFailed => "payload_failed",
+            Self::NotLive => "not_live",
+            Self::SendFailed => "send_failed",
+        }
+    }
 }
 
 /// What the machine made of a message, which is what whoever sent it is answered (machine §1, API §7.1): its verdict, and the violation beside `violated` alone.

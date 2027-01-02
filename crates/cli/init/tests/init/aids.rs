@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 pub(crate) fn initialized(args: &Value, started: &Path) -> Result<Written, ProgramRefusal> {
     let args: Map<String, Value> = args.as_object().cloned().unwrap();
     let started = started.to_path_buf();
-    ran(&args, &move || Ok(started.clone()))
+    ran(&args, &move || Some(started.clone()))
 }
 
 /// Returns the paths of every file and folder under `folder`, each from it, in the order of their texts.

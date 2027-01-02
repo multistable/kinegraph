@@ -197,7 +197,7 @@ fn run(
     };
     match Leaf::of(&leaf.leaf().path) {
         Some(Leaf::Init) => {
-            let line = match cli_init::ran(args, &std::env::current_dir) {
+            let line = match cli_init::ran(args, &|| std::env::current_dir().ok()) {
                 Ok(written) => cli_runtime::result_line_then(
                     leaf,
                     args,
@@ -426,10 +426,9 @@ fn migrate(
         Err(NotMigrated::Refused(refusal)) => {
             printed(cli_runtime::refusal_line(leaf, args, &refusal), stdout)
         }
-        Err(NotMigrated::Unrun(error)) => faulted(format!(
-            "cannot reach the store: {}",
-            cli_log::kind_of(&error)
-        )),
+        Err(NotMigrated::Unrun(error)) => {
+            faulted(format!("cannot run: {}", cli_log::kind_of(&error)))
+        }
     }
 }
 

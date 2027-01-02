@@ -62,7 +62,7 @@ fn a_scenario_names_a_trigger_of_its_document_or_none_of_one() {
 
 /// An expectation names a node, a port and a message edge that the document has (scenario §5, §6 item 5).
 ///
-/// Scenario: a scenario expects the tokens of `refund` on `main`, of `ghost`, of `refund` on `nowhere`, of `refund` on `error` and of `after`, and the receipt `taken` of the edge `e1`; `returns` has no node `ghost`, no port `nowhere`, and, as no checked graph does in this build, no message edge.
+/// Scenario: a scenario expects the tokens of `refund` on `main`, of `ghost`, of `refund` on `nowhere`, of `refund` on `error` and of `after`, and the receipt `sent` of the edge `e1`; `returns` has no node `ghost`, no port `nowhere`, and, as no checked graph does in this build, no message edge.
 ///
 /// Expected behavior:
 /// - it is refused with `unknown_node` at `/expect/tokens/1/node`, `unknown_port` at `/expect/tokens/2/port` and `unknown_edge` at `/expect/receipts/0/edge`, in that order.
@@ -77,7 +77,7 @@ fn an_expectation_names_a_node_a_port_and_an_edge_that_the_document_has() {
             {"node": "refund", "port": "error"},
             {"node": "after", "holds": {"/refund_id": "r1"}}
         ],
-        "receipts": [{"edge": "e1", "receipt": "taken"}]
+        "receipts": [{"edge": "e1", "receipt": "sent"}]
     }});
     assert_eq!(
         unfit(&scenario(&expect)),

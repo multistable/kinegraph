@@ -4,7 +4,7 @@
 use found::Found;
 use kinegraph_rehearsal::{NotRead, read};
 use kinegraph_rehearsals::{ScenarioRefusal, StandIn, Unfit};
-use kinegraph_runs::Violation;
+use kinegraph_runs::{Receipt, Violation};
 use machine::past_the_bound;
 use serde_json::{Value, json};
 
@@ -180,6 +180,54 @@ fn a_scenario_that_does_not_pass_its_schema_is_refused_with_its_first_violation(
             "a value that a schema of \"anyOf\" takes",
             Found::Object
         )
+    );
+}
+
+/// An expected receipt is one of the six that foundations §2.5 names, and a text that is none of them is refused where it stands, as an expected status that is none of the four is (scenario §5).
+///
+/// Scenario: the scenario is read with an expected receipt of each of the six names; with a receipt `delivered`, and with `Sent`; and with the expected status `pending`.
+///
+/// Expected behavior:
+/// - each of the six is read as the receipt of its name;
+/// - each other is refused with `malformed` alone, at its own place, as a value that exactly one schema of "oneOf" takes, found a string.
+#[test]
+fn an_expected_receipt_is_one_of_the_six_names() {
+    let expecting = |receipt: &str| {
+        scenario(&json!({"expect": {"receipts": [{"edge": "tell_desk", "receipt": receipt}]}}))
+    };
+    for (name, receipt) in [
+        ("sent", Receipt::Sent),
+        ("guard_false", Receipt::GuardFalse),
+        ("guard_failed", Receipt::GuardFailed),
+        ("payload_failed", Receipt::PayloadFailed),
+        ("not_live", Receipt::NotLive),
+        ("send_failed", Receipt::SendFailed),
+    ] {
+        let receipts = (read(&expecting(name).to_string()).unwrap().expect)
+            .and_then(|expect| expect.receipts)
+            .unwrap();
+        let read_as: Vec<Receipt> = receipts.iter().map(|entry| entry.receipt).collect();
+        assert_eq!(read_as, [receipt], "{name}");
+    }
+    let none_of_them = |at: &str| {
+        Some(one(Unfit::Malformed {
+            violation: Violation {
+                at: pointer(at),
+                expected: "a value that exactly one schema of \"oneOf\" takes".to_owned(),
+                found: Found::String,
+            },
+        }))
+    };
+    for text in ["delivered", "Sent"] {
+        assert_eq!(
+            refused(&expecting(text)),
+            none_of_them("/expect/receipts/0/receipt"),
+            "{text}"
+        );
+    }
+    assert_eq!(
+        refused(&scenario(&json!({"expect": {"status": "pending"}}))),
+        none_of_them("/expect/status")
     );
 }
 

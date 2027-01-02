@@ -59,9 +59,9 @@
 //! one text of 2020-12, whatever draft it names; and, with a finding that says "This build does not
 //! read whether this position takes an expression" and the keyword, an expression at a position
 //! that takes a literal as far as the check reads `config`, where a keyword of the schema that holds
-//! the position may give it a schema that the check does not read, whose `x-takes` may say
-//! otherwise, and so a text with `{{` there, whatever the position that holds it takes, until it is
-//! declared beside that keyword with an `x-takes` of its own. A position that takes a secret
+//! the position may give it a schema that the check does not read, and so a text with `{{` there,
+//! whatever the position that holds it takes, until it is declared beside that keyword with an
+//! `x-takes` of its own. A position that takes a secret
 //! holds the read of one alone, as `forms/reads.rs` says, and what an expression takes whole is
 //! judged as `forms/whole.rs` says (document §7, item 15). A node's schema holds no `x-stated-by`
 //! either. A schema is kept as written, but for a manifest's schema of a port, in which each
@@ -107,7 +107,9 @@
 //! `runner`, it checks as manifest §7 refuses it, its examples held to it (item 10), but for the
 //! error types that `non_retryable_error_types` names (item 12), and with a mounted process's
 //! `node_ports` refused as not checked. Of the manifest of a process that takes turns and of a
-//! trigger's it reads the shape, the kind and the version alone. Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
+//! trigger's it reads the shape, the kind and the version alone. An `x-takes` of `config` that the
+//! check does not read is refused as not checked where it stands, as `forms/takes/marks.rs` says.
+//! Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
 //! and a `oneOf` are refused as not checked, since it reads none of them. Each schema of a manifest
 //! that it checks whole, `config`, that of each port and of each message and each failure's
 //! `details`, is read by the one validator, once; a reference in it leads inside it, and what the validator does not read

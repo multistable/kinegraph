@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! releases' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the deployments of each space and, from the same tables, of access's port that names the spaces in which something was deployed.
+//! releases' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the two moves that make them, and [`Tables`], the adapter of the port that keeps the deployments of each space and, from the same tables, of access's port that names the spaces in which something was deployed.
 //!
 //! **The moves.** [`MAKE_TABLES`] makes releases' first four tables, and [`KEEP_DEPLOYMENTS`], the move after it, six more, which keep each deployment whole; each table is `STRICT`, so that a column holds values of its own type alone, and each named `releases_` and then what it holds. A host puts both, in that order, in the one list of moves that it hands `kinegraph-store`, which moves a store by `kinegraph-sqlite`'s `forward`, and hands [`Tables::new`] a connection to a database that the list has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does; and a later move of releases' that rebuilds a table that another references keeps its rows, since `forward` runs a move with foreign keys off, and is refused as `Dangling` where a row then references no row.
 //!
@@ -38,7 +38,7 @@ use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 use releases::Workflow;
 use sqlite::Connection;
 
-/// releases' move: the text of the statements that make its four tables, as the crate's head describes them.
+/// releases' first move: the text of the statements that make its first four tables, as the crate's head describes them.
 pub const MAKE_TABLES: &str = "
 CREATE TABLE releases_deployments (
     space TEXT NOT NULL,

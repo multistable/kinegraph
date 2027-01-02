@@ -13,7 +13,7 @@ publish.workspace = true
 workspace = true
 
 # `cli-client` gives each leaf the client that the program makes, through which it makes
-# its one call, and reads the caller's files; `cli-runtime` gives the words of a next
+# its calls, and reads the caller's files; `cli-runtime` gives the words of a next
 # action, and what a value that does not fit its form is to be. `output` states a leaf's
 # description and the program's reasons and the API's; `runs` the replies whose
 # schemas the leaves' results name, and the bounds of a held read; `access` the

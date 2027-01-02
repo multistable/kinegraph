@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use graphs::Name;
 use kinegraph_runs::{
     ArrivalId, JudgedMessage, Message, MessageFor, MessageReply, MessageVerdict, Occurrence,
-    Sender, State,
+    Receipt, Sender, State,
 };
 use serde_json::{Value, json};
 
@@ -180,5 +180,32 @@ fn a_message_s_reply_writes_its_verdict_and_the_violation_of_one_violated() {
         }
         assert_eq!(written(&reply), expected);
         assert_eq!(written(&reply.verdict()), json!(word));
+    }
+}
+
+/// Each receipt is written by the name that foundations §2.5 gives it, which is the name that it says of itself, and read back from it; no other text names one.
+///
+/// Scenario: each of the six receipts is written, asked its name, and read back from what it writes; then a name in another case, the verdict `taken`, the word `delivered` and a number are read.
+///
+/// Expected behavior:
+/// - each is written as foundations §2.5 writes it, its name is that text, and it is read back as itself;
+/// - each of the four others is refused.
+#[test]
+fn each_receipt_is_written_by_its_name_and_no_other_text_names_one() {
+    let receipts = [
+        (Receipt::Sent, "sent"),
+        (Receipt::GuardFalse, "guard_false"),
+        (Receipt::GuardFailed, "guard_failed"),
+        (Receipt::PayloadFailed, "payload_failed"),
+        (Receipt::NotLive, "not_live"),
+        (Receipt::SendFailed, "send_failed"),
+    ];
+    for (receipt, name) in receipts {
+        assert_eq!(json!(receipt), name);
+        assert_eq!(receipt.name(), name);
+        assert_eq!(read::<Receipt>(&json!(name)), Some(receipt));
+    }
+    for refused in [json!("Sent"), json!("taken"), json!("delivered"), json!(1)] {
+        assert_eq!(read::<Receipt>(&refused), None, "{refused}");
     }
 }

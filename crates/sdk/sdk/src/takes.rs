@@ -17,6 +17,10 @@
 //! ```
 //!
 //! The mark covers every position inside the field. A position that no mark covers takes a literal alone.
+//!
+//! An `Option<String>` takes each mark as a `String` does, since schemars writes its `type` as `["string", "null"]`.
+//!
+//! A mark on a field of a struct within the configuration is refused by the check (manifest §7, 4), since schemars writes that struct as a definition, and a mark in a definition is not read. Either the configuration's own field is marked with [`expression`], which covers the struct, and an `Option` of it too; or the struct says `#[schemars(inline)]`, so that its schema stands at the field, and each mark in it is read.
 
 use graphs::Takes;
 use schemars::Schema;

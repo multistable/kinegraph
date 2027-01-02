@@ -2,6 +2,7 @@
 //! What an old scenario expects of its run (converting §6): its status, the firings that become tokens, with the type of an error that one holds written as [`Node::owned`] says, the sends that become receipts, and a hash of a whole path, which goes.
 
 use output::{ChangeWord, LeftWhat};
+use runs::Receipt;
 
 use super::Node;
 use crate::document::{each, object};
@@ -14,11 +15,11 @@ use crate::said::Said;
 const STATUSES: [&str; 4] = ["completed", "failed", "cancelled", "running"];
 
 /// The receipt that each old verdict of a send is (foundations §2.5).
-const VERDICTS: [(&str, &str); 4] = [
-    ("guard_false", "guard_false"),
-    ("render_failed", "payload_failed"),
-    ("no_live_child", "not_live"),
-    ("signal_failed", "send_failed"),
+const VERDICTS: [(&str, Receipt); 4] = [
+    ("guard_false", Receipt::GuardFalse),
+    ("render_failed", Receipt::PayloadFailed),
+    ("no_live_child", Receipt::NotLive),
+    ("signal_failed", Receipt::SendFailed),
 ];
 
 /// Returns the expectations that `old`, those of a scenario beside a document whose nodes are `nodes`, becomes, and says what goes with them.
@@ -90,7 +91,8 @@ fn receipt(old: &Old, said: &mut Said) -> Option<New> {
         made.stand_required("edge", fields.required("edge"), said);
         let (delivered, verdict) = (fields.take("delivered"), fields.take("verdict"));
         if let Some(delivered) = delivered.filter(|delivered| delivered.json == Json::Bool(true)) {
-            made.put("receipt", New::text("sent", Origin::of(delivered)));
+            let sent = New::text(Receipt::Sent.name(), Origin::of(delivered));
+            made.put("receipt", sent);
             if let Some(verdict) = verdict {
                 made.leave("verdict", verdict, LeftWhat::Field, said);
             }
@@ -102,7 +104,7 @@ fn receipt(old: &Old, said: &mut Said) -> Option<New> {
         });
         match (named, verdict) {
             (Some(receipt), Some(verdict)) => {
-                made.put("receipt", New::text(receipt, Origin::of(verdict)));
+                made.put("receipt", New::text(receipt.name(), Origin::of(verdict)));
             }
             (_, Some(verdict)) => made.leave("receipt", verdict, LeftWhat::Value, said),
             (_, None) => {}

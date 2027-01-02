@@ -26,15 +26,16 @@
 //! and `additionalItems` in Draft 7, by address alone, as the draft of `config` reads them; and
 //! in Draft 7 nothing is read beside a `$ref`, which ignores it (types §2.1). Beside
 //! `patternProperties` an object is loose, and the walk stops there. A position that a
-//! `$ref` gives, or another keyword beside those, is not reached by this build: a literal part
-//! there is not held, and an expression there, where the position that holds it takes a
-//! literal, is refused as what this build does not read, since the schema there may say that it
-//! takes one. So is a text with `{{` there, whatever the position that holds it takes, since the
-//! schema there may say that it takes a template, and may say that it takes none: a run would hand
-//! on a slot with its braces, or print a text that is plain. The cost is that a template there is
-//! refused too, until the position is declared beside that keyword with an `x-takes` of its own.
+//! `$ref` gives, or another keyword beside those, is not reached by this build: an `x-takes` there
+//! is refused where the manifest is checked, as `takes/marks.rs` says, and a literal part there is
+//! not held. An expression there, where the position that holds it takes a literal, is refused as
+//! what this build does not read, never as a position that takes none; and so is a text with `{{`
+//! there, whatever the position that holds it takes. The cost is that a template there is refused
+//! too, until the position is declared beside that keyword with an `x-takes` of its own.
 //! The keywords asked of are those of the schema that holds the position, and none of its own but
 //! a `$ref` in Draft 7.
+pub(crate) mod marks;
+
 use std::collections::BTreeMap;
 
 use graphs::Rule;
@@ -187,9 +188,9 @@ impl<'s> Position<'s> {
         Word::written(said.as_str()?).map(Takes::of)
     }
 
-    /// Returns the keyword, quoted, of a schema that holds the position, by which one that the
-    /// check does not read may say what it takes, whatever the one that holds it takes; none where
-    /// no such keyword stands there, or the position's own `x-takes` is read.
+    /// Returns the keyword, quoted, of a schema that holds the position, which may give it one that
+    /// the check does not read; none where no such keyword stands there, or the position's own
+    /// `x-takes` is read.
     fn unsaid(&self) -> Option<&str> {
         self.unread.as_deref().filter(|_| self.takes().is_none())
     }
@@ -201,13 +202,8 @@ impl<'s> Position<'s> {
             return self.beyond();
         };
         let declared = (schema.get("properties")).and_then(|declared| declared.get(key));
-        let reached = match declared {
-            Some(declared) => Some((declared, vec!["properties", key])),
-            None if schema.contains_key("patternProperties") => None,
-            None => (schema.get("additionalProperties"))
-                .map(|other| (other, vec!["additionalProperties"])),
-        };
-        self.inside(schema, reached, &MEMBERS)
+        let reached = declared.map(|declared| (declared, vec!["properties", key]));
+        self.inside(schema, reached.or_else(|| other(schema)), &MEMBERS)
     }
 
     /// Returns the position of the item at `index` of a list that stands here: by
@@ -218,14 +214,7 @@ impl<'s> Position<'s> {
             return self.beyond();
         };
         let at = index.to_string();
-        let (listed, rest) = match (self.draft, schema.get("items")) {
-            (Draft::V7, Some(Value::Array(listed))) => (Some((listed, "items")), "additionalItems"),
-            (Draft::V7, _) => (None, "items"),
-            (Draft::V202012, _) => match schema.get("prefixItems") {
-                Some(Value::Array(listed)) => (Some((listed, "prefixItems")), "items"),
-                _ => (None, "items"),
-            },
-        };
+        let (listed, rest) = listing(self.draft, schema);
         let named = listed.and_then(|(listed, keyword)| Some((listed.get(index)?, keyword)));
         let reached = match named {
             Some((item, keyword)) => Some((item, vec![keyword, at.as_str()])),
@@ -298,6 +287,29 @@ impl<'s> Position<'s> {
             },
             (Draft::V7, false) | (Draft::V202012, _) => self,
         }
+    }
+}
+
+/// Returns the schema that `holder` gives a member that its `properties` do not declare, and the
+/// step to it: `additionalProperties`, where no `patternProperties` stands beside it.
+fn other(holder: &serde_json::Map<String, Value>) -> Option<(&Value, Vec<&str>)> {
+    let other = holder.get("additionalProperties")?;
+    (!holder.contains_key("patternProperties")).then(|| (other, vec!["additionalProperties"]))
+}
+
+/// Returns the list by which `holder` gives each of the first items its schema, with its keyword,
+/// where it has one, and the keyword that gives every item past it, as `draft` reads them.
+fn listing(
+    draft: Draft,
+    holder: &serde_json::Map<String, Value>,
+) -> (Option<(&Vec<Value>, &'static str)>, &'static str) {
+    match (draft, holder.get("items")) {
+        (Draft::V7, Some(Value::Array(listed))) => (Some((listed, "items")), "additionalItems"),
+        (Draft::V7, _) => (None, "items"),
+        (Draft::V202012, _) => match holder.get("prefixItems") {
+            Some(Value::Array(listed)) => (Some((listed, "prefixItems")), "items"),
+            _ => (None, "items"),
+        },
     }
 }
 
@@ -395,9 +407,9 @@ fn inside(
 
 /// Returns the text `text`, at `at`, a position that takes `takes`, by its form: a template
 /// where the position takes one and the text has a slot, and else a literal. Refused where the
-/// text holds `{{` and a schema that the check does not read may say what the position takes, and
-/// so whether a slot opens there; and where the position takes an expression, as one that takes a
-/// template does, and the literal is a path from a source, with the expression meant.
+/// text holds `{{` and a keyword may give the position a schema that the check does not read; and
+/// where the position takes an expression, as one that takes a template does, and the literal is a
+/// path from a source, with the expression meant.
 fn text(
     findings: &mut Findings,
     at: &Pointer,
@@ -441,17 +453,15 @@ fn gives(way: &str, given: &Value) -> bool {
     }
 }
 
-/// Returns the keyword by which a schema that the check does not read may say what `position`
-/// takes, as [`Position::unsaid`] gives it: what a text with `{{` is asked of at every position,
-/// and an expression at one that takes a literal as far as the check reads `config`. None at no
-/// position.
+/// Returns the keyword that may give `position` a schema that the check does not read, as
+/// [`Position::unsaid`] gives it: what a text with `{{` is asked of at every position, and an
+/// expression at one that takes a literal as far as the check reads `config`. None at no position.
 fn unsaid<'p>(position: Option<&'p Position<'_>>) -> Option<&'p str> {
     position.and_then(Position::unsaid)
 }
 
 /// Returns the finding of an expression at a position that takes a literal as far as the check
-/// reads `config`, where `way`, a keyword, may give it a schema that the check does not read,
-/// whose `x-takes` may say otherwise.
+/// reads `config`, where `way`, a keyword, may give it a schema that the check does not read.
 fn unread_expression(way: &str) -> String {
     format!(
         "This build does not read whether this position takes an expression, where {way} may \

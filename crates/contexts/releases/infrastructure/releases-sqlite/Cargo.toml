@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-releases-sqlite"
-description = "releases' tables in a SQLite database: the move that makes them, and the adapter of the port that keeps the deployments of each space and of access's port that names the spaces in which something was deployed."
+description = "releases' tables in a SQLite database: the two moves that make them, and the adapter of the port that keeps the deployments of each space and of access's port that names the spaces in which something was deployed."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -52,7 +52,7 @@ So a request with no good credential learns nothing, not even whether its addres
 
 ## 4. A problem
 
-A refusal is answered with a *problem*: a JSON object in the form of RFC 9457, as `application/problem+json`. It has these members, and no other:
+A refusal is answered with a *problem*: a JSON object in the form of RFC 9457, as `application/problem+json`. It has these members:
 
 | Member | What it holds |
 |---|---|

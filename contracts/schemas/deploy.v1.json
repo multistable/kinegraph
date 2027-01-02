@@ -263,7 +263,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6). It is a text until graphs' formats give a field's name a type, and then takes it."
+          "description": "Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6)."
         },
         "kinds": {
           "type": "array",

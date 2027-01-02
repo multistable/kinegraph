@@ -17,7 +17,7 @@ pub struct RefusedScenario {
     pub file: String,
     /// The scenario's name. It is left out where item 1 of scenario §6 refuses the scenario, since no name was read.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<ScenarioName>,
+    pub scenario: Option<ScenarioName>,
     /// Each thing that does not fit, at least one, as scenario §6 states a scenario's refusal.
     #[schemars(length(min = 1))]
     pub reasons: Vec<Unfit>,

@@ -11,6 +11,7 @@ mod config;
 mod effect;
 mod examples;
 mod file;
+mod marks;
 mod mounted;
 pub(crate) mod projects;
 mod schemas;

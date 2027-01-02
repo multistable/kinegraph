@@ -250,7 +250,13 @@ class Process(Model):
     """The ports that each node of the kind states for itself (manifest §3)."""
     node_kinds: NodeKinds | None = None
     """The kinds that each node of the kind names, whose jobs the process's turns may ask for (manifest §3)."""
-    messages: dict[str, dict[str, JsonValue]] | None = None
+    messages: (
+        dict[
+            Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,63}$")],
+            dict[str, JsonValue],
+        ]
+        | None
+    ) = None
     """The messages that the process takes, each a schema by its name."""
     state: dict[str, JsonValue] | None = None
     """The schema of what a process that takes turns keeps between its turns."""

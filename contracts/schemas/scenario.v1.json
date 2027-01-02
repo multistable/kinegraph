@@ -530,8 +530,8 @@
           "description": "The message edge's id."
         },
         "receipt": {
-          "type": "string",
-          "description": "The receipt, by the name that the foundations give it (foundations §2.5). It is a text until runs' formats give a receipt's name a type, and then takes it."
+          "$ref": "#/$defs/Receipt",
+          "description": "The receipt, by the name that the foundations give it (foundations §2.5)."
         }
       },
       "required": [
@@ -539,6 +539,41 @@
         "receipt"
       ],
       "description": "A receipt that a message edge must have written (scenario §5). A receipt fits where both its edge and its name are the entry's."
+    },
+    "Receipt": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "sent",
+          "description": "The message was sent."
+        },
+        {
+          "type": "string",
+          "const": "guard_false",
+          "description": "The edge's guard was false."
+        },
+        {
+          "type": "string",
+          "const": "guard_failed",
+          "description": "The edge's guard could not be evaluated."
+        },
+        {
+          "type": "string",
+          "const": "payload_failed",
+          "description": "The message's payload could not be worked out."
+        },
+        {
+          "type": "string",
+          "const": "not_live",
+          "description": "The called run was no longer live."
+        },
+        {
+          "type": "string",
+          "const": "send_failed",
+          "description": "The sending failed."
+        }
+      ],
+      "description": "A receipt: what became of a message that a message edge was to send, by the name that foundations §2.5 gives it, `sent`, or why it was not sent."
     }
   }
 }

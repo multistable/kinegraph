@@ -10,7 +10,7 @@ use kinegraph_rehearsals::{
     ScenarioName, ScenarioRefusal, StandIn, Stop, Unfit,
 };
 use kinegraph_runs::{
-    Error, Failure, Found, MessageReply, StartRefusal, StartStep, Status, Tag, Violation,
+    Error, Failure, Found, MessageReply, Receipt, StartRefusal, StartStep, Status, Tag, Violation,
 };
 use pointer::Pointer;
 use serde_json::json;
@@ -185,7 +185,7 @@ pub(crate) fn whole_scenario() -> Scenario {
             ]),
             receipts: Some(vec![ExpectedReceipt {
                 edge: name("tell_desk"),
-                receipt: "delivered".to_owned(),
+                receipt: Receipt::Sent,
             }]),
         }),
         ..bare_scenario()

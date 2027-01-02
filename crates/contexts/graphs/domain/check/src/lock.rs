@@ -10,11 +10,13 @@
 //! `node_ports` refused as not checked; of the manifest of a process that takes turns or of a
 //! trigger no more is read.
 //! Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an
-//! `anyOf` and a `oneOf` are refused as not checked, as `schemas.rs` says. Held by
+//! `anyOf` and a `oneOf` are refused as not checked, as `schemas.rs` says, and so is each `x-takes`
+//! that it does not read, as `forms/takes/marks.rs` says. Held by
 //! `of_a_process_that_takes_turns_and_a_trigger_the_shape_kind_and_version_alone_are_read`,
 //! `an_effect_s_manifest_takes_its_fields_and_states_the_required_ones`,
-//! `a_mounted_process_s_manifest_takes_its_fields_and_states_the_required_ones` and
-//! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked`.
+//! `a_mounted_process_s_manifest_takes_its_fields_and_states_the_required_ones`,
+//! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked` and
+//! `an_x_takes_that_the_walk_of_config_does_not_come_to_is_refused_where_it_stands`.
 //!
 //! A manifest is judged one way, alone or in a lock file: once its file is parsed,
 //! [`check_manifest`] judges one as [`check_lock_file`] judges each in its list, with the same

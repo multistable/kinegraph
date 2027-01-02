@@ -345,13 +345,16 @@ fn an_edge_leaves_the_port_error_of_a_core_node_only_where_it_says_continue() {
     }
 }
 
-/// Neither a switch's case nor its `default_port` names the port `error` (kinds §2, §9, 2).
+/// Neither a switch's case nor its `default_port` names the port `error` (kinds §2, §9, 2), the one
+/// name that a switch gives no port.
 ///
-/// Scenario: the switch's first case names `error`; and, in another document, its default does.
+/// Scenario: the switch's first case names `error`; and, in another document, its default does. Then
+/// the case, and the edge that leaves by it, name `failed`, and then `Error`.
 ///
 /// Expected behavior:
-/// - one finding each, at the `port` or the `default_port` that names it; the switch's ports are
-///   then not read, so no edge that leaves it is judged by them.
+/// - one finding each, at the `port` or the `default_port` that names `error`; the switch's ports are
+///   then not read, so no edge that leaves it is judged by them;
+/// - the documents of the two other names are taken.
 #[test]
 fn a_switch_s_case_or_default_that_names_the_port_error_is_refused() {
     let message = "Neither a case nor \"default_port\" names the port \"error\", which a \
@@ -366,6 +369,11 @@ fn a_switch_s_case_or_default_that_names_the_port_error_is_refused() {
         refused_with(at, Some(json!("error"))),
         [found(at, Rule::PortReserved, message)]
     );
+    for name in ["failed", "Error"] {
+        let named = changed(document(), "/nodes/2/with/cases/0/port", Some(json!(name)));
+        let named = changed(named, "/edges/2/port", Some(json!(name)));
+        assert!(checked(&named).is_ok(), "{name}");
+    }
 }
 
 /// A node that more than one edge enters names its join, and one that one edge enters may leave

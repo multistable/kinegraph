@@ -2553,7 +2553,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The file, as the system resolves it."
+          "description": "The file, as the system resolves it; but where the folder that the program was started in cannot be read, which a relative path is resolved from, as it was given."
         }
       },
       "required": [
@@ -2566,11 +2566,11 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The file, as the system resolves it."
+          "description": "The file, as the system resolves it; but of `write_refused`, where the folder that the program was started in cannot be read, which a relative path is resolved from, as it was given."
         },
         "why": {
           "type": "string",
-          "description": "What the system says, in its words."
+          "description": "What the system says, in its words; but of `write_refused`, where the folder that the program was started in cannot be read, the program's one sentence of that cause, the same each time."
         }
       },
       "required": [
@@ -3353,7 +3353,7 @@
           "type": "string",
           "description": "The path of the scenario's file, as the system resolves it."
         },
-        "name": {
+        "scenario": {
           "description": "The scenario's name. It is left out where item 1 of scenario §6 refuses the scenario, since no name was read.",
           "$ref": "#/$defs/ScenarioName"
         },
@@ -4571,7 +4571,7 @@
         {
           "type": "string",
           "const": "claims",
-          "description": "The required claims have the values given, and the claim that names the principal is there and not empty."
+          "description": "The required claims have the values given, and the claim that names the principal is there, is not empty and holds no U+0000."
         },
         {
           "type": "string",
@@ -5264,7 +5264,7 @@
         {
           "type": "string",
           "const": "generic",
-          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails."
+          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, a check of `doctor` that fails, and a lock file that `kinds lock --check` finds stale."
         },
         {
           "type": "string",
