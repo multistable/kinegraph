@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the worker hands Temporal's library: what a try connects with and its limit, what Temporal's worker of a queue is made with, and the types that it names. How a worker ends with work in hand, whatever Temporal's library delivers, `in_hand` holds. What needs a server of Temporal's, `tests/sdk-temporal/served.rs` holds.
+//! What the worker hands Temporal's library: what a try connects with and its limit, what Temporal's worker of a queue is made with, and the types that it names. How a worker ends with work in hand, whatever Temporal's library delivers, `in_hand` holds, and what a try that fails meets, `unreached`. What needs a server of Temporal's, `tests/sdk-temporal/served.rs` holds.
 
 mod in_hand;
+mod unreached;
 
 use std::future::pending;
 use std::pin::pin;

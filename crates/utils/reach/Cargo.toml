@@ -11,3 +11,8 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+# rustls names the error with which a server's certificate is refused: it is read here in the
+# causes of a try's failure, and nothing here speaks TLS.
+[dependencies]
+rustls.workspace = true

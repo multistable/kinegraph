@@ -73,10 +73,12 @@ tokio = { workspace = true, features = ["sync"] }
 # server's clock, `runs-clock`, or at one that the test moves, `moved.rs` of the runner port's
 # tests. The tests of the serving's tries, beside its code, run against an address of this
 # machine at which no Temporal is, and tokio's `test-util` stops the clock of one, so that the
-# limit of a try that nothing answers passes at once.
+# limit of a try that nothing answers passes at once. rustls serves what stands in for a
+# Temporal that refuses a try over TLS.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true
 releases.workspace = true
 runs-clock.workspace = true
+rustls.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "test-util"] }

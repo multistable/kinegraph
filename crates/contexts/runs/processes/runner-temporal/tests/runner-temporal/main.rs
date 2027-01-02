@@ -3,7 +3,7 @@
 //!
 //! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, which `dev/server.rs` starts, its process as `dev/process.rs` starts it, with no type of Temporal's, for the host's tests too, its client, the time limit of each test, which says the step where it passed (`dev/limits.rs`), the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker. What the rig itself holds: a server's port, which stays its test's own (`dev/ports.rs`), and what a test that fails says (`dev/failing.rs`).
 //!
-//! The runner made from plain values, and its serving, on one thread (`serving.rs`), on a clock that the test moves, which the runner port's tests keep (`moved.rs`).
+//! The runner made from plain values, and its serving, on one thread (`serving.rs`), on a clock that the test moves, which the runner port's tests keep (`moved.rs`); and what the serving says of a try that fails, with no Temporal server, over what stands in for one that refuses (`serving/`).
 //!
 //! The runners' suite and their suite of messages on the development server (`suite.rs`), through `driver.rs`, which runs each case on a server of its own, settles each attempt as the case says, and hands the run each message at the case's place.
 
