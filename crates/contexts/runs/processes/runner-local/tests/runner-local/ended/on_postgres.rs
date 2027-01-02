@@ -57,14 +57,14 @@ fn kept(database: &Database) -> (i64, i64) {
 /// Expected behavior:
 /// - each run gives the observations and the commands, in their order, that the case says, each command once;
 /// - the steps that the store keeps take the run's occurrences 1, 2, 3 and on, each once and in that order;
-/// - the schema keeps every run that was started, each ended.
+/// - the schema keeps the seventy runs that were started, each ended: one of each case, for the writes that the store keeps of it, one for each of the seven hand-outs, and two for each of the twenty-nine other writes.
 #[test]
 fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice_over_postgres() {
     let Some(place) = made("runner_ended") else {
         return;
     };
     let started = ended_at_each_write(&Over::Postgres(&place));
-    assert_eq!(kept(&place), (started, 0));
+    assert_eq!((started, kept(&place)), (70, (70, 0)));
 }
 
 /// A server that is ended after a store in Postgres kept a hand-out, before it is answered, loses that attempt, once, and nothing else: the server that starts hands it to nobody, settles it as lost 90 seconds after its hand-out, and takes the run to its end (J1, J2; worker §4).

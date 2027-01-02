@@ -27,7 +27,7 @@ pub use observed::{
 pub enum Clause {
     /// Each case's run ends as the case says, with the firings, the tokens and the messages with their verdicts that it says: the observations of foundations §3 that its record holds.
     Observations,
-    /// Each case's run asks for the commands that the case says, with their keys, in their order: the commands of each step in the order of machine §6, and the steps in the order of the occurrences that they took (foundations §2.4), each timer's at its instant and each attempt's once it may start. A driver that shows no commands does not pass it.
+    /// Each case's run asks for the commands that the case says, with their keys, in their order: the commands of each step in the order of machine §6, and the steps in the order of the occurrences that they took (foundations §2.4). It compares the commands' keys and their order, and no time: neither the instant of a timer nor the one before which an attempt must not start. Each runner's own tests hold that it keeps to those: the local runner's, `processes/runner-local/tests/runner-local/wakes.rs`, and its stores', the clauses `FiredOnce` and `Ready` of the suite of `ports/kept-live-runs`; the Temporal runner's, `processes/runner-temporal/tests/runner-temporal/history.rs`; and the rehearsal's, `rehearse/answers.rs`. A driver that shows no commands does not pass it.
     Order,
     /// Each message of the case is answered with the verdict that the case says, in the order in which the run was handed them: what the record says of each, and `run_ended` of one of which it says nothing (foundations §2.5).
     Answers,

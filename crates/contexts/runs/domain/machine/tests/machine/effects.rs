@@ -5,10 +5,10 @@ use std::num::NonZeroU32;
 
 use graphs::{EngineErrorType, ErrorType, Name};
 use kinegraph_machine::{NotApplied, NotCarriedOut, Step, attempt_key, job_key, root_tag};
-use runs::{Attempt, Command, OpenJob, Reached, RunId, State, Status};
+use runs::{Attempt, Command, Ended, OpenJob, Reached, RunId, State, Status};
 use serde_json::{Map, Value, json};
 
-use crate::{firing, graph_beside, now, reached, started, step};
+use crate::{ended, firing, graph_beside, now, reached, started, step};
 
 /// Returns the manifest of the effect `shop.refund`: `order_id`, `cents` and `note` take expressions, `a/b~c` an expression of any type, and `shape` a schema, which states the `detail` that `main` emits; `order_id` is required; `main` emits an object with a text `refund_id`; it states `shop.busy`, with no `details`, and `shop.refused`, whose `details` hold a text `reason`; and it tries its work three times, the second a second and a half after the first.
 pub(crate) fn refund() -> Value {
@@ -207,7 +207,14 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
         assert_eq!(held.as_ref(), details.as_object(), "{case}");
         assert_eq!(runs(&stepped), Vec::<&Attempt>::new(), "{case}");
         assert!(stepped.state.jobs.is_empty(), "{case}");
-        assert_eq!(stepped.state.status, Status::Failed, "{case}");
+        let Some(Ended::Failed { error }) = ended(&stepped) else {
+            panic!("the run has not failed: {case}");
+        };
+        assert_eq!(
+            EngineErrorType::of(&error.error_type),
+            Some(EngineErrorType::RunUnansweredFailure),
+            "{case}"
+        );
     }
 }
 

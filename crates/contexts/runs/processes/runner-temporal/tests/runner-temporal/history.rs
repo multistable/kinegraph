@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run's program asks Temporal for, read from the program's history on Temporal's development server, which is exact: the length of each timer, the order and the ids of what is asked, and the attempts of a job's activity.
+//! What a run's program asks Temporal for, read from the program's history on Temporal's development server, which is exact: the length of each timer, the one before a job's next attempt among them, the order and the ids of what is asked, and the queue, the limits and the most attempts of a job's activity.
 
 use std::future::Future;
 use std::time::{Duration, UNIX_EPOCH};
@@ -267,39 +267,155 @@ fn the_reading_of_a_start_is_asked_first_and_once_under_its_id() {
     });
 }
 
-/// An activity of a job is scheduled with one attempt of Temporal's, so that Temporal never tries an attempt again, and the machine alone decides another.
+/// Returns a workflow of one job, a refund of at most `seconds` seconds at each of two attempts, the second 20 seconds after the first at the soonest.
+fn one_job(seconds: u64) -> String {
+    json!({
+        "kinegraph": 1,
+        "name": "one-job",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {
+                "id": "refund",
+                "kind": "shop.refund@1",
+                "with": {"order_id": "o1"},
+                "timeout_seconds": seconds,
+                "retry": {"attempts": 2, "first_seconds": 20}
+            }
+        ],
+        "edges": [{"from": "start", "to": "refund"}]
+    })
+    .to_string()
+}
+
+/// Deploys [`one_job`] of `seconds`, beside the manifest of `shop.refund`, and returns its document.
+fn deployed_job(rig: &Rig, seconds: u64) -> String {
+    let document = one_job(seconds);
+    let manifests = case("thin_big").unwrap().manifests;
+    rig.deployments
+        .deploy(&shop(), &[kept("one-job", &document, manifests)]);
+    document
+}
+
+/// What Temporal holds of the activity of a job: its queue, each of its three limits, and the most attempts that Temporal makes of it.
+#[derive(Debug, PartialEq, Eq)]
+struct Scheduled {
+    /// The queue on which a worker is handed it.
+    queue: String,
+    /// How long it may wait for a worker to start it.
+    schedule_to_start: Duration,
+    /// How long it may run once a worker started it.
+    start_to_close: Duration,
+    /// How long it may go with no heartbeat.
+    heartbeat: Duration,
+    /// The most attempts that Temporal makes of it.
+    attempts: i32,
+}
+
+/// Returns what `event` schedules, where it schedules the activity of a job, and none of the server's own.
+fn job_scheduled(event: &HistoryEvent) -> Option<Scheduled> {
+    let Some(Attributes::ActivityTaskScheduledEventAttributes(activity)) = &event.attributes else {
+        return None;
+    };
+    let type_name = &activity.activity_type.as_ref().unwrap().name;
+    if type_name == START_READ || type_name == RECORD_WRITE {
+        return None;
+    }
+    Some(Scheduled {
+        queue: activity.task_queue.as_ref().unwrap().name.clone(),
+        schedule_to_start: activity
+            .schedule_to_start_timeout
+            .unwrap()
+            .try_into()
+            .unwrap(),
+        start_to_close: activity.start_to_close_timeout.unwrap().try_into().unwrap(),
+        heartbeat: activity.heartbeat_timeout.unwrap().try_into().unwrap(),
+        attempts: activity.retry_policy.as_ref().unwrap().maximum_attempts,
+    })
+}
+
+/// An activity of a job is scheduled with one attempt of Temporal's, so that Temporal never tries an attempt again and the machine alone decides another; with the limits that keep what the worker page says of an attempt; and on its kind's queue (Temporal runner §5).
 ///
-/// Scenario: the case `thin_big`, whose refund is a job, is started, with no worker of the refund's kind; its program's history is read until it schedules the refund's activity.
+/// Scenario: a run of a workflow of one job, whose `timeout_seconds` is 120, is started, where the settings name no queue for the namespace `shop` and no worker asks on its queue; its program's history is read until it schedules the job's activity. The job may take longer than the 90 seconds with no heartbeat, since Temporal writes down a heartbeat's limit past the job's own as the job's own.
 ///
 /// Expected behavior:
-/// - the activity is scheduled with a retry policy whose most attempts is 1.
+/// - the activity is scheduled with a retry policy whose most attempts is 1;
+/// - it may wait 120 seconds for a worker to start it, run for 120 seconds once one did, and go 90 seconds with no heartbeat;
+/// - its queue is `shop`, the namespace's own name.
 ///
-/// It breaks where the program tells Temporal no most attempts, 0, which Temporal takes for no limit.
+/// It breaks where the program tells Temporal no most attempts, 0, which Temporal takes for no limit; where it leaves out how long the activity may wait for a worker, or go with no heartbeat, either of which Temporal then takes for no limit; where it gives one of the two the other's length; and where the activity goes to another queue.
 #[test]
 fn an_activity_is_scheduled_with_one_attempt() {
     carried(LIMIT, |rig| async move {
-        let case = case("thin_big").unwrap();
-        rig.deploy(&case);
+        let document = deployed_job(&rig, 120);
         let graphs = graphs();
         let body = async {
-            let run = rig.start(&case, &graphs).await;
+            let run = rig.start_of(&document, &json!({}), &graphs).await;
             begins("the wait for a job's activity to be scheduled");
             loop {
                 let history = rig.history(&run).await;
-                let mut jobs = (history.iter()).filter_map(|event| match &event.attributes {
-                    Some(Attributes::ActivityTaskScheduledEventAttributes(activity)) => {
-                        let type_name = &activity.activity_type.as_ref().unwrap().name;
-                        (type_name != START_READ && type_name != RECORD_WRITE).then_some(activity)
-                    }
-                    _ => None,
-                });
-                if let Some(job) = jobs.next() {
-                    return job.retry_policy.as_ref().unwrap().maximum_attempts;
+                if let Some(job) = history.iter().find_map(job_scheduled) {
+                    return job;
                 }
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         };
-        let most = rig.serving(&graphs, Box::pin(body)).await;
-        assert_eq!(most, 1);
+        let scheduled = rig.serving(&graphs, Box::pin(body)).await;
+        assert_eq!(
+            scheduled,
+            Scheduled {
+                queue: "shop".to_owned(),
+                schedule_to_start: Duration::from_secs(120),
+                start_to_close: Duration::from_secs(120),
+                heartbeat: Duration::from_secs(90),
+                attempts: 1,
+            }
+        );
+    });
+}
+
+/// A job's next attempt waits for a timer of its own, which ends at the instant before which the attempt must not start, counted from the program's time as it asks for it (Temporal runner §3, §5).
+///
+/// Scenario: a run of a workflow of one job, of 1 second at each of two attempts, the second 20 seconds after the first, is carried to its end with time skipped, and no worker asks on the job's queue: so Temporal ends each attempt once it waited its second.
+///
+/// Expected behavior:
+/// - the record holds two attempts of the job, each failed with `attempt.no_worker`, the second ready 20 seconds after the first ended;
+/// - the one timer that the program's history holds lasts 20 seconds, the time from the program's time as it asked for it to the instant at which the second attempt is ready, to the millisecond above;
+/// - the history holds the first attempt's activity, the timer, and then the second's.
+///
+/// It breaks where the program schedules the next attempt's activity at once, with no wait.
+#[test]
+fn a_job_s_next_attempt_waits_for_a_timer_that_ends_at_its_instant() {
+    carried(LIMIT, |rig| async move {
+        let document = deployed_job(&rig, 1);
+        let graphs = graphs();
+        let body = async {
+            let run = rig.start_of(&document, &json!({}), &graphs).await;
+            rig.skip_time(&run).await;
+            rig.ended(&run).await;
+            run
+        };
+        let run = rig.serving(&graphs, Box::pin(body)).await;
+        let record = rig.record(&run).await;
+        let firing = (record.firings.iter()).find(|firing| firing.node.0 == "refund");
+        let attempts = &firing.unwrap().work.as_ref().unwrap().attempts;
+        let failed = (attempts.iter().flat_map(|attempt| &attempt.failure))
+            .map(|failure| failure.error.error_type.0.as_str());
+        assert_eq!(failed.collect::<Vec<_>>(), ["attempt.no_worker"; 2]);
+        let ready_at = attempts[1].ready_at;
+        let wait = Duration::from_secs(20);
+        assert_eq!(ready_at, attempts[0].ended_at.unwrap().later_by(wait));
+
+        let history = rig.history(&run).await;
+        let (length, issued_at) = first_timer(&history);
+        let left = ready_at.seconds_since(issued_at).as_f64().unwrap();
+        assert_eq!((length, to_the_millisecond_above(left)), (wait, wait));
+        let asked: Vec<&str> = (history.iter())
+            .filter_map(|event| {
+                let timer = event.event_type() == EventType::TimerStarted;
+                let job = job_scheduled(event).map(|_| "attempt");
+                job.or_else(|| timer.then_some("timer"))
+            })
+            .collect();
+        assert_eq!(asked, ["attempt", "timer", "attempt"]);
     });
 }

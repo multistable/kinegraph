@@ -114,10 +114,11 @@ pub(crate) fn up_to(count: usize) -> Vec<NonZeroU64> {
 ///
 /// Expected behavior:
 /// - each run gives the observations and the commands, in their order, that the case says, each command once;
-/// - the steps that the store keeps take the run's occurrences 1, 2, 3 and on, each once and in that order.
+/// - the steps that the store keeps take the run's occurrences 1, 2, 3 and on, each once and in that order;
+/// - seventy runs were started: one of each case, for the writes that the store keeps of it, one for each of the seven hand-outs, and two for each of the twenty-nine other writes.
 #[test]
 fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice() {
-    let _ = ended_at_each_write(&Over::Sqlite);
+    assert_eq!(ended_at_each_write(&Over::Sqlite), 70);
 }
 
 /// Holds J1 and J2 of each of the runners' suite's cases, whose servers' stores `over` gives, and returns how many runs it started.
