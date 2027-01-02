@@ -70,7 +70,11 @@ const KEYS: [Key; 8] = [
         says: "The claims that each of its credentials has, and the value of each.",
         takes: || Taken {
             words: REQUIRED.into(),
-            keywords: json!({"type": "object", "additionalProperties": value_taken().keywords}),
+            keywords: json!({
+                "type": "object",
+                "propertyNames": claim_taken().keywords,
+                "additionalProperties": value_taken().keywords,
+            }),
         },
     },
     Key {
@@ -146,7 +150,8 @@ const CLAIM: &str = "a claim's name, of one character or more";
 const VALUE: &str = "a text, a number, or `true` or `false`";
 
 /// What an identity provider's `required` takes.
-const REQUIRED: &str = "a table from a claim's name to the value that the claim must have";
+const REQUIRED: &str =
+    "a table from a claim's name, of one character or more, to the value that the claim must have";
 
 /// What an identity provider's `space` takes.
 const SPACE: &str = "a space's name, `\"*\"` for every space, or a table of the one key `claim`, the name of the claim that holds the space";
@@ -298,7 +303,7 @@ fn prefix(item: &Item<'_>, refusals: &mut Vec<SettingRefusal>) -> Option<Prefix>
     item.text("prefix", |prefix| prefix.parse().ok(), PREFIX, refusals)
 }
 
-/// Returns the claims that `item` requires, none where it names none, or nothing where any of them is refused, each by its name.
+/// Returns the claims that `item` requires, none where it names none, or nothing where any of them is refused: one whose name is empty, and each whose value is none that a claim has, by its name.
 fn required(item: &Item<'_>, refusals: &mut Vec<SettingRefusal>) -> Option<Vec<Required>> {
     if !item.table.contains_key("required") {
         return Some(Vec::new());
@@ -310,18 +315,26 @@ fn required(item: &Item<'_>, refusals: &mut Vec<SettingRefusal>) -> Option<Vec<R
         refusals,
     )?;
     let before = refusals.len();
-    let required = table.iter().filter_map(|(claim, value)| {
-        let value = claim_value(value);
-        if value.is_none() {
+    let required = table.iter().filter_map(|(written, value)| {
+        let claim = String::text(written);
+        if claim.is_none() {
             let change = format!(
-                "Write the value of `{}` in the `required` of identity provider {} as {VALUE}.",
-                cli_runtime::cut(&as_written("", claim)),
+                "Give each claim in the `required` of identity provider {} a name of one character or more.",
                 item.ordinal
             );
             refusals.push(refused(item.setting, change));
         }
-        let claim = claim.clone();
-        value.map(|value| Required { claim, value })
+        let value = claim_value(value);
+        if value.is_none() {
+            let change = format!(
+                "Write the value of `{}` in the `required` of identity provider {} as {VALUE}.",
+                cli_runtime::cut(&as_written("", written)),
+                item.ordinal
+            );
+            refusals.push(refused(item.setting, change));
+        }
+        let (claim, value) = claim.zip(value)?;
+        Some(Required { claim, value })
     });
     let required = required.collect();
     (refusals.len() == before).then_some(required)

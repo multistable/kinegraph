@@ -73,7 +73,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 |---|---|
 | `issuer`, `keys`, `audience`, `prefix` | a text each |
 | `name` | a claim's name. Left out, it is `sub` |
-| `required` | a table from a claim's name to the value that the claim must have: a text, a number, or `true` or `false` |
+| `required` | a table from a claim's name, which is not empty, to the value that the claim must have: a text, a number, or `true` or `false` |
 | `space` | a space's name; or `"*"`, which is every space; or a table with the one key `claim`, the name of the claim that holds the space |
 | `role` | one of the four roles; or a table with `claim`, a claim's name, and `gives`, a list of tables that each hold a `value` and a `role`, read in their order. A `value` is a text, a number, or `true` or `false`, and where the claim holds a list, it is looked for among the list's items |
 | `people` | `true`, on the one for people. Left out, it is `false` |
