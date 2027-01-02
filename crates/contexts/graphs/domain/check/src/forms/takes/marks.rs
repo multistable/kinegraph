@@ -95,7 +95,8 @@ fn marked(value: &Value, at: &Pointer, visit: &mut impl FnMut(&Pointer)) {
 }
 
 /// Returns the finding of an `x-takes` of the schema at `at` in a `config` whose walk comes to the
-/// positions `reached`, each by where its schema stands; none where it is read there.
+/// positions `reached`, each by where its schema stands; none where it is read there, and none
+/// inside a list where a schema is to stand, which the draft's own schema refuses in its place.
 fn passed_by(reached: &BTreeMap<Pointer, Position<'_>>, at: &Pointer) -> Option<String> {
     let mut here = Pointer::root();
     let mut last = reached.get(&here)?;
@@ -110,10 +111,14 @@ fn passed_by(reached: &BTreeMap<Pointer, Position<'_>>, at: &Pointer) -> Option<
         }
     }
     if last.read().is_none() {
-        return Some(format!(
-            "This build does not read an \"x-takes\" beside {REFERRED}, which reads no keyword \
-             there: write the schema without the \"$ref\", and say there what the position takes."
-        ));
+        let referring = last.schema.is_some_and(Value::is_object);
+        return referring.then(|| {
+            format!(
+                "This build does not read an \"x-takes\" beside {REFERRED}, which reads no \
+                 keyword there: write the schema without the \"$ref\", and say there what the \
+                 position takes."
+            )
+        });
     }
     let past = past?;
     let beside = if past == "additionalProperties" {

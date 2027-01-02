@@ -44,11 +44,15 @@ fn beneath(at: &str, way: &str) -> Found {
 /// which the walk does not come, in the 2020-12 draft and in Draft 7, a keyword that no draft names
 /// among them; beneath `additionalProperties` beside `patternProperties`; two levels beneath an
 /// `allOf`; in two branches of an `anyOf`; where its type is an integer, which takes no template;
-/// and where it is `bogus`, which is none of the three words.
+/// and where it is `bogus`, which is none of the three words. Then it stands in a list of `items`,
+/// which Draft 7 alone takes, and beneath `properties` there, where `config` names the 2020-12
+/// draft, and where it names none.
 ///
 /// Expected behavior:
 /// - each is refused with one finding for each `x-takes`, at it, which names the first keyword by
-///   which the walk does not come, and no other finding.
+///   which the walk does not come, and no other finding;
+/// - each in the list has no finding of its own: the one finding is at the list, which the draft's
+///   own schema refuses.
 #[test]
 fn an_x_takes_that_the_walk_of_config_does_not_come_to_is_refused_where_it_stands() {
     let marked = || json!({"x-takes": "template"});
@@ -121,6 +125,12 @@ fn an_x_takes_that_the_walk_of_config_does_not_come_to_is_refused_where_it_stand
             beneath(&format!("{TO}/anyOf/1"), way)
         ]
     );
+    let listed = json!({"items": [marked(), {"properties": {"a": marked()}}]});
+    let message =
+        "\"config\" is a schema of its draft, and the draft's own schema refuses it here.";
+    let unread = [found(&format!("{TO}/items"), Rule::SchemaUnread, message)];
+    assert_eq!(refused(&declared(LATEST, &listed)), unread);
+    assert_eq!(refused(&changed(lock_file(), TO, Some(listed))), unread);
 }
 
 /// The kind of a model within a model, whose field's mark stands in a definition, is refused where
