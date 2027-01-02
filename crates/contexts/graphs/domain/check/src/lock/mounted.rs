@@ -4,9 +4,9 @@
 //! (item 10). What a manifest states whatever its shape is judged in `stated.rs`, and here what a
 //! mounted process's alone does: that its `runner` is one that the format names, that it states
 //! `timeout_seconds`, and that it holds nothing of a process that takes turns and no `retry`; its
-//! ports, no two of one name and one at least of which closes; and its messages. Its `node_ports`
-//! are refused as not checked, and nothing inside them is read, so no example is refused for the
-//! port that it names where they stand.
+//! ports, no two of one name and one at least of which closes; and its messages, no two of one name.
+//! Its `node_ports` are refused as not checked, and nothing inside them is read, so no example is
+//! refused for the port that it names where they stand.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -125,17 +125,7 @@ fn ports(
         }
         let written = name.as_str();
         if let Ok(name) = findings.name(&at, &Value::from(written)) {
-            let first = *firsts
-                .entry(written.to_ascii_lowercase())
-                .or_insert(written);
-            if first != written {
-                let message = format!(
-                    "Another port has the name {}, and no two ports of a process share a name, the \
-                     case of letters ignored.",
-                    Value::from(first)
-                );
-                findings.add(at.clone(), Rule::StatedTwice, message);
-            }
+            shared(findings, &at, "port", written, &mut firsts);
             port(findings, &at, &name, value, config, &mut read);
             named.insert(name);
         }
@@ -150,6 +140,29 @@ fn ports(
         findings.add(at.clone(), Rule::FieldNotStated, message.to_owned());
     }
     read
+}
+
+/// Refuses the name `written` of a process's `what`, a port or a message, at `at`, where another
+/// one of `firsts` has it, the case of letters ignored (manifest §7, 8), and else keeps it among
+/// them, by its lower case.
+fn shared<'a>(
+    findings: &mut Findings,
+    at: &Pointer,
+    what: &str,
+    written: &'a str,
+    firsts: &mut BTreeMap<String, &'a str>,
+) {
+    let first = *firsts
+        .entry(written.to_ascii_lowercase())
+        .or_insert(written);
+    if first != written {
+        let message = format!(
+            "Another {what} has the name {}, and no two {what}s of a process share a name, the \
+             case of letters ignored.",
+            Value::from(first)
+        );
+        findings.add(at.clone(), Rule::StatedTwice, message);
+    }
 }
 
 /// Judges the port `name` of a process, `value` at `at`: whether it closes, its `cap`, which one
@@ -199,8 +212,10 @@ pub(crate) fn cap(port: &Value) -> Option<NonZeroU32> {
 }
 
 /// Judges a process's `messages`, at `at`: a schema by each message's name, which is written as a
-/// node's id is, and which the validator reads, as `read.rs` reads a schema (manifest §3). Returns
-/// each that it read, by name. The schema of a message whose name is none is not read.
+/// node's id is and is no other message's, the case of letters ignored, and which the validator
+/// reads, as `read.rs` reads a schema (manifest §3, §7, 8). Returns each that it read, by name. The
+/// schema of a message whose name is none is not read; of messages that share a name, each after
+/// the first is refused at its name, and is judged as any other.
 fn messages(findings: &mut Findings, at: &Pointer, messages: &Value) -> BTreeMap<Name, Schema> {
     let mut read = BTreeMap::new();
     let Some(messages) = messages.as_object() else {
@@ -209,11 +224,13 @@ fn messages(findings: &mut Findings, at: &Pointer, messages: &Value) -> BTreeMap
         findings.add(at.clone(), Rule::WrongForm, message.to_owned());
         return read;
     };
-    for (name, schema) in messages {
-        let at = at.key(name);
-        let Ok(name) = findings.name(&at, &Value::from(name.as_str())) else {
+    let mut firsts = BTreeMap::new();
+    for (written, schema) in messages {
+        let at = at.key(written);
+        let Ok(name) = findings.name(&at, &Value::from(written.as_str())) else {
             continue;
         };
+        shared(findings, &at, "message", written, &mut firsts);
         if let Ok(schema) = findings.schema(&at, schema)
             && let Ok(schema) = read::schema(findings, &at, &schema, Reading::Message(&name.0))
         {
