@@ -294,7 +294,8 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
         failures: The classes that state the failures of the kind's own code.
         retry: What a node of the kind takes where it leaves `retry` out.
         timeout_seconds: What a node of the kind takes where it leaves `timeout_seconds` out.
-        connection: Whether a node of the kind names a connection. Left out, it names none.
+        connection: Whether a node of the kind names a connection. Left out, it names none. This
+            build does not tell the handler which connection a node names.
 
     Raises:
         NotAnEffect: Where the handler is not of that form, or what is given beside it is not

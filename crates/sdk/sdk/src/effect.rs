@@ -161,7 +161,7 @@ where
         }
     }
 
-    /// Returns the kind with whether a node of it names a connection. Left out, it names none (providers §3).
+    /// Returns the kind with whether a node of it names a connection. Left out, it names none (providers §3). This build does not tell the handler which connection a node names.
     #[must_use]
     pub fn connection(self, connection: ConnectionField) -> Self {
         Self {
