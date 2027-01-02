@@ -10,7 +10,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use futures_util::future::{BoxFuture, Either, select};
+use futures_util::future::{BoxFuture, Either, join, select};
 use reach::temporal::{Met, TRY_LIMIT, unconnected};
 use runs::MaxJobs;
 use temporalio_client::errors::{ClientConnectError, ClientNewError};
@@ -24,6 +24,7 @@ use temporalio_sdk::activities::{
 use temporalio_sdk::runtime::RuntimeOptions;
 use temporalio_sdk::runtime::worker_tuner::{FixedSizeSlotSupplier, TunerHolder};
 use temporalio_sdk::{Runtime, Worker, WorkerOptions};
+use tokio::net::lookup_host;
 use tokio::time::error::Elapsed;
 use tokio::time::{sleep, timeout};
 
@@ -54,6 +55,7 @@ pub async fn serve<W: Work>(
     stop: impl Future<Output = ()>,
 ) -> Result<(), Ended> {
     let library = Library {
+        address: told.address().to_owned(),
         target: target(told)?,
         namespace: told.temporal_namespace().to_owned(),
         runtime: Runtime::from_current_tokio(RuntimeOptions::default())
@@ -84,7 +86,9 @@ fn target(told: &Told) -> Result<Url, Ended> {
 
 /// Temporal's library, as a worker of the kinds `W` serves through it.
 struct Library<W> {
-    /// Where Temporal is reached.
+    /// Where Temporal is reached, a host and a port, as the worker is told it.
+    address: String,
+    /// The URL of that address.
     target: Url,
     /// The Temporal namespace.
     namespace: String,
@@ -100,31 +104,36 @@ impl<W: Work> Reaches for Library<W> {
     type Client = Client;
 
     async fn tried(&self, handed: Option<Handed>) -> Result<Client, Met> {
+        // The library says that a name is not found by a text alone, so the name is looked up here too: beside the connecting, which looks it up itself, so that a resolver that is slow to answer takes its time once.
+        let connecting = join(
+            lookup_host(&self.address),
+            Connection::connect(connection(&self.target, handed)),
+        );
         // The try's own limit: what the library bounds by itself is less, as `TRY_LIMIT` says.
-        let connecting = Connection::connect(connection(&self.target, handed));
-        let connection = timeout(TRY_LIMIT, connecting)
+        let (found, connected) = timeout(TRY_LIMIT, connecting)
             .await
-            .map_err(|_: Elapsed| Met::NotReached)?
-            .map_err(|error| met(&error))?;
+            .map_err(|_: Elapsed| Met::NotReached)?;
+        let connection = connected.map_err(|error| {
+            if found.is_err() {
+                Met::NameNotFound
+            } else {
+                met(&error)
+            }
+        })?;
         let options = ClientOptions::new(self.namespace.clone()).build();
         // The library fails so only by a plugin of its feature `experimental`, which this build leaves off; its type of the error is no empty one that a match could leave out.
         Client::new(connection, options).map_err(|_: ClientNewError| Met::NotMade)
     }
 }
 
-/// Returns what a try met whose connecting ended with `error`. Where the address holds a name other than `localhost`, the library looks the name up itself, and opens the connection only at its first call: what fails on the way is then that call's status too, which the library made itself and which holds what caused it. A status that holds no cause is Temporal's answer only where its metadata names gRPC's own type of content: of any other answer, as a proxy's page of HTML is, the library makes a status of its own, which holds no cause either.
+/// Returns what a try met whose connecting ended with `error`, its address's name found. The status of the library's first call is Temporal's answer only where nothing caused it and its metadata names gRPC's own type of content: of any other answer, as a proxy's page of HTML is, and of one that is cut, the library makes a status of its own.
 fn met(error: &ClientConnectError) -> Met {
-    if let ClientConnectError::DnsResolutionError { host: _, source: _ } = error {
-        return Met::NameNotFound;
-    }
     let ClientConnectError::SystemInfoCallError(status) = error else {
         return unconnected(error);
     };
-    if let Some(cause) = status.source() {
-        return unconnected(cause);
-    }
     let form = status.metadata().get("content-type");
-    if form.is_some_and(|form| form.as_bytes().starts_with(b"application/grpc")) {
+    let grpc_s = form.is_some_and(|form| form.as_bytes().starts_with(b"application/grpc"));
+    if grpc_s && status.source().is_none() {
         Met::Refused {
             code: format!("{:?}", status.code()),
         }
@@ -139,6 +148,8 @@ fn connection(target: &Url, handed: Option<Handed>) -> ConnectionOptions {
         // It bounds the opening of a connection's socket, also of one that the library opens again once a try has reached Temporal. It bounds no opening of TLS: a try's own limit bounds the first connection's, and nothing here bounds a later one's.
         .connect_timeout(TRY_LIMIT)
         .build();
+    // A name may give an address that this machine has no way to. The library's balancing over a name's addresses, which is on unless it is told otherwise, would take that one at every try, since one that fails is the first to be ready; without it the addresses are tried in turn.
+    options.dns_load_balancing = None;
     if let Some(Handed { ca, api_key }) = handed {
         options.tls_options = Some(TlsOptions::builder().maybe_server_root_ca_cert(ca).build());
         options.api_key = api_key;

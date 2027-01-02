@@ -189,6 +189,7 @@ fn a_try_that_is_not_answered_is_given_up_at_the_limit() {
             drop(taken);
         };
         let library = Library {
+            address: address.clone(),
             target: target(&told(&address, Some(Tls::default()))).unwrap(),
             namespace: "prod".to_owned(),
             runtime: Runtime::from_current_tokio(RuntimeOptions::default()).unwrap(),

@@ -13,7 +13,7 @@ use kinegraph_runner_temporal::TemporalRunner;
 use kinegraph_runs::{ServerTemporal, TemporalTls};
 use log::Level;
 
-use super::refusing::{Answer, Folder, certified, refusing};
+use super::refusing::{Answer, Folder, beside_a_dead_one, certified, refusing};
 use super::{AT, on_one_thread};
 use crate::deployed::Deployed;
 use crate::dev_process::free_port;
@@ -111,24 +111,51 @@ fn a_try_that_does_not_reach_temporal_is_said_by_its_cause() {
     }
 }
 
-/// An answer that is not gRPC's, as a proxy before Temporal gives one, is said as no connection, and never as Temporal's own by the code that the library makes of it (Temporal runner §1).
+/// Temporal is reached though its name gives an address that no connection can be made to, beside the one where it serves (Temporal runner §1).
 ///
-/// Scenario: a serving makes its first try at a server that answers HTTP's status 401 in HTML with no page, and at one that answers it with a page.
+/// Scenario: a serving makes its first try at the name `localhost.`, which gives an address of IPv6 and one of IPv4, with the port of a server that listens on the second alone, over TLS that the CA's file verifies, and answers that it is unavailable.
+///
+/// Expected behavior:
+/// - the line says what the server answered, so the try reached it.
+///
+/// It breaks where the library balances over the name's addresses: it then takes the one that failed, which is the first to be ready.
+#[test]
+fn a_name_is_reached_though_one_of_its_addresses_is_not() {
+    let answer = Answer::Grpc {
+        code: 14,
+        message: MESSAGE,
+    };
+    let folder = Folder::new();
+    let (tls, ca) = certified(&folder, "DNS:localhost");
+    let address = beside_a_dead_one(answer, tls);
+
+    let said = said_of(&address, Some(verified_by(&ca)));
+
+    let line = "Temporal is not reached: Temporal answers Unavailable; it is tried again in 1 s";
+    assert_eq!(said, [(Level::Warn, line.to_owned())]);
+}
+
+/// An answer that is not gRPC's, as a proxy before Temporal gives one, or that is cut before its status, is said as no connection, and never as Temporal's own by the code that the library makes of it (Temporal runner §1).
+///
+/// Scenario: a serving makes its first try at a server that answers HTTP's status 401 in HTML with no page, at one that answers it with a page, and at one that resets the call after the head of an answer of gRPC's.
 ///
 /// Expected behavior:
 /// - each is said once, at `warn`: that no connection was made, and when it is tried again.
 ///
-/// It breaks where each status that holds no cause is taken for an answer of Temporal's.
+/// It breaks where each status that holds no cause is taken for an answer of Temporal's, and where each that follows a head of gRPC's is.
 #[test]
 fn an_answer_that_is_not_grpc_s_is_no_answer_of_temporal_s() {
-    let said = ["", "<h1>Sign in</h1>"].map(|page| {
-        let address = refusing(Answer::Html(page), None).to_string();
-        said_of(&address, None)
-    });
+    let answers = [
+        Answer::Html(""),
+        Answer::Html("<h1>Sign in</h1>"),
+        Answer::Cut,
+    ];
+
+    let said = answers.map(|answer| said_of(&refusing(answer, None).to_string(), None));
 
     let line = "Temporal is not reached: no connection was made; it is tried again in 1 s";
     let once = || vec![(Level::Warn, line.to_owned())];
-    assert_eq!(said, [once(), once()]);
+    assert_eq!(said, [once(), once(), once()]);
 }
 
 /// An API key that Temporal does not take is said by the code that Temporal answered, and the line holds nothing of the key, of the address and of the status's message (security §4).

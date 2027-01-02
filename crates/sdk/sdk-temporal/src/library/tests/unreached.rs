@@ -4,7 +4,6 @@
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::pin::pin;
-use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::select;
@@ -14,17 +13,14 @@ use runs::MaxJobs;
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
 
-use self::named::first_call;
 use self::refusing::given::ran;
-use self::refusing::{Answer, Folder, certified, refusing};
-use super::super::{Library, met, target};
+use self::refusing::{Answer, Folder, beside_a_dead_one, certified, refusing};
+use super::super::{Library, target};
 use super::{Kind, activities, told};
 use crate::Tls;
 use crate::connect::{Handed, Reaches as _, reached};
 use crate::given::said;
 
-#[path = "../../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/serving/named.rs"]
-mod named;
 #[path = "../../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/serving/refusing.rs"]
 mod refusing;
 
@@ -46,6 +42,7 @@ const UNAVAILABLE: Answer = Answer::Grpc {
 /// Returns the worker's part of Temporal's library at `address`, over TLS where `tls` is some.
 fn library(address: &str, tls: Option<Tls>) -> Library<Kind> {
     Library {
+        address: address.to_owned(),
         target: target(&told(address, tls)).unwrap(),
         namespace: "prod".to_owned(),
         runtime: Runtime::from_current_tokio(RuntimeOptions::default()).unwrap(),
@@ -120,58 +117,39 @@ fn a_try_that_does_not_reach_temporal_meets_its_cause() {
     );
 }
 
-/// What fails on the way to an address that holds a name is told by its cause, though Temporal's library gives it as the status of its first call, as it gives what Temporal answers.
+/// Temporal is reached though its name gives an address that no connection can be made to, beside the one where it serves (Temporal runner §1).
 ///
-/// Scenario: the library's first call is made, as it makes one to an address that holds a name, over TLS, to a server whose certificate names `t.example`: with the name `t.example` and the server's own certificate to verify it, where the server answers that it is unavailable; with the name `other.example`; with another certificate to verify it; with the first two at an address at which nothing listens; and with them at a server that answers in HTML, as a proxy before Temporal may.
+/// Scenario: a try is made at the name `localhost.`, which gives an address of IPv6 and one of IPv4, with the port of a server that listens on the second alone, over TLS that the certificate verifies, and answers that it is unavailable.
 ///
 /// Expected behavior:
-/// - the first meets what the server answered, by its code;
-/// - the next two meet a certificate that is not verified;
-/// - the last two meet that no connection was made.
+/// - it meets what the server answered, so it reached it.
 #[test]
-fn a_failure_on_the_way_to_a_name_is_no_answer_of_temporal_s() {
-    let (folder, other) = (Folder::new(), Folder::new());
-    let (tls, own) = certified(&folder, "DNS:t.example");
-    let (_, another) = certified(&other, "DNS:t.example");
-    let listens = refusing(UNAVAILABLE, Some(Arc::clone(&tls)));
-    let proxy = refusing(Answer::Html(""), Some(tls));
+fn a_name_is_reached_though_one_of_its_addresses_is_not() {
+    let folder = Folder::new();
+    let (tls, ca) = certified(&folder, "DNS:localhost");
+    let address = beside_a_dead_one(UNAVAILABLE, tls);
 
-    let met = [
-        (listens, "t.example", &own),
-        (listens, "other.example", &own),
-        (listens, "t.example", &another),
-        (nothing(), "t.example", &own),
-        (proxy, "t.example", &own),
-    ]
-    .map(|(address, name, ca)| {
-        let ca = std::fs::read(ca).unwrap();
-        met(&ran(first_call(address, name, &ca)))
-    });
-
-    assert_eq!(
-        met,
-        [
-            refused("Unavailable"),
-            Met::Unverified,
-            Met::Unverified,
-            Met::NotReached,
-            Met::NotReached,
-        ]
-    );
+    assert_eq!(met_at(&address, Some(&ca)), Some(refused("Unavailable")));
 }
 
-/// An answer that is not gRPC's, as a proxy before Temporal gives one, is no answer of Temporal's, though its library makes a status of it, with a code.
+/// An answer that is not gRPC's, as a proxy before Temporal gives one, or that is cut before its status, is no answer of Temporal's, though its library makes a status of it, with a code.
 ///
-/// Scenario: a try is made at a server that answers HTTP's status 401 in HTML with no page, and at one that answers it with a page.
+/// Scenario: a try is made at a server that answers HTTP's status 401 in HTML with no page, at one that answers it with a page, and at one that resets the call after the head of an answer of gRPC's.
 ///
 /// Expected behavior:
 /// - each meets that no connection was made.
 #[test]
 fn an_answer_that_is_not_grpc_s_is_no_answer_of_temporal_s() {
-    let met = ["", "<h1>Sign in</h1>"]
-        .map(|page| met_at(&refusing(Answer::Html(page), None).to_string(), None));
+    let answers = [
+        Answer::Html(""),
+        Answer::Html("<h1>Sign in</h1>"),
+        Answer::Cut,
+    ];
 
-    assert_eq!(met.map(Option::unwrap), [Met::NotReached, Met::NotReached]);
+    let met = answers.map(|answer| met_at(&refusing(answer, None).to_string(), None));
+
+    let not_reached = || Some(Met::NotReached);
+    assert_eq!(met, [not_reached(), not_reached(), not_reached()]);
 }
 
 /// An API key that Temporal does not take is said by the code that Temporal answered, and the line holds nothing of the key, of the address and of the status's message (security §4).
